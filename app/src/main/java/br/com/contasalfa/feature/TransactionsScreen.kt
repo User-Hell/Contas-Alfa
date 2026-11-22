@@ -8,7 +8,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import br.com.contasalfa.mascot.MascotAvatar
+import br.com.contasalfa.mascot.MascotExpression
+import br.com.contasalfa.mascot.MascotPresentation
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -40,11 +50,14 @@ fun TransactionsScreen(
     transactions: List<TransactionEntity>,
     onEdit: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    showMascot: Boolean = true,
+    onDelete: ((Long) -> Unit)? = null,
 ) {
     var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     val byType = transactions.filter { type == null || it.type == type }
     val categories = byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category?.takeIf { it in categories }
     val filtered = byType.filter {
@@ -62,16 +75,8 @@ fun TransactionsScreen(
         }
         OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamentos") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(selected = type == null, onClick = { type = null }, label = { Text("Todos") })
-            FilterChip(selected = type == TransactionType.INCOME,
-                onClick = { type = TransactionType.INCOME }, label = { Text("Entradas") })
-            FilterChip(selected = type == TransactionType.EXPENSE,
-                onClick = { type = TransactionType.EXPENSE }, label = { Text("Saídas") })
-        }
+        val filters = listOf(null, TransactionType.INCOME, TransactionType.EXPENSE)
+        AlfaSegments(listOf("Todos", "Entradas", "Saídas"), filters.indexOf(type)) { type = filters[it] }
         if (categories.size >= 2) {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -93,16 +98,47 @@ fun TransactionsScreen(
                 else -> date.format(DateTimeFormatter.ofPattern("d MMM", brazil))
             }
             Text(label, style = MaterialTheme.typography.labelLarge)
-            TransactionList(entries, onEdit)
+            FinanceCard {
+                TransactionList(entries, onEdit, showDate = false,
+                    requestDelete = onDelete?.let { { id -> deleting = id } })
+            }
         }
-        if (filtered.isEmpty()) TransactionList(emptyList())
+        if (filtered.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showMascot) {
+                    MascotAvatar(MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp))
+                }
+                Text(if (transactions.isEmpty()) "Nenhum lançamento ainda" else "Nada com esses filtros",
+                    style = MaterialTheme.typography.titleMedium)
+                if (transactions.isEmpty()) Text(
+                    if (showMascot) "Gojo: quando gastar, lança no +. Eu tô de olho." else "Use o + para começar.",
+                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    deleting?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Excluir lançamento?") },
+            text = { Text("Se for parcelado, todas as parcelas serão removidas.") },
+            confirmButton = { TextButton(onClick = { deleting = null; onDelete?.invoke(id) }) { Text("Excluir") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransactionList(
     transactions: List<TransactionEntity>,
     onEdit: ((Long) -> Unit)? = null,
+    showDate: Boolean = true,
+    requestDelete: ((Long) -> Unit)? = null,
 ) {
     if (transactions.isEmpty()) {
         Text("Nenhum lançamento encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -114,8 +150,10 @@ internal fun TransactionList(
         val action = if (onEdit != null) {
             Modifier.clickable(onClickLabel = "Editar lançamento") { onEdit(transaction.id) }
         } else Modifier
+        val row: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.fillMaxWidth().then(action).padding(vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                .then(action).padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -139,8 +177,29 @@ internal fun TransactionList(
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
+                if (showDate) Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        }
+        if (requestDelete == null) {
+            row()
+        } else {
+            androidx.compose.runtime.key(transaction.id) {
+                val swipeState = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
+                    if (target == SwipeToDismissBoxValue.EndToStart) requestDelete(transaction.id)
+                    false
+                })
+                SwipeToDismissBox(
+                    state = swipeState, enableDismissFromStartToEnd = false,
+                    modifier = Modifier.clip(AlfaTokens.Card),
+                    backgroundContent = {
+                        Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("Excluir", color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    },
+                ) { row() }
             }
         }
         if (index < transactions.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

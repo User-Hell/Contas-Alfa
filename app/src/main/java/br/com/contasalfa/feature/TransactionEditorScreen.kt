@@ -25,8 +25,11 @@ import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.parseMoney
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.ResolverStyle
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionEditorScreen(
     transaction: TransactionEntity?,
@@ -51,6 +54,7 @@ fun TransactionEditorScreen(
         mutableStateOf((transaction?.let { LocalDate.ofEpochDay(it.purchaseDay ?: it.dateEpochDay) }
             ?: today).format(transactionDateFormat))
     }
+    var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
     var credit by rememberSaveable(id) { mutableStateOf(transaction?.creditGroup != null) }
     var due by rememberSaveable(id) {
         mutableStateOf((transaction?.takeIf { it.creditGroup != null }?.let {
@@ -95,12 +99,8 @@ fun TransactionEditorScreen(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE },
-                    { Text("Gasto") }, enabled = !saving)
-                FilterChip(type == TransactionType.INCOME, { type = TransactionType.INCOME },
-                    { Text("Receita") }, enabled = !saving)
-            }
+            AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
+                enabled = !saving) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             BasicTextField(
                 value = amount,
                 onValueChange = { amount = it },
@@ -122,9 +122,12 @@ fun TransactionEditorScreen(
                 enabled = !saving,
             )
             if (submitted && parsedAmount == null) Text("Informe um valor maior que zero.")
-            TextButton(onClick = { details = !details }, enabled = !saving) {
-                val label = if (details) "Ocultar detalhes" else "Detalhes opcionais"
-                Text(if (date == today.format(transactionDateFormat)) "$label · Hoje" else "$label · $date")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving,
+                    label = { Text(if (purchase == today) "Hoje" else date) })
+                TextButton(onClick = { details = !details }, enabled = !saving) {
+                    Text(if (details) "Ocultar detalhes" else "Detalhes")
+                }
             }
             if (details) {
                 OutlinedTextField(description, { description = it }, label = { Text("Descrição") },
@@ -137,9 +140,6 @@ fun TransactionEditorScreen(
                 }
                 OutlinedTextField(category, { category = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                OutlinedTextField(date, { date = it }, label = { Text("Data · DD/MM/AAAA") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving,
-                    isError = submitted && purchase == null)
                 if (type == TransactionType.EXPENSE) {
                     FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
                 }
@@ -168,6 +168,25 @@ fun TransactionEditorScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+    if (pickingDate) {
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = (purchase ?: today).atStartOfDay(ZoneOffset.UTC)
+                .toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                    picker.selectedDateMillis?.let {
+                        date = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()
+                            .format(transactionDateFormat)
+                    }
+                    pickingDate = false
+                }) { Text("Selecionar") }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancelar") } },
+        ) { DatePicker(picker) }
     }
     if (delete && onDelete != null) {
         AlertDialog(

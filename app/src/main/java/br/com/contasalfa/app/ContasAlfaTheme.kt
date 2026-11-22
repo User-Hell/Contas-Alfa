@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import br.com.contasalfa.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -21,9 +23,10 @@ internal object AlfaTokens {
     val Card = RoundedCornerShape(24.dp)
     val Sheet = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     val Pill = CircleShape
+    private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
     val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
-        fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum")
-    val Title = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        fontFamily = Display, fontFeatureSettings = "tnum")
+    val Title = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Display)
 }
 
 private val darkColors = darkColorScheme(

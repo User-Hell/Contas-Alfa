@@ -12,6 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.foundation.BorderStroke
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.app.LocalAlfaDark
@@ -23,6 +27,20 @@ import androidx.compose.ui.text.font.FontWeight
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = selected == index, onClick = { onSelect(index) }, enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                icon = {}, label = { Text(label, maxLines = 1) },
+            )
+        }
+    }
+}
 
 internal val brazil = Locale.forLanguageTag("pt-BR")
 internal val transactionDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu", brazil)
