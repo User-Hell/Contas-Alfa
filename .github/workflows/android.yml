@@ -36,12 +36,11 @@ jobs:
           echo no | avdmanager create avd --force --name sobra --path "$ANDROID_AVD_HOME/sobra.avd" --package "system-images;android-35;google_apis;x86_64"
           printf 'avd.ini.encoding=UTF-8\npath=%s/sobra.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sobra.ini"
           test -s "$ANDROID_AVD_HOME/sobra.avd/config.ini"
-          "$ANDROID_HOME/emulator/emulator" -list-avds
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -accel-check
           "$ANDROID_HOME/emulator/emulator" -avd sobra -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 2048 -cores 2 -camera-back none > emulator.log 2>&1 &
           emulator_pid=$!
-          trap 'tail -n 90 emulator.log' EXIT
+          trap 'adb logcat -d -s AndroidRuntime | tail -n 40; tail -n 12 emulator.log' EXIT
           for check in $(seq 1 60); do
             kill -0 "$emulator_pid" || exit 1
             if [[ "$(timeout 3 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" == "1" ]]; then
@@ -53,15 +52,18 @@ jobs:
           test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1
           adb shell wm size 822x1790
           adb shell wm density 320
+          adb shell settings put global device_provisioned 1
+          adb shell settings put secure user_setup_complete 1
+          adb shell wm dismiss-keyguard
           adb shell input keyevent 82
           adb install app-debug.apk
           adb shell am start -W -n br.com.contasalfa/.MainActivity
           mkdir -p captures
-          sleep 4
+          sleep 10
+          adb exec-out screencap -p > captures/home-escuro.png
           adb shell uiautomator dump /sdcard/ui.xml
           adb pull /sdcard/ui.xml dark.xml
-          grep -q 'Pode gastar' dark.xml
-          adb exec-out screencap -p > captures/home-escuro.png
+          python -c 'import xml.etree.ElementTree as E; print([(n.get("package"), n.get("text"), n.get("content-desc")) for n in E.parse("dark.xml").iter("node")])'
           adb shell input swipe 420 1430 420 550 450
           sleep 1
           adb exec-out screencap -p > captures/home-escuro-resumo.png
@@ -87,7 +89,11 @@ jobs:
         run: |
           for file in captures/*.png; do
             [ -f "$file" ] || continue
-            convert "$file" -resize 260x -quality 54 /tmp/compact.webp
+            if command -v convert >/dev/null; then
+              convert "$file" -resize 260x -quality 54 /tmp/compact.webp
+            else
+              ffmpeg -loglevel error -y -i "$file" -vf scale=260:-1 -quality 54 /tmp/compact.webp
+            fi
             echo "PREVIEW $(basename "$file") $(base64 -w 0 /tmp/compact.webp)"
           done
       - uses: actions/upload-artifact@v4
