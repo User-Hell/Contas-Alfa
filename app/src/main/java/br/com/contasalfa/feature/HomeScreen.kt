@@ -193,7 +193,7 @@ private fun GojoBubble(message: String) {
     val bubble = AlfaTokens.Ink
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
-            modifier = Modifier.fillMaxWidth(.91f).widthIn(max = 380.dp),
+            modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth(.91f),
             shape = RoundedCornerShape(16.dp),
             color = bubble,
             contentColor = Color.White,
@@ -303,11 +303,6 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMon
             }
             if (mascot != null) MascotAvatar(
                 mascot, Modifier.offset(y = (diameter - avatarSize) / 2).size(avatarSize), framed = false,
-            )
-            else Text(
-                "${(progress.value * 100).toInt()}%",
-                Modifier.offset(y = diameter * .43f),
-                style = MaterialTheme.typography.titleLarge,
             )
         }
     }

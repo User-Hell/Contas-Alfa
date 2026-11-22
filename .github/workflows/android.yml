@@ -69,7 +69,8 @@ jobs:
           adb shell input swipe 420 1430 420 550 450
           sleep 1
           adb exec-out screencap -p > captures/home-escuro-resumo.png
-          adb shell input swipe 420 400 420 1510 450
+          adb shell input swipe 420 330 420 1700 400
+          sleep 1
           read -r x y < <(python -c 'import re, xml.etree.ElementTree as E; n=next(n for n in E.parse("dark.xml").iter("node") if n.get("content-desc")=="Ajustes"); x,y,z,w=map(int,re.findall(r"\d+",n.get("bounds"))); print((x+z)//2,(y+w)//2)')
           adb shell input tap "$x" "$y"
           sleep 1
@@ -84,6 +85,15 @@ jobs:
           adb shell input swipe 420 1430 420 550 450
           sleep 1
           adb exec-out screencap -p > captures/home-claro-resumo.png
+      - name: Print compact captures for review
+        if: always()
+        shell: bash
+        run: |
+          for file in captures/*.png; do
+            [ -f "$file" ] || continue
+            convert "$file" -resize 260x -quality 54 /tmp/compact.webp
+            echo "PREVIEW $(basename "$file") $(base64 -w 0 /tmp/compact.webp)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

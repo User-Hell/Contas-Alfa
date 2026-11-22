@@ -10,10 +10,16 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import br.com.contasalfa.feature.PlanningScreen
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.DateRange
@@ -162,7 +168,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         slots.forEach { destination ->
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 if (destination == null) {
-                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.size(46.dp),
+                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.offset(y = (-2).dp).size(46.dp).shadow(5.dp, AlfaTokens.Pill),
                                         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.onSurface,
                                             contentColor = MaterialTheme.colorScheme.surface,
@@ -189,7 +195,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
                                     ) {
-                                        Icon(destination.icon, null, Modifier.size(21.dp), tint = color)
+                                        NavigationIcon(destination, color)
                                         Text(if (destination == Destination.TRANSACTIONS) "Extrato" else destination.label,
                                             maxLines = 1, color = color,
                                             style = MaterialTheme.typography.labelSmall)
@@ -319,6 +325,37 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         ) {
             EditorRoute(model, id, editorType, close)
         }
+    }
+}
+
+@Composable
+private fun NavigationIcon(destination: Destination, tint: Color) {
+    val iconSize = Modifier.size(21.dp)
+    when (destination) {
+        Destination.HISTORY -> Canvas(iconSize) {
+            val stroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
+            val inset = 2.dp.toPx()
+            for ((index, height) in listOf(.38f, .62f, .82f).withIndex()) {
+                val x = size.width * (.22f + index * .28f)
+                drawLine(tint, Offset(x, size.height - inset), Offset(x, size.height * (1f - height)),
+                    strokeWidth = stroke.width, cap = stroke.cap)
+            }
+        }
+        Destination.PLANNING -> {
+            val backdrop = MaterialTheme.colorScheme.surface
+            Canvas(iconSize) {
+                val stroke = 1.7.dp.toPx()
+                for ((index, position) in listOf(.35f, .68f, .46f).withIndex()) {
+                    val y = size.height * (.2f + index * .3f)
+                    drawLine(tint, Offset(size.width * .12f, y), Offset(size.width * .88f, y),
+                        stroke, StrokeCap.Round)
+                    val center = Offset(size.width * position, y)
+                    drawCircle(backdrop, radius = 2.6.dp.toPx(), center = center)
+                    drawCircle(tint, radius = 2.6.dp.toPx(), center = center, style = Stroke(stroke))
+                }
+            }
+        }
+        else -> Icon(destination.icon, null, iconSize, tint = tint)
     }
 }
 
