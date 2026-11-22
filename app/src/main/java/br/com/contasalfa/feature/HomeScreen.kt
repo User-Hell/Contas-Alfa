@@ -14,8 +14,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
@@ -32,65 +33,52 @@ fun HomeScreen(
     mascot: @Composable () -> Unit = {},
 ) {
     FinanceScreen(title = "Contas Alfa", modifier = modifier) {
-        Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
+        Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FinanceCard {
             val limit = summary.limitCents?.takeIf { it > 0 }
-            if (limit == null) {
-                Text("Gastos do mês", style = MaterialTheme.typography.titleMedium)
+            val difference = limit?.minus(summary.spentCents)
+            val exceeded = difference != null && difference < 0
+            val accent = if (exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            Text("Orçamento mensal", style = MaterialTheme.typography.titleMedium)
+            if (limit == null || difference == null) {
                 Text(formatMoney(summary.spentCents), style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = onBudget) { Text("Definir limite mensal") }
+                Text("Gastos no mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onBudget) { Text("Definir limite") }
             } else {
-                val difference = limit - summary.spentCents
-                val exceeded = difference < 0
-                val budgetColor = if (exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                val progress = (summary.spentCents.toDouble() / limit.toDouble()).toFloat().coerceIn(0f, 1f)
-                val percent = BigInteger.valueOf(summary.spentCents)
-                    .multiply(BigInteger.valueOf(100))
+                val percentage = BigInteger.valueOf(summary.spentCents).multiply(BigInteger.valueOf(100))
                     .divide(BigInteger.valueOf(limit))
-                val percentageLabel = "$percent%"
-                Box(
+                val progress = (summary.spentCents.toDouble() / limit).toFloat().coerceIn(0f, 1f)
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.size(112.dp).clearAndSetSemantics {},
-                        color = budgetColor,
-                        strokeWidth = 8.dp,
-                    )
-                    if (percentageLabel.length <= 5) {
-                        Text(percentageLabel, style = MaterialTheme.typography.titleLarge, color = budgetColor)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (exceeded) "Acima do limite" else "Ainda disponível", color = accent)
+                        Text(formatMoney(if (exceeded) -difference else difference),
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Limite de ${formatMoney(limit)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Box(contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(progress = { progress },
+                            modifier = Modifier.size(76.dp).clearAndSetSemantics {}, color = accent, strokeWidth = 6.dp)
+                        if (percentage.toString().length <= 4) Text("$percentage%", color = accent)
                     }
                 }
-                val moneyLabel = if (exceeded) "Acima do limite" else "Ainda disponível"
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (percentageLabel.length > 5) {
-                        Text(percentageLabel, style = MaterialTheme.typography.titleLarge, color = budgetColor)
-                    }
-                    Text(moneyLabel, style = MaterialTheme.typography.titleMedium, color = budgetColor)
-                    Text(
-                        formatMoney(if (exceeded) -difference else difference),
-                        style = MaterialTheme.typography.headlineMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Text("Gastos de ${formatMoney(summary.spentCents)} · Limite de ${formatMoney(limit)}")
+                if (percentage.toString().length > 4) Text("$percentage% do limite", color = accent)
             }
         }
-        Button(onClick = onAddExpense, modifier = Modifier.fillMaxWidth()) {
-            Text("Nova despesa")
-        }
-        if (summary.incomeCents > 0) {
-            FinanceCard {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Entradas", modifier = Modifier.weight(1f))
-                    Text(formatMoney(summary.incomeCents))
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FinanceCard(Modifier.weight(1f)) {
+                Text("Entradas", color = Color(0xFFA1DBB8), style = MaterialTheme.typography.labelLarge)
+                Text(formatMoney(summary.incomeCents), style = MaterialTheme.typography.titleMedium)
+            }
+            FinanceCard(Modifier.weight(1f)) {
+                Text("Saídas", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text(formatMoney(summary.spentCents), style = MaterialTheme.typography.titleMedium)
             }
         }
+        Button(onClick = onAddExpense, modifier = Modifier.fillMaxWidth()) { Text("Nova despesa") }
         mascot()
     }
 }

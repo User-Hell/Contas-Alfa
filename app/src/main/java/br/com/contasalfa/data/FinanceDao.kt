@@ -28,6 +28,9 @@ internal interface FinanceDao {
     """)
     fun observeTransactions(startDay: Long, endDay: Long): Flow<List<TransactionEntity>>
 
+    @Query("SELECT DISTINCT category FROM transactions ORDER BY category COLLATE NOCASE")
+    fun observeCategories(): Flow<List<String>>
+
     @Query("SELECT * FROM transactions WHERE id = :id")
     fun observeTransaction(id: Long): Flow<TransactionEntity?>
 
