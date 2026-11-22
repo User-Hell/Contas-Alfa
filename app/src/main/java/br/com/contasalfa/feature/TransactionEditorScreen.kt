@@ -45,7 +45,7 @@ fun TransactionEditorScreen(
     val id = transaction?.id
     val today = LocalDate.now()
     var type by rememberSaveable(id, initialType) { mutableStateOf(transaction?.type ?: initialType) }
-    var amount by rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty()) }
+    val amount = rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty()) }
     var description by rememberSaveable(id) { mutableStateOf(transaction?.description.orEmpty()) }
     var category by rememberSaveable(id) {
         mutableStateOf(transaction?.category?.takeUnless { it == "Sem categoria" }.orEmpty())
@@ -66,20 +66,20 @@ fun TransactionEditorScreen(
     var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
     val isCredit = credit && type == TransactionType.EXPENSE
-    val parsedAmount = parseMoney(amount)
-    val purchase = readDate(date)
-    val firstDue = if (isCredit) readDate(due) else null
+    val purchase = remember(date) { readDate(date) }
+    val firstDue = remember(isCredit, due) { if (isCredit) readDate(due) else null }
     val count = if (isCredit) installments.toIntOrNull() else 1
     val validCredit = !isCredit || (firstDue != null && purchase != null && firstDue >= purchase &&
-        count != null && count in 1..60 && parsedAmount != null && parsedAmount >= count)
+        count != null && count in 1..60)
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
     fun submit() {
         submitted = true
         if (saving) return
-        if (parsedAmount == null || purchase == null || !validCredit || count == null) {
-            if (purchase == null || !validCredit) details = true
+        val parsedAmount = parseMoney(amount.value)
+        if (parsedAmount == null || purchase == null || !validCredit || count == null || parsedAmount < count) {
+            if (purchase == null || !validCredit || isCredit && parsedAmount != null) details = true
             return
         }
         keyboard?.hide()
@@ -101,35 +101,7 @@ fun TransactionEditorScreen(
         ) {
             AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
                 enabled = !saving) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
-            BasicTextField(
-                value = amount,
-                onValueChange = { amount = it },
-                textStyle = AlfaTokens.Number.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 42.sp),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                decorationBox = { field ->
-                    Surface(
-                        shape = AlfaTokens.Card,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f),
-                    ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("R$  ", style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box {
-                            if (amount.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 42.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            field()
-                        }
-                    }
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                singleLine = true,
-                enabled = !saving,
-            )
-            if (submitted && parsedAmount == null) Text("Informe um valor maior que zero.")
+            AmountField(amount, focus, saving, submitted, count, ::submit)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving,
                     label = { Text(if (purchase == today) "Hoje" else date) })
@@ -204,6 +176,53 @@ fun TransactionEditorScreen(
             confirmButton = { TextButton(onClick = { delete = false; onDelete() }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+@Composable
+private fun AmountField(
+    amount: MutableState<String>,
+    focus: FocusRequester,
+    saving: Boolean,
+    submitted: Boolean,
+    count: Int?,
+    onSubmit: () -> Unit,
+) {
+    val value = amount.value
+    BasicTextField(
+        value = value,
+        onValueChange = { amount.value = it },
+        textStyle = AlfaTokens.Number.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 42.sp),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorationBox = { field ->
+            Surface(
+                shape = AlfaTokens.Card,
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f),
+            ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("R$  ", style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 42.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    field()
+                }
+            }
+            }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        singleLine = true,
+        enabled = !saving,
+    )
+    if (submitted) {
+        val cents = remember(value) { parseMoney(value) }
+        if (cents == null) Text("Informe um valor maior que zero.", color = MaterialTheme.colorScheme.error)
+        else if (count != null && cents < count) {
+    Text("O valor deve cobrir ao menos um centavo por parcela.", color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
