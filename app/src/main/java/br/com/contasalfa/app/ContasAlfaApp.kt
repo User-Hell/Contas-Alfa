@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import br.com.contasalfa.feature.PlanningScreen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -80,6 +83,7 @@ private enum class Destination(val route: String, val label: String, val icon: I
     TRANSACTIONS("transactions", "Lançamentos", Icons.Default.List),
     HISTORY("history", "Histórico", Icons.Default.DateRange),
     LISTS("lists", "Listas", Icons.Default.Star),
+    PLANNING("planning", "Planejar", Icons.Default.DateRange),
     SETTINGS("settings", "Ajustes", Icons.Default.Settings),
 }
 
@@ -130,7 +134,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         val slots = listOf(Destination.HOME, Destination.TRANSACTIONS,
-                            null, Destination.HISTORY, Destination.LISTS)
+                            null, Destination.PLANNING, Destination.LISTS)
                         slots.forEach { destination ->
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 if (destination == null) {
@@ -138,15 +142,21 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                         Icon(Icons.Default.Add, "Novo lançamento")
                                     }
                                 } else {
-                                    val selected = route == destination.route
+                                    val selected = route == destination.route ||
+                                        destination == Destination.TRANSACTIONS && route == Destination.HISTORY.route
                                     val color = if (selected) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant
+                                    val highlight by animateColorAsState(
+                                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else androidx.compose.ui.graphics.Color.Transparent,
+                                        tween(160), label = "Aba ativa",
+                                    )
                                     Column(
-                                        Modifier.fillMaxWidth().height(56.dp).clip(AlfaTokens.Pill)
+                                        Modifier.fillMaxWidth().height(56.dp).clip(AlfaTokens.Pill).background(highlight)
                                             .semantics { this.selected = selected }
                                             .clickable(role = Role.Tab) {
                                                 viewingHistory = false
-                                                if (!selected) select(destination)
+                                                if (route != destination.route) select(destination)
                                             },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
@@ -181,7 +191,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     HomeScreen(
                         summary = budget,
                         month = month,
-                        onBudget = { select(Destination.SETTINGS) },
+                        onBudget = { select(Destination.PLANNING) },
+                        onSettings = { select(Destination.SETTINGS) },
                         recent = transactions.take(4),
                         onViewTransactions = { viewingHistory = false; select(Destination.TRANSACTIONS) },
                         onEditTransaction = { openEditor(it) },
@@ -202,6 +213,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     .collectAsStateWithLifecycle()
                 TransactionsScreen(transactions, { openEditor(it) }, showMascot = enabled,
                     summary = summary?.takeIf { it.month == month },
+                    onHistory = { select(Destination.HISTORY) },
                     onDelete = { model.deleteTransaction(it) {} })
             }
 
@@ -230,24 +242,28 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
 
             composable(Destination.SETTINGS.route) {
-                val month by model.currentMonth.collectAsStateWithLifecycle()
-                val summary by model.summary.collectAsStateWithLifecycle()
                 val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
                 val light by model.lightTheme.collectAsStateWithLifecycle()
+                val state by model.settingsState.collectAsStateWithLifecycle()
+                SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error)
+            }
+
+            composable(Destination.PLANNING.route) {
+                val month by model.currentMonth.collectAsStateWithLifecycle()
+                val summary by model.summary.collectAsStateWithLifecycle()
                 val settingsState by model.settingsState.collectAsStateWithLifecycle()
                 val budget = summary?.takeIf { it.month == month }
                 if (budget == null) {
                     Loading()
                 } else {
-                    SettingsScreen(
-                        month, budget.limitCents, enabled, model::setMascotEnabled,
+                    PlanningScreen(
+                        month, budget.limitCents,
                         { model.saveBudget(month, it) },
                         saving = settingsState.saving, error = settingsState.error,
                         spentCents = budget.spentCents,
                         savingsTarget = budget.savingsTargetCents,
                         savedCents = budget.savedCents,
                         onSaveSavings = { target, saved -> model.saveSavings(month, target, saved) },
-                        lightTheme = light, onThemeChange = model::setLightTheme,
                     )
                 }
             }
