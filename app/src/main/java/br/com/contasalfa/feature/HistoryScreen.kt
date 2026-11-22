@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +12,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import br.com.contasalfa.finance.parseMoney
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +41,9 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     recentMonths: List<MonthlySummary> = emptyList(),
     onEdit: ((Long) -> Unit)? = null,
+    onSaveStatement: (Long, Boolean) -> Unit,
+    statementSaving: Boolean,
+    statementError: String?,
 ) {
     val latestMonth = maxOf(YearMonth.now(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = "Histórico", modifier = modifier) {
@@ -57,10 +65,34 @@ fun HistoryScreen(
             ) { Text("Próximo") }
         }
         FinanceCard {
-            StatRow("Despesas", summary.spentCents)
+            Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(summary.incomeCents - summary.spentCents),
+                style = MaterialTheme.typography.headlineMedium)
             StatRow("Entradas", summary.incomeCents)
-            StatRow("Saldo do mês", summary.incomeCents - summary.spentCents)
-            summary.limitCents?.let { StatRow("Limite", it) }
+            StatRow("Saídas", summary.spentCents)
+        }
+        val creditTotal = maxOf(summary.creditCents, summary.expectedCreditCents)
+        HistoryDetails("Fatura · " + formatMoney(creditTotal)) {
+            StatRow("Compras lançadas", summary.creditCents)
+            StatRow("Não detalhado", creditTotal - summary.creditCents)
+            StatRow("A pagar", if (summary.creditPaid) 0 else creditTotal)
+            var expected by rememberSaveable(month.toString(), summary.expectedCreditCents) {
+                mutableStateOf(summary.expectedCreditCents.takeIf { it > 0 }?.let(::moneyInput).orEmpty())
+            }
+            OutlinedTextField(expected, { expected = it }, label = { Text("Valor previsto da fatura") },
+                enabled = !statementSaving, singleLine = true)
+            val parsed = if (expected.isBlank()) 0L else parseMoney(expected)
+            TextButton(
+                onClick = { if (parsed != null) onSaveStatement(parsed, summary.creditPaid) },
+                enabled = parsed != null && !statementSaving,
+            ) { Text("Salvar previsão") }
+            if (creditTotal > 0) {
+                TextButton(
+                    onClick = { onSaveStatement(summary.expectedCreditCents, !summary.creditPaid) },
+                    enabled = !statementSaving,
+                ) { Text(if (summary.creditPaid) "Reabrir pagamento" else "Marcar como paga") }
+            }
+            statementError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         val categories = transactions
             .filter { it.type == TransactionType.EXPENSE }
@@ -68,8 +100,7 @@ fun HistoryScreen(
             .fold(0L) { total, transaction -> total + transaction.amountCents }
             .entries.sortedByDescending { it.value }
         if (categories.isNotEmpty()) {
-            FinanceCard {
-                Text("Despesas por categoria", style = MaterialTheme.typography.titleMedium)
+            HistoryDetails("Categorias") {
                 categories.forEach { (category, amount) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         CategoryTag(category)
@@ -80,8 +111,7 @@ fun HistoryScreen(
             }
         }
         if (recentMonths.isNotEmpty()) {
-            FinanceCard {
-                Text("Despesas nos últimos seis meses", style = MaterialTheme.typography.titleMedium)
+            HistoryDetails("Evolução · 6 meses") {
                 val summaries = recentMonths.associateBy { it.month }
                 val amounts = (5 downTo 0).map { offset ->
                     val sampleMonth = month.minusMonths(offset.toLong())
@@ -129,7 +159,25 @@ fun HistoryScreen(
         } else {
             transactions.filter { it.category == activeCategory }
         }
-        TransactionList(visibleTransactions, onEdit)
+        FinanceCard { TransactionList(visibleTransactions, onEdit) }
+    }
+}
+
+@Composable
+private fun HistoryDetails(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    FinanceCard {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "−" else "+")
+        }
+        AnimatedVisibility(expanded) {
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
+            )
+        }
     }
 }
 

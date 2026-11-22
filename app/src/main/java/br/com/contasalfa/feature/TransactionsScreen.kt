@@ -89,7 +89,7 @@ internal fun TransactionList(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(transaction.description, style = MaterialTheme.typography.titleSmall,
+                Text(transaction.description.ifBlank { if (income) "Entrada" else "Despesa" }, style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 CategoryTag(transaction.category)
             }

@@ -90,14 +90,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (!_editorState.value.saving) _editorState.value = SaveState()
     }
 
-    fun saveTransaction(transaction: TransactionEntity, onSaved: () -> Unit) {
+    fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int, onSaved: () -> Unit) {
         write(_editorState, "Não foi possível salvar o lançamento.", onSaved) {
             val isNew = transaction.id == 0L
             val month = currentMonth.value
             val isCurrentExpense = isNew && transaction.type == TransactionType.EXPENSE &&
-                YearMonth.from(LocalDate.ofEpochDay(transaction.dateEpochDay)) == month
+                firstDue == null && YearMonth.from(LocalDate.ofEpochDay(transaction.dateEpochDay)) == month
             val before = if (isCurrentExpense) finance.observeSummary(month).first() else null
-            finance.saveTransaction(transaction)
+            finance.saveTransaction(transaction, firstDue, installments)
             if (isNew && transaction.type == TransactionType.INCOME) {
                 mascot.onIncomeRecorded()
             } else if (before != null) {
@@ -116,6 +116,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun deleteTransaction(id: Long, onDeleted: () -> Unit) {
         write(_editorState, "Não foi possível excluir o lançamento.", onDeleted) {
             finance.deleteTransaction(id)
+        }
+    }
+
+    fun saveStatement(month: YearMonth, expected: Long, paid: Boolean) {
+        write(_settingsState, "Não foi possível atualizar a fatura.") {
+            finance.saveStatement(month, expected, paid)
         }
     }
 
