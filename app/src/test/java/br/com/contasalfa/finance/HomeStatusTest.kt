@@ -41,6 +41,15 @@ class HomeStatusTest {
             summary.copy(spentCents = 480000).homeStatus(today).mascot.expression)
     }
 
+    @Test fun positiveBalanceRemainsPositiveWhenSpendingExceedsGoal() {
+        val summary = MonthlySummary(month, 200000, 300000, 20000)
+        assertEquals(100000L, summary.homeStatus(today).balance)
+        assertEquals(summary.copy(limitCents = null).homeStatus(today), summary.homeStatus(today))
+        assertEquals(-180000L, summary.goalDifferenceCents)
+        assertEquals(-180000L, summary.copy(incomeCents = 400000).goalDifferenceCents)
+        assertEquals(-8000L, summary.copy(spentCents = 28000).goalDifferenceCents)
+    }
+
     @Test fun monthRolloverAndOverrunDoNotDoubleCharge() {
         val next = month.plusMonths(1)
         val schedule = creditSchedule(60000, next.atDay(1), 1)

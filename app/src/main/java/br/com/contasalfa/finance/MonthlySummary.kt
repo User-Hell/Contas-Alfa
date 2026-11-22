@@ -10,4 +10,6 @@ data class MonthlySummary(
     val creditCents: Long = 0,
     val expectedCreditCents: Long = 0,
     val creditPaid: Boolean = false,
-)
+) {
+    val goalDifferenceCents: Long? get() = limitCents?.minus(spentCents)
+}
