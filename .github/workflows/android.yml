@@ -20,6 +20,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Install screenshot tools
+        run: python -m pip install --target "$RUNNER_TEMP/sobra-image" pillow
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -35,7 +37,6 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --force --name sobra --path "$ANDROID_AVD_HOME/sobra.avd" --package "system-images;android-35;google_apis;x86_64"
           printf 'avd.ini.encoding=UTF-8\npath=%s/sobra.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sobra.ini"
-          test -s "$ANDROID_AVD_HOME/sobra.avd/config.ini"
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -accel-check
           "$ANDROID_HOME/emulator/emulator" -avd sobra -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 2048 -cores 2 -camera-back none > emulator.log 2>&1 &
@@ -54,15 +55,25 @@ jobs:
           adb shell wm density 320
           adb shell settings put global device_provisioned 1
           adb shell settings put secure user_setup_complete 1
+          adb shell settings put global hide_error_dialogs 1
           adb shell wm dismiss-keyguard
           adb shell input keyevent 82
           adb install app-debug.apk
           adb shell am start -W -n br.com.contasalfa/.MainActivity
           mkdir -p captures
-          sleep 10
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          for attempt in 1 2 3; do
+            sleep 3
+            adb shell uiautomator dump /sdcard/ui.xml
+            adb pull /sdcard/ui.xml dark.xml
+            if grep -q 'content-desc="Ajustes"' dark.xml; then break; fi
+            if grep -q 'text="Close app"' dark.xml; then
+              read -r x y < <(python -c 'import re, xml.etree.ElementTree as E; n=next(n for n in E.parse("dark.xml").iter("node") if n.get("text")=="Close app"); x,y,z,w=map(int,re.findall(r"\d+",n.get("bounds"))); print((x+z)//2,(y+w)//2)')
+              adb shell input tap "$x" "$y"
+            fi
+            adb shell am start -W -n br.com.contasalfa/.MainActivity
+          done
           adb exec-out screencap -p > captures/home-escuro.png
-          adb shell uiautomator dump /sdcard/ui.xml
-          adb pull /sdcard/ui.xml dark.xml
           python -c 'import xml.etree.ElementTree as E; print([(n.get("package"), n.get("text"), n.get("content-desc")) for n in E.parse("dark.xml").iter("node")])'
           adb shell input swipe 420 1430 420 550 450
           sleep 1
@@ -89,12 +100,8 @@ jobs:
         run: |
           for file in captures/*.png; do
             [ -f "$file" ] || continue
-            if command -v convert >/dev/null; then
-              convert "$file" -resize 260x -quality 54 /tmp/compact.webp
-            else
-              ffmpeg -loglevel error -y -i "$file" -vf scale=260:-1 -quality 54 /tmp/compact.webp
-            fi
-            echo "PREVIEW $(basename "$file") $(base64 -w 0 /tmp/compact.webp)"
+            PYTHONPATH="$RUNNER_TEMP/sobra-image" python -c 'from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert("RGB"); im.thumbnail((300, 670)); im.save("/tmp/compact.jpg", quality=63)' "$file"
+            echo "PREVIEW $(basename "$file") $(base64 -w 0 /tmp/compact.jpg)"
           done
       - uses: actions/upload-artifact@v4
         if: always()
