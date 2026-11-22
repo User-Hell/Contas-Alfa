@@ -1,0 +1,164 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.LocalAlfaDark
+import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.TransactionType
+import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.formatMoney
+import java.time.YearMonth
+
+@Composable
+internal fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = if (LocalAlfaDark.current) MaterialTheme.colorScheme.surface else Color(0xFFFEFDFC),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    }
+}
+
+@Composable
+internal fun SectionHeading(title: String, icon: ImageVector, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (action != null) TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 2.dp)) {
+            Text("$action ›", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
+    Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { change(month.minusMonths(1)) }) {
+                Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
+            }
+            Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
+            IconButton(onClick = { change(month.plusMonths(1)) }) {
+                Icon(Icons.Default.KeyboardArrowRight, "Próximo mês")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OverviewLine(label: String, subtitle: String, amount: String, total: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, fontWeight = FontWeight.Bold,
+                style = if (total) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+            if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(amount, fontWeight = FontWeight.Bold,
+            style = if (total) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
+    }
+}
+
+internal fun categoryExpenses(transactions: List<TransactionEntity>, name: String) =
+    transactions.filter { it.type == TransactionType.EXPENSE && it.creditGroup == null &&
+        it.category == name }
+
+@Composable
+internal fun LimitRow(name: String, used: Long, limit: Long, transactions: List<TransactionEntity> = emptyList(),
+    onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true) {
+    var open by rememberSaveable(name) { mutableStateOf(false) }
+    val ratio = (used.toDouble() / limit.coerceAtLeast(1)).toFloat()
+    val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(320), label = name)
+    val turn by animateFloatAsState(if (open) 180f else 0f, tween(180), label = "Detalhes")
+    val tint = if (ratio > 1f && expandable) MaterialTheme.colorScheme.error
+        else if (expandable) AlfaTokens.Accent else AlfaTokens.Income
+    Column {
+        Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card).clickable(enabled = expandable) { open = !open }.padding(vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.background) {
+                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                    val icon = when {
+                        name.contains("saúde", true) -> Icons.Default.FavoriteBorder
+                        name.contains("lazer", true) -> Icons.Default.Star
+                        name.contains("mercado", true) || name.contains("compra", true) -> Icons.Default.ShoppingCart
+                        else -> Icons.Default.List
+                    }
+                    Icon(icon, null, Modifier.size(19.dp))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(formatMoney(used), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("de ${formatMoney(limit)}", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                    color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
+            }
+            if (expandable) Icon(Icons.Default.KeyboardArrowDown, if (open) "Recolher" else "Expandir", Modifier.rotate(turn))
+        }
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 6.dp)) {
+                TransactionList(transactions, onEdit)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StatementCard(summary: MonthlySummary, transactions: List<TransactionEntity>,
+    onEdit: (Long) -> Unit, onPayment: (Boolean) -> Unit, onHistory: () -> Unit) {
+    val total = maxOf(summary.creditCents, summary.expectedCreditCents)
+    var expanded by rememberSaveable(summary.month.toString()) { mutableStateOf(false) }
+    SectionCard {
+        SectionHeading("Cartão do mês", Icons.Default.List, if (expanded) "Fechar" else "Detalhar") {
+            expanded = !expanded
+        }
+        val value = formatMoney(total)
+        Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card).clickable { expanded = !expanded },
+            verticalAlignment = Alignment.Bottom) {
+            Text(value.substringBeforeLast(','), style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold)
+            Text("," + value.substringAfterLast(','), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 4.dp))
+        }
+        AnimatedVisibility(expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OverviewLine("Compras lançadas", "", formatMoney(summary.creditCents))
+                OverviewLine("Não detalhado", "", formatMoney(total - summary.creditCents))
+                TransactionList(transactions.filter { it.creditGroup != null }, onEdit)
+                Row {
+                    if (total > 0) TextButton(onClick = { onPayment(!summary.creditPaid) }) {
+                        Text(if (summary.creditPaid) "Reabrir fatura" else "Marcar como paga")
+                    }
+                    TextButton(onClick = onHistory) { Text("Editar previsão") }
+                }
+            }
+        }
+    }
+}

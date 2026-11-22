@@ -41,6 +41,31 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val _historyMonth = MutableStateFlow(_currentMonth.value)
     val historyMonth: StateFlow<YearMonth> = _historyMonth
 
+    fun commitments(month: YearMonth) = preferences.commitments(month)
+
+    fun addCommitment(month: YearMonth, name: String, cents: Long, income: Boolean) {
+        write(_settingsState, "Não foi possível criar o fixo.") { preferences.addCommitment(month, name, cents, income) }
+    }
+
+    fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
+        write(_settingsState, "Não foi possível atualizar o fixo.") { preferences.setCommitmentPaid(month, id, paid) }
+    }
+
+    fun removeCommitment(id: String) {
+        write(_settingsState, "Não foi possível remover o fixo.") { preferences.removeCommitment(id) }
+    }
+
+    fun monthSummary(month: YearMonth) = finance.observeSummary(month)
+    fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
+
+    fun categoryLimits(month: YearMonth) = preferences.categoryLimits(month)
+
+    fun saveCategoryLimit(month: YearMonth, category: String, cents: Long?) {
+        write(_settingsState, "Não foi possível atualizar o limite.") {
+            preferences.setCategoryLimit(month, category, cents)
+        }
+    }
+
     val summary = currentMonth.flatMapLatest(finance::observeSummary)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val transactions = currentMonth.flatMapLatest(finance::observeTransactions)

@@ -3,6 +3,11 @@ package br.com.contasalfa.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import org.json.JSONObject
+import java.util.UUID
+import java.time.YearMonth
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
@@ -26,6 +31,50 @@ class PreferencesRepository internal constructor(context: Context) {
     val lightTheme: Flow<Boolean> = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { it[lightKey] ?: false }
+
+    fun commitments(month: YearMonth): Flow<List<FixedCommitment>> = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { values ->
+            values.asMap().mapNotNull { (key, value) ->
+                if (!key.name.startsWith("fixed_item_") || value !is String) return@mapNotNull null
+                val id = key.name.removePrefix("fixed_item_")
+                val item = JSONObject(value)
+                val start = YearMonth.parse(item.getString("month"))
+                if (start > month) return@mapNotNull null
+                FixedCommitment(id, item.getString("name"), item.getLong("cents"),
+                    item.getBoolean("income"), start, values[booleanPreferencesKey("fixed_paid_${month}_$id")] ?: false)
+            }.sortedBy { it.name }
+        }
+
+    suspend fun addCommitment(month: YearMonth, name: String, cents: Long, income: Boolean) {
+        require(name.isNotBlank() && cents > 0)
+        val key = stringPreferencesKey("fixed_item_" + UUID.randomUUID())
+        val value = JSONObject().put("month", month.toString()).put("name", name)
+            .put("cents", cents).put("income", income).toString()
+        preferences.edit { it[key] = value }
+    }
+
+    suspend fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
+        preferences.edit { it[booleanPreferencesKey("fixed_paid_${month}_$id")] = paid }
+    }
+
+    fun categoryLimits(month: YearMonth): Flow<Map<String, Long>> {
+        val prefix = "category_limit_${month}_"
+        return preferences.data
+            .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+            .map { values ->
+                values.asMap().mapNotNull { (key, value) ->
+                    if (key.name.startsWith(prefix) && value is Long && value > 0)
+                        key.name.removePrefix(prefix) to value else null
+                }.toMap()
+            }
+    }
+
+    suspend fun setCategoryLimit(month: YearMonth, category: String, cents: Long?) {
+        require(category.isNotBlank() && (cents == null || cents > 0))
+        val key = longPreferencesKey("category_limit_${month}_${category.trim()}")
+        preferences.edit { if (cents == null) it.remove(key) else it[key] = cents }
+    }
 
     suspend fun setLightTheme(light: Boolean) {
         preferences.edit { it[lightKey] = light }

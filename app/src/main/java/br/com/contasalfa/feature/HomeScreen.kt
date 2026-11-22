@@ -1,5 +1,14 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.List
+import br.com.contasalfa.data.FixedCommitment
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -60,86 +69,87 @@ fun HomeScreen(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
     showMascot: Boolean,
+    limits: Map<String, Long>,
+    fixed: List<FixedCommitment>,
+    onMonth: (YearMonth) -> Unit,
+    onFixedPaid: (String, Boolean) -> Unit,
+    onCreateFixed: (String, Long, Boolean) -> Unit,
+    onCreditPaid: (Boolean) -> Unit,
+    onStatement: () -> Unit,
 ) {
     val status = summary.homeStatus(LocalDate.now())
     val mascot = status.mascot.takeIf { showMascot }
-    FinanceScreen(title = "Sobra") {
+    val statement = maxOf(summary.creditCents, summary.expectedCreditCents)
+    val everyday = (summary.spentCents - statement).coerceAtLeast(0)
+    val projectedIncome = summary.incomeCents + fixed.filter { it.income }.sumOf { it.cents }
+    val commitments = fixed.filterNot { it.income }.sumOf { it.cents } + statement
+    val obligations = fixed.count { !it.income } + if (statement > 0) 1 else 0
+    val paid = fixed.count { !it.income && it.settled } + if (statement > 0 && summary.creditPaid) 1 else 0
+    val allowance = limits.values.sum()
+    var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
+    FinanceScreen(title = "Sobra", bottomSpace = 104.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            QuickAction("Gasto", "−", onAddExpense)
-            QuickAction("Receita", "+", onAddIncome)
-            QuickAction("Planejar", "↗", onBudget)
-        }
-        FinanceCard {
-            Text("O mês em uma conta", style = MaterialTheme.typography.titleMedium)
-            SummaryLine("Entradas", formatMoney(summary.incomeCents))
-            SummaryLine("Saídas", formatMoney(summary.spentCents))
-            SummaryLine("Guardado", formatMoney(summary.savedCents))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SummaryLine("Disponível", formatBalance(summary.availableCents), emphasis = true)
-        }
-        FinanceCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Planejamento do mês", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onBudget) { Text("Ajustar") }
+            MonthPill(month, onMonth)
+            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+                IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
             }
-            val limit = summary.limitCents
-            val target = summary.savingsTargetCents
-            PlanningLine(
-                "Limite de gastos", summary.spentCents, limit,
-                if (limit != null && summary.spentCents > limit)
-                    "${formatMoney(summary.spentCents - limit)} acima do limite"
-                else if (limit == null) "Defina quanto pretende gastar no mês" else "Gasto no mês",
-                AlfaTokens.Accent,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            PlanningLine(
-                "Meta de dinheiro guardado", summary.savedCents, target,
-                when {
-                    target == null -> "Defina quanto quer guardar no mês"
-                    summary.savedCents >= target -> "Meta atingida"
-                    else -> "Faltam ${formatMoney(target - summary.savedCents)} para a meta"
-                },
-                AlfaTokens.Income,
-            )
         }
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (mascot != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Text(mascot.message, Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
+                if (message != null) Surface(shape = AlfaTokens.Card, color = MaterialTheme.colorScheme.surface) {
+                    Text(message, Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
             }
             BudgetDial(status, mascot)
-
-            val balance = summary.incomeCents - summary.spentCents
             Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                formatBalance(balance),
-                style = AlfaTokens.Number,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+            Text(formatBalance(status.balance), style = AlfaTokens.Number, textAlign = TextAlign.Center)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Recentes", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = onViewTransactions) { Text("Ver todos") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            QuickAction("Gasto", "−", onAddExpense)
+            QuickAction("Receita", "+", onAddIncome)
+            QuickAction("Fixos", "⇄", onBudget)
+            QuickAction("Limites", "◔", onBudget)
         }
-        FinanceCard { TransactionList(recent, onEditTransaction) }
+        SectionCard {
+            SectionHeading("O mês em uma conta", Icons.Default.List)
+            OverviewLine("Entra", if (projectedIncome == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
+                "+" + formatMoney(projectedIncome))
+            OverviewLine("Fixos", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
+                "−" + formatMoney(commitments))
+            OverviewLine("Dia a dia", if (allowance > 0) "Limite de ${formatMoney(allowance)}" else "Gastos avulsos",
+                "−" + formatMoney(everyday))
+            if (summary.savedCents > 0) OverviewLine("Guardado", "Separado neste mês", "−" + formatMoney(summary.savedCents))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            OverviewLine("Sobra", "Contando o que ainda vai entrar e sair",
+                formatBalance(projectedIncome - commitments - everyday - summary.savedCents), total = true)
+        }
+        SectionCard {
+            SectionHeading("Limites do mês", Icons.Default.DateRange, "Ajustar", onBudget)
+            if (limits.isEmpty()) Text("Defina um teto para as categorias que você quer acompanhar.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            limits.forEach { (name, limit) ->
+                key(name) {
+                    val entries = categoryExpenses(recent, name)
+                    LimitRow(name, entries.sumOf { it.amountCents }, limit, entries, onEditTransaction)
+                }
+            }
+            val target = summary.savingsTargetCents
+            if (target != null) LimitRow("Meta de dinheiro guardado", summary.savedCents, target, expandable = false)
+            else OverviewLine("Dinheiro guardado", "Você pode definir uma meta em Planejar", formatMoney(summary.savedCents))
+        }
+        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid)
+        StatementCard(summary, recent, onEditTransaction, onCreditPaid, onStatement)
+        SectionCard {
+            SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
+            TransactionList(recent.take(4), onEditTransaction)
+        }
+    }
+    if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { name, cents, income ->
+        creatingFixed = false
+        onCreateFixed(name, cents, income)
     }
 }
 
@@ -184,38 +194,6 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     style = MaterialTheme.typography.labelLarge)
             }
-        }
-    }
-}
-
-@Composable
-private fun SummaryLine(label: String, value: String, emphasis: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        val style = if (emphasis) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge
-        Text(label, Modifier.weight(1f), style = style)
-        Text(value, style = style, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun PlanningLine(label: String, current: Long, target: Long?, hint: String, color: Color) {
-    val fraction = if (target != null && target > 0) (current.toDouble() / target).toFloat().coerceIn(0f, 1f) else 0f
-    val progress = animateFloatAsState(fraction, tween(300), label = label)
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(40.dp).background(color.copy(alpha = .12f), AlfaTokens.Pill),
-            contentAlignment = Alignment.Center) {
-            Text(if (label == "Limite de gastos") "−" else "↗", color = color,
-                style = MaterialTheme.typography.titleLarge)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, style = MaterialTheme.typography.titleSmall)
-            Text(if (target == null) formatMoney(current)
-                else "${formatMoney(current)} de ${formatMoney(target)}",
-                style = MaterialTheme.typography.labelLarge)
-            LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth().height(5.dp),
-                color = color, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
