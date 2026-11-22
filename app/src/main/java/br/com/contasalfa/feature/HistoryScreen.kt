@@ -18,7 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Checkbox
 import br.com.contasalfa.finance.parseMoney
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +49,7 @@ fun HistoryScreen(
     recentMonths: List<MonthlySummary> = emptyList(),
     onViewTransactions: () -> Unit,
     onSaveStatement: (Long, Boolean) -> Unit,
+    onStatementPaid: (Boolean) -> Unit,
     statementSaving: Boolean,
     statementError: String?,
 ) {
@@ -93,14 +94,21 @@ fun HistoryScreen(
             }
             AlfaField(expected, { expected = it }, label = { Text("Valor previsto da fatura") },
                 enabled = !statementSaving, singleLine = true)
+            var recurring by rememberSaveable(month.toString(), summary.recurringStatement) {
+                mutableStateOf(summary.recurringStatement)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(recurring, { recurring = it }, enabled = !statementSaving)
+                Text("Repetir nos próximos meses", Modifier.clickable(enabled = !statementSaving) { recurring = !recurring })
+            }
             val parsed = if (expected.isBlank()) 0L else parseMoney(expected)
             TextButton(
-                onClick = { if (parsed != null) onSaveStatement(parsed, summary.creditPaid) },
+                onClick = { if (parsed != null) onSaveStatement(parsed, recurring) },
                 enabled = parsed != null && !statementSaving,
             ) { Text("Salvar previsão") }
             if (creditTotal > 0) {
                 TextButton(
-                    onClick = { onSaveStatement(summary.expectedCreditCents, !summary.creditPaid) },
+                    onClick = { onStatementPaid(!summary.creditPaid) },
                     enabled = !statementSaving,
                 ) { Text(if (summary.creditPaid) "Reabrir pagamento" else "Marcar como paga") }
             }

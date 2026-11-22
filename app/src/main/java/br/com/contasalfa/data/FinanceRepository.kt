@@ -32,29 +32,48 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
         ).map {
             MonthlySummary(month, it.spentCents + creditRemainder(it.expectedCents, it.creditCents),
                 it.incomeCents, it.limitCents, it.creditCents, it.expectedCents, it.paid,
-                it.savingsTargetCents, it.savedCents)
+                it.savingsTargetCents, it.savedCents, it.recurringStatement)
         }
 
-    suspend fun saveStatement(month: YearMonth, expected: Long, paid: Boolean) {
+    suspend fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         require(expected in 0..MAX_AMOUNT_CENTS)
-        dao.saveStatement(CreditStatement(month.toString(), expected, paid))
+        val period = month.toString()
+        database.withTransaction {
+            val existing = dao.findStatement(period)
+            dao.saveStatement(CreditStatement(period, expected, existing?.paid ?: false))
+            val rules = database.planningDao()
+            if (recurring || rules.recurringAmount(period) > 0) {
+                rules.saveRecurring(RecurringStatement(period, if (recurring) expected else 0))
+            }
+        }
+    }
+
+    suspend fun setStatementPaid(month: YearMonth, paid: Boolean) {
+        database.planningDao().savePayment(MonthlyPayment(month.toString(), "statement", paid))
     }
 
     fun observeHistory(): Flow<List<MonthlySummary>> =
-        combine(dao.observeDailyTotals(), dao.observeBudgets(), dao.observeStatements()) { dailyTotals, budgets, statements ->
+        combine(dao.observeDailyTotals(), dao.observeBudgets(), dao.observeStatements(),
+            database.planningDao().recurringStatements()) { dailyTotals, budgets, statements, recurring ->
             val totalsByMonth = dailyTotals.groupBy {
                 YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay))
             }
             val budgetsByMonth = budgets.associateBy { YearMonth.parse(it.month) }
 
             val statementsByMonth = statements.associateBy { YearMonth.parse(it.month) }
-            (totalsByMonth.keys + budgetsByMonth.keys + statementsByMonth.keys).sortedDescending().map { month ->
+            val today = YearMonth.now()
+            val activeRecurringMonths = generateSequence(today) { it.minusMonths(1) }.take(6)
+                .filter { month -> recurring.lastOrNull { it.month <= month.toString() }?.cents?.let { it > 0 } == true }
+                .toSet()
+            (totalsByMonth.keys + budgetsByMonth.keys + statementsByMonth.keys + activeRecurringMonths)
+                .sortedDescending().map { month ->
                 val totals = totalsByMonth[month].orEmpty()
                 val credit = totals.sumOf { it.creditCents }
-                val statement = statementsByMonth[month]
+                val expected = statementsByMonth[month]?.expectedCents
+                    ?: recurring.lastOrNull { it.month <= month.toString() }?.cents ?: 0
                 MonthlySummary(
                     month = month,
-                    spentCents = totals.sumOf { it.spentCents } + creditRemainder(statement?.expectedCents ?: 0, credit),
+                    spentCents = totals.sumOf { it.spentCents } + creditRemainder(expected, credit),
                     incomeCents = totals.sumOf { it.incomeCents },
                     limitCents = budgetsByMonth[month]?.limitCents,
                 )

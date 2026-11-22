@@ -114,9 +114,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val overviewTransactions by remember(model, overviewMonth) { model.monthTransactions(overviewMonth) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val limits by remember(model, overviewMonth) { model.categoryLimits(overviewMonth) }
-        .collectAsStateWithLifecycle(initialValue = emptyMap())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val commitments by remember(model, overviewMonth) { model.commitments(overviewMonth) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    var planningLimits by rememberSaveable { mutableStateOf(false) }
     var viewingHistory by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
@@ -127,6 +128,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    fun openPlanning(limits: Boolean) {
+        planningLimits = limits
+        select(Destination.PLANNING)
     }
 
     fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE) {
@@ -190,6 +196,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                             .semantics { this.selected = selected }
                                             .clickable(role = Role.Tab) {
                                                 viewingHistory = false
+                                                if (destination == Destination.PLANNING) planningLimits = false
                                                 if (route != destination.route) select(destination)
                                             },
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -220,10 +227,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         Loading()
                     } else {
                         val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                        val planningState by model.settingsState.collectAsStateWithLifecycle()
                         HomeScreen(
                             summary = budget,
                             month = overviewMonth,
-                            onBudget = { select(Destination.PLANNING) },
+                            onBudget = { openPlanning(limits = false) },
+                            onAdjustLimits = { openPlanning(limits = true) },
+                            onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
+                            planningBusy = planningState.saving,
+                            planningError = planningState.error,
                             onSettings = { select(Destination.SETTINGS) },
                             recent = overviewTransactions,
                             onViewTransactions = {
@@ -240,7 +252,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onMonth = changeMonth,
                             onFixedPaid = setFixedPaid,
                             onCreateFixed = createFixed,
-                            onCreditPaid = { model.saveStatement(overviewMonth, budget.expectedCreditCents, it) },
+                            onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                             onStatement = {
                                 model.selectHistoryMonth(overviewMonth)
                                 select(Destination.HISTORY)
@@ -276,7 +288,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         HistoryScreen(
                             month, model::selectHistoryMonth, history, transactions,
                             recentMonths = recent, onViewTransactions = { viewingHistory = true; select(Destination.TRANSACTIONS) },
-                            onSaveStatement = { expected, paid -> model.saveStatement(month, expected, paid) },
+                            onSaveStatement = { expected, recurring -> model.saveStatement(month, expected, recurring) },
+                            onStatementPaid = { model.setStatementPaid(month, it) },
                             statementSaving = statementState.saving, statementError = statementState.error,
                         )
                     }
@@ -303,7 +316,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     } else {
                         PlanningScreen(
                             budget, limits, overviewTransactions, commitments, categories, changeMonth,
-                            onSaveLimit = { category, cents -> model.saveCategoryLimit(overviewMonth, category, cents) },
+                            onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
+                            showLimits = planningLimits,
+                            onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
                             onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
                             onFixedPaid = setFixedPaid, onCreateFixed = createFixed,
                             onEndFixed = { model.endCommitment(overviewMonth, it) },
@@ -385,7 +400,7 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: Transact
         first.copy(id = id, amountCents = group.sumOf { it.amountCents })
     }
     val haptic = LocalHapticFeedback.current
-    val categories by model.categories.collectAsStateWithLifecycle()
+    val categories by model.plannedCategories.collectAsStateWithLifecycle()
     TransactionEditorScreen(
         installmentCount = group.size.coerceAtLeast(1),
         savedCategories = categories,

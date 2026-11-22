@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,10 @@ internal fun FixedCard(
     onAdd: () -> Unit,
     onPaid: (String, Boolean) -> Unit,
     onEnd: ((String) -> Unit)? = null,
+    statementCents: Long = 0,
+    statementPaid: Boolean = false,
+    onStatementPaid: (Boolean) -> Unit = {},
+    busy: Boolean = false,
 ) {
     var ending by rememberSaveable { mutableStateOf<String?>(null) }
     SectionCard {
@@ -35,13 +41,14 @@ internal fun FixedCard(
                     Column(Modifier.padding(12.dp)) {
                         Text(if (income) "Entra por mês" else "Sai por mês",
                             style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(items.filter { it.income == income }.sumOf { it.cents }),
+                        val total = items.filter { it.income == income && it.installment == null }.sumOf { it.cents }
+                        Text(formatMoney(total + if (income) 0 else statementCents),
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
-        if (items.isEmpty()) {
+        if (items.isEmpty() && statementCents == 0L) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Nenhum fixo cadastrado", fontWeight = FontWeight.Bold)
@@ -52,17 +59,18 @@ internal fun FixedCard(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface,
                     contentColor = MaterialTheme.colorScheme.surface)) { Text("+ Novo fixo") }
         }
+        if (statementCents > 0) {
+            FixedPaymentRow("Fatura do cartão", formatMoney(statementCents), statementPaid, !busy, onStatementPaid)
+        }
         items.forEach { item ->
             key(item.id) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(item.name, fontWeight = FontWeight.SemiBold)
-                        Text((if (item.income) "+" else "−") + formatMoney(item.cents),
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    Checkbox(item.settled, { onPaid(item.id, it) })
-                    if (onEnd != null) TextButton(onClick = { ending = item.id }) { Text("Encerrar") }
-                }
+                val installment = item.installment
+                val subtitle = (if (item.income) "+" else "−") + formatMoney(item.cents)
+                val detail = if (installment == null) subtitle else "Parcela $installment · $subtitle"
+                val title = item.name
+                FixedPaymentRow(title, detail, item.settled || installment != null && statementPaid,
+                    !busy && (installment == null || !statementPaid), { onPaid(item.id, it) },
+                    onEnd = if (onEnd != null && installment == null) ({ ending = item.id }) else null)
             }
         }
     }
@@ -78,6 +86,23 @@ internal fun FixedCard(
 }
 
 @Composable
+private fun FixedPaymentRow(
+    name: String, detail: String, paid: Boolean, enabled: Boolean, onPaid: (Boolean) -> Unit,
+    onEnd: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+        Checkbox(paid, onPaid, enabled = enabled, modifier = Modifier.semantics {
+            contentDescription = if (paid) "Reabrir pagamento: $name" else "Marcar como pago: $name"
+        })
+        if (onEnd != null) TextButton(onClick = onEnd, enabled = enabled) { Text("Encerrar") }
+    }
+}
+
+@Composable
 internal fun FixedDialog(onClose: () -> Unit, onSave: (String, Long, Boolean) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
@@ -89,8 +114,8 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (String, Long, Boolean) ->
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AlfaSegments(listOf("Gasto", "Receita"), if (income) 1 else 0) { income = it == 1 }
-                OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text("Valor em reais") }, singleLine = true,
+                AlfaField(name, { name = it }, label = { Text("Nome") }, singleLine = true)
+                AlfaField(amount, { amount = it }, label = { Text("Valor em reais") }, singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
             }

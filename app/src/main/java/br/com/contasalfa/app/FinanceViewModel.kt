@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.contasalfa.ContasAlfaApplication
+import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import java.time.LocalDate
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,6 +27,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val app = application as ContasAlfaApplication
     private val finance = app.financeRepository
     internal val shopping = app.shoppingRepository
+    private val planning = app.planningRepository
     private val preferences = app.preferencesRepository
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -41,28 +44,30 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val _historyMonth = MutableStateFlow(_currentMonth.value)
     val historyMonth: StateFlow<YearMonth> = _historyMonth
 
-    fun commitments(month: YearMonth) = preferences.commitments(month)
+    fun commitments(month: YearMonth) = planning.commitments(month)
 
     fun addCommitment(month: YearMonth, name: String, cents: Long, income: Boolean) {
-        write(_settingsState, "Não foi possível criar o fixo.") { preferences.addCommitment(month, name, cents, income) }
+        write(_settingsState, "Não foi possível criar o fixo.") { planning.addFixed(month, name, cents, income) }
     }
 
     fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
-        write(_settingsState, "Não foi possível atualizar o fixo.") { preferences.setCommitmentPaid(month, id, paid) }
+        write(_settingsState, "Não foi possível atualizar o fixo.") { planning.setPaid(month, id, paid) }
     }
 
     fun endCommitment(month: YearMonth, id: String) {
-        write(_settingsState, "Não foi possível encerrar o fixo.") { preferences.endCommitment(month, id) }
+        write(_settingsState, "Não foi possível encerrar o fixo.") { planning.endFixed(month, id) }
     }
 
     fun monthSummary(month: YearMonth) = finance.observeSummary(month)
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
 
-    fun categoryLimits(month: YearMonth) = preferences.categoryLimits(month)
+    fun categoryLimits(month: YearMonth) = planning.limits(month)
 
-    fun saveCategoryLimit(month: YearMonth, category: String, cents: Long?) {
-        write(_settingsState, "Não foi possível atualizar o limite.") {
-            preferences.setCategoryLimit(month, category, cents)
+    internal val plannedCategories = planning.categoryNames().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun saveCategoryLimits(month: YearMonth, changes: List<CategoryLimitChange>, onSaved: () -> Unit) {
+        write(_settingsState, "Não foi possível salvar. Confira se os nomes das categorias são diferentes.", onSaved) {
+            planning.saveLimits(month, changes)
         }
     }
 
@@ -119,9 +124,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun saveStatement(month: YearMonth, expected: Long, paid: Boolean) {
+    fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         write(_settingsState, "Não foi possível atualizar a fatura.") {
-            finance.saveStatement(month, expected, paid)
+            finance.saveStatement(month, expected, recurring)
+        }
+    }
+
+    fun setStatementPaid(month: YearMonth, paid: Boolean) {
+        write(_settingsState, "Não foi possível atualizar o pagamento da fatura.") {
+            finance.setStatementPaid(month, paid)
         }
     }
 
