@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.mascot.MascotMediaSettings
 import java.time.YearMonth
 
@@ -35,6 +36,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     saving: Boolean = false,
     error: String? = null,
+    spentCents: Long = 0L,
     lightTheme: Boolean = false,
     onThemeChange: (Boolean) -> Unit = {},
 ) {
@@ -54,6 +56,10 @@ fun SettingsScreen(
         FinanceCard {
             Text("Metas", style = MaterialTheme.typography.titleMedium)
             Text(monthLabel(month))
+            if (limitCents != null) {
+                Text("${formatMoney(spentCents)} gastos de ${formatMoney(limitCents)} da meta",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             OutlinedTextField(
                 value = limit,
                 onValueChange = { limit = it },

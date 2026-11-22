@@ -8,7 +8,6 @@ import java.time.YearMonth
 private const val SevereDeficit = 0.50
 private const val LowRemaining = 0.10
 private const val PaceTolerance = 0.10
-private const val NearGoal = 0.90
 
 internal data class HomeStatus(
     val balance: Long,
@@ -26,14 +25,13 @@ internal fun MonthlySummary.homeStatus(today: LocalDate): HomeStatus {
         YearMonth.from(today) > month -> 1.0
         else -> 0.0
     }
-    val goal = limitCents?.takeIf { it > 0 }
     val deficit = (spentCents - incomeCents).coerceAtLeast(0)
     val expression = when {
-        balance < 0 && (deficit.toDouble() / spentCents > SevereDeficit || goal != null && spentCents > goal) ->
+        balance < 0 && deficit.toDouble() / spentCents > SevereDeficit ->
             MascotExpression.DISAPPOINTED
         balance < 0 -> MascotExpression.SERIOUS
         incomeCents == 0L && spentCents == 0L -> MascotExpression.CONFIDENT
-        balance > 0 && (remaining <= LowRemaining || goal != null && spentCents.toDouble() / goal >= NearGoal) ->
+        balance > 0 && remaining <= LowRemaining ->
             MascotExpression.HURT
         balance == 0L || 1 - remaining > elapsed + PaceTolerance -> MascotExpression.SIX_EYES
         else -> MascotExpression.CONFIDENT

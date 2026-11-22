@@ -91,11 +91,15 @@ fun HomeScreen(
             )
             val limit = summary.limitCents
             if (limit != null) {
-                val remaining = limit - summary.spentCents
-                val label = if (remaining < 0) "Estouro do limite" else "Restante do limite"
-                Text("$label · ${formatMoney(remaining)}", textAlign = TextAlign.Center,
-                    color = if (remaining < 0) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant)
+                val remaining = checkNotNull(summary.goalDifferenceCents)
+                val status = when {
+                    remaining < 0 -> "${formatMoney(-remaining)} acima da meta"
+                    remaining == 0L -> "Meta atingida"
+                    else -> "${formatMoney(remaining)} até a meta"
+                }
+                Text("Meta de gastos · $status", textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
             } else {
                 TextButton(onClick = onBudget) { Text("Definir meta") }
             }

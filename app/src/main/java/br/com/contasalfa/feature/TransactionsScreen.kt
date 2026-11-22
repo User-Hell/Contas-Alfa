@@ -17,8 +17,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.SwipeToDismissBox
@@ -54,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.formatBalance
 import br.com.contasalfa.finance.MonthlySummary
 import java.time.LocalDate
 
@@ -97,7 +94,7 @@ fun TransactionsScreen(
         val spent = summary?.spentCents ?: 0L
         FinanceCard {
             Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
-            Text(formatBalance(income - spent), style = MaterialTheme.typography.headlineMedium)
+            Text(formatMoney(income - spent), style = MaterialTheme.typography.headlineMedium)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -228,16 +225,22 @@ internal fun TransactionList(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "Opções do lançamento")
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        if (onEdit != null) DropdownMenuItem(text = { Text("Editar") }, onClick = {
-                            menuOpen = false
-                            onEdit(transaction.id)
-                        })
-                        DropdownMenuItem(text = { Text("Excluir") }, onClick = {
-                            menuOpen = false
-                            requestDelete(transaction.id)
-                        })
-                    }
+                    if (menuOpen) AlertDialog(
+                        onDismissRequest = { menuOpen = false },
+                        title = { Text("Opções do lançamento") },
+                        confirmButton = {
+                            if (onEdit != null) TextButton(onClick = {
+                                menuOpen = false
+                                onEdit(transaction.id)
+                            }) { Text("Editar") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                menuOpen = false
+                                requestDelete(transaction.id)
+                            }) { Text("Excluir") }
+                        },
+                    )
                 }
             }
         }

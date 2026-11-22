@@ -46,6 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,7 +107,16 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         editorId = id
     }
 
+    val feedback = remember { SnackbarHostState() }
+    val editorFeedback by model.editorState.collectAsStateWithLifecycle()
+    LaunchedEffect(editorId, editorFeedback.error) {
+        if (editorId == null) editorFeedback.error?.let { message ->
+            feedback.showSnackbar(message)
+            model.clearEditorError()
+        }
+    }
     Scaffold(
+        snackbarHost = { SnackbarHost(feedback) },
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (route != Destination.SETTINGS.route) {
@@ -231,6 +243,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         month, budget.limitCents, enabled, model::setMascotEnabled,
                         { model.saveBudget(month, it) },
                         saving = settingsState.saving, error = settingsState.error,
+                        spentCents = budget.spentCents,
                         lightTheme = light, onThemeChange = model::setLightTheme,
                     )
                 }
