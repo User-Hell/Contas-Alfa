@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -20,6 +21,7 @@ import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 import java.time.YearMonth
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PlanningScreen(
     summary: MonthlySummary,
@@ -55,8 +57,10 @@ internal fun PlanningScreen(
             maxOf(summary.creditCents, summary.expectedCreditCents), summary.creditPaid, onStatementPaid, saving)
         if (fixed.isNotEmpty()) Text("Fixos entram na projeção. A marcação de pago acompanha o compromisso no mês.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SectionCard(Modifier.bringIntoViewRequester(limitsPosition)) {
-            SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
+        SectionCard {
+            Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
+                SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
+            }
             OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(limits.sumOf { it.cents }), total = true)
             summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
                 Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")

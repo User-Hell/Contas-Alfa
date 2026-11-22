@@ -188,15 +188,15 @@ fun HomeScreen(
                 LimitRow("Sem categoria", unassignedTotal, null, uncategorized, onEditTransaction)
             }
         }
+        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
+            statementCents = statement, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
+            busy = planningBusy)
         val target = summary.savingsTargetCents
         if (target != null || summary.savedCents > 0) SectionCard {
             SectionHeading("Dinheiro guardado", Icons.Default.List, "Ajustar", onBudget)
             if (target != null) LimitRow("Meta do mês", summary.savedCents, target, expandable = false)
             else OverviewLine("Guardado no mês", "", formatMoney(summary.savedCents))
         }
-        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
-            statementCents = statement, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
-            busy = planningBusy)
         if (planningError != null && !suggesting) Text(planningError, color = MaterialTheme.colorScheme.error)
         StatementCard(summary, recent, onEditTransaction, onCreditPaid, onStatement)
         SectionCard {

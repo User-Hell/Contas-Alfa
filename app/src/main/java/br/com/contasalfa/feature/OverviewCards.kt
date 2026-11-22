@@ -36,9 +36,9 @@ import br.com.contasalfa.finance.formatMoney
 import java.time.YearMonth
 
 @Composable
-internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = AlfaTokens.Card,
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -93,8 +93,11 @@ internal fun OverviewLine(label: String, subtitle: String, amount: String, total
 }
 
 internal fun categoryExpenses(transactions: List<TransactionEntity>, name: String) =
-    transactions.filter { it.type == TransactionType.EXPENSE && it.creditGroup == null &&
-        if (isUncategorized(name)) isUncategorized(it.category) else it.category.equals(name, ignoreCase = true) }
+    transactions.filter { entry ->
+        val categoryMatches = if (isUncategorized(name)) isUncategorized(entry.category)
+            else entry.category.equals(name, ignoreCase = true)
+        entry.type == TransactionType.EXPENSE && entry.creditGroup == null && categoryMatches
+    }
 
 @Composable
 internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List<TransactionEntity> = emptyList(),

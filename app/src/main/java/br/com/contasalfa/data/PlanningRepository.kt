@@ -7,6 +7,7 @@ import java.util.UUID
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -32,7 +33,10 @@ internal class PlanningRepository(
 
     fun limits(month: YearMonth) = flow { importOnce(); emitAll(dao.limits(month.toString())) }
 
-    fun categoryNames() = flow { importOnce(); emitAll(dao.categoryNames()) }
+    fun categoryNames() = flow {
+        importOnce()
+        emitAll(dao.categoryNames().map { names -> names.distinctBy { it.lowercase() } })
+    }
 
     fun commitments(month: YearMonth) = flow {
         importOnce()

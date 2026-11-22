@@ -22,7 +22,7 @@ internal interface PlanningDao {
     @Query("SELECT * FROM category_limits WHERE month = :month AND TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE")
     fun limits(month: String): Flow<List<CategoryLimit>>
 
-    @Query("SELECT DISTINCT name FROM category_limits ORDER BY name COLLATE NOCASE")
+    @Query("SELECT DISTINCT name FROM category_limits WHERE TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE")
     fun categoryNames(): Flow<List<String>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM category_limits WHERE month = :month AND name = :name COLLATE NOCASE)")

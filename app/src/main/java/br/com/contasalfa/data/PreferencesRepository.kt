@@ -1,6 +1,8 @@
 package br.com.contasalfa.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import org.json.JSONObject
@@ -14,8 +16,8 @@ import kotlinx.coroutines.flow.map
 
 private val Context.contasAlfaPreferences by preferencesDataStore(name = "contas_alfa_settings")
 
-class PreferencesRepository internal constructor(context: Context) {
-    private val preferences = context.applicationContext.contasAlfaPreferences
+class PreferencesRepository internal constructor(private val preferences: DataStore<Preferences>) {
+    internal constructor(context: Context) : this(context.applicationContext.contasAlfaPreferences)
     private val mascotEnabledKey = booleanPreferencesKey("mascot_enabled")
 
     val mascotEnabled: Flow<Boolean> = preferences.data
