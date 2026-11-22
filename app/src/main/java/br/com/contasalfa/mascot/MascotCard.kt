@@ -20,6 +20,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 
 @Composable
 fun MascotCard(presentation: MascotPresentation, modifier: Modifier = Modifier) {
@@ -32,6 +34,8 @@ fun MascotCard(presentation: MascotPresentation, modifier: Modifier = Modifier) 
         )
     }
 
+    val custom = mascotMedia(context, presentation.expression)
+    val avatar = Modifier.size(52.dp).clip(MaterialTheme.shapes.small)
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -44,11 +48,20 @@ fun MascotCard(presentation: MascotPresentation, modifier: Modifier = Modifier) 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (drawableId != 0) {
+            if (custom.isFile) {
+                val request = remember(custom.path, custom.lastModified()) {
+                    ImageRequest.Builder(context)
+                        .data(custom)
+                        .memoryCacheKey(custom.path + custom.lastModified())
+                        .build()
+                }
+                AsyncImage(model = request, contentDescription = null, modifier = avatar,
+                    contentScale = ContentScale.Crop)
+            } else if (drawableId != 0) {
                 Image(
                     painter = painterResource(drawableId),
                     contentDescription = null,
-                    modifier = Modifier.size(52.dp).clip(MaterialTheme.shapes.small),
+                    modifier = avatar,
                     contentScale = ContentScale.Crop,
                 )
             }
