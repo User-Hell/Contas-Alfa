@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +53,7 @@ fun HomeScreen(
     summary: MonthlySummary,
     month: YearMonth,
     onBudget: () -> Unit,
+    onSettings: () -> Unit,
     recent: List<TransactionEntity>,
     onViewTransactions: () -> Unit,
     onEditTransaction: (Long) -> Unit,
@@ -59,43 +63,17 @@ fun HomeScreen(
 ) {
     val status = summary.homeStatus(LocalDate.now())
     val mascot = status.mascot.takeIf { showMascot }
-    FinanceScreen(title = "Contas Alfa") {
+    FinanceScreen(title = "Sobra") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IconButton(onClick = onBudget) { Icon(Icons.Default.Settings, "Ajustes") }
-        }
-
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (mascot != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Text(mascot.message, Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                }
-            }
-            BudgetDial(status, mascot)
-
-            val balance = summary.incomeCents - summary.spentCents
-            Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                formatBalance(balance),
-                style = AlfaTokens.Number,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             QuickAction("Gasto", "−", onAddExpense)
             QuickAction("Receita", "+", onAddIncome)
+            QuickAction("Planejar", "↗", onBudget)
         }
         FinanceCard {
             Text("O mês em uma conta", style = MaterialTheme.typography.titleMedium)
@@ -130,6 +108,32 @@ fun HomeScreen(
                 AlfaTokens.Income,
             )
         }
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (mascot != null) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(mascot.message, Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                }
+            }
+            BudgetDial(status, mascot)
+
+            val balance = summary.incomeCents - summary.spentCents
+            Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                formatBalance(balance),
+                style = AlfaTokens.Number,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text("Recentes", style = MaterialTheme.typography.titleMedium)
@@ -157,7 +161,7 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?) {
     val progress = animateFloatAsState(status.arc, label = "Disponível")
     val track = MaterialTheme.colorScheme.outlineVariant
     val accent = AlfaTokens.Accent
-    Box(Modifier.size(218.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(174.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val stroke = 9.dp.toPx()
             val inset = stroke / 2
@@ -170,7 +174,7 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (mascot != null) MascotAvatar(mascot, Modifier.size(104.dp))
+            if (mascot != null) MascotAvatar(mascot, Modifier.size(84.dp))
             if (status.balance < 0) {
                 Text(formatBalance(status.balance), Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.titleLarge)
@@ -195,16 +199,23 @@ private fun SummaryLine(label: String, value: String, emphasis: Boolean = false)
 
 @Composable
 private fun PlanningLine(label: String, current: Long, target: Long?, hint: String, color: Color) {
-    Text(label, style = MaterialTheme.typography.titleSmall)
-    if (target != null) {
-        LinearProgressIndicator(
-            progress = { (current.toDouble() / target.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-            color = color,
-        )
+    val fraction = if (target != null && target > 0) (current.toDouble() / target).toFloat().coerceIn(0f, 1f) else 0f
+    val progress = animateFloatAsState(fraction, tween(300), label = label)
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(40.dp).background(color.copy(alpha = .12f), AlfaTokens.Pill),
+            contentAlignment = Alignment.Center) {
+            Text(if (label == "Limite de gastos") "−" else "↗", color = color,
+                style = MaterialTheme.typography.titleLarge)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            Text(if (target == null) formatMoney(current)
+                else "${formatMoney(current)} de ${formatMoney(target)}",
+                style = MaterialTheme.typography.labelLarge)
+            LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                color = color, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
-    val value = if (target == null) formatMoney(current)
-        else "${formatMoney(current)} de ${formatMoney(target)}"
-    Text(value, style = MaterialTheme.typography.labelLarge)
-    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
