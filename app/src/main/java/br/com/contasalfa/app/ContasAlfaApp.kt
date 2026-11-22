@@ -171,7 +171,9 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, close: () -> Unit) {
         }
     }
 
+    val categories by model.categories.collectAsStateWithLifecycle()
     TransactionEditorScreen(
+        savedCategories = categories,
         transaction = transaction,
         initialType = TransactionType.EXPENSE,
         onSave = { cents, description, type, date, category ->

@@ -12,6 +12,8 @@ class FinanceRepository internal constructor(private val dao: FinanceDao) {
     fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
         dao.observeTransactions(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay() + 1)
 
+    fun observeCategories(): Flow<List<String>> = dao.observeCategories()
+
     fun observeTransaction(id: Long): Flow<TransactionEntity?> = dao.observeTransaction(id)
 
     fun observeBudget(month: YearMonth): Flow<MonthlyBudgetEntity?> =

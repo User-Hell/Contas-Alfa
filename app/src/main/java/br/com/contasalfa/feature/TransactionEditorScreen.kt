@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +45,7 @@ fun TransactionEditorScreen(
     saving: Boolean,
     error: String?,
     modifier: Modifier = Modifier,
+    savedCategories: List<String> = emptyList(),
 ) {
     val id = transaction?.id
     var amount by rememberSaveable(id) {
@@ -108,10 +111,26 @@ fun TransactionEditorScreen(
             },
             modifier = Modifier.fillMaxWidth(),
         )
+        Text("Categoria", style = MaterialTheme.typography.titleSmall)
+        val presets = if (type == TransactionType.INCOME) {
+            listOf("Salário", "Freela", "Outras entradas")
+        } else {
+            listOf("Alimentação", "Transporte", "Casa", "Compras", "Faturas", "Lazer")
+        }
+        val options = (listOf(category.trim()) + savedCategories + presets)
+            .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { name ->
+                CategoryTag(name, name.equals(category.trim(), ignoreCase = true)) { if (!saving) category = name }
+            }
+        }
         OutlinedTextField(
             value = category,
             onValueChange = { category = it },
-            label = { Text("Categoria") },
+            label = { Text("Categoria ou nova tag") },
             enabled = !saving,
             singleLine = true,
             isError = submitted && category.isBlank(),

@@ -71,7 +71,10 @@ fun HistoryScreen(
             FinanceCard {
                 Text("Despesas por categoria", style = MaterialTheme.typography.titleMedium)
                 categories.forEach { (category, amount) ->
-                    StatRow(category, amount)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        CategoryTag(category)
+                        Text(formatMoney(amount))
+                    }
                     SpendingBar(amount, summary.spentCents)
                 }
             }
