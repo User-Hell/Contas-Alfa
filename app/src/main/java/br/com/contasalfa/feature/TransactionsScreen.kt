@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,6 @@ import java.time.LocalDate
 @Composable
 fun TransactionsScreen(
     transactions: List<TransactionEntity>,
-    onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -41,8 +39,7 @@ fun TransactionsScreen(
     val categories = byType.map { it.category }.distinct().sorted()
     val activeCategory = category?.takeIf { it in categories }
     val filtered = byType.filter { activeCategory == null || it.category == activeCategory }
-    FinanceScreen(title = "Lançamentos", modifier = modifier) {
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("Novo lançamento") }
+    FinanceScreen(title = "Lançamentos", modifier = modifier, bottomSpace = 88.dp) {
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
