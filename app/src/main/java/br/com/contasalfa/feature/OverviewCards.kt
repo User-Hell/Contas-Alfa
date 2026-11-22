@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -16,14 +15,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
-import br.com.contasalfa.app.LocalAlfaDark
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
@@ -34,10 +31,10 @@ import java.time.YearMonth
 internal fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = if (LocalAlfaDark.current) MaterialTheme.colorScheme.surface else Color(0xFFFEFDFC),
+        shape = AlfaTokens.Card,
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
     }
 }
 
@@ -48,7 +45,9 @@ internal fun SectionHeading(title: String, icon: ImageVector, action: String? = 
         Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (action != null) TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 2.dp)) {
-            Text("$action ›", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(action, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -60,7 +59,9 @@ internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
             IconButton(onClick = { change(month.minusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
             }
-            Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
+            val monthName = monthLabel(month)
+            val label = if (month.year == YearMonth.now().year) monthName.substringBefore(" de ") else monthName
+            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             IconButton(onClick = { change(month.plusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowRight, "Próximo mês")
             }

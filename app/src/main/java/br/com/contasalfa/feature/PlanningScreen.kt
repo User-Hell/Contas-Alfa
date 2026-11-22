@@ -71,12 +71,12 @@ internal fun PlanningScreen(
             text = {
                 Column {
                     if (initial.isEmpty()) {
-                        OutlinedTextField(name, { name = it }, label = { Text("Categoria") }, singleLine = true)
+                        AlfaField(name, { name = it }, label = { Text("Categoria") }, singleLine = true)
                         categories.filter { it.isNotBlank() && it != "Sem categoria" }.take(6).forEach { category ->
                             TextButton(onClick = { name = category }) { Text(category) }
                         }
                     } else Text(initial)
-                    OutlinedTextField(amount, { amount = it }, label = { Text("Limite em reais") },
+                    AlfaField(amount, { amount = it }, label = { Text("Limite em reais") },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     if (initial.isNotEmpty()) TextButton(enabled = !saving, onClick = {
                         onSaveLimit(initial, null)
@@ -104,10 +104,10 @@ private fun SavingsSettings(
         else parseMoney(savedInput)
     SectionCard {
         Text("Meta de dinheiro guardado", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(targetInput, { targetInput = it }, label = { Text("Meta opcional") },
+        AlfaField(targetInput, { targetInput = it }, label = { Text("Meta opcional") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-        OutlinedTextField(savedInput, { savedInput = it }, label = { Text("Já guardei no mês") },
+        AlfaField(savedInput, { savedInput = it }, label = { Text("Já guardei no mês") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             supportingText = { Text("Esse valor é separado do dinheiro disponível.") })

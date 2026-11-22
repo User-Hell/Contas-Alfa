@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.LocalBottomBarClearance
 import br.com.contasalfa.data.*
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
@@ -67,7 +68,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(AlfaTokens.ScreenPadding),
+        contentPadding = PaddingValues(
+            start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
+            top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
+        ),
         verticalArrangement = Arrangement.spacedBy(AlfaTokens.Gap),
     ) {
         item {
@@ -217,9 +221,9 @@ private fun ShoppingEditor(item: ShoppingItem?, initialKind: ListKind, busy: Boo
     ) {
         Text(if (item == null) "Novo item" else "Editar item", style = AlfaTokens.Title)
         AlfaSegments(ListKind.entries.map { it.label }, kind.ordinal, !busy) { kind = ListKind.entries[it] }
-        OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true,
+        AlfaField(name, { name = it }, label = { Text("Nome") }, singleLine = true,
             enabled = !busy, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(priceText, { priceText = it }, label = { Text("Preço em reais · opcional") },
+        AlfaField(priceText, { priceText = it }, label = { Text("Preço em reais · opcional") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
@@ -227,16 +231,16 @@ private fun ShoppingEditor(item: ShoppingItem?, initialKind: ListKind, busy: Boo
         AlfaSegments(ListPriority.entries.map { it.label }, priority.ordinal, !busy) { priority = ListPriority.entries[it] }
         TextButton(onClick = { details = !details }) { Text(if (details) "Ocultar detalhes" else "Categoria, loja e link") }
         if (details) {
-            OutlinedTextField(category, { category = it }, label = { Text("Categoria") },
+            AlfaField(category, { category = it }, label = { Text("Categoria") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(platform, { platform = it }, label = { Text("Loja ou plataforma") },
+            AlfaField(platform, { platform = it }, label = { Text("Loja ou plataforma") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(link, { link = it }, label = { Text("Link da loja") },
+            AlfaField(link, { link = it }, label = { Text("Link da loja") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             if (webLink != null) TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webLink))) }
             }) { Text("Abrir link") }
-            OutlinedTextField(notes, { notes = it }, label = { Text("Observação") }, modifier = Modifier.fillMaxWidth())
+            AlfaField(notes, { notes = it }, label = { Text("Observação") }, modifier = Modifier.fillMaxWidth())
         }
         Button(onClick = {
             onSave(ShoppingItem(name.trim(), kind, price, category.trim(), priority,

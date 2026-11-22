@@ -12,6 +12,12 @@ import androidx.compose.animation.core.tween
 import br.com.contasalfa.feature.PlanningScreen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,12 +85,12 @@ import br.com.contasalfa.feature.TransactionsScreen
 import kotlinx.coroutines.flow.map
 
 private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
-    HOME("home", "Início", Icons.Default.Home),
-    TRANSACTIONS("transactions", "Lançamentos", Icons.Default.List),
-    HISTORY("history", "Histórico", Icons.Default.DateRange),
+    HOME("home", "Início", Icons.Outlined.Home),
+    TRANSACTIONS("transactions", "Lançamentos", Icons.Outlined.List),
+    HISTORY("history", "Histórico", Icons.Outlined.DateRange),
     LISTS("lists", "Listas", Icons.Default.Star),
-    PLANNING("planning", "Planejar", Icons.Default.DateRange),
-    SETTINGS("settings", "Ajustes", Icons.Default.Settings),
+    PLANNING("planning", "Planejar", Icons.Outlined.DateRange),
+    SETTINGS("settings", "Ajustes", Icons.Outlined.Settings),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,19 +150,19 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             if (route != Destination.SETTINGS.route) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp),
                     shape = AlfaTokens.Pill,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (LocalAlfaDark.current) .94f else 1f),
-                    shadowElevation = 12.dp,
+                    color = if (LocalAlfaDark.current) MaterialTheme.colorScheme.surface.copy(alpha = .95f) else Color.White.copy(alpha = .96f),
+                    shadowElevation = if (LocalAlfaDark.current) 8.dp else 16.dp,
                 ) {
-                    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
+                    Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         val slots = listOf(Destination.HOME, Destination.TRANSACTIONS,
                             null, Destination.HISTORY, Destination.PLANNING)
                         slots.forEach { destination ->
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 if (destination == null) {
-                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.size(50.dp),
+                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.size(46.dp),
                                         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.onSurface,
                                             contentColor = MaterialTheme.colorScheme.surface,
@@ -166,7 +172,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 } else {
                                     val selected = route == destination.route ||
                                         destination == Destination.TRANSACTIONS && route == Destination.LISTS.route
-                                    val color = if (selected) MaterialTheme.colorScheme.primary
+                                    val color = if (selected) MaterialTheme.colorScheme.onSurface
                                         else MaterialTheme.colorScheme.onSurfaceVariant
                                     val highlight by animateColorAsState(
                                         if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -174,7 +180,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                         tween(160), label = "Aba ativa",
                                     )
                                     Column(
-                                        Modifier.fillMaxWidth().height(56.dp).clip(AlfaTokens.Pill).background(highlight)
+                                        Modifier.fillMaxWidth().height(48.dp).clip(AlfaTokens.Pill).background(highlight)
                                             .semantics { this.selected = selected }
                                             .clickable(role = Role.Tab) {
                                                 viewingHistory = false
@@ -196,106 +202,108 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
         },
     ) { padding ->
-        NavHost(
-            nav, Destination.HOME.route, Modifier.padding(padding),
-            enterTransition = { fadeIn(tween(135)) },
-            exitTransition = { fadeOut(tween(85)) },
-        ) {
-            composable(Destination.HOME.route) {
-                val budget = overviewSummary?.takeIf { it.month == overviewMonth }
-                if (budget == null) {
-                    Loading()
-                } else {
+        CompositionLocalProvider(LocalBottomBarClearance provides padding.calculateBottomPadding()) {
+            NavHost(
+                nav, Destination.HOME.route, Modifier.padding(top = padding.calculateTopPadding()),
+                enterTransition = { fadeIn(tween(135)) },
+                exitTransition = { fadeOut(tween(85)) },
+            ) {
+                composable(Destination.HOME.route) {
+                    val budget = overviewSummary?.takeIf { it.month == overviewMonth }
+                    if (budget == null) {
+                        Loading()
+                    } else {
+                        val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                        HomeScreen(
+                            summary = budget,
+                            month = overviewMonth,
+                            onBudget = { select(Destination.PLANNING) },
+                            onSettings = { select(Destination.SETTINGS) },
+                            recent = overviewTransactions,
+                            onViewTransactions = {
+                                model.selectHistoryMonth(overviewMonth)
+                                viewingHistory = overviewMonth != currentMonth
+                                select(Destination.TRANSACTIONS)
+                            },
+                            onEditTransaction = { openEditor(it) },
+                            onAddExpense = { openEditor() },
+                            onAddIncome = { openEditor(type = TransactionType.INCOME) },
+                            showMascot = enabled,
+                            limits = limits,
+                            fixed = commitments,
+                            onMonth = changeMonth,
+                            onFixedPaid = setFixedPaid,
+                            onCreateFixed = createFixed,
+                            onCreditPaid = { model.saveStatement(overviewMonth, budget.expectedCreditCents, it) },
+                            onStatement = {
+                                model.selectHistoryMonth(overviewMonth)
+                                select(Destination.HISTORY)
+                            },
+                        )
+                    }
+                }
+
+                composable(Destination.TRANSACTIONS.route) {
+                    val transactions by (if (viewingHistory) model.historyTransactions else model.transactions)
+                        .collectAsStateWithLifecycle()
                     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                    HomeScreen(
-                        summary = budget,
-                        month = overviewMonth,
-                        onBudget = { select(Destination.PLANNING) },
-                        onSettings = { select(Destination.SETTINGS) },
-                        recent = overviewTransactions,
-                        onViewTransactions = {
-                            model.selectHistoryMonth(overviewMonth)
-                            viewingHistory = overviewMonth != currentMonth
-                            select(Destination.TRANSACTIONS)
-                        },
-                        onEditTransaction = { openEditor(it) },
-                        onAddExpense = { openEditor() },
-                        onAddIncome = { openEditor(type = TransactionType.INCOME) },
-                        showMascot = enabled,
-                        limits = limits,
-                        fixed = commitments,
-                        onMonth = changeMonth,
-                        onFixedPaid = setFixedPaid,
-                        onCreateFixed = createFixed,
-                        onCreditPaid = { model.saveStatement(overviewMonth, budget.expectedCreditCents, it) },
-                        onStatement = {
-                            model.selectHistoryMonth(overviewMonth)
-                            select(Destination.HISTORY)
-                        },
-                    )
+                    val month by (if (viewingHistory) model.historyMonth else model.currentMonth)
+                        .collectAsStateWithLifecycle()
+                    val summary by (if (viewingHistory) model.historySummary else model.summary)
+                        .collectAsStateWithLifecycle()
+                    TransactionsScreen(transactions, { openEditor(it) }, showMascot = enabled,
+                        summary = summary?.takeIf { it.month == month },
+                        onLists = { select(Destination.LISTS) },
+                        onDelete = { model.deleteTransaction(it) {} })
                 }
-            }
 
-            composable(Destination.TRANSACTIONS.route) {
-                val transactions by (if (viewingHistory) model.historyTransactions else model.transactions)
-                    .collectAsStateWithLifecycle()
-                val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                val month by (if (viewingHistory) model.historyMonth else model.currentMonth)
-                    .collectAsStateWithLifecycle()
-                val summary by (if (viewingHistory) model.historySummary else model.summary)
-                    .collectAsStateWithLifecycle()
-                TransactionsScreen(transactions, { openEditor(it) }, showMascot = enabled,
-                    summary = summary?.takeIf { it.month == month },
-                    onLists = { select(Destination.LISTS) },
-                    onDelete = { model.deleteTransaction(it) {} })
-            }
-
-            composable(Destination.HISTORY.route) {
-                val month by model.historyMonth.collectAsStateWithLifecycle()
-                val summary by model.historySummary.collectAsStateWithLifecycle()
-                val transactions by model.historyTransactions.collectAsStateWithLifecycle()
-                val recent by model.recentMonths.collectAsStateWithLifecycle()
-                val history = summary?.takeIf { it.month == month }
-                if (history == null) {
-                    Loading()
-                } else {
-                    val statementState by model.settingsState.collectAsStateWithLifecycle()
-                    HistoryScreen(
-                        month, model::selectHistoryMonth, history, transactions,
-                        recentMonths = recent, onViewTransactions = { viewingHistory = true; select(Destination.TRANSACTIONS) },
-                        onSaveStatement = { expected, paid -> model.saveStatement(month, expected, paid) },
-                        statementSaving = statementState.saving, statementError = statementState.error,
-                    )
+                composable(Destination.HISTORY.route) {
+                    val month by model.historyMonth.collectAsStateWithLifecycle()
+                    val summary by model.historySummary.collectAsStateWithLifecycle()
+                    val transactions by model.historyTransactions.collectAsStateWithLifecycle()
+                    val recent by model.recentMonths.collectAsStateWithLifecycle()
+                    val history = summary?.takeIf { it.month == month }
+                    if (history == null) {
+                        Loading()
+                    } else {
+                        val statementState by model.settingsState.collectAsStateWithLifecycle()
+                        HistoryScreen(
+                            month, model::selectHistoryMonth, history, transactions,
+                            recentMonths = recent, onViewTransactions = { viewingHistory = true; select(Destination.TRANSACTIONS) },
+                            onSaveStatement = { expected, paid -> model.saveStatement(month, expected, paid) },
+                            statementSaving = statementState.saving, statementError = statementState.error,
+                        )
+                    }
                 }
-            }
 
-            composable(Destination.LISTS.route) {
-                val summary by model.summary.collectAsStateWithLifecycle()
-                ShoppingScreen(model.shopping, summary?.availableCents)
-            }
+                composable(Destination.LISTS.route) {
+                    val summary by model.summary.collectAsStateWithLifecycle()
+                    ShoppingScreen(model.shopping, summary?.availableCents)
+                }
 
-            composable(Destination.SETTINGS.route) {
-                val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                val light by model.lightTheme.collectAsStateWithLifecycle()
-                val state by model.settingsState.collectAsStateWithLifecycle()
-                SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error)
-            }
+                composable(Destination.SETTINGS.route) {
+                    val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                    val light by model.lightTheme.collectAsStateWithLifecycle()
+                    val state by model.settingsState.collectAsStateWithLifecycle()
+                    SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error)
+                }
 
-            composable(Destination.PLANNING.route) {
-                val state by model.settingsState.collectAsStateWithLifecycle()
-                val categories by model.categories.collectAsStateWithLifecycle()
-                val budget = overviewSummary?.takeIf { it.month == overviewMonth }
-                if (budget == null) {
-                    Loading()
-                } else {
-                    PlanningScreen(
-                        budget, limits, overviewTransactions, commitments, categories, changeMonth,
-                        onSaveLimit = { category, cents -> model.saveCategoryLimit(overviewMonth, category, cents) },
-                        onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
-                        onFixedPaid = setFixedPaid, onCreateFixed = createFixed,
-                        onEndFixed = { model.endCommitment(overviewMonth, it) },
-                        saving = state.saving, error = state.error,
-                    )
+                composable(Destination.PLANNING.route) {
+                    val state by model.settingsState.collectAsStateWithLifecycle()
+                    val categories by model.categories.collectAsStateWithLifecycle()
+                    val budget = overviewSummary?.takeIf { it.month == overviewMonth }
+                    if (budget == null) {
+                        Loading()
+                    } else {
+                        PlanningScreen(
+                            budget, limits, overviewTransactions, commitments, categories, changeMonth,
+                            onSaveLimit = { category, cents -> model.saveCategoryLimit(overviewMonth, category, cents) },
+                            onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
+                            onFixedPaid = setFixedPaid, onCreateFixed = createFixed,
+                            onEndFixed = { model.endCommitment(overviewMonth, it) },
+                            saving = state.saving, error = state.error,
+                        )
+                    }
                 }
             }
         }

@@ -16,9 +16,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import br.com.contasalfa.app.LocalBottomBarClearance
 import br.com.contasalfa.app.AlfaTokens
-import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,6 +40,11 @@ internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean 
             SegmentedButton(
                 selected = selected == index, onClick = { onSelect(index) }, enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                border = SegmentedButtonDefaults.borderStroke(Color.Transparent),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                ),
                 icon = {}, label = { Text(label, maxLines = 1) },
             )
         }
@@ -51,17 +60,17 @@ internal fun monthLabel(month: YearMonth): String =
 
 @Composable
 internal fun FinanceScreen(
-    title: String,
+    title: String?,
     modifier: Modifier = Modifier,
     bottomSpace: Dp = 24.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, top = AlfaTokens.ScreenPadding, bottom = bottomSpace)),
+            .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, top = AlfaTokens.ScreenPadding, bottom = bottomSpace + LocalBottomBarClearance.current)),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(title, style = AlfaTokens.Title)
+        if (title != null) Text(title, style = AlfaTokens.Title)
         content()
     }
 }
@@ -71,18 +80,42 @@ internal fun FinanceCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val dark = LocalAlfaDark.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
         shape = AlfaTokens.Card,
-        shadowElevation = if (dark) 0.dp else 8.dp,
-        border = if (dark) BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
     }
+}
+
+@Composable
+internal fun AlfaField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    singleLine: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    supportingText: (@Composable () -> Unit)? = null,
+) {
+    val fieldColor = MaterialTheme.colorScheme.secondaryContainer
+    TextField(
+        value = value, onValueChange = onValueChange, modifier = modifier,
+        label = label, enabled = enabled, singleLine = singleLine,
+        keyboardOptions = keyboardOptions, supportingText = supportingText,
+        shape = RoundedCornerShape(16.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = fieldColor, unfocusedContainerColor = fieldColor,
+            disabledContainerColor = fieldColor,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            focusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
 }

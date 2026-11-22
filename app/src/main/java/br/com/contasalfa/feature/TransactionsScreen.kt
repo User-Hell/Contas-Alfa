@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.LocalBottomBarClearance
 import java.time.format.DateTimeFormatter
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +85,10 @@ fun TransactionsScreen(
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(AlfaTokens.ScreenPadding),
+        contentPadding = PaddingValues(
+            start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
+            top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
+        ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -113,7 +117,7 @@ fun TransactionsScreen(
         }
         }
         item {
-        OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamentos") },
+        AlfaField(search, { search = it }, label = { Text("Buscar lançamentos") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
         }
         item {
