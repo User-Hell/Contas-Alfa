@@ -18,11 +18,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
-import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.formatMoney
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.Instant
@@ -45,7 +49,7 @@ fun TransactionEditorScreen(
     val id = transaction?.id
     val today = LocalDate.now()
     var type by rememberSaveable(id, initialType) { mutableStateOf(transaction?.type ?: initialType) }
-    var amount by rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty()) }
+    var amount by rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.toString().orEmpty()) }
     var description by rememberSaveable(id) { mutableStateOf(transaction?.description.orEmpty()) }
     var category by rememberSaveable(id) {
         mutableStateOf(transaction?.category?.takeUnless { it == "Sem categoria" }.orEmpty())
@@ -66,7 +70,7 @@ fun TransactionEditorScreen(
     var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
     val isCredit = credit && type == TransactionType.EXPENSE
-    val parsedAmount = parseMoney(amount)
+    val parsedAmount = amount.toLongOrNull()?.takeIf { it > 0 }
     val purchase = readDate(date)
     val firstDue = if (isCredit) readDate(due) else null
     val count = if (isCredit) installments.toIntOrNull() else 1
@@ -103,7 +107,8 @@ fun TransactionEditorScreen(
                 enabled = !saving) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             BasicTextField(
                 value = amount,
-                onValueChange = { amount = it },
+                onValueChange = { amount = it.filter { char -> char in '0'..'9' }.trimStart('0').take(11) },
+                visualTransformation = CentMask,
                 textStyle = AlfaTokens.Number.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 42.sp),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { field ->
@@ -115,7 +120,7 @@ fun TransactionEditorScreen(
                         }
                     }
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
@@ -196,6 +201,23 @@ fun TransactionEditorScreen(
             confirmButton = { TextButton(onClick = { delete = false; onDelete() }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+private object CentMask : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val cents = text.text.toLongOrNull() ?: return TransformedText(text, OffsetMapping.Identity)
+        val display = formatMoney(cents).substringAfter("R$").trim()
+        val digits = display.indices.filter { display[it].isDigit() }
+        val leading = (digits.size - text.length).coerceAtLeast(0)
+        return TransformedText(AnnotatedString(display), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                if (offset == text.length) display.length
+                else digits.getOrNull(leading + offset) ?: 0
+
+            override fun transformedToOriginal(offset: Int): Int =
+                (digits.count { it < offset } - leading).coerceIn(0, text.length)
+        })
     }
 }
 

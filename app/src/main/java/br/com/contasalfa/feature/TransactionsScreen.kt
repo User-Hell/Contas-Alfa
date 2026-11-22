@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -194,7 +195,7 @@ internal fun TransactionList(
                     state = swipeState, enableDismissFromStartToEnd = false,
                     modifier = Modifier.clip(AlfaTokens.Card),
                     backgroundContent = {
-                        Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.errorContainer)
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer)
                             .padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
                             Text("Excluir", color = MaterialTheme.colorScheme.onErrorContainer)
                         }
