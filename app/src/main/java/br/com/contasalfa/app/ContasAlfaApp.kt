@@ -1,7 +1,11 @@
 package br.com.contasalfa.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -68,6 +72,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     }
 
     Scaffold(
+        floatingActionButton = {
+            if (route == Destination.HOME.route || route == Destination.TRANSACTIONS.route) {
+                FloatingActionButton(onClick = { openEditor() }) {
+                    Icon(Icons.Default.Add, contentDescription = "Novo lançamento")
+                }
+            }
+        },
         bottomBar = {
             if (Destination.entries.any { it.route == route }) {
                 NavigationBar {
@@ -83,7 +94,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
         },
     ) { padding ->
-        NavHost(nav, Destination.HOME.route, Modifier.padding(padding)) {
+        NavHost(
+            nav, Destination.HOME.route, Modifier.padding(padding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+        ) {
             composable(Destination.HOME.route) {
                 val month by model.currentMonth.collectAsStateWithLifecycle()
                 val summary by model.summary.collectAsStateWithLifecycle()
@@ -91,7 +106,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 if (budget == null) {
                     Loading()
                 } else {
-                    HomeScreen(budget, month, { openEditor() }, { select(Destination.SETTINGS) }) {
+                    val transactions by model.transactions.collectAsStateWithLifecycle()
+                    HomeScreen(
+                        summary = budget,
+                        month = month,
+                        onBudget = { select(Destination.SETTINGS) },
+                        recent = transactions.take(4),
+                        onViewTransactions = { select(Destination.TRANSACTIONS) },
+                        onEditTransaction = { openEditor(it) },
+                    ) {
                         val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
                         if (enabled) {
                             val presentation by model.mascotPresentation.collectAsStateWithLifecycle()
@@ -103,7 +126,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
             composable(Destination.TRANSACTIONS.route) {
                 val transactions by model.transactions.collectAsStateWithLifecycle()
-                TransactionsScreen(transactions, { openEditor() }, { openEditor(it) })
+                TransactionsScreen(transactions, { openEditor(it) })
             }
 
             composable(Destination.HISTORY.route) {

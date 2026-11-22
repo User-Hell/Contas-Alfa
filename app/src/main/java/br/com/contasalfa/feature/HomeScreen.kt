@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
 import java.math.BigInteger
@@ -27,12 +27,14 @@ import java.time.YearMonth
 fun HomeScreen(
     summary: MonthlySummary,
     month: YearMonth,
-    onAddExpense: () -> Unit,
     onBudget: () -> Unit,
+    recent: List<TransactionEntity>,
+    onViewTransactions: () -> Unit,
+    onEditTransaction: (Long) -> Unit,
     modifier: Modifier = Modifier,
     mascot: @Composable () -> Unit = {},
 ) {
-    FinanceScreen(title = "Contas Alfa", modifier = modifier) {
+    FinanceScreen(title = "Contas Alfa", modifier = modifier, bottomSpace = 88.dp) {
         Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FinanceCard {
             val limit = summary.limitCents?.takeIf { it > 0 }
@@ -78,7 +80,17 @@ fun HomeScreen(
                 Text(formatMoney(summary.spentCents), style = MaterialTheme.typography.titleMedium)
             }
         }
-        Button(onClick = onAddExpense, modifier = Modifier.fillMaxWidth()) { Text("Nova despesa") }
         mascot()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Recentes", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onViewTransactions) { Text("Ver todos") }
+        }
+        FinanceCard {
+            TransactionList(recent, onEditTransaction)
+        }
     }
 }
