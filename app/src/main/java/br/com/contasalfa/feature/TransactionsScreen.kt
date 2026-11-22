@@ -62,7 +62,7 @@ fun TransactionsScreen(
     modifier: Modifier = Modifier,
     showMascot: Boolean = true,
     summary: MonthlySummary? = null,
-    onHistory: (() -> Unit)? = null,
+    onLists: (() -> Unit)? = null,
     onDelete: ((Long) -> Unit)? = null,
 ) {
     var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
@@ -90,7 +90,7 @@ fun TransactionsScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Lançamentos", Modifier.weight(1f), style = AlfaTokens.Title)
-                if (onHistory != null) TextButton(onClick = onHistory) { Text("Histórico") }
+                if (onLists != null) TextButton(onClick = onLists) { Text("Listas") }
             }
         }
         item {
