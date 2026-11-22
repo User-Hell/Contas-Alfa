@@ -36,6 +36,7 @@ import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.formatBalance
 import java.time.YearMonth
 
 @Composable
@@ -74,7 +75,7 @@ fun HistoryScreen(
         }
         FinanceCard {
             Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(summary.incomeCents - summary.spentCents),
+            Text(formatBalance(summary.incomeCents - summary.spentCents),
                 style = AlfaTokens.Number)
             val scale = maxOf(summary.spentCents, summary.incomeCents)
             StatRow("Entradas", summary.incomeCents)

@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.formatBalance
+import br.com.contasalfa.finance.MonthlySummary
 import java.time.LocalDate
 
 @Composable
@@ -62,21 +64,26 @@ fun TransactionsScreen(
     onEdit: (Long) -> Unit,
     modifier: Modifier = Modifier,
     showMascot: Boolean = true,
+    summary: MonthlySummary? = null,
     onDelete: ((Long) -> Unit)? = null,
 ) {
     var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
-    val categories = byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
+    val categories = remember(byType) {
+        byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
+    }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category?.takeIf { it in categories }
-    val filtered = byType.filter {
-        (activeCategory == null || it.category == activeCategory) &&
-            (it.description.contains(search.trim(), ignoreCase = true) ||
-                it.category.contains(search.trim(), ignoreCase = true) || formatMoney(it.amountCents).contains(search.trim()))
+    val query = search.trim()
+    val groups = remember(byType, activeCategory, query) {
+        byType.asSequence()
+            .filter { activeCategory == null || it.category == activeCategory }
+            .filter { query.isEmpty() || it.description.contains(query, ignoreCase = true) ||
+                it.category.contains(query, ignoreCase = true) || formatMoney(it.amountCents).contains(query) }
+            .groupBy { it.dateEpochDay }
     }
-    val groups = remember(filtered) { filtered.groupBy { it.dateEpochDay } }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(AlfaTokens.ScreenPadding),
@@ -86,11 +93,11 @@ fun TransactionsScreen(
             Text("Lançamentos", style = AlfaTokens.Title, modifier = Modifier.padding(bottom = 8.dp))
         }
         item {
-        val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents }
-        val spent = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
+        val income = summary?.incomeCents ?: 0L
+        val spent = summary?.spentCents ?: 0L
         FinanceCard {
             Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(income - spent), style = MaterialTheme.typography.headlineMedium)
+            Text(formatBalance(income - spent), style = MaterialTheme.typography.headlineMedium)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -138,7 +145,7 @@ fun TransactionsScreen(
                     requestDelete = onDelete?.let { { id -> deleting = id } })
             }
         }
-        if (filtered.isEmpty()) item {
+        if (groups.isEmpty()) item {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

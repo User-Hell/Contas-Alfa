@@ -184,7 +184,12 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 val transactions by (if (viewingHistory) model.historyTransactions else model.transactions)
                     .collectAsStateWithLifecycle()
                 val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                val month by (if (viewingHistory) model.historyMonth else model.currentMonth)
+                    .collectAsStateWithLifecycle()
+                val summary by (if (viewingHistory) model.historySummary else model.summary)
+                    .collectAsStateWithLifecycle()
                 TransactionsScreen(transactions, { openEditor(it) }, showMascot = enabled,
+                    summary = summary?.takeIf { it.month == month },
                     onDelete = { model.deleteTransaction(it) {} })
             }
 

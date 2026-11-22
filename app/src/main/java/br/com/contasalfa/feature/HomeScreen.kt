@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.formatBalance
 import br.com.contasalfa.mascot.MascotAvatar
 import br.com.contasalfa.mascot.MascotPresentation
 import java.time.YearMonth
@@ -82,7 +83,7 @@ fun HomeScreen(
             val balance = summary.incomeCents - summary.spentCents
             Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                (if (balance > 0) "+ " else "") + formatMoney(balance),
+                formatBalance(balance),
                 style = AlfaTokens.Number,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -160,7 +161,7 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (mascot != null) MascotAvatar(mascot, Modifier.size(104.dp))
             if (status.balance < 0) {
-                Text(formatMoney(status.balance), Modifier.padding(top = 8.dp),
+                Text(formatBalance(status.balance), Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.titleLarge)
             }
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.primaryContainer) {
