@@ -1,4 +1,4 @@
-name: Verifica atualização do APK
+name: Testa troca de APK com backup
 on: [pull_request]
 permissions:
   contents: read
@@ -6,7 +6,9 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: ContasAlfa-debug
@@ -21,11 +23,49 @@ jobs:
           path: updated
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'build-tools;35.0.0'
-      - name: Compare APK signing certificates
+          packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Restore the previous APK data onto the new APK
+        shell: bash
         run: |
           set -euo pipefail
-          for kind in previous updated; do
-            echo "$kind"
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$kind/app-debug.apk" | grep 'certificate SHA-256 digest'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/sobra-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name sobra --path "$ANDROID_AVD_HOME/sobra.avd" --package "system-images;android-35;google_apis;x86_64"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/sobra.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sobra.ini"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd sobra -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 2048 -cores 2 -camera-back none > emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'tail -n 20 emulator.log' EXIT
+          for check in $(seq 1 65); do
+            kill -0 "$emulator_pid" || exit 1
+            if [[ "$(timeout 4 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" == "1" ]]; then
+              break
+            fi
+            sleep 2
           done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1
+          adb shell settings put global hide_error_dialogs 1
+          adb install previous/app-debug.apk
+          adb shell am start -W -n br.com.contasalfa/.MainActivity
+          for check in $(seq 1 15); do
+            if adb shell run-as br.com.contasalfa ls databases/contas-alfa.db; then break; fi
+            sleep 2
+          done
+          adb shell run-as br.com.contasalfa mkdir -p files
+          printf 'dado preservado' | adb shell -T "run-as br.com.contasalfa sh -c 'cat > files/upgrade-marker'"
+          pwsh -NoProfile -File tools/Sobra-Dados.ps1 -Acao Backup -Arquivo "$RUNNER_TEMP/Sobra-backup.tar"
+          adb uninstall br.com.contasalfa
+          adb install updated/app-debug.apk
+          pwsh -NoProfile -File tools/Sobra-Dados.ps1 -Acao Restaurar -Arquivo "$RUNNER_TEMP/Sobra-backup.tar"
+          test "$(adb shell run-as br.com.contasalfa cat files/upgrade-marker)" = 'dado preservado'
+          adb exec-out run-as br.com.contasalfa cat databases/contas-alfa.db > "$RUNNER_TEMP/restored.db"
+          tar -xOf "$RUNNER_TEMP/Sobra-backup.tar" databases/contas-alfa.db > "$RUNNER_TEMP/previous.db"
+          cmp "$RUNNER_TEMP/previous.db" "$RUNNER_TEMP/restored.db"
+          echo 'The database and private files were restored byte for byte.'
