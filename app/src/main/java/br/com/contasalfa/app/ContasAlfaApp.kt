@@ -7,6 +7,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.Star
+import br.com.contasalfa.feature.ShoppingScreen
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.Add
@@ -63,6 +76,7 @@ private enum class Destination(val route: String, val label: String, val icon: I
     HOME("home", "Início", Icons.Default.Home),
     TRANSACTIONS("transactions", "Lançamentos", Icons.Default.List),
     HISTORY("history", "Histórico", Icons.Default.DateRange),
+    LISTS("lists", "Listas", Icons.Default.Star),
     SETTINGS("settings", "Ajustes", Icons.Default.Settings),
 }
 
@@ -95,27 +109,43 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         bottomBar = {
             if (route != Destination.SETTINGS.route) {
                 Surface(
-                    modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     shape = AlfaTokens.Pill,
                     color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 8.dp,
+                    shadowElevation = 5.dp,
                 ) {
-                    NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) {
-                        Destination.entries.filter { it != Destination.SETTINGS }.forEach { destination ->
-                            if (destination == Destination.HISTORY) {
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.size(52.dp)) {
+                    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        val slots = listOf(Destination.HOME, Destination.TRANSACTIONS,
+                            null, Destination.HISTORY, Destination.LISTS)
+                        slots.forEach { destination ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                if (destination == null) {
+                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.size(48.dp)) {
                                         Icon(Icons.Default.Add, "Novo lançamento")
+                                    }
+                                } else {
+                                    val selected = route == destination.route
+                                    val color = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    Column(
+                                        Modifier.fillMaxWidth().height(56.dp).clip(AlfaTokens.Pill)
+                                            .semantics { this.selected = selected }
+                                            .clickable(role = Role.Tab) {
+                                                viewingHistory = false
+                                                if (!selected) select(destination)
+                                            },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Icon(destination.icon, null, Modifier.size(21.dp), tint = color)
+                                        Text(if (destination == Destination.TRANSACTIONS) "Extrato" else destination.label,
+                                            maxLines = 1, color = color,
+                                            style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
-                            NavigationBarItem(
-                                selected = route == destination.route,
-                                onClick = { viewingHistory = false; select(destination) },
-                                icon = { Icon(destination.icon, null) },
-                                label = { Text(destination.label, maxLines = 1) },
-                            )
                         }
                     }
                 }
@@ -124,8 +154,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     ) { padding ->
         NavHost(
             nav, Destination.HOME.route, Modifier.padding(padding),
-            enterTransition = { fadeIn() },
-            exitTransition = { fadeOut() },
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
         ) {
             composable(Destination.HOME.route) {
                 val month by model.currentMonth.collectAsStateWithLifecycle()
@@ -175,6 +205,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         statementSaving = statementState.saving, statementError = statementState.error,
                     )
                 }
+            }
+
+            composable(Destination.LISTS.route) {
+                val summary by model.summary.collectAsStateWithLifecycle()
+                ShoppingScreen(model.shopping, summary?.let { it.incomeCents - it.spentCents })
             }
 
             composable(Destination.SETTINGS.route) {

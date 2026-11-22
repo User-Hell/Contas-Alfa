@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -62,7 +66,7 @@ fun TransactionsScreen(
 ) {
     var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
-    val byType = transactions.filter { type == null || it.type == type }
+    val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
     val categories = byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -72,7 +76,16 @@ fun TransactionsScreen(
             (it.description.contains(search.trim(), ignoreCase = true) ||
                 it.category.contains(search.trim(), ignoreCase = true) || formatMoney(it.amountCents).contains(search.trim()))
     }
-    FinanceScreen(title = "Lançamentos", modifier = modifier) {
+    val groups = remember(filtered) { filtered.groupBy { it.dateEpochDay } }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(AlfaTokens.ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text("Lançamentos", style = AlfaTokens.Title, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        item {
         val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents }
         val spent = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
         FinanceCard {
@@ -90,11 +103,16 @@ fun TransactionsScreen(
                 }
             }
         }
+        }
+        item {
         OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamentos") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
+        }
+        item {
         val filters = listOf(null, TransactionType.INCOME, TransactionType.EXPENSE)
         AlfaSegments(listOf("Todos", "Entradas", "Saídas"), filters.indexOf(type)) { type = filters[it] }
-        if (categories.size >= 2) {
+        }
+        if (categories.size >= 2) item {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -106,7 +124,7 @@ fun TransactionsScreen(
                 }
             }
         }
-        filtered.groupBy { it.dateEpochDay }.forEach { (day, entries) ->
+        groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
             val today = LocalDate.now()
             val label = when (date) {
@@ -114,13 +132,13 @@ fun TransactionsScreen(
                 today.minusDays(1) -> "Ontem"
                 else -> date.format(DateTimeFormatter.ofPattern("d MMM", brazil))
             }
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            FinanceCard {
-                TransactionList(entries, onEdit, showDate = false,
+            item(key = "day-$day") { Text(label, style = MaterialTheme.typography.labelLarge) }
+            items(entries, key = { it.id }) { entry ->
+                TransactionList(listOf(entry), onEdit, showDate = false,
                     requestDelete = onDelete?.let { { id -> deleting = id } })
             }
         }
-        if (filtered.isEmpty()) {
+        if (filtered.isEmpty()) item {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
