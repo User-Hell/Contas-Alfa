@@ -10,7 +10,16 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -81,31 +90,32 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     }
 
     Scaffold(
-        floatingActionButton = {
-            if (route == Destination.TRANSACTIONS.route) {
-                FloatingActionButton(onClick = { openEditor() }) {
-                    Icon(Icons.Default.Add, contentDescription = "Novo lançamento")
-                }
-            }
-        },
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (Destination.entries.any { it.route == route }) {
-                NavigationBar {
-                    Destination.entries.forEach { destination ->
-                        if (destination == Destination.HISTORY) {
+            if (route != Destination.SETTINGS.route) {
+                Surface(
+                    modifier = Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                    shape = AlfaTokens.Pill,
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                ) {
+                    NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) {
+                        Destination.entries.filter { it != Destination.SETTINGS }.forEach { destination ->
+                            if (destination == Destination.HISTORY) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    FilledIconButton(onClick = { openEditor() }, modifier = Modifier.size(52.dp)) {
+                                        Icon(Icons.Default.Add, "Novo lançamento")
+                                    }
+                                }
+                            }
                             NavigationBarItem(
-                                selected = false,
-                                onClick = { openEditor() },
-                                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                                label = { Text("Novo") },
+                                selected = route == destination.route,
+                                onClick = { select(destination) },
+                                icon = { Icon(destination.icon, null) },
+                                label = { Text(destination.label, maxLines = 1) },
                             )
                         }
-                        NavigationBarItem(
-                            selected = route == destination.route,
-                            onClick = { select(destination) },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(destination.label, maxLines = 1) },
-                        )
                     }
                 }
             }
@@ -113,8 +123,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     ) { padding ->
         NavHost(
             nav, Destination.HOME.route, Modifier.padding(padding),
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() },
         ) {
             composable(Destination.HOME.route) {
                 val month by model.currentMonth.collectAsStateWithLifecycle()
@@ -125,7 +135,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 } else {
                     val transactions by model.transactions.collectAsStateWithLifecycle()
                     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                    val presentation by model.mascotPresentation.collectAsStateWithLifecycle()
                     HomeScreen(
                         summary = budget,
                         month = month,
@@ -135,7 +144,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         onEditTransaction = { openEditor(it) },
                         onAddExpense = { openEditor() },
                         onAddIncome = { openEditor(type = TransactionType.INCOME) },
-                        mascot = presentation.takeIf { enabled },
+                        showMascot = enabled,
                     )
                 }
             }
@@ -168,6 +177,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 val month by model.currentMonth.collectAsStateWithLifecycle()
                 val summary by model.summary.collectAsStateWithLifecycle()
                 val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                val light by model.lightTheme.collectAsStateWithLifecycle()
                 val settingsState by model.settingsState.collectAsStateWithLifecycle()
                 val budget = summary?.takeIf { it.month == month }
                 if (budget == null) {
@@ -177,6 +187,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         month, budget.limitCents, enabled, model::setMascotEnabled,
                         { model.saveBudget(month, it) },
                         saving = settingsState.saving, error = settingsState.error,
+                        lightTheme = light, onThemeChange = model::setLightTheme,
                     )
                 }
             }
@@ -220,6 +231,7 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: Transact
     val transaction = group.firstOrNull()?.let { first ->
         first.copy(id = id, amountCents = group.sumOf { it.amountCents })
     }
+    val haptic = LocalHapticFeedback.current
     val categories by model.categories.collectAsStateWithLifecycle()
     TransactionEditorScreen(
         installmentCount = group.size.coerceAtLeast(1),
@@ -229,7 +241,7 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: Transact
         onSave = { cents, description, type, date, category, due, installments ->
             model.saveTransaction(
                 TransactionEntity(cents, description, type, date.toEpochDay(), category, id),
-                due, installments, close,
+                due, installments, { haptic.performHapticFeedback(HapticFeedbackType.LongPress); close() },
             )
         },
         onDelete = if (transaction == null) null else ({ model.deleteTransaction(id, close) }),

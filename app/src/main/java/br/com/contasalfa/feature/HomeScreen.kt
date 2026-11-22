@@ -33,6 +33,14 @@ import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.mascot.MascotAvatar
 import br.com.contasalfa.mascot.MascotPresentation
 import java.time.YearMonth
+import java.time.LocalDate
+import br.com.contasalfa.finance.HomeStatus
+import br.com.contasalfa.finance.homeStatus
+import br.com.contasalfa.app.AlfaTokens
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 
 @Composable
 fun HomeScreen(
@@ -44,13 +52,15 @@ fun HomeScreen(
     onEditTransaction: (Long) -> Unit,
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
-    mascot: MascotPresentation?,
+    showMascot: Boolean,
 ) {
+    val status = summary.homeStatus(LocalDate.now())
+    val mascot = status.mascot.takeIf { showMascot }
     FinanceScreen(title = "Contas Alfa") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onBudget) { Text("Limite") }
+            IconButton(onClick = onBudget) { Icon(Icons.Default.Settings, "Ajustes") }
         }
 
         Column(
@@ -67,19 +77,15 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
             }
-            BudgetDial(summary, mascot)
+            BudgetDial(status, mascot)
 
             val balance = summary.incomeCents - summary.spentCents
             Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 (if (balance > 0) "+ " else "") + formatMoney(balance),
-                style = MaterialTheme.typography.headlineLarge,
+                style = AlfaTokens.Number,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    balance < 0 -> MaterialTheme.colorScheme.error
-                    balance > 0 -> Color(0xFFA1DBB8)
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             val limit = summary.limitCents
@@ -90,7 +96,7 @@ fun HomeScreen(
                     color = if (remaining < 0) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                TextButton(onClick = onBudget) { Text("Definir limite de gastos") }
+                TextButton(onClick = onBudget) { Text("Definir meta") }
             }
         }
 
@@ -102,7 +108,7 @@ fun HomeScreen(
             Text("Resumo do mês", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Entradas", color = Color(0xFFA1DBB8), style = MaterialTheme.typography.labelLarge)
+                    Text("Entradas", color = AlfaTokens.Income, style = MaterialTheme.typography.labelLarge)
                     Text(formatMoney(summary.incomeCents))
                 }
                 Column(Modifier.weight(1f)) {
@@ -135,18 +141,11 @@ private fun QuickAction(label: String, symbol: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BudgetDial(summary: MonthlySummary, mascot: MascotPresentation?) {
-    val limit = summary.limitCents?.takeIf { it > 0 }
-    val fraction = limit?.let { summary.spentCents.toDouble() / it } ?: 0.0
-    val progress = animateFloatAsState(fraction.toFloat().coerceIn(0f, 1f), label = "Limite usado")
+private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?) {
+    val progress = animateFloatAsState(status.arc, label = "Disponível")
     val track = MaterialTheme.colorScheme.outlineVariant
-    val accent = when {
-        fraction > 1 -> MaterialTheme.colorScheme.error
-        fraction >= 0.8 -> Color(0xFFF2B37F)
-        else -> MaterialTheme.colorScheme.primary
-    }
-
-    Box(Modifier.size(202.dp), contentAlignment = Alignment.Center) {
+    val accent = AlfaTokens.Accent
+    Box(Modifier.size(218.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val stroke = 9.dp.toPx()
             val inset = stroke / 2
@@ -154,14 +153,21 @@ private fun BudgetDial(summary: MonthlySummary, mascot: MascotPresentation?) {
             val style = Stroke(width = stroke, cap = StrokeCap.Round)
             drawArc(track, 145f, 250f, false, Offset(inset, inset), area, style = style)
             if (progress.value > 0f) {
-                drawArc(accent, 145f, 250f * progress.value, false, Offset(inset, inset), area, style = style)
+                drawArc(accent.copy(alpha = if (status.alert) 1f else .78f), 145f, 250f * progress.value,
+                    false, Offset(inset, inset), area, style = style)
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (mascot != null) MascotAvatar(mascot, Modifier.size(100.dp))
-            val label = if (limit == null) "Sem limite" else "${(fraction * 100).toLong()}% do limite"
-            Text(label, Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium)
+            if (mascot != null) MascotAvatar(mascot, Modifier.size(104.dp))
+            if (status.balance < 0) {
+                Text(formatMoney(status.balance), Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.titleLarge)
+            }
+            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.primaryContainer) {
+                Text(status.label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

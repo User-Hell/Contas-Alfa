@@ -1,6 +1,10 @@
 package br.com.contasalfa.mascot
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -16,10 +20,12 @@ import coil3.request.ImageRequest
 internal fun MascotAvatar(presentation: MascotPresentation, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val drawableId = remember(context, presentation.expression) {
-        context.resources.getIdentifier(presentation.expression.drawableName, "drawable", context.packageName)
+        val name = if (presentation.expression == MascotExpression.HURT) "gojo_seis_olhos"
+            else presentation.expression.drawableName
+        context.resources.getIdentifier(name, "drawable", context.packageName)
     }
     val custom = mascotMedia(context, presentation.expression)
-    val frame = modifier.clip(CircleShape)
+    val frame = modifier.border(3.dp, AlfaTokens.Accent, CircleShape).padding(4.dp).clip(CircleShape)
 
     if (custom.isFile) {
         val revision = custom.lastModified()

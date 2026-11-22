@@ -9,6 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
+import br.com.contasalfa.app.AlfaTokens
+import java.time.format.DateTimeFormatter
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,10 +44,24 @@ fun TransactionsScreen(
     var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     val byType = transactions.filter { type == null || it.type == type }
-    val categories = byType.map { it.category }.distinct().sorted()
+    val categories = byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
+    var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category?.takeIf { it in categories }
-    val filtered = byType.filter { activeCategory == null || it.category == activeCategory }
-    FinanceScreen(title = "Lançamentos", modifier = modifier, bottomSpace = 88.dp) {
+    val filtered = byType.filter {
+        (activeCategory == null || it.category == activeCategory) &&
+            (it.description.contains(search.trim(), ignoreCase = true) ||
+                it.category.contains(search.trim(), ignoreCase = true) || formatMoney(it.amountCents).contains(search.trim()))
+    }
+    FinanceScreen(title = "Lançamentos", modifier = modifier) {
+        val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents }
+        val spent = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
+        FinanceCard {
+            Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(income - spent), style = MaterialTheme.typography.headlineMedium)
+            Text("Entradas ${formatMoney(income)}  ·  Saídas ${formatMoney(spent)}")
+        }
+        OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamentos") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -50,7 +72,7 @@ fun TransactionsScreen(
             FilterChip(selected = type == TransactionType.EXPENSE,
                 onClick = { type = TransactionType.EXPENSE }, label = { Text("Saídas") })
         }
-        if (categories.isNotEmpty()) {
+        if (categories.size >= 2) {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -62,9 +84,18 @@ fun TransactionsScreen(
                 }
             }
         }
-        FinanceCard {
-            TransactionList(filtered, onEdit)
+        filtered.groupBy { it.dateEpochDay }.forEach { (day, entries) ->
+            val date = LocalDate.ofEpochDay(day)
+            val today = LocalDate.now()
+            val label = when (date) {
+                today -> "Hoje"
+                today.minusDays(1) -> "Ontem"
+                else -> date.format(DateTimeFormatter.ofPattern("d MMM", brazil))
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            TransactionList(entries, onEdit)
         }
+        if (filtered.isEmpty()) TransactionList(emptyList())
     }
 }
 
@@ -88,15 +119,24 @@ internal fun TransactionList(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Text(transaction.category.takeUnless { it == "Sem categoria" }?.take(1)?.uppercase()
+                    ?: if (income) "+" else "−")
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(transaction.description.ifBlank { if (income) "Entrada" else "Despesa" }, style = MaterialTheme.typography.titleSmall,
+                Text(transaction.description.ifBlank {
+                    transaction.category.takeUnless { it == "Sem categoria" }.orEmpty()
+                        .ifBlank { if (income) "Entrada" else "Gasto" }
+                }, style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                CategoryTag(transaction.category)
+                if (transaction.category != "Sem categoria" && transaction.description.isNotBlank()) CategoryTag(transaction.category)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     "$sign ${formatMoney(transaction.amountCents)}",
-                    color = if (income) Color(0xFFA1DBB8) else MaterialTheme.colorScheme.onSurface,
+                    color = if (income) AlfaTokens.Income else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),

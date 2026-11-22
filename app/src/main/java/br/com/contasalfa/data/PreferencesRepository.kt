@@ -22,6 +22,15 @@ class PreferencesRepository internal constructor(context: Context) {
         }
         .map { it[mascotEnabledKey] ?: true }
 
+    private val lightKey = booleanPreferencesKey("light_theme")
+    val lightTheme: Flow<Boolean> = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[lightKey] ?: false }
+
+    suspend fun setLightTheme(light: Boolean) {
+        preferences.edit { it[lightKey] = light }
+    }
+
     suspend fun setMascotEnabled(enabled: Boolean) {
         preferences.edit { it[mascotEnabledKey] = enabled }
     }
