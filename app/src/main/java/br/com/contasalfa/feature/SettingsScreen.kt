@@ -35,15 +35,24 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     saving: Boolean = false,
     error: String? = null,
+    lightTheme: Boolean = false,
+    onThemeChange: (Boolean) -> Unit = {},
 ) {
     var limit by rememberSaveable(month.toString(), limitCents) {
         mutableStateOf(limitCents?.let(::moneyInput).orEmpty())
     }
     var submitted by rememberSaveable(month.toString(), limitCents) { mutableStateOf(false) }
     val value = parseMoney(limit)?.takeIf { it > 0 }
-    FinanceScreen(title = "Configurações", modifier = modifier) {
+    FinanceScreen(title = "Ajustes", modifier = modifier) {
         FinanceCard {
-            Text("Limite mensal", style = MaterialTheme.typography.titleLarge)
+            Text("Aparência", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Tema claro", Modifier.weight(1f))
+                Switch(checked = lightTheme, onCheckedChange = onThemeChange)
+            }
+        }
+        FinanceCard {
+            Text("Metas", style = MaterialTheme.typography.titleMedium)
             Text(monthLabel(month))
             OutlinedTextField(
                 value = limit,
@@ -79,7 +88,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Mostrar mascote", modifier = Modifier.weight(1f))
+                Text("Mascote", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Switch(
                     checked = mascotEnabled,
                     onCheckedChange = onMascotEnabled,

@@ -2,6 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.creditSchedule
+import br.com.contasalfa.finance.creditRemainder
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
@@ -104,8 +105,6 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
         }
     }
 
-    private fun creditRemainder(expected: Long, detailed: Long): Long =
-        (expected - detailed).coerceAtLeast(0)
 
     suspend fun setBudget(month: YearMonth, limitCents: Long?) {
         if (limitCents == null) {

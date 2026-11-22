@@ -52,4 +52,5 @@ internal fun mascotLabel(expression: MascotExpression): String = when (expressio
     MascotExpression.SERIOUS -> "Sério"
     MascotExpression.SIX_EYES -> "Seis Olhos"
     MascotExpression.DISAPPOINTED -> "Decepcionado"
+    MascotExpression.HURT -> "Machucado"
 }

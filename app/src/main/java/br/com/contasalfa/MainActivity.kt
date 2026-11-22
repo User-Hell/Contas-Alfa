@@ -6,18 +6,26 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import android.graphics.Color
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import br.com.contasalfa.app.FinanceViewModel
 import br.com.contasalfa.app.ContasAlfaApp
 import br.com.contasalfa.app.ContasAlfaTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
         setContent {
-            ContasAlfaTheme { ContasAlfaApp() }
+            val model: FinanceViewModel = viewModel()
+            val light by model.lightTheme.collectAsStateWithLifecycle()
+            SideEffect {
+                val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
+                    else SystemBarStyle.dark(Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            ContasAlfaTheme(dark = !light) { ContasAlfaApp(model) }
         }
     }
 }

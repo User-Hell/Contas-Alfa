@@ -5,6 +5,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
@@ -40,13 +46,14 @@ fun HistoryScreen(
     transactions: List<TransactionEntity>,
     modifier: Modifier = Modifier,
     recentMonths: List<MonthlySummary> = emptyList(),
-    onEdit: ((Long) -> Unit)? = null,
+    onViewTransactions: () -> Unit,
     onSaveStatement: (Long, Boolean) -> Unit,
     statementSaving: Boolean,
     statementError: String?,
 ) {
     val latestMonth = maxOf(YearMonth.now(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = "Histórico", modifier = modifier) {
+        Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -64,12 +71,16 @@ fun HistoryScreen(
                 enabled = month < latestMonth,
             ) { Text("Próximo") }
         }
+        }
         FinanceCard {
             Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
             Text(formatMoney(summary.incomeCents - summary.spentCents),
-                style = MaterialTheme.typography.headlineMedium)
+                style = AlfaTokens.Number)
+            val scale = maxOf(summary.spentCents, summary.incomeCents)
             StatRow("Entradas", summary.incomeCents)
+            SpendingBar(summary.incomeCents, scale)
             StatRow("Saídas", summary.spentCents)
+            SpendingBar(summary.spentCents, scale)
         }
         val creditTotal = maxOf(summary.creditCents, summary.expectedCreditCents)
         HistoryDetails("Fatura · " + formatMoney(creditTotal)) {
@@ -100,7 +111,14 @@ fun HistoryScreen(
             .fold(0L) { total, transaction -> total + transaction.amountCents }
             .entries.sortedByDescending { it.value }
         if (categories.isNotEmpty()) {
-            HistoryDetails("Categorias") {
+            FinanceCard {
+                Text("Categorias", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    categories.forEachIndexed { index, item ->
+                        Box(Modifier.weight(item.value.toFloat()).height(8.dp)
+                            .background(AlfaTokens.Accent.copy(alpha = 1f - (index % 4) * .18f), AlfaTokens.Pill))
+                    }
+                }
                 categories.forEach { (category, amount) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         CategoryTag(category)
@@ -111,55 +129,31 @@ fun HistoryScreen(
             }
         }
         if (recentMonths.isNotEmpty()) {
-            HistoryDetails("Evolução · 6 meses") {
+            FinanceCard {
+                Text("Últimos 6 meses", style = MaterialTheme.typography.titleMedium)
                 val summaries = recentMonths.associateBy { it.month }
                 val amounts = (5 downTo 0).map { offset ->
                     val sampleMonth = month.minusMonths(offset.toLong())
                     sampleMonth to (summaries[sampleMonth]?.spentCents ?: 0L)
                 }
                 val max = amounts.maxOf { it.second }
-                amounts.forEach { (sampleMonth, amount) ->
-                    StatRow(monthLabel(sampleMonth), amount)
-                    SpendingBar(amount, max)
-                }
-            }
-        }
-        Text("Lançamentos do mês", style = MaterialTheme.typography.titleMedium)
-        var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
-        var menuOpen by rememberSaveable(month.toString()) { mutableStateOf(false) }
-        val availableCategories = transactions.map { it.category }.distinct().sorted()
-        val activeCategory = selectedCategory?.takeIf { it in availableCategories }
-        if (availableCategories.size > 1) {
-            Box {
-                OutlinedButton(onClick = { menuOpen = true }) {
-                    Text(activeCategory ?: "Todas as categorias")
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Todas as categorias") },
-                        onClick = {
-                            selectedCategory = null
-                            menuOpen = false
-                        },
-                    )
-                    availableCategories.forEach { category ->
-                        DropdownMenuItem(
-                            text = { Text(category) },
-                            onClick = {
-                                selectedCategory = category
-                                menuOpen = false
-                            },
-                        )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    amounts.forEach { (sampleMonth, amount) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.height(88.dp), contentAlignment = Alignment.BottomCenter) {
+                                val fraction = amount.toFloat() / max.coerceAtLeast(1)
+                                Box(Modifier.width(16.dp).height((fraction * 84).coerceAtLeast(3f).dp)
+                                    .background(if (amount == 0L) MaterialTheme.colorScheme.outlineVariant
+                                    else AlfaTokens.Accent, AlfaTokens.Pill))
+                            }
+                            Text(sampleMonth.month.getDisplayName(java.time.format.TextStyle.SHORT, brazil)
+                                .trimEnd('.'), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }
         }
-        val visibleTransactions = if (activeCategory == null || availableCategories.size == 1) {
-            transactions
-        } else {
-            transactions.filter { it.category == activeCategory }
-        }
-        FinanceCard { TransactionList(visibleTransactions, onEdit) }
+        TextButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
     }
 }
 

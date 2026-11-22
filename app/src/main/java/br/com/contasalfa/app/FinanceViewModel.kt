@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
-import br.com.contasalfa.mascot.MascotController
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
@@ -15,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -27,8 +25,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val app = application as ContasAlfaApplication
     private val finance = app.financeRepository
     private val preferences = app.preferencesRepository
-    private val mascot = MascotController(viewModelScope)
-    val mascotPresentation = mascot.presentation
+    val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setLightTheme(light: Boolean) {
+        write(_settingsState, "Não foi possível salvar o tema.") { preferences.setLightTheme(light) }
+    }
+
     val mascotEnabled = preferences.mascotEnabled.stateIn(
         viewModelScope, SharingStarted.Eagerly, false,
     )
@@ -58,17 +60,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
-            var opened = false
-            summary.collect { month ->
-                month ?: return@collect
-                mascot.updateBudget(month.spentCents, month.limitCents)
-                if (!opened) {
-                    opened = true
-                    mascot.onAppOpened()
-                }
-            }
-        }
-        viewModelScope.launch {
             while (true) {
                 refreshMonth()
                 delay(30_000)
@@ -92,24 +83,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int, onSaved: () -> Unit) {
         write(_editorState, "Não foi possível salvar o lançamento.", onSaved) {
-            val isNew = transaction.id == 0L
-            val month = currentMonth.value
-            val isCurrentExpense = isNew && transaction.type == TransactionType.EXPENSE &&
-                firstDue == null && YearMonth.from(LocalDate.ofEpochDay(transaction.dateEpochDay)) == month
-            val before = if (isCurrentExpense) finance.observeSummary(month).first() else null
             finance.saveTransaction(transaction, firstDue, installments)
-            if (isNew && transaction.type == TransactionType.INCOME) {
-                mascot.onIncomeRecorded()
-            } else if (before != null) {
-                mascot.onExpenseRecorded(
-                    transaction.amountCents,
-                    before.spentCents,
-                    before.spentCents + transaction.amountCents,
-                    before.limitCents,
-                )
-            } else if (isNew) {
-                mascot.onExpenseRecorded(transaction.amountCents, 0L, 0L, null)
-            }
         }
     }
 

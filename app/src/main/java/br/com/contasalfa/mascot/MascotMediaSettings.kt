@@ -2,6 +2,8 @@ package br.com.contasalfa.mascot
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import kotlinx.coroutines.launch
 internal fun MascotMediaSettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var revision by rememberSaveable { mutableStateOf(0) }
     var pending by rememberSaveable { mutableStateOf<MascotExpression?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -36,6 +39,7 @@ internal fun MascotMediaSettings() {
             scope.launch {
                 try {
                     importMascotMedia(context, expression, uri)
+                    revision++
                     message = "Imagem atualizada."
                 } catch (e: CancellationException) {
                     throw e
@@ -50,12 +54,27 @@ internal fun MascotMediaSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Artes do Gojo", style = MaterialTheme.typography.titleMedium)
         Text("Escolha uma foto ou GIF para cada expressão.", style = MaterialTheme.typography.bodySmall)
-        MascotExpression.entries.forEach { expression ->
+        MascotExpression.entries.chunked(3).forEach { expressions ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            expressions.forEach { expression ->
+                Column(Modifier.weight(1f).clickable(enabled = pending == null) {
+                    pending = expression
+                    picker.launch(arrayOf("image/*"))
+                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.runtime.key(revision) {
+                        MascotAvatar(MascotPresentation(expression, ""), Modifier.size(48.dp))
+                    }
+                    Text(mascotLabel(expression), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        }
+        MascotExpression.entries.filter { mascotMedia(context, it).exists() }.forEach { expression ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(mascotLabel(expression), modifier = Modifier.weight(1f))
                 if (mascotMedia(context, expression).exists()) {
                     TextButton(enabled = pending == null, onClick = {
-                        if (mascotMedia(context, expression).delete()) message = "Arte original restaurada."
+                        if (mascotMedia(context, expression).delete()) { revision++; message = "Arte original restaurada." }
                     }) { Text("Restaurar") }
                 }
                 TextButton(enabled = pending == null, onClick = {

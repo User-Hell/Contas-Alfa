@@ -5,6 +5,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.parseMoney
@@ -97,19 +101,25 @@ fun TransactionEditorScreen(
                 FilterChip(type == TransactionType.INCOME, { type = TransactionType.INCOME },
                     { Text("Receita") }, enabled = !saving)
             }
-            TextField(
+            BasicTextField(
                 value = amount,
                 onValueChange = { amount = it },
-                prefix = { Text("R$") },
-                placeholder = { Text("0,00") },
-                label = { Text("Valor") },
-                textStyle = MaterialTheme.typography.headlineMedium,
+                textStyle = AlfaTokens.Number.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 42.sp),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { field ->
+                    Row {
+                        Text("R$ ", style = MaterialTheme.typography.headlineMedium)
+                        Box {
+                            if (amount.isEmpty()) Text("0,00", style = MaterialTheme.typography.headlineMedium)
+                            field()
+                        }
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
                 enabled = !saving,
-                isError = submitted && parsedAmount == null,
             )
             if (submitted && parsedAmount == null) Text("Informe um valor maior que zero.")
             TextButton(onClick = { details = !details }, enabled = !saving) {

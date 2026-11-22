@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
+import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,10 +40,10 @@ internal fun FinanceScreen(
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomSpace)),
+            .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, top = AlfaTokens.ScreenPadding, bottom = bottomSpace)),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(title, style = AlfaTokens.Title)
         content()
     }
 }
@@ -50,7 +53,14 @@ internal fun FinanceCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OutlinedCard(modifier.fillMaxWidth()) {
+    val dark = LocalAlfaDark.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = AlfaTokens.Card,
+        shadowElevation = if (dark) 0.dp else 8.dp,
+        border = if (dark) BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant) else null,
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
