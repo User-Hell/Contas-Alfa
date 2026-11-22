@@ -6,8 +6,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class],
-    version = 3,
+    entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class],
+    version = 4,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
@@ -32,5 +32,11 @@ internal val migrateFinance2To3 = object : Migration(2, 3) {
                 status TEXT NOT NULL, expenseId INTEGER, id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL
             )
         """.trimIndent())
+    }
+}
+
+internal val migrateFinance3To4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS monthly_savings (month TEXT NOT NULL PRIMARY KEY, targetCents INTEGER, savedCents INTEGER NOT NULL)")
     }
 }

@@ -226,7 +226,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
             composable(Destination.LISTS.route) {
                 val summary by model.summary.collectAsStateWithLifecycle()
-                ShoppingScreen(model.shopping, summary?.let { it.incomeCents - it.spentCents })
+                ShoppingScreen(model.shopping, summary?.availableCents)
             }
 
             composable(Destination.SETTINGS.route) {
@@ -244,6 +244,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         { model.saveBudget(month, it) },
                         saving = settingsState.saving, error = settingsState.error,
                         spentCents = budget.spentCents,
+                        savingsTarget = budget.savingsTargetCents,
+                        savedCents = budget.savedCents,
+                        onSaveSavings = { target, saved -> model.saveSavings(month, target, saved) },
                         lightTheme = light, onThemeChange = model::setLightTheme,
                     )
                 }

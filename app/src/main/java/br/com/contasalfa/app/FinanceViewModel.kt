@@ -100,6 +100,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun saveSavings(month: YearMonth, target: Long?, saved: Long) {
+        write(_settingsState, "Não foi possível salvar a reserva.") {
+            finance.setSavings(month, target, saved)
+        }
+    }
+
     fun saveBudget(month: YearMonth, limitCents: Long?) {
         write(_settingsState, "Não foi possível salvar o limite.") {
             finance.setBudget(month, limitCents)
