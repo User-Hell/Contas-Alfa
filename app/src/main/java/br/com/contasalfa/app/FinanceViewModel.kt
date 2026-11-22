@@ -119,6 +119,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun saveStatement(month: YearMonth, expected: Long, paid: Boolean) {
+        write(_settingsState, "Não foi possível atualizar a fatura.") {
+            finance.saveStatement(month, expected, paid)
+        }
+    }
+
     fun saveBudget(month: YearMonth, limitCents: Long?) {
         write(_settingsState, "Não foi possível salvar o limite.") {
             finance.setBudget(month, limitCents)

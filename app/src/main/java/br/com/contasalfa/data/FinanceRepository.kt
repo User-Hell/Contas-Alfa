@@ -28,20 +28,31 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
             month.toString(),
             month.atDay(1).toEpochDay(),
             month.atEndOfMonth().toEpochDay() + 1,
-        ).map { MonthlySummary(month, it.spentCents, it.incomeCents, it.limitCents) }
+        ).map {
+            MonthlySummary(month, it.spentCents + creditRemainder(it.expectedCents, it.creditCents),
+                it.incomeCents, it.limitCents, it.creditCents, it.expectedCents, it.paid)
+        }
+
+    suspend fun saveStatement(month: YearMonth, expected: Long, paid: Boolean) {
+        require(expected in 0..MAX_AMOUNT_CENTS)
+        dao.saveStatement(CreditStatement(month.toString(), expected, paid))
+    }
 
     fun observeHistory(): Flow<List<MonthlySummary>> =
-        combine(dao.observeDailyTotals(), dao.observeBudgets()) { dailyTotals, budgets ->
+        combine(dao.observeDailyTotals(), dao.observeBudgets(), dao.observeStatements()) { dailyTotals, budgets, statements ->
             val totalsByMonth = dailyTotals.groupBy {
                 YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay))
             }
             val budgetsByMonth = budgets.associateBy { YearMonth.parse(it.month) }
 
-            (totalsByMonth.keys + budgetsByMonth.keys).sortedDescending().map { month ->
+            val statementsByMonth = statements.associateBy { YearMonth.parse(it.month) }
+            (totalsByMonth.keys + budgetsByMonth.keys + statementsByMonth.keys).sortedDescending().map { month ->
                 val totals = totalsByMonth[month].orEmpty()
+                val credit = totals.sumOf { it.creditCents }
+                val statement = statementsByMonth[month]
                 MonthlySummary(
                     month = month,
-                    spentCents = totals.sumOf { it.spentCents },
+                    spentCents = totals.sumOf { it.spentCents } + creditRemainder(statement?.expectedCents ?: 0, credit),
                     incomeCents = totals.sumOf { it.incomeCents },
                     limitCents = budgetsByMonth[month]?.limitCents,
                 )
@@ -92,6 +103,9 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
             check(dao.deleteCreditGroup(group) > 0)
         }
     }
+
+    private fun creditRemainder(expected: Long, detailed: Long): Long =
+        (expected - detailed).coerceAtLeast(0)
 
     suspend fun setBudget(month: YearMonth, limitCents: Long?) {
         if (limitCents == null) {

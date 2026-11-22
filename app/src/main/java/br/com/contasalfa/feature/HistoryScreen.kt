@@ -12,6 +12,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import br.com.contasalfa.finance.parseMoney
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +41,9 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     recentMonths: List<MonthlySummary> = emptyList(),
     onEdit: ((Long) -> Unit)? = null,
+    onSaveStatement: (Long, Boolean) -> Unit,
+    statementSaving: Boolean,
+    statementError: String?,
 ) {
     val latestMonth = maxOf(YearMonth.now(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = "Histórico", modifier = modifier) {
@@ -65,6 +70,29 @@ fun HistoryScreen(
                 style = MaterialTheme.typography.headlineMedium)
             StatRow("Entradas", summary.incomeCents)
             StatRow("Saídas", summary.spentCents)
+        }
+        val creditTotal = maxOf(summary.creditCents, summary.expectedCreditCents)
+        HistoryDetails("Fatura · " + formatMoney(creditTotal)) {
+            StatRow("Compras lançadas", summary.creditCents)
+            StatRow("Não detalhado", creditTotal - summary.creditCents)
+            StatRow("A pagar", if (summary.creditPaid) 0 else creditTotal)
+            var expected by rememberSaveable(month.toString(), summary.expectedCreditCents) {
+                mutableStateOf(summary.expectedCreditCents.takeIf { it > 0 }?.let(::moneyInput).orEmpty())
+            }
+            OutlinedTextField(expected, { expected = it }, label = { Text("Valor previsto da fatura") },
+                enabled = !statementSaving, singleLine = true)
+            val parsed = if (expected.isBlank()) 0L else parseMoney(expected)
+            TextButton(
+                onClick = { if (parsed != null) onSaveStatement(parsed, summary.creditPaid) },
+                enabled = parsed != null && !statementSaving,
+            ) { Text("Salvar previsão") }
+            if (creditTotal > 0) {
+                TextButton(
+                    onClick = { onSaveStatement(summary.expectedCreditCents, !summary.creditPaid) },
+                    enabled = !statementSaving,
+                ) { Text(if (summary.creditPaid) "Reabrir pagamento" else "Marcar como paga") }
+            }
+            statementError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         val categories = transactions
             .filter { it.type == TransactionType.EXPENSE }

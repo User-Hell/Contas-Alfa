@@ -154,7 +154,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 if (history == null) {
                     Loading()
                 } else {
-                    HistoryScreen(month, model::selectHistoryMonth, history, transactions, recentMonths = recent, onEdit = { openEditor(it) })
+                    val statementState by model.settingsState.collectAsStateWithLifecycle()
+                    HistoryScreen(
+                        month, model::selectHistoryMonth, history, transactions,
+                        recentMonths = recent, onEdit = { openEditor(it) },
+                        onSaveStatement = { expected, paid -> model.saveStatement(month, expected, paid) },
+                        statementSaving = statementState.saving, statementError = statementState.error,
+                    )
                 }
             }
 

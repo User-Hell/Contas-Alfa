@@ -4,6 +4,13 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+@Entity(tableName = "credit_statements")
+data class CreditStatement(
+    @PrimaryKey val month: String,
+    val expectedCents: Long,
+    val paid: Boolean,
+)
+
 enum class TransactionType { INCOME, EXPENSE }
 
 @Entity(tableName = "transactions", indices = [Index("dateEpochDay")])

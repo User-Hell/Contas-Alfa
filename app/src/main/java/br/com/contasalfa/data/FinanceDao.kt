@@ -11,12 +11,16 @@ internal data class TransactionTotals(
     val dateEpochDay: Long,
     val spentCents: Long,
     val incomeCents: Long,
+    val creditCents: Long,
 )
 
 internal data class BudgetTotals(
     val spentCents: Long,
     val incomeCents: Long,
     val limitCents: Long?,
+    val creditCents: Long,
+    val expectedCents: Long,
+    val paid: Boolean,
 )
 
 @Dao
@@ -50,13 +54,20 @@ internal interface FinanceDao {
     @Query("SELECT * FROM monthly_budgets WHERE month = :month")
     fun observeBudget(month: String): Flow<MonthlyBudgetEntity?>
 
+    @Query("SELECT * FROM credit_statements")
+    fun observeStatements(): Flow<List<CreditStatement>>
+
+    @Upsert
+    suspend fun saveStatement(statement: CreditStatement)
+
     @Query("SELECT * FROM monthly_budgets")
     fun observeBudgets(): Flow<List<MonthlyBudgetEntity>>
 
     @Query("""
         SELECT dateEpochDay,
             SUM(CASE WHEN type = 'EXPENSE' THEN amountCents ELSE 0 END) AS spentCents,
-            SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END) AS incomeCents
+            SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END) AS incomeCents,
+            SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END) AS creditCents
         FROM transactions
         GROUP BY dateEpochDay
     """)
@@ -66,7 +77,10 @@ internal interface FinanceDao {
         SELECT
             COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amountCents ELSE 0 END), 0) AS spentCents,
             COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END), 0) AS incomeCents,
-            (SELECT limitCents FROM monthly_budgets WHERE month = :month) AS limitCents
+            (SELECT limitCents FROM monthly_budgets WHERE month = :month) AS limitCents,
+            COALESCE(SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END), 0) AS creditCents,
+            COALESCE((SELECT expectedCents FROM credit_statements WHERE month = :month), 0) AS expectedCents,
+            COALESCE((SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid
         FROM transactions
         WHERE dateEpochDay >= :startDay AND dateEpochDay < :endDay
     """)

@@ -7,4 +7,7 @@ data class MonthlySummary(
     val spentCents: Long,
     val incomeCents: Long,
     val limitCents: Long?,
+    val creditCents: Long = 0,
+    val expectedCreditCents: Long = 0,
+    val creditPaid: Boolean = false,
 )
