@@ -24,6 +24,7 @@ data class SaveState(val saving: Boolean = false, val error: String? = null)
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ContasAlfaApplication
     private val finance = app.financeRepository
+    internal val shopping = app.shoppingRepository
     private val preferences = app.preferencesRepository
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 

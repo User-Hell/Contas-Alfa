@@ -5,14 +5,17 @@ import androidx.room.Room
 import br.com.contasalfa.data.ContasAlfaDatabase
 import br.com.contasalfa.data.FinanceRepository
 import br.com.contasalfa.data.migrateFinance1To2
+import br.com.contasalfa.data.migrateFinance2To3
+import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.data.PreferencesRepository
 
 class ContasAlfaApplication : Application() {
     private val database by lazy {
         Room.databaseBuilder(this, ContasAlfaDatabase::class.java, "contas-alfa.db")
-            .addMigrations(migrateFinance1To2).build()
+            .addMigrations(migrateFinance1To2, migrateFinance2To3).build()
     }
 
+    val shoppingRepository by lazy { ShoppingRepository(database) }
     val financeRepository by lazy { FinanceRepository(database) }
     val preferencesRepository by lazy { PreferencesRepository(this) }
 }

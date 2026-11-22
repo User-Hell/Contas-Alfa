@@ -87,7 +87,7 @@ internal interface FinanceDao {
     fun observeSummary(month: String, startDay: Long, endDay: Long): Flow<BudgetTotals>
 
     @Insert
-    suspend fun insertTransaction(transaction: TransactionEntity)
+    suspend fun insertTransaction(transaction: TransactionEntity): Long
 
     @Update
     suspend fun updateTransaction(transaction: TransactionEntity): Int
