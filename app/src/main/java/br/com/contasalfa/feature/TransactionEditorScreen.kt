@@ -110,7 +110,7 @@ fun TransactionEditorScreen(
                 }
             }
             if (details) {
-                OutlinedTextField(description, { description = it }, label = { Text("Descrição") },
+                AlfaField(description, { description = it }, label = { Text("Descrição") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
                 val tags = (savedCategories + if (type == TransactionType.EXPENSE) {
                     listOf("Alimentação", "Transporte", "Casa", "Compras")
@@ -118,15 +118,15 @@ fun TransactionEditorScreen(
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tags.forEach { tag -> CategoryTag(tag, tag == category) { if (!saving) category = tag } }
                 }
-                OutlinedTextField(category, { category = it }, label = { Text("Categoria") },
+                AlfaField(category, { category = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
                 if (type == TransactionType.EXPENSE) {
                     FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
                 }
                 if (isCredit) {
-                    OutlinedTextField(due, { due = it }, label = { Text("Primeiro vencimento · DD/MM/AAAA") },
+                    AlfaField(due, { due = it }, label = { Text("Primeiro vencimento · DD/MM/AAAA") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                    OutlinedTextField(installments, { installments = it.filter(Char::isDigit).take(2) },
+                    AlfaField(installments, { installments = it.filter(Char::isDigit).take(2) },
                         label = { Text("Parcelas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
                     Text("Cada parcela entra no mês do vencimento.", style = MaterialTheme.typography.bodySmall)

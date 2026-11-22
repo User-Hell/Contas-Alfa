@@ -91,7 +91,7 @@ fun HistoryScreen(
             var expected by rememberSaveable(month.toString(), summary.expectedCreditCents) {
                 mutableStateOf(summary.expectedCreditCents.takeIf { it > 0 }?.let(::moneyInput).orEmpty())
             }
-            OutlinedTextField(expected, { expected = it }, label = { Text("Valor previsto da fatura") },
+            AlfaField(expected, { expected = it }, label = { Text("Valor previsto da fatura") },
                 enabled = !statementSaving, singleLine = true)
             val parsed = if (expected.isBlank()) 0L else parseMoney(expected)
             TextButton(

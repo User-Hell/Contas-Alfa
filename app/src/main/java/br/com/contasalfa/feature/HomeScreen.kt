@@ -11,12 +11,22 @@ import androidx.compose.material.icons.filled.List
 import br.com.contasalfa.data.FixedCommitment
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.outlined.Settings
+import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +37,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +62,6 @@ import br.com.contasalfa.finance.HomeStatus
 import br.com.contasalfa.finance.homeStatus
 import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 
@@ -77,7 +85,13 @@ fun HomeScreen(
     onCreditPaid: (Boolean) -> Unit,
     onStatement: () -> Unit,
 ) {
-    val status = summary.homeStatus(LocalDate.now())
+    val today = LocalDate.now()
+    val status = summary.homeStatus(today)
+    val daysLeft = when {
+        month == YearMonth.from(today) -> month.lengthOfMonth() - today.dayOfMonth + 1
+        month > YearMonth.from(today) -> month.lengthOfMonth()
+        else -> 0
+    }
     val mascot = status.mascot.takeIf { showMascot }
     val statement = maxOf(summary.creditCents, summary.expectedCreditCents)
     val everyday = (summary.spentCents - statement).coerceAtLeast(0)
@@ -87,31 +101,52 @@ fun HomeScreen(
     val paid = fixed.count { !it.income && it.settled } + if (statement > 0 && summary.creditPaid) 1 else 0
     val allowance = limits.values.sum()
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
-    FinanceScreen(title = "Sobra", bottomSpace = 104.dp) {
+    FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             MonthPill(month, onMonth)
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
-                IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
+                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(21.dp)) }
             }
         }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
-                if (message != null) Surface(shape = AlfaTokens.Card, color = MaterialTheme.colorScheme.surface) {
-                    Text(message, Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                if (message != null) GojoBubble(message)
+            }
+            BudgetDial(status, mascot, emptyMonth = summary.spentCents == 0L && summary.incomeCents == 0L)
+            val supportingText = buildList {
+                if (summary.incomeCents > 0) add("de ${formatMoney(summary.incomeCents)}")
+                if (daysLeft > 0) add(if (daysLeft == 1) "1 dia" else "$daysLeft dias")
+            }.joinToString(" · ")
+            Text(
+                if (status.balance < 0 || summary.savedCents > 0 || daysLeft == 0) "Saldo do mês" else "Pode gastar",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HomeAmount(status.balance)
+            if (supportingText.isNotEmpty()) Text(
+                supportingText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (status.alert) "!" else "✓", fontWeight = FontWeight.Bold,
+                        color = if (status.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Text(status.label, style = MaterialTheme.typography.labelLarge)
                 }
             }
-            BudgetDial(status, mascot)
-            Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(formatBalance(status.balance), style = AlfaTokens.Number, textAlign = TextAlign.Center)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            QuickAction("Gasto", "−", onAddExpense)
-            QuickAction("Receita", "+", onAddIncome)
-            QuickAction("Fixos", "⇄", onBudget)
-            QuickAction("Limites", "◔", onBudget)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            QuickAction("Gasto", HomeAction.Expense, onAddExpense)
+            QuickAction("Receita", HomeAction.Income, onAddIncome)
+            QuickAction("Fixos", HomeAction.Fixed, onBudget)
+            QuickAction("Limites", HomeAction.Limits, onBudget)
         }
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List)
@@ -154,46 +189,121 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickAction(label: String, symbol: String, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(56.dp).semantics { contentDescription = label },
+private fun GojoBubble(message: String) {
+    val bubble = AlfaTokens.Ink
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth(.91f),
+            shape = RoundedCornerShape(16.dp),
+            color = bubble,
+            contentColor = Color.White,
+            border = if (LocalAlfaDark.current) androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.outlineVariant,
+            ) else null,
         ) {
-            Text(symbol, style = MaterialTheme.typography.headlineSmall)
+            Text(message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         }
-        Text(label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge)
+        Canvas(Modifier.size(16.dp, 7.dp)) {
+            drawPath(Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width / 2, size.height)
+                close()
+            }, bubble)
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?) {
-    val progress = animateFloatAsState(status.arc, label = "Disponível")
-    val track = MaterialTheme.colorScheme.outlineVariant
-    val accent = AlfaTokens.Accent
-    Box(Modifier.size(174.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.matchParentSize()) {
-            val stroke = 9.dp.toPx()
-            val inset = stroke / 2
-            val area = Size(size.width - stroke, size.height - stroke)
-            val style = Stroke(width = stroke, cap = StrokeCap.Round)
-            drawArc(track, 145f, 250f, false, Offset(inset, inset), area, style = style)
-            if (progress.value > 0f) {
-                drawArc(accent.copy(alpha = if (status.alert) 1f else .78f), 145f, 250f * progress.value,
-                    false, Offset(inset, inset), area, style = style)
+private fun HomeAmount(cents: Long) {
+    val amount = formatBalance(cents)
+    val whole = amount.substringBeforeLast(',')
+    val fraction = amount.substringAfterLast(',')
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val digitSize = minOf(54f, maxWidth.value / (whole.length * .65f + 1.2f))
+        Text(
+            buildAnnotatedString {
+                append(whole)
+                withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(",$fraction") }
+            },
+            style = AlfaTokens.Number.copy(fontSize = digitSize.sp, lineHeight = (digitSize * 1.09f).sp),
+            color = if (cents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+private enum class HomeAction { Expense, Income, Fixed, Limits }
+
+@Composable
+private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit) {
+    val tint = MaterialTheme.colorScheme.onSurface
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(50.dp).semantics { contentDescription = label },
+            colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            Canvas(Modifier.size(24.dp)) {
+                val unit = size.width / 24
+                val stroke = 1.8.dp.toPx()
+                fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+                    drawLine(tint, Offset(fromX * unit, fromY * unit), Offset(toX * unit, toY * unit),
+                        stroke, StrokeCap.Round)
+                }
+                when (action) {
+                    HomeAction.Expense -> line(5f, 12f, 19f, 12f)
+                    HomeAction.Income -> {
+                        line(5f, 12f, 19f, 12f)
+                        line(12f, 5f, 12f, 19f)
+                    }
+                    HomeAction.Fixed -> {
+                        line(4f, 8f, 20f, 8f)
+                        line(16f, 4f, 20f, 8f)
+                        line(16f, 12f, 20f, 8f)
+                        line(20f, 16f, 4f, 16f)
+                        line(8f, 12f, 4f, 16f)
+                        line(8f, 20f, 4f, 16f)
+                    }
+                    HomeAction.Limits -> {
+                        drawArc(tint, 145f, 250f, false, Offset(3 * unit, 3 * unit),
+                            Size(18 * unit, 18 * unit), style = Stroke(stroke, cap = StrokeCap.Round))
+                        line(12f, 13f, 16f, 8f)
+                    }
+                }
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (mascot != null) MascotAvatar(mascot, Modifier.size(84.dp))
-            if (status.balance < 0) {
-                Text(formatBalance(status.balance), Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.titleLarge)
+        Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMonth: Boolean) {
+    val progress = animateFloatAsState(if (emptyMonth) 1f else status.arc, tween(380), label = "Disponível")
+    val track = MaterialTheme.colorScheme.surface
+    val accent = if (status.balance < 0) AlfaTokens.Deficit else AlfaTokens.Accent
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val diameter = ((maxWidth + AlfaTokens.ScreenPadding * 2) * .66f).coerceAtMost(maxWidth).coerceAtMost(294.dp)
+        val avatarSize = diameter * .46f
+        Box(Modifier.size(diameter, diameter * .873f), contentAlignment = Alignment.TopCenter) {
+            Canvas(Modifier.matchParentSize()) {
+                val stroke = 12.dp.toPx()
+                val inset = stroke / 2
+                val area = Size(size.width - stroke, size.width - stroke)
+                val style = Stroke(width = stroke, cap = StrokeCap.Round)
+                drawArc(track, 135f, 270f, false, Offset(inset, inset), area, style = style)
+                if (progress.value > 0f) {
+                    drawArc(accent, 135f, 270f * progress.value,
+                        false, Offset(inset, inset), area, style = style)
+                }
             }
-            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(status.label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.labelLarge)
-            }
+            if (mascot != null) MascotAvatar(
+                mascot, Modifier.offset(y = (diameter - avatarSize) / 2).size(avatarSize), framed = false,
+            )
         }
     }
 }

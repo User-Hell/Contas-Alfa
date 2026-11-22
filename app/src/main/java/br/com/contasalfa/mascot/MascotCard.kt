@@ -17,7 +17,11 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 
 @Composable
-internal fun MascotAvatar(presentation: MascotPresentation, modifier: Modifier = Modifier) {
+internal fun MascotAvatar(
+    presentation: MascotPresentation,
+    modifier: Modifier = Modifier,
+    framed: Boolean = true,
+) {
     val context = LocalContext.current
     val drawableId = remember(context, presentation.expression) {
         val name = if (presentation.expression == MascotExpression.HURT) "gojo_seis_olhos"
@@ -25,7 +29,8 @@ internal fun MascotAvatar(presentation: MascotPresentation, modifier: Modifier =
         context.resources.getIdentifier(name, "drawable", context.packageName)
     }
     val custom = mascotMedia(context, presentation.expression)
-    val frame = modifier.border(3.dp, AlfaTokens.Accent, CircleShape).padding(4.dp).clip(CircleShape)
+    val frame = (if (framed) modifier.border(3.dp, AlfaTokens.Accent, CircleShape).padding(4.dp)
+        else modifier).clip(CircleShape)
 
     if (custom.isFile) {
         val revision = custom.lastModified()
