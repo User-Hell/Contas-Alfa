@@ -42,7 +42,7 @@ import br.com.contasalfa.feature.HomeScreen
 import br.com.contasalfa.feature.SettingsScreen
 import br.com.contasalfa.feature.TransactionEditorScreen
 import br.com.contasalfa.feature.TransactionsScreen
-import br.com.contasalfa.mascot.MascotCard
+
 import kotlinx.coroutines.flow.map
 
 private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
@@ -66,14 +66,14 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         }
     }
 
-    fun openEditor(id: Long = 0L) {
+    fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE) {
         model.clearEditorError()
-        nav.navigate("editor/$id") { launchSingleTop = true }
+        nav.navigate("editor/$id?income=${type == TransactionType.INCOME}") { launchSingleTop = true }
     }
 
     Scaffold(
         floatingActionButton = {
-            if (route == Destination.HOME.route || route == Destination.TRANSACTIONS.route) {
+            if (route == Destination.TRANSACTIONS.route) {
                 FloatingActionButton(onClick = { openEditor() }) {
                     Icon(Icons.Default.Add, contentDescription = "Novo lançamento")
                 }
@@ -107,6 +107,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     Loading()
                 } else {
                     val transactions by model.transactions.collectAsStateWithLifecycle()
+                    val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                    val presentation by model.mascotPresentation.collectAsStateWithLifecycle()
                     HomeScreen(
                         summary = budget,
                         month = month,
@@ -114,13 +116,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         recent = transactions.take(4),
                         onViewTransactions = { select(Destination.TRANSACTIONS) },
                         onEditTransaction = { openEditor(it) },
-                    ) {
-                        val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                        if (enabled) {
-                            val presentation by model.mascotPresentation.collectAsStateWithLifecycle()
-                            MascotCard(presentation)
-                        }
-                    }
+                        onAddExpense = { openEditor() },
+                        onAddIncome = { openEditor(type = TransactionType.INCOME) },
+                        mascot = presentation.takeIf { enabled },
+                    )
                 }
             }
 
@@ -160,12 +159,18 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
 
             composable(
-                "editor/{id}",
-                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                "editor/{id}?income={income}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("income") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
                 val id = entry.arguments?.getLong("id") ?: 0L
                 val close = { if (nav.currentBackStackEntry == entry) nav.popBackStack(); Unit }
-                EditorRoute(model, id, close)
+                val type = if (entry.arguments?.getBoolean("income") == true) {
+                    TransactionType.INCOME
+                } else TransactionType.EXPENSE
+                EditorRoute(model, id, type, close)
             }
         }
     }
@@ -174,7 +179,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 private data class LoadedTransaction(val transaction: TransactionEntity?)
 
 @Composable
-private fun EditorRoute(model: FinanceViewModel, id: Long, close: () -> Unit) {
+private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: TransactionType, close: () -> Unit) {
     val state by model.editorState.collectAsStateWithLifecycle()
     BackHandler(enabled = state.saving) {}
     val transaction = if (id == 0L) {
@@ -198,7 +203,7 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, close: () -> Unit) {
     TransactionEditorScreen(
         savedCategories = categories,
         transaction = transaction,
-        initialType = TransactionType.EXPENSE,
+        initialType = initialType,
         onSave = { cents, description, type, date, category ->
             model.saveTransaction(
                 TransactionEntity(cents, description, type, date.toEpochDay(), category, id),

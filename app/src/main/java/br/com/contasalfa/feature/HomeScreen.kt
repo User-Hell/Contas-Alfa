@@ -1,28 +1,37 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
-import java.math.BigInteger
+import br.com.contasalfa.mascot.MascotAvatar
+import br.com.contasalfa.mascot.MascotPresentation
 import java.time.YearMonth
 
 @Composable
@@ -33,80 +42,126 @@ fun HomeScreen(
     recent: List<TransactionEntity>,
     onViewTransactions: () -> Unit,
     onEditTransaction: (Long) -> Unit,
-    modifier: Modifier = Modifier,
-    mascot: @Composable () -> Unit = {},
+    onAddExpense: () -> Unit,
+    onAddIncome: () -> Unit,
+    mascot: MascotPresentation?,
 ) {
-    FinanceScreen(title = "Contas Alfa", modifier = modifier, bottomSpace = 88.dp) {
-        Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FinanceCard {
-            val balance = summary.incomeCents - summary.spentCents
-            val balanceColor = when {
-                balance < 0 -> MaterialTheme.colorScheme.error
-                balance > 0 -> Color(0xFFA1DBB8)
-                else -> MaterialTheme.colorScheme.onSurface
+    FinanceScreen(title = "Contas Alfa") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(monthLabel(month), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onBudget) { Text("Limite") }
+        }
+
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (mascot != null) {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(mascot.message, Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                }
             }
-            Text("Saldo do mês", style = MaterialTheme.typography.titleMedium)
+            BudgetDial(summary, mascot)
+
+            val balance = summary.incomeCents - summary.spentCents
+            Text("Saldo do mês", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 (if (balance > 0) "+ " else "") + formatMoney(balance),
-                color = balanceColor,
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
+                color = when {
+                    balance < 0 -> MaterialTheme.colorScheme.error
+                    balance > 0 -> Color(0xFFA1DBB8)
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                textAlign = TextAlign.Center,
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val limit = summary.limitCents?.takeIf { it > 0 }
-            val difference = limit?.minus(summary.spentCents)
-            val exceeded = difference != null && difference < 0
-            val accent = if (exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-            if (limit == null || difference == null) {
-                TextButton(onClick = onBudget) { Text("Definir limite de gastos") }
+            val limit = summary.limitCents
+            if (limit != null) {
+                val remaining = limit - summary.spentCents
+                val label = if (remaining < 0) "Estouro do limite" else "Restante do limite"
+                Text("$label · ${formatMoney(remaining)}", textAlign = TextAlign.Center,
+                    color = if (remaining < 0) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                val percentage = BigInteger.valueOf(summary.spentCents).multiply(BigInteger.valueOf(100))
-                    .divide(BigInteger.valueOf(limit))
-                val progress = animateFloatAsState(
-                    (summary.spentCents.toDouble() / limit).toFloat().coerceIn(0f, 1f),
-                    label = "Limite utilizado",
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (exceeded) "Estouro do limite" else "Restante do limite", color = accent)
-                        Text(formatMoney(difference),
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("Limite de ${formatMoney(limit)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Box(contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(progress = { progress.value },
-                            modifier = Modifier.size(76.dp).clearAndSetSemantics {}, color = accent, strokeWidth = 6.dp)
-                        if (percentage.toString().length <= 4) Text("$percentage%", color = accent)
-                    }
+                TextButton(onClick = onBudget) { Text("Definir limite de gastos") }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            QuickAction("Gasto", "−", onAddExpense)
+            QuickAction("Receita", "+", onAddIncome)
+        }
+        FinanceCard {
+            Text("Resumo do mês", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Entradas", color = Color(0xFFA1DBB8), style = MaterialTheme.typography.labelLarge)
+                    Text(formatMoney(summary.incomeCents))
                 }
-                if (percentage.toString().length > 4) Text("$percentage% do limite", color = accent)
+                Column(Modifier.weight(1f)) {
+                    Text("Saídas", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge)
+                    Text(formatMoney(summary.spentCents))
+                }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FinanceCard(Modifier.weight(1f)) {
-                Text("Entradas", color = Color(0xFFA1DBB8), style = MaterialTheme.typography.labelLarge)
-                Text(formatMoney(summary.incomeCents), style = MaterialTheme.typography.titleMedium)
-            }
-            FinanceCard(Modifier.weight(1f)) {
-                Text("Saídas", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                Text(formatMoney(summary.spentCents), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        mascot()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
             Text("Recentes", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onViewTransactions) { Text("Ver todos") }
         }
-        FinanceCard {
-            TransactionList(recent, onEditTransaction)
+        FinanceCard { TransactionList(recent, onEditTransaction) }
+    }
+}
+
+@Composable
+private fun QuickAction(label: String, symbol: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(56.dp).semantics { contentDescription = label },
+        ) {
+            Text(symbol, style = MaterialTheme.typography.headlineSmall)
+        }
+        Text(label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun BudgetDial(summary: MonthlySummary, mascot: MascotPresentation?) {
+    val limit = summary.limitCents?.takeIf { it > 0 }
+    val fraction = limit?.let { summary.spentCents.toDouble() / it } ?: 0.0
+    val progress = animateFloatAsState(fraction.toFloat().coerceIn(0f, 1f), label = "Limite usado")
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val accent = when {
+        fraction > 1 -> MaterialTheme.colorScheme.error
+        fraction >= 0.8 -> Color(0xFFF2B37F)
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    Box(Modifier.size(202.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 9.dp.toPx()
+            val inset = stroke / 2
+            val area = Size(size.width - stroke, size.height - stroke)
+            val style = Stroke(width = stroke, cap = StrokeCap.Round)
+            drawArc(track, 145f, 250f, false, Offset(inset, inset), area, style = style)
+            if (progress.value > 0f) {
+                drawArc(accent, 145f, 250f * progress.value, false, Offset(inset, inset), area, style = style)
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (mascot != null) MascotAvatar(mascot, Modifier.size(100.dp))
+            val label = if (limit == null) "Sem limite" else "${(fraction * 100).toLong()}% do limite"
+            Text(label, Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium)
         }
     }
 }
