@@ -1,6 +1,9 @@
 package br.com.contasalfa.data
 
+import androidx.room.withTransaction
+import br.com.contasalfa.finance.creditSchedule
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
 import java.time.LocalDate
 import java.time.YearMonth
@@ -8,13 +11,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
-class FinanceRepository internal constructor(private val dao: FinanceDao) {
+class FinanceRepository internal constructor(private val database: ContasAlfaDatabase) {
+    private val dao = database.financeDao()
     fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
         dao.observeTransactions(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay() + 1)
 
     fun observeCategories(): Flow<List<String>> = dao.observeCategories()
 
-    fun observeTransaction(id: Long): Flow<TransactionEntity?> = dao.observeTransaction(id)
+    fun observeTransaction(id: Long) = dao.observeTransactionGroup(id)
 
     fun observeBudget(month: YearMonth): Flow<MonthlyBudgetEntity?> =
         dao.observeBudget(month.toString())
@@ -44,24 +48,49 @@ class FinanceRepository internal constructor(private val dao: FinanceDao) {
             }
         }
 
-    suspend fun saveTransaction(transaction: TransactionEntity) {
+    suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int) {
         require(transaction.amountCents in 1..MAX_AMOUNT_CENTS) { "Valor fora do intervalo aceito." }
-        require(transaction.description.isNotBlank()) { "Informe a descrição." }
-        require(transaction.category.isNotBlank()) { "Informe a categoria." }
+        require(firstDue == null || transaction.type == TransactionType.EXPENSE)
+        require(firstDue == null || firstDue.toEpochDay() >= transaction.dateEpochDay)
         LocalDate.ofEpochDay(transaction.dateEpochDay)
         val normalized = transaction.copy(
             description = transaction.description.trim(),
-            category = transaction.category.trim(),
+            category = transaction.category.trim().ifBlank { "Sem categoria" },
         )
-        if (normalized.id == 0L) {
-            dao.insertTransaction(normalized)
-        } else {
-            check(dao.updateTransaction(normalized) == 1) { "Lançamento não encontrado." }
+        database.withTransaction {
+            val previous = if (normalized.id == 0L) null else checkNotNull(dao.findTransaction(normalized.id))
+            if (firstDue != null) {
+                val group = previous?.creditGroup ?: UUID.randomUUID().toString()
+                if (previous != null) deleteExisting(previous)
+                val schedule = creditSchedule(normalized.amountCents, firstDue, installments)
+                dao.insertTransactions(schedule.map { (date, amount) ->
+                    normalized.copy(
+                        id = 0L, amountCents = amount, dateEpochDay = date.toEpochDay(),
+                        purchaseDay = normalized.dateEpochDay, creditGroup = group,
+                    )
+                })
+            } else if (previous?.creditGroup != null) {
+                deleteExisting(previous)
+                dao.insertTransaction(normalized.copy(id = 0L))
+            } else if (previous == null) {
+                dao.insertTransaction(normalized)
+            } else {
+                check(dao.updateTransaction(normalized) == 1)
+            }
         }
     }
 
     suspend fun deleteTransaction(id: Long) {
-        check(dao.deleteTransaction(id) == 1) { "Lançamento não encontrado." }
+        database.withTransaction { deleteExisting(checkNotNull(dao.findTransaction(id))) }
+    }
+
+    private suspend fun deleteExisting(transaction: TransactionEntity) {
+        val group = transaction.creditGroup
+        if (group == null) {
+            check(dao.deleteTransaction(transaction.id) == 1)
+        } else {
+            check(dao.deleteCreditGroup(group) > 0)
+        }
     }
 
     suspend fun setBudget(month: YearMonth, limitCents: Long?) {

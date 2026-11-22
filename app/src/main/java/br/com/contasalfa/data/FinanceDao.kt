@@ -31,8 +31,21 @@ internal interface FinanceDao {
     @Query("SELECT DISTINCT category FROM transactions ORDER BY category COLLATE NOCASE")
     fun observeCategories(): Flow<List<String>>
 
+    @Query("""
+        SELECT * FROM transactions
+        WHERE id = :id OR creditGroup = (SELECT creditGroup FROM transactions WHERE id = :id)
+        ORDER BY dateEpochDay, id
+    """)
+    fun observeTransactionGroup(id: Long): Flow<List<TransactionEntity>>
+
     @Query("SELECT * FROM transactions WHERE id = :id")
-    fun observeTransaction(id: Long): Flow<TransactionEntity?>
+    suspend fun findTransaction(id: Long): TransactionEntity?
+
+    @Query("DELETE FROM transactions WHERE creditGroup = :groupId")
+    suspend fun deleteCreditGroup(groupId: String): Int
+
+    @Insert
+    suspend fun insertTransactions(transactions: List<TransactionEntity>)
 
     @Query("SELECT * FROM monthly_budgets WHERE month = :month")
     fun observeBudget(month: String): Flow<MonthlyBudgetEntity?>

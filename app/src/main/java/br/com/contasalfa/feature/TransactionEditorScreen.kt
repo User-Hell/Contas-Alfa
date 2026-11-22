@@ -2,252 +2,178 @@ package br.com.contasalfa.feature
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.parseMoney
 import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.ResolverStyle
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionEditorScreen(
     transaction: TransactionEntity?,
     initialType: TransactionType,
-    onSave: (amountCents: Long, description: String, type: TransactionType, date: LocalDate, category: String) -> Unit,
+    onSave: (Long, String, TransactionType, LocalDate, String, LocalDate?, Int) -> Unit,
     onDelete: (() -> Unit)?,
     onCancel: () -> Unit,
     saving: Boolean,
     error: String?,
-    modifier: Modifier = Modifier,
     savedCategories: List<String> = emptyList(),
+    installmentCount: Int = 1,
 ) {
     val id = transaction?.id
-    var amount by rememberSaveable(id) {
-        mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty())
-    }
-    var description by rememberSaveable(id) { mutableStateOf(transaction?.description.orEmpty()) }
+    val today = LocalDate.now()
     var type by rememberSaveable(id, initialType) { mutableStateOf(transaction?.type ?: initialType) }
-    var date by rememberSaveable(id) {
-        val initialDate = transaction?.dateEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now()
-        mutableStateOf(initialDate.format(transactionDateFormat))
+    var amount by rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty()) }
+    var description by rememberSaveable(id) { mutableStateOf(transaction?.description.orEmpty()) }
+    var category by rememberSaveable(id) {
+        mutableStateOf(transaction?.category?.takeUnless { it == "Sem categoria" }.orEmpty())
     }
-    var category by rememberSaveable(id) { mutableStateOf(transaction?.category.orEmpty()) }
+    var date by rememberSaveable(id) {
+        mutableStateOf((transaction?.let { LocalDate.ofEpochDay(it.purchaseDay ?: it.dateEpochDay) }
+            ?: today).format(transactionDateFormat))
+    }
+    var credit by rememberSaveable(id) { mutableStateOf(transaction?.creditGroup != null) }
+    var due by rememberSaveable(id) {
+        mutableStateOf((transaction?.takeIf { it.creditGroup != null }?.let {
+            LocalDate.ofEpochDay(it.dateEpochDay)
+        } ?: today.plusMonths(1)).format(transactionDateFormat))
+    }
+    var installments by rememberSaveable(id) { mutableStateOf(installmentCount.toString()) }
+    var details by rememberSaveable(id) { mutableStateOf(false) }
+    var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
-    var confirmingDeletion by rememberSaveable(id) { mutableStateOf(false) }
-    var choosingDate by rememberSaveable(id) { mutableStateOf(false) }
+    val isCredit = credit && type == TransactionType.EXPENSE
+    val parsedAmount = parseMoney(amount)
+    val purchase = readDate(date)
+    val firstDue = if (isCredit) readDate(due) else null
+    val count = if (isCredit) installments.toIntOrNull() else 1
+    val validCredit = !isCredit || (firstDue != null && purchase != null && firstDue >= purchase &&
+        count != null && count in 1..60 && parsedAmount != null && parsedAmount >= count)
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    val parsedAmount = parseMoney(amount)?.takeIf { it > 0 }
-    val parsedDate = runCatching {
-        LocalDate.parse(date.trim(), transactionDateFormat.withResolverStyle(ResolverStyle.STRICT))
-    }.getOrNull()
+    fun submit() {
+        submitted = true
+        if (saving) return
+        if (parsedAmount == null || purchase == null || !validCredit || count == null) {
+            if (purchase == null || !validCredit) details = true
+            return
+        }
+        keyboard?.hide()
+        onSave(parsedAmount, description, type, purchase, category, firstDue, count)
+    }
 
-    Column(modifier.fillMaxSize().imePadding()) {
-        FinanceScreen(
-            title = if (transaction == null) "Novo lançamento" else "Editar lançamento",
-            modifier = Modifier.weight(1f),
+    LaunchedEffect(id) {
+        if (id == null) {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).imePadding(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = type == TransactionType.EXPENSE,
-                    onClick = { type = TransactionType.EXPENSE },
-                    label = { Text("Despesa") },
-                    enabled = !saving,
-                )
-                FilterChip(
-                    selected = type == TransactionType.INCOME,
-                    onClick = { type = TransactionType.INCOME },
-                    label = { Text("Entrada") },
-                    enabled = !saving,
-                )
+                FilterChip(type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE },
+                    { Text("Gasto") }, enabled = !saving)
+                FilterChip(type == TransactionType.INCOME, { type = TransactionType.INCOME },
+                    { Text("Receita") }, enabled = !saving)
             }
-            FinanceCard {
-                Text("Valor", style = MaterialTheme.typography.labelLarge)
-                BasicTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    enabled = !saving,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.headlineLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                    decorationBox = { field ->
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("R$", style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary)
-                            androidx.compose.foundation.layout.Box {
-                                if (amount.isEmpty()) Text("0,00", style = MaterialTheme.typography.headlineLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                field()
-                            }
-                        }
-                    },
-                )
-                if (submitted && parsedAmount == null) {
-                    Text("Digite um valor maior que zero.", color = MaterialTheme.colorScheme.error)
+            TextField(
+                value = amount,
+                onValueChange = { amount = it },
+                prefix = { Text("R$") },
+                placeholder = { Text("0,00") },
+                label = { Text("Valor") },
+                textStyle = MaterialTheme.typography.headlineMedium,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true,
+                enabled = !saving,
+                isError = submitted && parsedAmount == null,
+            )
+            if (submitted && parsedAmount == null) Text("Informe um valor maior que zero.")
+            TextButton(onClick = { details = !details }, enabled = !saving) {
+                val label = if (details) "Ocultar detalhes" else "Detalhes opcionais"
+                Text(if (date == today.format(transactionDateFormat)) "$label · Hoje" else "$label · $date")
+            }
+            if (details) {
+                OutlinedTextField(description, { description = it }, label = { Text("Descrição") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                val tags = (savedCategories + if (type == TransactionType.EXPENSE) {
+                    listOf("Alimentação", "Transporte", "Casa", "Compras")
+                } else listOf("Salário", "Freela")).filter { it != "Sem categoria" }.distinct()
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tags.forEach { tag -> CategoryTag(tag, tag == category) { if (!saving) category = tag } }
+                }
+                OutlinedTextField(category, { category = it }, label = { Text("Categoria") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                OutlinedTextField(date, { date = it }, label = { Text("Data · DD/MM/AAAA") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving,
+                    isError = submitted && purchase == null)
+                if (type == TransactionType.EXPENSE) {
+                    FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
+                }
+                if (isCredit) {
+                    OutlinedTextField(due, { due = it }, label = { Text("Primeiro vencimento · DD/MM/AAAA") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                    OutlinedTextField(installments, { installments = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Parcelas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                    Text("Cada parcela entra no mês do vencimento.", style = MaterialTheme.typography.bodySmall)
+                    if (submitted && !validCredit) Text(
+                        "Confira o vencimento e o número de parcelas (1 a 60).",
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
-                label = { Text("Descrição") },
-                enabled = !saving,
-                singleLine = true,
-                isError = submitted && description.isBlank(),
-                supportingText = {
-                    if (submitted && description.isBlank()) Text("Digite uma descrição.")
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Categoria", style = MaterialTheme.typography.titleSmall)
-            val presets = if (type == TransactionType.INCOME) {
-                listOf("Salário", "Freela", "Outras entradas")
-            } else {
-                listOf("Alimentação", "Transporte", "Casa", "Compras", "Faturas", "Lazer")
-            }
-            val options = (listOf(category.trim()) + savedCategories + presets)
-                .filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEach { name ->
-                    CategoryTag(name, name.equals(category.trim(), ignoreCase = true)) { if (!saving) category = name }
-                }
-            }
-            OutlinedTextField(
-                value = category,
-                onValueChange = { category = it },
-                label = { Text("Categoria ou nova tag") },
-                enabled = !saving,
-                singleLine = true,
-                isError = submitted && category.isBlank(),
-                supportingText = {
-                    if (submitted && category.isBlank()) Text("Digite uma categoria.")
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = date,
-                onValueChange = { date = it },
-                label = { Text("Data") },
-                trailingIcon = {
-                    TextButton(onClick = { choosingDate = true }, enabled = !saving) {
-                        Text("Calendário")
-                    }
-                },
-                supportingText = {
-                    Text(if (submitted && parsedDate == null) "Digite uma data válida (DD/MM/AAAA)." else "DD/MM/AAAA")
-                },
-                isError = submitted && parsedDate == null,
-                enabled = !saving,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Button(
-                onClick = {
-                    submitted = true
-                    if (parsedAmount != null && parsedDate != null && description.isNotBlank() && category.isNotBlank()) {
-                        onSave(parsedAmount, description.trim(), type, parsedDate, category.trim())
-                    }
-                },
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (saving) "Salvando…" else "Salvar lançamento") }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
-                if (onDelete != null) {
-                    TextButton(onClick = { confirmingDeletion = true }, enabled = !saving) {
-                        Text("Excluir", color = MaterialTheme.colorScheme.error)
-                    }
-                }
+        Button(onClick = { submit() }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+            Text(if (saving) "Salvando" else "Salvar")
+        }
+        if (onDelete != null) {
+            Row {
+                TextButton(onClick = onCancel, enabled = !saving) { Text("Fechar") }
+                TextButton(onClick = { delete = true }, enabled = !saving) { Text("Excluir") }
             }
         }
-        }
+        Spacer(Modifier.height(8.dp))
     }
-    if (choosingDate) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (parsedDate ?: LocalDate.now())
-                .takeIf { it.year in 1900..2100 }
-                ?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
-            yearRange = 1900..2100,
-        )
-        DatePickerDialog(
-            onDismissRequest = { choosingDate = false },
-            confirmButton = {
-                TextButton(
-                    enabled = datePickerState.selectedDateMillis != null,
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let {
-                            date = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()
-                                .format(transactionDateFormat)
-                        }
-                        choosingDate = false
-                    },
-                ) { Text("Selecionar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { choosingDate = false }) { Text("Cancelar") }
-            },
-        ) { DatePicker(state = datePickerState) }
-    }
-    if (confirmingDeletion && onDelete != null) {
+    if (delete && onDelete != null) {
         AlertDialog(
-            onDismissRequest = { confirmingDeletion = false },
+            onDismissRequest = { delete = false },
             title = { Text("Excluir lançamento?") },
-            text = { Text("O lançamento será removido do histórico e dos totais do mês.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmingDeletion = false
-                    onDelete()
-                }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmingDeletion = false }) { Text("Cancelar") }
-            },
+            text = { Text(if (installmentCount > 1) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.") },
+            confirmButton = { TextButton(onClick = { delete = false; onDelete() }) { Text("Excluir") } },
+            dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancelar") } },
         )
     }
 }
+
+private fun readDate(value: String): LocalDate? = runCatching {
+    LocalDate.parse(value.trim(), transactionDateFormat.withResolverStyle(ResolverStyle.STRICT))
+        .takeIf { it.year in 1900..2100 }
+}.getOrNull()
 
 internal fun moneyInput(cents: Long): String =
     BigDecimal.valueOf(cents, 2).toPlainString().replace('.', ',')

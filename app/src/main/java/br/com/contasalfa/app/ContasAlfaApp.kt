@@ -1,6 +1,11 @@
 package br.com.contasalfa.app
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
@@ -29,12 +34,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavType
+
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
@@ -52,11 +57,14 @@ private enum class Destination(val route: String, val label: String, val icon: I
     SETTINGS("settings", "Ajustes", Icons.Default.Settings),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val nav = rememberNavController()
     val currentEntry by nav.currentBackStackEntryAsState()
     val route = currentEntry?.destination?.route
+    var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
     fun select(destination: Destination) {
         nav.navigate(destination.route) {
@@ -68,7 +76,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
     fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE) {
         model.clearEditorError()
-        nav.navigate("editor/$id?income=${type == TransactionType.INCOME}") { launchSingleTop = true }
+        editorType = type
+        editorId = id
     }
 
     Scaffold(
@@ -83,6 +92,14 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             if (Destination.entries.any { it.route == route }) {
                 NavigationBar {
                     Destination.entries.forEach { destination ->
+                        if (destination == Destination.HISTORY) {
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { openEditor() },
+                                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                label = { Text("Novo") },
+                            )
+                        }
                         NavigationBarItem(
                             selected = route == destination.route,
                             onClick = { select(destination) },
@@ -158,32 +175,27 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 }
             }
 
-            composable(
-                "editor/{id}?income={income}",
-                arguments = listOf(
-                    navArgument("id") { type = NavType.LongType },
-                    navArgument("income") { type = NavType.BoolType; defaultValue = false },
-                ),
-            ) { entry ->
-                val id = entry.arguments?.getLong("id") ?: 0L
-                val close = { if (nav.currentBackStackEntry == entry) nav.popBackStack(); Unit }
-                val type = if (entry.arguments?.getBoolean("income") == true) {
-                    TransactionType.INCOME
-                } else TransactionType.EXPENSE
-                EditorRoute(model, id, type, close)
-            }
+        }
+    }
+    editorId?.let { id ->
+        val state by model.editorState.collectAsStateWithLifecycle()
+        val close = { editorId = null }
+        ModalBottomSheet(
+            onDismissRequest = { if (!state.saving) close() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            EditorRoute(model, id, editorType, close)
         }
     }
 }
 
-private data class LoadedTransaction(val transaction: TransactionEntity?)
+private data class LoadedTransaction(val transactions: List<TransactionEntity>)
 
 @Composable
 private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: TransactionType, close: () -> Unit) {
     val state by model.editorState.collectAsStateWithLifecycle()
-    BackHandler(enabled = state.saving) {}
-    val transaction = if (id == 0L) {
-        null
+    val group = if (id == 0L) {
+        emptyList()
     } else {
         val lookup = remember(model, id) { model.observeTransaction(id).map(::LoadedTransaction) }
         val result by lookup.collectAsStateWithLifecycle(initialValue = null)
@@ -191,7 +203,7 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: Transact
             Loading()
             return
         }
-        result?.transaction ?: run {
+        result?.transactions?.takeIf { it.isNotEmpty() } ?: run {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Button(onClick = close) { Text("Lançamento indisponível · Voltar") }
             }
@@ -199,15 +211,19 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: Transact
         }
     }
 
+    val transaction = group.firstOrNull()?.let { first ->
+        first.copy(id = id, amountCents = group.sumOf { it.amountCents })
+    }
     val categories by model.categories.collectAsStateWithLifecycle()
     TransactionEditorScreen(
+        installmentCount = group.size.coerceAtLeast(1),
         savedCategories = categories,
         transaction = transaction,
         initialType = initialType,
-        onSave = { cents, description, type, date, category ->
+        onSave = { cents, description, type, date, category, due, installments ->
             model.saveTransaction(
                 TransactionEntity(cents, description, type, date.toEpochDay(), category, id),
-                close,
+                due, installments, close,
             )
         },
         onDelete = if (transaction == null) null else ({ model.deleteTransaction(id, close) }),

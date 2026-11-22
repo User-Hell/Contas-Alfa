@@ -14,6 +14,8 @@ data class TransactionEntity(
     val dateEpochDay: Long,
     val category: String,
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseDay: Long? = null,
+    val creditGroup: String? = null,
 )
 
 @Entity(tableName = "monthly_budgets")

@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,10 +60,11 @@ fun HistoryScreen(
             ) { Text("Próximo") }
         }
         FinanceCard {
-            StatRow("Despesas", summary.spentCents)
+            Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(summary.incomeCents - summary.spentCents),
+                style = MaterialTheme.typography.headlineMedium)
             StatRow("Entradas", summary.incomeCents)
-            StatRow("Saldo do mês", summary.incomeCents - summary.spentCents)
-            summary.limitCents?.let { StatRow("Limite", it) }
+            StatRow("Saídas", summary.spentCents)
         }
         val categories = transactions
             .filter { it.type == TransactionType.EXPENSE }
@@ -68,8 +72,7 @@ fun HistoryScreen(
             .fold(0L) { total, transaction -> total + transaction.amountCents }
             .entries.sortedByDescending { it.value }
         if (categories.isNotEmpty()) {
-            FinanceCard {
-                Text("Despesas por categoria", style = MaterialTheme.typography.titleMedium)
+            HistoryDetails("Categorias") {
                 categories.forEach { (category, amount) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         CategoryTag(category)
@@ -80,8 +83,7 @@ fun HistoryScreen(
             }
         }
         if (recentMonths.isNotEmpty()) {
-            FinanceCard {
-                Text("Despesas nos últimos seis meses", style = MaterialTheme.typography.titleMedium)
+            HistoryDetails("Evolução · 6 meses") {
                 val summaries = recentMonths.associateBy { it.month }
                 val amounts = (5 downTo 0).map { offset ->
                     val sampleMonth = month.minusMonths(offset.toLong())
@@ -129,7 +131,25 @@ fun HistoryScreen(
         } else {
             transactions.filter { it.category == activeCategory }
         }
-        TransactionList(visibleTransactions, onEdit)
+        FinanceCard { TransactionList(visibleTransactions, onEdit) }
+    }
+}
+
+@Composable
+private fun HistoryDetails(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    FinanceCard {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "−" else "+")
+        }
+        AnimatedVisibility(expanded) {
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
+            )
+        }
     }
 }
 
