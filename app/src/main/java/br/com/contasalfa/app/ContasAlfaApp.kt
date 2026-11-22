@@ -72,6 +72,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val nav = rememberNavController()
     val currentEntry by nav.currentBackStackEntryAsState()
     val route = currentEntry?.destination?.route
+    var viewingHistory by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
@@ -111,7 +112,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             }
                             NavigationBarItem(
                                 selected = route == destination.route,
-                                onClick = { select(destination) },
+                                onClick = { viewingHistory = false; select(destination) },
                                 icon = { Icon(destination.icon, null) },
                                 label = { Text(destination.label, maxLines = 1) },
                             )
@@ -140,7 +141,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         month = month,
                         onBudget = { select(Destination.SETTINGS) },
                         recent = transactions.take(4),
-                        onViewTransactions = { select(Destination.TRANSACTIONS) },
+                        onViewTransactions = { viewingHistory = false; select(Destination.TRANSACTIONS) },
                         onEditTransaction = { openEditor(it) },
                         onAddExpense = { openEditor() },
                         onAddIncome = { openEditor(type = TransactionType.INCOME) },
@@ -150,7 +151,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
 
             composable(Destination.TRANSACTIONS.route) {
-                val transactions by model.transactions.collectAsStateWithLifecycle()
+                val transactions by (if (viewingHistory) model.historyTransactions else model.transactions)
+                    .collectAsStateWithLifecycle()
                 TransactionsScreen(transactions, { openEditor(it) })
             }
 
@@ -166,7 +168,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     val statementState by model.settingsState.collectAsStateWithLifecycle()
                     HistoryScreen(
                         month, model::selectHistoryMonth, history, transactions,
-                        recentMonths = recent, onEdit = { openEditor(it) },
+                        recentMonths = recent, onViewTransactions = { viewingHistory = true; select(Destination.TRANSACTIONS) },
                         onSaveStatement = { expected, paid -> model.saveStatement(month, expected, paid) },
                         statementSaving = statementState.saving, statementError = statementState.error,
                     )
