@@ -1,0 +1,98 @@
+package br.com.contasalfa.data
+
+import androidx.room.withTransaction
+import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import java.time.YearMonth
+import java.util.UUID
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal class PlanningRepository(
+    private val database: ContasAlfaDatabase,
+    private val preferences: PreferencesRepository,
+) {
+    private val dao = database.planningDao()
+    private val migrationLock = Mutex()
+    @Volatile private var imported = false
+
+    private suspend fun importOnce() = migrationLock.withLock {
+        if (imported) return@withLock
+        preferences.importPlanning { limits, items, payments ->
+            database.withTransaction {
+                dao.importLimits(limits)
+                dao.importFixed(items)
+                dao.importPayments(payments)
+            }
+        }
+        imported = true
+    }
+
+    fun limits(month: YearMonth) = flow { importOnce(); emitAll(dao.limits(month.toString())) }
+
+    fun categoryNames() = flow {
+        importOnce()
+        emitAll(dao.categoryNames().map { names -> names.distinctBy { it.lowercase() } })
+    }
+
+    fun commitments(month: YearMonth) = flow {
+        importOnce()
+        val start = month.atDay(1).toEpochDay()
+        val end = month.plusMonths(1).atDay(1).toEpochDay()
+        emitAll(combine(dao.fixed(month.toString()), dao.paid(month.toString()), dao.installments(start, end)) {
+                items, payments, installments ->
+            val settled = payments.mapTo(hashSetOf()) { it.id }
+            items.map {
+                FixedCommitment(it.id, it.name, it.cents, it.income, YearMonth.parse(it.starts), it.id in settled)
+            } + installments.map {
+                val id = "credit:${it.creditGroup}:${it.number}"
+                val name = it.description.ifBlank { it.category.takeUnless(::isUncategorized) ?: "Compra no cartão" }
+                FixedCommitment(id, name, it.amountCents, false, month, id in settled, "${it.number}/${it.count}")
+            }
+        })
+    }
+
+    suspend fun saveLimits(month: YearMonth, changes: List<CategoryLimitChange>) {
+        importOnce()
+        val period = month.toString()
+        database.withTransaction {
+            changes.forEach { change ->
+                val name = change.name.trim()
+                require(!isUncategorized(name))
+                val previous = change.previous
+                val cents = change.cents
+                if (cents == null) {
+                    dao.deleteLimit(period, checkNotNull(previous))
+                } else {
+                    require(cents in 1..MAX_AMOUNT_CENTS)
+                    require(previous?.equals(name, ignoreCase = true) == true || !dao.limitExists(period, name))
+                    if (previous != null && previous != name) {
+                        dao.deleteLimit(period, previous)
+                        dao.renameTransactionCategory(previous, name, month.atDay(1).toEpochDay(),
+                            month.plusMonths(1).atDay(1).toEpochDay())
+                    }
+                    dao.saveLimit(CategoryLimit(period, name, cents, change.icon.name))
+                }
+            }
+        }
+    }
+
+    suspend fun addFixed(month: YearMonth, name: String, cents: Long, income: Boolean) {
+        importOnce()
+        require(name.isNotBlank() && cents in 1..MAX_AMOUNT_CENTS)
+        dao.addFixed(FixedItem(UUID.randomUUID().toString(), name.trim(), cents, income, month.toString()))
+    }
+
+    suspend fun setPaid(month: YearMonth, id: String, paid: Boolean) {
+        importOnce()
+        dao.savePayment(MonthlyPayment(month.toString(), id, paid))
+    }
+
+    suspend fun endFixed(month: YearMonth, id: String) {
+        importOnce()
+        dao.endFixed(month.toString(), id)
+    }
+}

@@ -6,13 +6,15 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class],
-    version = 4,
+    entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
+        CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class],
+    version = 5,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingDao(): ShoppingDao
+    abstract fun planningDao(): PlanningDao
 }
 
 internal val migrateFinance1To2 = object : Migration(1, 2) {
@@ -38,5 +40,14 @@ internal val migrateFinance2To3 = object : Migration(2, 3) {
 internal val migrateFinance3To4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS monthly_savings (month TEXT NOT NULL PRIMARY KEY, targetCents INTEGER, savedCents INTEGER NOT NULL)")
+    }
+}
+
+internal val migrateFinance4To5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS category_limits (month TEXT NOT NULL, name TEXT NOT NULL, cents INTEGER NOT NULL, icon TEXT NOT NULL, PRIMARY KEY(month, name))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS fixed_items (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, cents INTEGER NOT NULL, income INTEGER NOT NULL, starts TEXT NOT NULL, endsBefore TEXT)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS monthly_payments (month TEXT NOT NULL, id TEXT NOT NULL, paid INTEGER NOT NULL, PRIMARY KEY(month, id))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS recurring_statements (month TEXT NOT NULL PRIMARY KEY, cents INTEGER NOT NULL)")
     }
 }

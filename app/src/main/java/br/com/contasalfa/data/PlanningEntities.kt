@@ -1,0 +1,43 @@
+package br.com.contasalfa.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+enum class LimitIcon(val label: String) {
+    GENERAL("Geral"), GROCERIES("Mercado"), DELIVERY("Delivery"), TRANSPORT("Transporte"),
+    LEISURE("Lazer"), HEALTH("Saúde"),
+}
+
+@Entity(tableName = "category_limits", primaryKeys = ["month", "name"])
+data class CategoryLimit(val month: String, val name: String, val cents: Long, val icon: String) {
+    val symbol: LimitIcon get() = LimitIcon.entries.firstOrNull { it.name == icon } ?: LimitIcon.GENERAL
+}
+
+@Entity(tableName = "fixed_items")
+internal data class FixedItem(
+    @PrimaryKey val id: String,
+    val name: String,
+    val cents: Long,
+    val income: Boolean,
+    val starts: String,
+    val endsBefore: String? = null,
+)
+
+@Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])
+internal data class MonthlyPayment(val month: String, val id: String, val paid: Boolean)
+
+@Entity(tableName = "recurring_statements")
+internal data class RecurringStatement(@PrimaryKey val month: String, val cents: Long)
+
+data class CategoryLimitChange(val previous: String?, val name: String, val cents: Long?, val icon: LimitIcon)
+
+internal fun isUncategorized(name: String) = name.isBlank() || name.equals("Sem categoria", ignoreCase = true)
+
+internal fun defaultLimitIcon(name: String): LimitIcon = when {
+    name.contains("mercado", true) || name.contains("alimentação", true) -> LimitIcon.GROCERIES
+    name.contains("restaurante", true) || name.contains("delivery", true) -> LimitIcon.DELIVERY
+    name.contains("transporte", true) -> LimitIcon.TRANSPORT
+    name.contains("lazer", true) || name.contains("compras", true) -> LimitIcon.LEISURE
+    name.contains("saúde", true) -> LimitIcon.HEALTH
+    else -> LimitIcon.GENERAL
+}

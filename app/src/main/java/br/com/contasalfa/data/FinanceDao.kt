@@ -23,6 +23,7 @@ internal data class BudgetTotals(
     val paid: Boolean,
     val savingsTargetCents: Long?,
     val savedCents: Long,
+    val recurringStatement: Boolean,
 )
 
 @Dao
@@ -59,6 +60,9 @@ internal interface FinanceDao {
     @Query("SELECT * FROM credit_statements")
     fun observeStatements(): Flow<List<CreditStatement>>
 
+    @Query("SELECT * FROM credit_statements WHERE month = :month")
+    suspend fun findStatement(month: String): CreditStatement?
+
     @Upsert
     suspend fun saveStatement(statement: CreditStatement)
 
@@ -81,8 +85,11 @@ internal interface FinanceDao {
             COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END), 0) AS incomeCents,
             (SELECT limitCents FROM monthly_budgets WHERE month = :month) AS limitCents,
             COALESCE(SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END), 0) AS creditCents,
-            COALESCE((SELECT expectedCents FROM credit_statements WHERE month = :month), 0) AS expectedCents,
-            COALESCE((SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid,
+            COALESCE((SELECT expectedCents FROM credit_statements WHERE month = :month),
+                (SELECT cents FROM recurring_statements WHERE month <= :month ORDER BY month DESC LIMIT 1), 0) AS expectedCents,
+            COALESCE((SELECT paid FROM monthly_payments WHERE month = :month AND id = 'statement'),
+                (SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid,
+            COALESCE((SELECT cents FROM recurring_statements WHERE month <= :month ORDER BY month DESC LIMIT 1), 0) > 0 AS recurringStatement,
             (SELECT targetCents FROM monthly_savings WHERE month = :month) AS savingsTargetCents,
             COALESCE((SELECT savedCents FROM monthly_savings WHERE month = :month), 0) AS savedCents
         FROM transactions

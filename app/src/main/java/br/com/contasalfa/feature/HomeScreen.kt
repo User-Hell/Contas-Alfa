@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.List
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.CategoryLimit
+import br.com.contasalfa.data.CategoryLimitChange
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +39,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +80,11 @@ fun HomeScreen(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
     showMascot: Boolean,
-    limits: Map<String, Long>,
+    limits: List<CategoryLimit>,
+    onAdjustLimits: () -> Unit,
+    onSaveLimit: (CategoryLimitChange, () -> Unit) -> Unit,
+    planningBusy: Boolean,
+    planningError: String?,
     fixed: List<FixedCommitment>,
     onMonth: (YearMonth) -> Unit,
     onFixedPaid: (String, Boolean) -> Unit,
@@ -96,10 +103,12 @@ fun HomeScreen(
     val statement = maxOf(summary.creditCents, summary.expectedCreditCents)
     val everyday = (summary.spentCents - statement).coerceAtLeast(0)
     val projectedIncome = summary.incomeCents + fixed.filter { it.income }.sumOf { it.cents }
-    val commitments = fixed.filterNot { it.income }.sumOf { it.cents } + statement
-    val obligations = fixed.count { !it.income } + if (statement > 0) 1 else 0
-    val paid = fixed.count { !it.income && it.settled } + if (statement > 0 && summary.creditPaid) 1 else 0
-    val allowance = limits.values.sum()
+    val scheduled = fixed.filter { it.installment == null }
+    val commitments = scheduled.filterNot { it.income }.sumOf { it.cents } + statement
+    val obligations = scheduled.count { !it.income } + if (statement > 0) 1 else 0
+    val paid = scheduled.count { !it.income && it.settled } + if (statement > 0 && summary.creditPaid) 1 else 0
+    val allowance = limits.sumOf { it.cents }
+    var suggesting by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -146,7 +155,7 @@ fun HomeScreen(
             QuickAction("Gasto", HomeAction.Expense, onAddExpense)
             QuickAction("Receita", HomeAction.Income, onAddIncome)
             QuickAction("Fixos", HomeAction.Fixed, onBudget)
-            QuickAction("Limites", HomeAction.Limits, onBudget)
+            QuickAction("Limites", HomeAction.Limits, onAdjustLimits)
         }
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List)
@@ -162,26 +171,41 @@ fun HomeScreen(
                 formatBalance(projectedIncome - commitments - everyday - summary.savedCents), total = true)
         }
         SectionCard {
-            SectionHeading("Limites do mês", Icons.Default.DateRange, "Ajustar", onBudget)
-            if (limits.isEmpty()) Text("Defina um teto para as categorias que você quer acompanhar.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            limits.forEach { (name, limit) ->
-                key(name) {
-                    val entries = categoryExpenses(recent, name)
-                    LimitRow(name, entries.sumOf { it.amountCents }, limit, entries, onEditTransaction)
+            SectionHeading("Limites do mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
+            if (limits.isEmpty()) {
+                Text("Sem limites por categoria", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
+            }
+            limits.forEach { limit ->
+                key(limit.name) {
+                    val entries = categoryExpenses(recent, limit.name)
+                    LimitRow(limit.name, entries.sumOf { it.amountCents }, limit.cents, entries,
+                        onEditTransaction, icon = limit.symbol)
                 }
             }
-            val target = summary.savingsTargetCents
-            if (target != null) LimitRow("Meta de dinheiro guardado", summary.savedCents, target, expandable = false)
-            else OverviewLine("Dinheiro guardado", "Você pode definir uma meta em Planejar", formatMoney(summary.savedCents))
+            val uncategorized = categoryExpenses(recent, "Sem categoria")
+            val unassignedTotal = uncategorized.sumOf { it.amountCents }
+            if (unassignedTotal > 0) {
+                LimitRow("Sem categoria", unassignedTotal, null, uncategorized, onEditTransaction)
+            }
         }
-        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid)
+        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
+            statementCents = statement, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
+            busy = planningBusy)
+        val target = summary.savingsTargetCents
+        if (target != null || summary.savedCents > 0) SectionCard {
+            SectionHeading("Dinheiro guardado", Icons.Default.List, "Ajustar", onBudget)
+            if (target != null) LimitRow("Meta do mês", summary.savedCents, target, expandable = false)
+            else OverviewLine("Guardado no mês", "", formatMoney(summary.savedCents))
+        }
+        if (planningError != null && !suggesting) Text(planningError, color = MaterialTheme.colorScheme.error)
         StatementCard(summary, recent, onEditTransaction, onCreditPaid, onStatement)
         SectionCard {
             SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
             TransactionList(recent.take(4), onEditTransaction)
         }
     }
+    if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit)
     if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { name, cents, income ->
         creatingFixed = false
         onCreateFixed(name, cents, income)

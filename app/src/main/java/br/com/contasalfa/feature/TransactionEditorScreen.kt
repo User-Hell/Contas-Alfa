@@ -109,15 +109,16 @@ fun TransactionEditorScreen(
                     Text(if (details) "Ocultar detalhes" else "Detalhes")
                 }
             }
+            if (savedCategories.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    savedCategories.forEach { tag ->
+                        CategoryTag(tag, tag == category) { if (!saving) category = if (category == tag) "" else tag }
+                    }
+                }
+            }
             if (details) {
                 AlfaField(description, { description = it }, label = { Text("Descrição") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                val tags = (savedCategories + if (type == TransactionType.EXPENSE) {
-                    listOf("Alimentação", "Transporte", "Casa", "Compras")
-                } else listOf("Salário", "Freela")).filter { it != "Sem categoria" }.distinct()
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tags.forEach { tag -> CategoryTag(tag, tag == category) { if (!saving) category = tag } }
-                }
                 AlfaField(category, { category = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
                 if (type == TransactionType.EXPENSE) {

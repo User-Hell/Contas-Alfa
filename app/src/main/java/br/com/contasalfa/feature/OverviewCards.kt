@@ -8,6 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.LimitIcon
+import br.com.contasalfa.data.isUncategorized
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
@@ -85,14 +93,17 @@ internal fun OverviewLine(label: String, subtitle: String, amount: String, total
 }
 
 internal fun categoryExpenses(transactions: List<TransactionEntity>, name: String) =
-    transactions.filter { it.type == TransactionType.EXPENSE && it.creditGroup == null &&
-        it.category == name }
+    transactions.filter { entry ->
+        val categoryMatches = if (isUncategorized(name)) isUncategorized(entry.category)
+            else entry.category.equals(name, ignoreCase = true)
+        entry.type == TransactionType.EXPENSE && entry.creditGroup == null && categoryMatches
+    }
 
 @Composable
-internal fun LimitRow(name: String, used: Long, limit: Long, transactions: List<TransactionEntity> = emptyList(),
-    onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true) {
+internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List<TransactionEntity> = emptyList(),
+    onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true, icon: LimitIcon = LimitIcon.GENERAL) {
     var open by rememberSaveable(name) { mutableStateOf(false) }
-    val ratio = (used.toDouble() / limit.coerceAtLeast(1)).toFloat()
+    val ratio = limit?.let { (used.toDouble() / it.coerceAtLeast(1)).toFloat() } ?: 0f
     val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(320), label = name)
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(180), label = "Detalhes")
     val tint = if (ratio > 1f && expandable) MaterialTheme.colorScheme.error
@@ -102,23 +113,17 @@ internal fun LimitRow(name: String, used: Long, limit: Long, transactions: List<
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                    val icon = when {
-                        name.contains("saúde", true) -> Icons.Default.FavoriteBorder
-                        name.contains("lazer", true) -> Icons.Default.Star
-                        name.contains("mercado", true) || name.contains("compra", true) -> Icons.Default.ShoppingCart
-                        else -> Icons.Default.List
-                    }
-                    Icon(icon, null, Modifier.size(19.dp))
+                    LimitGlyph(icon)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(formatMoney(used), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("de ${formatMoney(limit)}", style = MaterialTheme.typography.labelMedium,
+                    if (limit != null) Text("de ${formatMoney(limit)}", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                if (limit != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
                     color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
             }
             if (expandable) Icon(Icons.Default.KeyboardArrowDown, if (open) "Recolher" else "Expandir", Modifier.rotate(turn))
@@ -129,6 +134,19 @@ internal fun LimitRow(name: String, used: Long, limit: Long, transactions: List<
             }
         }
     }
+}
+
+@Composable
+internal fun LimitGlyph(icon: LimitIcon) {
+    val glyph = when (icon) {
+        LimitIcon.GENERAL -> Icons.Outlined.List
+        LimitIcon.GROCERIES -> Icons.Outlined.ShoppingCart
+        LimitIcon.DELIVERY -> Icons.Outlined.Send
+        LimitIcon.TRANSPORT -> Icons.Outlined.Place
+        LimitIcon.LEISURE -> Icons.Outlined.Star
+        LimitIcon.HEALTH -> Icons.Outlined.FavoriteBorder
+    }
+    Icon(glyph, null, Modifier.size(19.dp))
 }
 
 @Composable

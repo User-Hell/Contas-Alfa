@@ -9,4 +9,5 @@ data class FixedCommitment(
     val income: Boolean,
     val starts: YearMonth,
     val settled: Boolean,
+    val installment: String? = null,
 )

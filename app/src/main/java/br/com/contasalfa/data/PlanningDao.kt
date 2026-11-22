@@ -1,0 +1,91 @@
+package br.com.contasalfa.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+internal data class InstallmentDue(
+    val id: Long,
+    val creditGroup: String,
+    val description: String,
+    val category: String,
+    val amountCents: Long,
+    val number: Int,
+    val count: Int,
+)
+
+@Dao
+internal interface PlanningDao {
+    @Query("SELECT * FROM category_limits WHERE month = :month AND TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE")
+    fun limits(month: String): Flow<List<CategoryLimit>>
+
+    @Query("SELECT DISTINCT name FROM category_limits WHERE TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE")
+    fun categoryNames(): Flow<List<String>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM category_limits WHERE month = :month AND name = :name COLLATE NOCASE)")
+    suspend fun limitExists(month: String, name: String): Boolean
+
+    @Upsert
+    suspend fun saveLimit(limit: CategoryLimit)
+
+    @Query("DELETE FROM category_limits WHERE month = :month AND name = :name")
+    suspend fun deleteLimit(month: String, name: String)
+
+    @Query("""
+        UPDATE transactions SET category = :name
+        WHERE dateEpochDay >= :start AND dateEpochDay < :end AND category = :previous COLLATE NOCASE
+    """)
+    suspend fun renameTransactionCategory(previous: String, name: String, start: Long, end: Long)
+
+    @Query("""
+        SELECT * FROM fixed_items WHERE starts <= :month AND (endsBefore IS NULL OR :month < endsBefore)
+        ORDER BY name COLLATE NOCASE
+    """)
+    fun fixed(month: String): Flow<List<FixedItem>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun importFixed(items: List<FixedItem>)
+
+    @Insert
+    suspend fun addFixed(item: FixedItem)
+
+    @Query("UPDATE fixed_items SET endsBefore = :month WHERE id = :id AND (endsBefore IS NULL OR endsBefore > :month)")
+    suspend fun endFixed(month: String, id: String)
+
+    @Query("SELECT * FROM monthly_payments WHERE month = :month AND paid = 1")
+    fun paid(month: String): Flow<List<MonthlyPayment>>
+
+    @Upsert
+    suspend fun savePayment(payment: MonthlyPayment)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun importLimits(items: List<CategoryLimit>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun importPayments(items: List<MonthlyPayment>)
+
+    @Query("""
+        SELECT t.id, t.creditGroup, t.description, t.category, t.amountCents,
+            (SELECT COUNT(*) FROM transactions p WHERE p.creditGroup = t.creditGroup
+             AND (p.dateEpochDay < t.dateEpochDay OR (p.dateEpochDay = t.dateEpochDay AND p.id <= t.id))) AS number,
+            g.count
+        FROM transactions t
+        JOIN (SELECT creditGroup, COUNT(*) AS count FROM transactions WHERE creditGroup IS NOT NULL
+              GROUP BY creditGroup HAVING COUNT(*) > 1) g ON t.creditGroup = g.creditGroup
+        WHERE t.creditGroup IS NOT NULL AND t.dateEpochDay >= :start AND t.dateEpochDay < :end
+        ORDER BY t.dateEpochDay, t.id
+    """)
+    fun installments(start: Long, end: Long): Flow<List<InstallmentDue>>
+
+    @Query("SELECT COALESCE((SELECT cents FROM recurring_statements WHERE month <= :month ORDER BY month DESC LIMIT 1), 0)")
+    suspend fun recurringAmount(month: String): Long
+
+    @Upsert
+    suspend fun saveRecurring(statement: RecurringStatement)
+
+    @Query("SELECT * FROM recurring_statements ORDER BY month")
+    fun recurringStatements(): Flow<List<RecurringStatement>>
+}
