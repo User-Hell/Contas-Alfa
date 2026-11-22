@@ -18,15 +18,22 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
-import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.formatMoney
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.ResolverStyle
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionEditorScreen(
     transaction: TransactionEntity?,
@@ -42,7 +49,7 @@ fun TransactionEditorScreen(
     val id = transaction?.id
     val today = LocalDate.now()
     var type by rememberSaveable(id, initialType) { mutableStateOf(transaction?.type ?: initialType) }
-    var amount by rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty()) }
+    var amount by rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.toString().orEmpty()) }
     var description by rememberSaveable(id) { mutableStateOf(transaction?.description.orEmpty()) }
     var category by rememberSaveable(id) {
         mutableStateOf(transaction?.category?.takeUnless { it == "Sem categoria" }.orEmpty())
@@ -51,6 +58,7 @@ fun TransactionEditorScreen(
         mutableStateOf((transaction?.let { LocalDate.ofEpochDay(it.purchaseDay ?: it.dateEpochDay) }
             ?: today).format(transactionDateFormat))
     }
+    var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
     var credit by rememberSaveable(id) { mutableStateOf(transaction?.creditGroup != null) }
     var due by rememberSaveable(id) {
         mutableStateOf((transaction?.takeIf { it.creditGroup != null }?.let {
@@ -62,7 +70,7 @@ fun TransactionEditorScreen(
     var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
     val isCredit = credit && type == TransactionType.EXPENSE
-    val parsedAmount = parseMoney(amount)
+    val parsedAmount = amount.toLongOrNull()?.takeIf { it > 0 }
     val purchase = readDate(date)
     val firstDue = if (isCredit) readDate(due) else null
     val count = if (isCredit) installments.toIntOrNull() else 1
@@ -95,15 +103,12 @@ fun TransactionEditorScreen(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE },
-                    { Text("Gasto") }, enabled = !saving)
-                FilterChip(type == TransactionType.INCOME, { type = TransactionType.INCOME },
-                    { Text("Receita") }, enabled = !saving)
-            }
+            AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
+                enabled = !saving) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             BasicTextField(
                 value = amount,
-                onValueChange = { amount = it },
+                onValueChange = { amount = it.filter { char -> char in '0'..'9' }.trimStart('0').take(11) },
+                visualTransformation = CentMask,
                 textStyle = AlfaTokens.Number.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 42.sp),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { field ->
@@ -115,16 +120,19 @@ fun TransactionEditorScreen(
                         }
                     }
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
                 enabled = !saving,
             )
             if (submitted && parsedAmount == null) Text("Informe um valor maior que zero.")
-            TextButton(onClick = { details = !details }, enabled = !saving) {
-                val label = if (details) "Ocultar detalhes" else "Detalhes opcionais"
-                Text(if (date == today.format(transactionDateFormat)) "$label · Hoje" else "$label · $date")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving,
+                    label = { Text(if (purchase == today) "Hoje" else date) })
+                TextButton(onClick = { details = !details }, enabled = !saving) {
+                    Text(if (details) "Ocultar detalhes" else "Detalhes")
+                }
             }
             if (details) {
                 OutlinedTextField(description, { description = it }, label = { Text("Descrição") },
@@ -137,9 +145,6 @@ fun TransactionEditorScreen(
                 }
                 OutlinedTextField(category, { category = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                OutlinedTextField(date, { date = it }, label = { Text("Data · DD/MM/AAAA") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving,
-                    isError = submitted && purchase == null)
                 if (type == TransactionType.EXPENSE) {
                     FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
                 }
@@ -169,6 +174,25 @@ fun TransactionEditorScreen(
         }
         Spacer(Modifier.height(8.dp))
     }
+    if (pickingDate) {
+        val picker = rememberDatePickerState(
+            initialSelectedDateMillis = (purchase ?: today).atStartOfDay(ZoneOffset.UTC)
+                .toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                    picker.selectedDateMillis?.let {
+                        date = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()
+                            .format(transactionDateFormat)
+                    }
+                    pickingDate = false
+                }) { Text("Selecionar") }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancelar") } },
+        ) { DatePicker(picker) }
+    }
     if (delete && onDelete != null) {
         AlertDialog(
             onDismissRequest = { delete = false },
@@ -177,6 +201,23 @@ fun TransactionEditorScreen(
             confirmButton = { TextButton(onClick = { delete = false; onDelete() }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+private object CentMask : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val cents = text.text.toLongOrNull() ?: return TransformedText(text, OffsetMapping.Identity)
+        val display = formatMoney(cents).substringAfter("R$").trim()
+        val digits = display.indices.filter { display[it].isDigit() }
+        val leading = (digits.size - text.length).coerceAtLeast(0)
+        return TransformedText(AnnotatedString(display), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                if (offset == text.length) display.length
+                else digits.getOrNull(leading + offset) ?: 0
+
+            override fun transformedToOriginal(offset: Int): Int =
+                (digits.count { it < offset } - leading).coerceIn(0, text.length)
+        })
     }
 }
 

@@ -153,7 +153,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             composable(Destination.TRANSACTIONS.route) {
                 val transactions by (if (viewingHistory) model.historyTransactions else model.transactions)
                     .collectAsStateWithLifecycle()
-                TransactionsScreen(transactions, { openEditor(it) })
+                val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                TransactionsScreen(transactions, { openEditor(it) }, showMascot = enabled,
+                    onDelete = { model.deleteTransaction(it) {} })
             }
 
             composable(Destination.HISTORY.route) {
@@ -202,6 +204,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         ModalBottomSheet(
             onDismissRequest = { if (!state.saving) close() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = AlfaTokens.Sheet,
+            containerColor = MaterialTheme.colorScheme.surface,
         ) {
             EditorRoute(model, id, editorType, close)
         }
