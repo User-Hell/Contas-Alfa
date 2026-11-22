@@ -293,6 +293,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         onSaveLimit = { category, cents -> model.saveCategoryLimit(overviewMonth, category, cents) },
                         onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
                         onFixedPaid = setFixedPaid, onCreateFixed = createFixed,
+                        onEndFixed = { model.endCommitment(overviewMonth, it) },
                         saving = state.saving, error = state.error,
                     )
                 }

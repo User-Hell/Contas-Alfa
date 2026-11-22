@@ -27,6 +27,7 @@ internal fun PlanningScreen(
     onSaveLimit: (String, Long?) -> Unit,
     onSaveSavings: (Long?, Long) -> Unit,
     onFixedPaid: (String, Boolean) -> Unit,
+    onEndFixed: (String) -> Unit,
     onCreateFixed: (String, Long, Boolean) -> Unit,
     saving: Boolean,
     error: String?,
@@ -36,7 +37,9 @@ internal fun PlanningScreen(
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = "Planejar") {
         MonthPill(month, onMonth)
-        FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid)
+        FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed)
+        if (fixed.isNotEmpty()) Text("Fixos entram na projeção. A marcação de pago acompanha o compromisso no mês.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SectionCard {
             SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
             OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(limits.values.sum()), total = true)

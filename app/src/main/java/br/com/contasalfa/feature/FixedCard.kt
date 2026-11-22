@@ -22,7 +22,9 @@ internal fun FixedCard(
     onManage: () -> Unit,
     onAdd: () -> Unit,
     onPaid: (String, Boolean) -> Unit,
+    onEnd: ((String) -> Unit)? = null,
 ) {
+    var ending by rememberSaveable { mutableStateOf<String?>(null) }
     SectionCard {
         SectionHeading(if (planning) "Fixos e salário" else "Fixos do mês", Icons.Default.Refresh,
             if (planning) "Novo" else "Gerenciar", if (planning) onAdd else onManage)
@@ -59,9 +61,19 @@ internal fun FixedCard(
                             style = MaterialTheme.typography.bodySmall)
                     }
                     Checkbox(item.settled, { onPaid(item.id, it) })
+                    if (onEnd != null) TextButton(onClick = { ending = item.id }) { Text("Encerrar") }
                 }
             }
         }
+    }
+    ending?.let { id ->
+        AlertDialog(
+            onDismissRequest = { ending = null },
+            title = { Text("Encerrar o fixo?") },
+            text = { Text("Ele sai do planejamento deste mês em diante.") },
+            confirmButton = { TextButton(onClick = { onEnd?.invoke(id); ending = null }) { Text("Encerrar") } },
+            dismissButton = { TextButton(onClick = { ending = null }) { Text("Cancelar") } },
+        )
     }
 }
 

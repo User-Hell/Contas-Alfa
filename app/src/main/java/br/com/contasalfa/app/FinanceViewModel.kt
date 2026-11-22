@@ -51,8 +51,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         write(_settingsState, "Não foi possível atualizar o fixo.") { preferences.setCommitmentPaid(month, id, paid) }
     }
 
-    fun removeCommitment(id: String) {
-        write(_settingsState, "Não foi possível remover o fixo.") { preferences.removeCommitment(id) }
+    fun endCommitment(month: YearMonth, id: String) {
+        write(_settingsState, "Não foi possível encerrar o fixo.") { preferences.endCommitment(month, id) }
     }
 
     fun monthSummary(month: YearMonth) = finance.observeSummary(month)

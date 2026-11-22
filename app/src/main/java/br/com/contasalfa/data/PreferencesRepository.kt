@@ -40,7 +40,8 @@ class PreferencesRepository internal constructor(context: Context) {
                 val id = key.name.removePrefix("fixed_item_")
                 val item = JSONObject(value)
                 val start = YearMonth.parse(item.getString("month"))
-                if (start > month) return@mapNotNull null
+                val end = item.optString("endsBefore").takeIf { it.isNotBlank() }?.let(YearMonth::parse)
+                if (start > month || end != null && month >= end) return@mapNotNull null
                 FixedCommitment(id, item.getString("name"), item.getLong("cents"),
                     item.getBoolean("income"), start, values[booleanPreferencesKey("fixed_paid_${month}_$id")] ?: false)
             }.sortedBy { it.name }
@@ -56,6 +57,15 @@ class PreferencesRepository internal constructor(context: Context) {
 
     suspend fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
         preferences.edit { it[booleanPreferencesKey("fixed_paid_${month}_$id")] = paid }
+    }
+
+    suspend fun endCommitment(month: YearMonth, id: String) {
+        val key = stringPreferencesKey("fixed_item_$id")
+        preferences.edit { values ->
+            val item = values[key]?.let(::JSONObject) ?: return@edit
+            val oldEnd = item.optString("endsBefore").takeIf { it.isNotBlank() }?.let(YearMonth::parse)
+            if (oldEnd == null || month < oldEnd) values[key] = item.put("endsBefore", month.toString()).toString()
+        }
     }
 
     fun categoryLimits(month: YearMonth): Flow<Map<String, Long>> {
