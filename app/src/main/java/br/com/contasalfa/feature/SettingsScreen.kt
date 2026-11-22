@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.mascot.MascotMediaSettings
 import java.time.YearMonth
 
 @Composable
@@ -86,6 +87,7 @@ fun SettingsScreen(
                 )
             }
         }
+        FinanceCard { MascotMediaSettings() }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
