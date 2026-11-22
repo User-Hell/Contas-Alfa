@@ -50,6 +50,14 @@ class HomeStatusTest {
         assertEquals(-8000L, summary.copy(spentCents = 28000).goalDifferenceCents)
     }
 
+    @Test fun savingMoneyDoesNotCountAsSpending() {
+        val summary = MonthlySummary(month, 200000, 300000, 250000,
+            savingsTargetCents = 80000, savedCents = 40000)
+        assertEquals(100000L, summary.homeStatus(today).balance)
+        assertEquals(60000L, summary.availableCents)
+        assertEquals(50000L, summary.goalDifferenceCents)
+    }
+
     @Test fun monthRolloverAndOverrunDoNotDoubleCharge() {
         val next = month.plusMonths(1)
         val schedule = creditSchedule(60000, next.atDay(1), 1)

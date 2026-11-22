@@ -37,6 +37,9 @@ fun SettingsScreen(
     saving: Boolean = false,
     error: String? = null,
     spentCents: Long = 0L,
+    savingsTarget: Long? = null,
+    savedCents: Long = 0L,
+    onSaveSavings: (Long?, Long) -> Unit = { _, _ -> },
     lightTheme: Boolean = false,
     onThemeChange: (Boolean) -> Unit = {},
 ) {
@@ -54,7 +57,7 @@ fun SettingsScreen(
             }
         }
         FinanceCard {
-            Text("Metas", style = MaterialTheme.typography.titleMedium)
+            Text("Limite de gastos", style = MaterialTheme.typography.titleMedium)
             Text(monthLabel(month))
             if (limitCents != null) {
                 Text("${formatMoney(spentCents)} gastos de ${formatMoney(limitCents)} da meta",
@@ -102,7 +105,33 @@ fun SettingsScreen(
                 )
             }
         }
+        SavingsSettings(month, savingsTarget, savedCents, saving, onSaveSavings)
         FinanceCard { MascotMediaSettings() }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun SavingsSettings(
+    month: YearMonth, target: Long?, saved: Long, busy: Boolean, onSave: (Long?, Long) -> Unit,
+) {
+    var targetInput by rememberSaveable(month.toString(), target) { mutableStateOf(target?.let(::moneyInput).orEmpty()) }
+    var savedInput by rememberSaveable(month.toString(), saved) { mutableStateOf(moneyInput(saved)) }
+    val parsedTarget = parseMoney(targetInput)
+    val parsedSaved = if (savedInput.isBlank() || savedInput.trim() in listOf("0", "0,00", "0.00")) 0L
+        else parseMoney(savedInput)
+    FinanceCard {
+        Text("Meta de dinheiro guardado", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(targetInput, { targetInput = it }, label = { Text("Meta opcional") },
+            singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(savedInput, { savedInput = it }, label = { Text("Já guardei no mês") },
+            singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            supportingText = { Text("Esse valor é separado do dinheiro disponível.") })
+        Button(
+            onClick = { parsedSaved?.let { onSave(parsedTarget, it) } },
+            enabled = !busy && parsedSaved != null && (targetInput.isBlank() || parsedTarget != null),
+        ) { Text("Salvar reserva") }
     }
 }

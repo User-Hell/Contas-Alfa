@@ -21,6 +21,8 @@ internal data class BudgetTotals(
     val creditCents: Long,
     val expectedCents: Long,
     val paid: Boolean,
+    val savingsTargetCents: Long?,
+    val savedCents: Long,
 )
 
 @Dao
@@ -80,7 +82,9 @@ internal interface FinanceDao {
             (SELECT limitCents FROM monthly_budgets WHERE month = :month) AS limitCents,
             COALESCE(SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END), 0) AS creditCents,
             COALESCE((SELECT expectedCents FROM credit_statements WHERE month = :month), 0) AS expectedCents,
-            COALESCE((SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid
+            COALESCE((SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid,
+            (SELECT targetCents FROM monthly_savings WHERE month = :month) AS savingsTargetCents,
+            COALESCE((SELECT savedCents FROM monthly_savings WHERE month = :month), 0) AS savedCents
         FROM transactions
         WHERE dateEpochDay >= :startDay AND dateEpochDay < :endDay
     """)
@@ -94,6 +98,9 @@ internal interface FinanceDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteTransaction(id: Long): Int
+
+    @Upsert
+    suspend fun saveSavings(savings: MonthlySavings)
 
     @Upsert
     suspend fun saveBudget(budget: MonthlyBudgetEntity)

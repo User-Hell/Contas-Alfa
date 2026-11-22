@@ -11,6 +11,13 @@ data class CreditStatement(
     val paid: Boolean,
 )
 
+@Entity(tableName = "monthly_savings")
+data class MonthlySavings(
+    @PrimaryKey val month: String,
+    val targetCents: Long?,
+    val savedCents: Long,
+)
+
 enum class TransactionType { INCOME, EXPENSE }
 
 @Entity(tableName = "transactions", indices = [Index("dateEpochDay")])

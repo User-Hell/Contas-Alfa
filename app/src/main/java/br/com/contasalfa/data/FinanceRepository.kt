@@ -31,7 +31,8 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
             month.atEndOfMonth().toEpochDay() + 1,
         ).map {
             MonthlySummary(month, it.spentCents + creditRemainder(it.expectedCents, it.creditCents),
-                it.incomeCents, it.limitCents, it.creditCents, it.expectedCents, it.paid)
+                it.incomeCents, it.limitCents, it.creditCents, it.expectedCents, it.paid,
+                it.savingsTargetCents, it.savedCents)
         }
 
     suspend fun saveStatement(month: YearMonth, expected: Long, paid: Boolean) {
@@ -105,6 +106,12 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
         }
     }
 
+
+    suspend fun setSavings(month: YearMonth, target: Long?, saved: Long) {
+        require(target == null || target in 1..MAX_AMOUNT_CENTS)
+        require(saved in 0..MAX_AMOUNT_CENTS)
+        dao.saveSavings(MonthlySavings(month.toString(), target, saved))
+    }
 
     suspend fun setBudget(month: YearMonth, limitCents: Long?) {
         if (limitCents == null) {
