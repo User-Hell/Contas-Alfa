@@ -11,6 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -72,7 +78,17 @@ fun TransactionsScreen(
         FinanceCard {
             Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
             Text(formatMoney(income - spent), style = MaterialTheme.typography.headlineMedium)
-            Text("Entradas ${formatMoney(income)}  ·  Saídas ${formatMoney(spent)}")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Entradas", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(income), color = AlfaTokens.Income, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Saídas", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(spent), fontWeight = FontWeight.Bold)
+                }
+            }
         }
         OutlinedTextField(search, { search = it }, label = { Text("Buscar lançamentos") },
             modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -152,6 +168,7 @@ internal fun TransactionList(
             Modifier.clickable(onClickLabel = "Editar lançamento") { onEdit(transaction.id) }
         } else Modifier
         val row: @Composable () -> Unit = {
+        var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
                 .then(action).padding(vertical = 8.dp),
@@ -180,6 +197,23 @@ internal fun TransactionList(
                 )
                 if (showDate) Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (requestDelete != null) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Opções do lançamento")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (onEdit != null) DropdownMenuItem(text = { Text("Editar") }, onClick = {
+                            menuOpen = false
+                            onEdit(transaction.id)
+                        })
+                        DropdownMenuItem(text = { Text("Excluir") }, onClick = {
+                            menuOpen = false
+                            requestDelete(transaction.id)
+                        })
+                    }
+                }
             }
         }
         }
