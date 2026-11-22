@@ -8,6 +8,6 @@ import androidx.room.RoomDatabase
     version = 1,
     exportSchema = true,
 )
-abstract class ContasAlfaDatabase : RoomDatabase() {
+internal abstract class ContasAlfaDatabase : RoomDatabase() {
     abstract fun financeDao(): FinanceDao
 }
