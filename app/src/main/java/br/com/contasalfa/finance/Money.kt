@@ -12,6 +12,14 @@ private val decimalPointMoney = Regex("""\d+\.\d{1,2}|\.\d{1,2}""")
 fun formatMoney(cents: Long): String =
     NumberFormat.getCurrencyInstance(brazil).format(BigDecimal.valueOf(cents, 2))
 
+fun formatBalance(cents: Long): String {
+    val number = NumberFormat.getNumberInstance(brazil).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }.format(BigDecimal.valueOf(cents, 2))
+    return if (number.startsWith('-')) "−" + number.drop(1) else number
+}
+
 fun parseMoney(text: String): Long? {
     val value = text.trim().removePrefix("R$").trim()
     val decimal = when {
