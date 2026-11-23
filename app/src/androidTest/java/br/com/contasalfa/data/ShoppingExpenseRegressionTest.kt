@@ -18,7 +18,8 @@ class ShoppingExpenseRegressionTest {
     @Test
     fun keepsPurchaseLinkedAcrossThreeEditsAndAllowsRecordingAgainAfterDeletion() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build().use { db ->
+        val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
+        try {
             val shopping = ShoppingRepository(db)
             val finance = FinanceRepository(db)
             val month = YearMonth.now()
@@ -50,19 +51,24 @@ class ShoppingExpenseRegressionTest {
             shopping.status(entry, ListStatus.BOUGHT, true)
             shopping.status(entry, ListStatus.BOUGHT, true)
             assertNotEquals(original.id, finance.observeTransactions(month).first().single().id)
+        } finally {
+            db.close()
         }
     }
 
     @Test
     fun recoversStaleLinksFromOlderVersions() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build().use { db ->
+        val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
+        try {
             db.shoppingDao().insert(purchase().copy(expenseId = 42))
             val shopping = ShoppingRepository(db)
             val entry = shopping.items.first().single()
             assertNull(entry.expenseId)
             shopping.status(entry, ListStatus.BOUGHT, true)
             assertEquals(12000L, FinanceRepository(db).observeTransactions(YearMonth.now()).first().single().amountCents)
+        } finally {
+            db.close()
         }
     }
 
