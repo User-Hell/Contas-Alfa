@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Surface
 import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.foundation.layout.Row
@@ -30,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
@@ -139,24 +143,39 @@ fun HistoryScreen(
         }
         if (recentMonths.isNotEmpty()) {
             FinanceCard {
-                Text("Últimos 6 meses", style = MaterialTheme.typography.titleMedium)
+                Text("Gastos nos últimos 6 meses", style = MaterialTheme.typography.titleMedium)
                 val summaries = recentMonths.associateBy { it.month }
+                val chartEnd = maxOf(YearMonth.now(), month)
                 val amounts = (5 downTo 0).map { offset ->
-                    val sampleMonth = month.minusMonths(offset.toLong())
-                    sampleMonth to (summaries[sampleMonth]?.spentCents ?: 0L)
+                    val sampleMonth = chartEnd.minusMonths(offset.toLong())
+                    sampleMonth to if (sampleMonth == month) summary.spentCents
+                        else (summaries[sampleMonth]?.spentCents ?: 0L)
                 }
                 val max = amounts.maxOf { it.second }
+                StatRow(monthLabel(month), summary.spentCents)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     amounts.forEach { (sampleMonth, amount) ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val selected = sampleMonth == month
+                        Surface(
+                            modifier = Modifier.weight(1f).sizeIn(minHeight = 48.dp)
+                                .semantics {
+                                    contentDescription = "${monthLabel(sampleMonth)}, ${formatMoney(amount)}"
+                                },
+                            onClick = { onMonthChange(sampleMonth) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surface,
+                        ) {
+                        Column(Modifier.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.height(88.dp), contentAlignment = Alignment.BottomCenter) {
                                 val fraction = amount.toFloat() / max.coerceAtLeast(1)
                                 Box(Modifier.width(16.dp).height((fraction * 84).coerceAtLeast(3f).dp)
                                     .background(if (amount == 0L) MaterialTheme.colorScheme.outlineVariant
-                                    else AlfaTokens.Accent, AlfaTokens.Pill))
+                                    else AlfaTokens.Accent.copy(alpha = if (selected) 1f else .55f), AlfaTokens.Pill))
                             }
                             Text(sampleMonth.month.getDisplayName(java.time.format.TextStyle.SHORT, brazil)
                                 .trimEnd('.'), style = MaterialTheme.typography.labelSmall)
+                        }
                         }
                     }
                 }

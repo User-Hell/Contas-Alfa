@@ -26,6 +26,14 @@ jobs:
           packages: 'platforms;android-36 build-tools;35.0.0'
       - name: Test and build
         run: gradle :app:testDebugUnitTest :app:assembleDebug
+      - name: Check APK size and offline model
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          bytes=$(stat -c %s "$apk")
+          echo "APK: $bytes bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$bytes" -ge 50000000 && test "$bytes" -le 500000000
+          unzip -l "$apk" > apk-contents.txt
+          grep -F 'assets/Latin.traineddata' apk-contents.txt
       - uses: actions/upload-artifact@v4
         with:
           name: ContasAlfa-debug
