@@ -7,7 +7,7 @@ import java.util.Locale
 
 internal data class ReceiptDraft(val amount: Long?, val description: String, val date: LocalDate?)
 
-private val totalLabel = Regex("""(?:total\s+a\s+pagar|valor\s+(?:total|pago)|total\s+geral|total\b)""", RegexOption.IGNORE_CASE)
+private val totalLabel = Regex("""\b(?:total\s+a\s+pagar|valor\s+(?:total|pago)|total\s+geral|total)\b""", RegexOption.IGNORE_CASE)
 private val otherTotal = Regex("""\b(?:sub\s*total|subtotal|desconto|troco|tributos|itens|produtos)\b""", RegexOption.IGNORE_CASE)
 private val amountPattern = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?![\d.,])""")
 private val datePattern = Regex("""\b\d{2}/\d{2}/\d{4}\b""")

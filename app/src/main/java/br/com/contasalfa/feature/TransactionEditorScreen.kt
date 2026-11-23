@@ -140,8 +140,8 @@ fun TransactionEditorScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
-                enabled = !saving) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
-            AmountField(amount, focus, saving, submitted, count, ::submit)
+                enabled = !saving && !scanning) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
+            AmountField(amount, focus, saving || scanning, submitted, count, ::submit)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
                     leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
