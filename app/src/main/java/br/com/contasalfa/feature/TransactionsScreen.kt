@@ -9,6 +9,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import br.com.contasalfa.finance.writeTransactionCsv
+import br.com.contasalfa.finance.matchesSearch
+import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.transactionSearchKey
 import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -89,12 +92,12 @@ fun TransactionsScreen(
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category?.takeIf { it in categories }
-    val query = search.trim()
-    val groups = remember(byType, activeCategory, query) {
+    val query = remember(search) { transactionSearchKey(search) }
+    val exactAmount = remember(search) { parseMoney(search) }
+    val groups = remember(byType, activeCategory, query, exactAmount) {
         byType.asSequence()
             .filter { activeCategory == null || it.category == activeCategory }
-            .filter { query.isEmpty() || it.description.contains(query, ignoreCase = true) ||
-                it.category.contains(query, ignoreCase = true) || formatMoney(it.amountCents).contains(query) }
+            .filter { it.matchesSearch(query, exactAmount) }
             .groupBy { it.dateEpochDay }
     }
     val visible = remember(groups) { groups.values.flatten() }

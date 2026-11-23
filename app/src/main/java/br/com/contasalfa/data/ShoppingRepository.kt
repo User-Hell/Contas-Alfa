@@ -25,11 +25,24 @@ data class ShoppingItem(
 
 @Dao
 internal interface ShoppingDao {
-    @Query("SELECT * FROM shopping_items ORDER BY id DESC")
+    @Query("""
+        SELECT s.id, s.name, s.kind, s.price, s.category, s.priority, s.platform, s.link,
+            s.notes, s.status, t.id AS expenseId
+        FROM shopping_items s
+        LEFT JOIN transactions t ON t.id = s.expenseId AND t.type = 'EXPENSE'
+        ORDER BY s.id DESC
+    """)
     fun observe(): kotlinx.coroutines.flow.Flow<List<ShoppingItem>>
 
     @Query("SELECT * FROM shopping_items WHERE id = :id")
     suspend fun find(id: Long): ShoppingItem?
+
+    @Query("""
+        UPDATE shopping_items SET expenseId = NULL WHERE expenseId IN (
+            SELECT id FROM transactions WHERE id = :id OR creditGroup = :groupId
+        )
+    """)
+    suspend fun unlinkExpense(id: Long, groupId: String?)
 
     @Insert
     suspend fun insert(item: ShoppingItem)
@@ -58,14 +71,17 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         database.withTransaction {
             val stored = dao.find(item.id) ?: return@withTransaction
             val price = stored.price
+            val finance = database.financeDao()
+            val linkedExpense = stored.expenseId?.let { finance.findTransaction(it) }
+                ?.takeIf { it.type == TransactionType.EXPENSE }?.id
             val expense = if (recordExpense && status == ListStatus.BOUGHT && price != null &&
-                stored.expenseId == null
+                linkedExpense == null
             ) {
-                database.financeDao().insertTransaction(TransactionEntity(
+                finance.insertTransaction(TransactionEntity(
                     price, stored.name, TransactionType.EXPENSE, LocalDate.now().toEpochDay(),
                     stored.category.ifBlank { "Compras" },
                 ))
-            } else stored.expenseId
+            } else linkedExpense
             dao.update(stored.copy(status = status, expenseId = expense))
         }
 

@@ -48,6 +48,9 @@ internal interface FinanceDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun findTransaction(id: Long): TransactionEntity?
 
+    @Query("SELECT id FROM transactions WHERE creditGroup = :groupId ORDER BY dateEpochDay, id LIMIT 1")
+    suspend fun firstInstallmentId(groupId: String): Long?
+
     @Query("DELETE FROM transactions WHERE creditGroup = :groupId")
     suspend fun deleteCreditGroup(groupId: String): Int
 
