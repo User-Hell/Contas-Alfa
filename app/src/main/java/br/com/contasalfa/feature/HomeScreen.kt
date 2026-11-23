@@ -182,8 +182,10 @@ fun HomeScreen(
                             onEditTransaction, icon = limit.symbol)
                     }
                 }
-                if (limits.isEmpty()) {
-                    limitTemplates.filter { it.icon in homeLimitIcons }.forEach { template ->
+                limitTemplates.filter { template ->
+                    template.icon in homeLimitIcons && limits.none { it.name.equals(template.name, ignoreCase = true) }
+                }.forEach { template ->
+                    key(template.name) {
                         val spent = categoryExpenses(recent, template.name).sumOf { it.amountCents }
                         LimitRow(template.name, spent, null, icon = template.icon,
                             onConfigure = { configuringLimit = template.name })

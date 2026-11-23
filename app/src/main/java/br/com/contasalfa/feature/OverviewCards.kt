@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,18 +121,26 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
                     LimitGlyph(icon)
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (onConfigure != null) {
-                    Text(if (used == 0L) "Definir limite" else "${formatMoney(used)} gastos · Definir limite",
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(formatMoney(used), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    if (limit != null) Text("de ${formatMoney(limit)}", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val inline = onConfigure == null && maxWidth >= 228.dp &&
+                    LocalDensity.current.fontScale <= 1.15f && used < 100_000_000 && (limit ?: 0L) < 100_000_000
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (inline) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LimitName(name, Modifier.weight(1f))
+                            LimitAmounts(used, limit)
+                        }
+                    } else {
+                        LimitName(name)
+                        if (onConfigure != null) {
+                            Text(if (used == 0L) "Definir limite" else "${formatMoney(used)} gastos · Definir limite",
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else LimitAmounts(used, limit)
+                    }
+                    if (limit != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                        color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
                 }
-                if (limit != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
-                    color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
             }
             if (onConfigure != null) {
                 Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(20.dp),
@@ -146,6 +155,20 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
                 TransactionList(transactions, onEdit)
             }
         }
+    }
+}
+
+@Composable
+private fun LimitName(name: String, modifier: Modifier = Modifier) {
+    Text(name, modifier, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun LimitAmounts(used: Long, limit: Long?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(formatMoney(used), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        if (limit != null) Text("de ${formatMoney(limit)}", style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
