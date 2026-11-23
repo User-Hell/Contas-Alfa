@@ -91,19 +91,23 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
         )
         database.withTransaction {
             val previous = if (normalized.id == 0L) null else checkNotNull(dao.findTransaction(normalized.id))
+            val firstId = previous?.creditGroup?.let { checkNotNull(dao.firstInstallmentId(it)) } ?: normalized.id
+            if (previous?.type == TransactionType.EXPENSE && normalized.type == TransactionType.INCOME) {
+                database.shoppingDao().unlinkExpense(previous.id, previous.creditGroup)
+            }
             if (firstDue != null) {
                 val group = previous?.creditGroup ?: UUID.randomUUID().toString()
                 if (previous != null) deleteExisting(previous)
                 val schedule = creditSchedule(normalized.amountCents, firstDue, installments)
-                dao.insertTransactions(schedule.map { (date, amount) ->
+                dao.insertTransactions(schedule.mapIndexed { index, (date, amount) ->
                     normalized.copy(
-                        id = 0L, amountCents = amount, dateEpochDay = date.toEpochDay(),
+                        id = if (index == 0) firstId else 0L, amountCents = amount, dateEpochDay = date.toEpochDay(),
                         purchaseDay = normalized.dateEpochDay, creditGroup = group,
                     )
                 })
             } else if (previous?.creditGroup != null) {
                 deleteExisting(previous)
-                dao.insertTransaction(normalized.copy(id = 0L))
+                dao.insertTransaction(normalized.copy(id = firstId))
             } else if (previous == null) {
                 dao.insertTransaction(normalized)
             } else {
@@ -113,7 +117,11 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
     }
 
     suspend fun deleteTransaction(id: Long) {
-        database.withTransaction { deleteExisting(checkNotNull(dao.findTransaction(id))) }
+        database.withTransaction {
+            val transaction = checkNotNull(dao.findTransaction(id))
+            database.shoppingDao().unlinkExpense(id, transaction.creditGroup)
+            deleteExisting(transaction)
+        }
     }
 
     private suspend fun deleteExisting(transaction: TransactionEntity) {
