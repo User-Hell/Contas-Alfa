@@ -15,6 +15,7 @@ import br.com.contasalfa.data.LimitIcon
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +65,8 @@ import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.formatBalance
 import br.com.contasalfa.mascot.MascotAvatar
 import br.com.contasalfa.mascot.MascotPresentation
+import br.com.contasalfa.mascot.MascotExpression
+import br.com.contasalfa.R
 import java.time.YearMonth
 import java.time.LocalDate
 import br.com.contasalfa.finance.HomeStatus
@@ -82,6 +89,8 @@ fun HomeScreen(
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
     showMascot: Boolean,
+    privateHome: Boolean,
+    onPrivateHomeChange: (Boolean) -> Unit,
     limits: List<CategoryLimit>,
     onAdjustLimits: () -> Unit,
     onSaveLimit: (CategoryLimitChange, () -> Unit) -> Unit,
@@ -116,12 +125,36 @@ fun HomeScreen(
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            MonthPill(month, onMonth)
+            Text(stringResource(R.string.app_name), style = AlfaTokens.Title,
+                color = MaterialTheme.colorScheme.primary)
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
                 IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(21.dp)) }
             }
         }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { MonthPill(month, onMonth) }
+            AssistChip(
+                onClick = { onPrivateHomeChange(!privateHome) },
+                label = { Text(if (privateHome) "Mostrar valores" else "Ocultar valores") },
+            )
+        }
+        if (privateHome) {
+            SectionCard {
+                if (showMascot) MascotAvatar(
+                    MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp), framed = false,
+                )
+                Text("Valores ocultos", style = MaterialTheme.typography.titleLarge)
+            }
+        } else Column(
+            Modifier.fillMaxWidth().clip(AlfaTokens.Card).background(
+                Brush.verticalGradient(listOf(
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = .54f),
+                    MaterialTheme.colorScheme.surface,
+                )),
+            ).padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
                 if (message != null) GojoBubble(message)
             }
@@ -159,6 +192,10 @@ fun HomeScreen(
             QuickAction("Receita", HomeAction.Income, onAddIncome)
             QuickAction("Fixos", HomeAction.Fixed, onBudget)
             QuickAction("Limites", HomeAction.Limits, onAdjustLimits)
+        }
+        if (privateHome) {
+            if (planningError != null) Text(planningError, color = MaterialTheme.colorScheme.error)
+            return@FinanceScreen
         }
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
@@ -220,6 +257,7 @@ fun HomeScreen(
             TransactionList(recent.take(4), onEditTransaction)
         }
     }
+    if (privateHome) return
     if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit)
     limitTemplates.firstOrNull { it.name == configuringLimit }?.let { template ->
         LimitEditor(limits, planningBusy, planningError, { configuringLimit = null }, onSaveLimit,

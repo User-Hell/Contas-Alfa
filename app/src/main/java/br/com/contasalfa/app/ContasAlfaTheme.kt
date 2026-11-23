@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object AlfaTokens {
-    val Accent = Color(0xFFFF4B1F)
-    val Ink = Color(0xFF141416)
+    val Accent = Color(0xFF9B77F0)
+    val Ink = Color(0xFF211932)
     val Deficit = Color(0xFFBA3937)
     val Income = Color(0xFF2FB36D)
     val ScreenPadding = 20.dp
@@ -32,21 +32,21 @@ internal object AlfaTokens {
 }
 
 private val darkColors = darkColorScheme(
-    primary = AlfaTokens.Accent, onPrimary = Color(0xFF0E0E0E),
-    primaryContainer = Color(0xFF422219), onPrimaryContainer = Color(0xFFFFC7B7),
-    secondaryContainer = Color(0xFF26262A), onSecondaryContainer = Color(0xFFF2F0EA),
-    background = Color(0xFF0B0B0C), surface = Color(0xFF151517), surfaceContainer = Color(0xFF151517),
-    onBackground = Color(0xFFF2F0EA), onSurface = Color(0xFFF2F0EA),
-    outlineVariant = Color(0xFF29292D), onSurfaceVariant = Color(0xFFA8A5A0),
+    primary = Color(0xFFD0B8FF), onPrimary = Color(0xFF30195C),
+    primaryContainer = Color(0xFF3B2858), onPrimaryContainer = Color(0xFFF0E4FF),
+    secondaryContainer = Color(0xFF2E2540), onSecondaryContainer = Color(0xFFF1E9FF),
+    background = Color(0xFF111019), surface = Color(0xFF1C1927), surfaceContainer = Color(0xFF1C1927),
+    onBackground = Color(0xFFF3EFFA), onSurface = Color(0xFFF3EFFA),
+    outlineVariant = Color(0xFF383045), onSurfaceVariant = Color(0xFFB7AEC4),
 )
 
 private val lightColors = lightColorScheme(
-    primary = AlfaTokens.Accent, onPrimary = Color(0xFF0E0E0E),
-    primaryContainer = Color(0xFFFFD9CE), onPrimaryContainer = Color(0xFF76250C),
-    secondaryContainer = Color(0xFFE8E8EA), onSecondaryContainer = Color(0xFF0E0E0E),
-    background = Color(0xFFFCFCFC), surface = Color(0xFFF4F4F4), surfaceContainer = Color(0xFFF4F4F4),
-    onBackground = Color(0xFF0E0E0E), onSurface = Color(0xFF0E0E0E),
-    outlineVariant = Color(0xFFE6E6E8), onSurfaceVariant = Color(0xFF636369),
+    primary = Color(0xFF6346A9), onPrimary = Color.White,
+    primaryContainer = Color(0xFFECDDFF), onPrimaryContainer = Color(0xFF362060),
+    secondaryContainer = Color(0xFFECE5F8), onSecondaryContainer = Color(0xFF33234A),
+    background = Color(0xFFF8F6FD), surface = Color(0xFFFEFCFF), surfaceContainer = Color(0xFFF1EDF8),
+    onBackground = Color(0xFF21192D), onSurface = Color(0xFF21192D),
+    outlineVariant = Color(0xFFDDD4E8), onSurfaceVariant = Color(0xFF5F556B),
 )
 
 internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }

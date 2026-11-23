@@ -31,6 +31,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { it[lightKey] ?: false }
 
+    private val privateHomeKey = booleanPreferencesKey("private_home")
+    val privateHome: Flow<Boolean> = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[privateHomeKey] ?: false }
+
+    suspend fun setPrivateHome(enabled: Boolean) {
+        preferences.edit { it[privateHomeKey] = enabled }
+    }
+
     internal suspend fun importPlanning(
         import: suspend (List<CategoryLimit>, List<FixedItem>, List<MonthlyPayment>) -> Unit,
     ) {
