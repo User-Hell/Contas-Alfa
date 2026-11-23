@@ -1,5 +1,15 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -73,10 +83,40 @@ fun TransactionEditorScreen(
         count != null && count in 1..60)
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val scanScope = rememberCoroutineScope()
+    var scanning by remember { mutableStateOf(false) }
+    var scanMessage by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    val pickReceipt = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scanning = true
+            scanMessage = null
+            scanScope.launch {
+                try {
+                    val draft = readReceipt(context, uri)
+                    val recognizedAmount = draft.amount
+                    if (recognizedAmount != null) amount.value = moneyInput(recognizedAmount)
+                    if (draft.description.isNotBlank()) description = draft.description
+                    draft.date?.let { date = it.format(transactionDateFormat) }
+                    details = draft.description.isNotBlank() || details
+                    scanMessage = if (recognizedAmount == null) "Total incerto. Preencha o valor e confira os dados."
+                        else "Confira os dados do comprovante antes de salvar."
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    scanMessage = "Não consegui ler a imagem. Tente uma foto nítida ou preencha à mão."
+                } catch (_: UnsatisfiedLinkError) {
+                    scanMessage = "Leitura de comprovantes indisponível neste aparelho."
+                } finally {
+                    scanning = false
+                }
+            }
+        }
+    }
 
     fun submit() {
         submitted = true
-        if (saving) return
+        if (saving || scanning) return
         val parsedAmount = parseMoney(amount.value)
         if (parsedAmount == null || purchase == null || !validCredit || count == null || parsedAmount < count) {
             if (purchase == null || !validCredit || isCredit && parsedAmount != null) details = true
@@ -103,10 +143,26 @@ fun TransactionEditorScreen(
                 enabled = !saving) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             AmountField(amount, focus, saving, submitted, count, ::submit)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving,
+                AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
+                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
                     label = { Text(if (purchase == today) "Hoje" else date) })
                 TextButton(onClick = { details = !details }, enabled = !saving) {
                     Text(if (details) "Ocultar detalhes" else "Detalhes")
+                }
+            }
+            if (id == null && type == TransactionType.EXPENSE) {
+                OutlinedButton(
+                    onClick = { keyboard?.hide(); pickReceipt.launch("image/*") },
+                    enabled = !saving && !scanning, modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (scanning) "Lendo comprovante…" else "Ler foto do comprovante") }
+            }
+            scanMessage?.let { message ->
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             if (savedCategories.isNotEmpty()) {
@@ -139,7 +195,7 @@ fun TransactionEditorScreen(
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        Button(onClick = { submit() }, enabled = !saving, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Button(onClick = { submit() }, enabled = !saving && !scanning, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(if (saving) "Salvando" else "Salvar")
         }
         if (onDelete != null) {

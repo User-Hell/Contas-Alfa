@@ -13,12 +13,13 @@ android {
         applicationId = "br.com.contasalfa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.8.1"
+        versionCode = 17
+        versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures { compose = true }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("receipt-model"))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -42,8 +43,30 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-gif:3.3.0")
     implementation("androidx.room:room-runtime:2.8.4")
     implementation("androidx.room:room-ktx:2.8.4")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     ksp("androidx.room:room-compiler:2.8.4")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
 }
+
+val prepareReceiptModel by tasks.registering {
+    val revision = "e12c65a915945e4c28e237a9b52bc4a8f39a0cec"
+    val assetPath = layout.buildDirectory.dir("receipt-model")
+    inputs.property("modelRevision", revision)
+    outputs.dir(assetPath)
+    doLast {
+        val root = assetPath.get().asFile.apply { mkdirs() }
+        val upstream = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/$revision"
+        val assets = mapOf("script/Latin.traineddata" to "Latin.traineddata", "LICENSE" to "OCR-LICENSE.txt")
+        for ((remote, asset) in assets) {
+            val connection = uri("$upstream/$remote").toURL().openConnection()
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 90_000
+            val output = root.resolve(asset)
+            connection.getInputStream().use { input -> output.outputStream().use { input.copyTo(it) } }
+            check(output.length() > if (asset.endsWith(".traineddata")) 90_000_000L else 1_000L)
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(prepareReceiptModel) }

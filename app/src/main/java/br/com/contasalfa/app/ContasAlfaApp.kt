@@ -271,7 +271,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         .collectAsStateWithLifecycle()
                     TransactionsScreen(transactions, { openEditor(it) }, showMascot = enabled,
                         summary = summary?.takeIf { it.month == month },
-                        onLists = { select(Destination.LISTS) },
                         onDelete = { model.deleteTransaction(it) {} })
                 }
 

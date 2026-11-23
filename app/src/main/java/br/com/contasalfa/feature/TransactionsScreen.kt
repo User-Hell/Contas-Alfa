@@ -1,5 +1,20 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import br.com.contasalfa.finance.writeTransactionCsv
+import java.time.YearMonth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +78,6 @@ fun TransactionsScreen(
     modifier: Modifier = Modifier,
     showMascot: Boolean = true,
     summary: MonthlySummary? = null,
-    onLists: (() -> Unit)? = null,
     onDelete: ((Long) -> Unit)? = null,
 ) {
     var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
@@ -83,8 +97,37 @@ fun TransactionsScreen(
                 it.category.contains(query, ignoreCase = true) || formatMoney(it.amountCents).contains(query) }
             .groupBy { it.dateEpochDay }
     }
+    val visible = remember(groups) { groups.values.flatten() }
+    val resolver = LocalContext.current.contentResolver
+    val exportScope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var exporting by remember { mutableStateOf(false) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        exporting = false
+        if (uri != null) {
+            exporting = true
+            exportScope.launch {
+                val message = try {
+                    withContext(Dispatchers.IO) {
+                        checkNotNull(resolver.openOutputStream(uri)).bufferedWriter(Charsets.UTF_8).use {
+                            writeTransactionCsv(it, visible)
+                        }
+                    }
+                    "Extrato exportado."
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    "Não foi possível exportar o extrato."
+                } finally {
+                    exporting = false
+                }
+                snackbar.showSnackbar(message)
+            }
+        }
+    }
+    Box(modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
             top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
@@ -94,7 +137,12 @@ fun TransactionsScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Lançamentos", Modifier.weight(1f), style = AlfaTokens.Title)
-                if (onLists != null) TextButton(onClick = onLists) { Text("Listas") }
+                AssistChip(
+                    onClick = { export.launch("sobra-extrato-${summary?.month ?: YearMonth.now()}.csv") },
+                    enabled = visible.isNotEmpty() && !exporting,
+                    label = { Text("Exportar") },
+                    leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
+                )
             }
         }
         item {
@@ -124,7 +172,7 @@ fun TransactionsScreen(
         val filters = listOf(null, TransactionType.INCOME, TransactionType.EXPENSE)
         AlfaSegments(listOf("Todos", "Entradas", "Saídas"), filters.indexOf(type)) { type = filters[it] }
         }
-        if (categories.size >= 2) item {
+        if (categories.isNotEmpty()) item {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -167,6 +215,9 @@ fun TransactionsScreen(
                 )
             }
         }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
+        .padding(bottom = LocalBottomBarClearance.current))
     }
     deleting?.let { id ->
         AlertDialog(
