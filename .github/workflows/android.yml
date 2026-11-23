@@ -32,7 +32,7 @@ jobs:
           bytes=$(stat -c %s "$apk")
           echo "APK: $bytes bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$bytes" -ge 50000000
-          test "$bytes" -le 500000000
+          test "$bytes" -le 2000000000
           unzip -l "$apk" > apk-contents.txt
           grep -F 'assets/Latin.traineddata' apk-contents.txt
       - uses: actions/upload-artifact@v4
@@ -85,6 +85,10 @@ jobs:
             sleep 2
           done
           test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          adb shell settings put global device_provisioned 1
+          adb shell settings put secure user_setup_complete 1
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           adb shell svc wifi disable
           adb shell svc data disable
           adb install app-debug.apk

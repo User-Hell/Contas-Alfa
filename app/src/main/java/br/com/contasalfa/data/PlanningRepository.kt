@@ -2,6 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import java.text.Normalizer
 import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.flow.combine
@@ -32,6 +33,22 @@ internal class PlanningRepository(
     }
 
     fun limits(month: YearMonth) = flow { importOnce(); emitAll(dao.limits(month.toString())) }
+
+    suspend fun copyLimitsFromPreviousMonth(month: YearMonth, categories: Set<String>): Int {
+        if (categories.isEmpty()) return 0
+        importOnce()
+        val destination = month.toString()
+        val selected = categories.mapTo(hashSetOf(), ::limitCategoryKey)
+        return database.withTransaction {
+            val occupied = dao.monthLimits(destination).mapTo(hashSetOf()) { limitCategoryKey(it.name) }
+            val copies = dao.monthLimits(month.minusMonths(1).toString()).mapNotNull { limit ->
+                val key = limitCategoryKey(limit.name)
+                if (key in selected && occupied.add(key)) limit.copy(month = destination) else null
+            }
+            dao.importLimits(copies)
+            copies.size
+        }
+    }
 
     fun categoryNames() = flow {
         importOnce()
@@ -96,3 +113,6 @@ internal class PlanningRepository(
         dao.endFixed(month.toString(), id)
     }
 }
+
+internal fun limitCategoryKey(name: String): String =
+    Normalizer.normalize(name.trim(), Normalizer.Form.NFC).lowercase()

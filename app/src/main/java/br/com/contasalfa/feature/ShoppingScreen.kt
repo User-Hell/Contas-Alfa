@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -8,9 +9,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,7 +25,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +36,9 @@ import br.com.contasalfa.app.LocalBottomBarClearance
 import br.com.contasalfa.data.*
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.ShoppingSort
+import br.com.contasalfa.finance.filterShoppingItems
+import br.com.contasalfa.finance.shoppingShareText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -34,20 +46,23 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?) {
     val records by repository.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var kind by rememberSaveable { mutableStateOf(ListKind.SHOPPING) }
     var filter by rememberSaveable { mutableStateOf<ListStatus?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(ShoppingSort.RECENT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var shareUnavailable by remember { mutableStateOf(false) }
     val list = remember(records, kind) { records.filter { it.kind == kind } }
     val categories = remember(list) { list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     val activeCategory = category?.takeIf { it in categories }
-    val visible = remember(list, filter, activeCategory) {
-        list.filter { (filter == null || it.status == filter) &&
-            (activeCategory == null || it.category == activeCategory) }
+    val visible = remember(list, filter, activeCategory, query, sort) {
+        filterShoppingItems(list, filter, activeCategory, query, sort)
     }
     val cart = remember(records) { records.filter { it.status == ListStatus.CART } }
     val total = remember(cart) { cart.sumOf { it.price ?: 0L } }
@@ -89,6 +104,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 kind = ListKind.entries[it]
                 filter = null
                 category = null
+                query = ""
             }
         }
         item {
@@ -102,6 +118,26 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 if (cart.any { it.price == null }) Text("Itens sem preço ficam fora do total.",
                     style = MaterialTheme.typography.bodySmall)
             }
+        }
+        if (list.isNotEmpty()) item {
+            ShoppingListControls(
+                query = query,
+                onQueryChange = { query = it },
+                sort = sort,
+                onSortChange = { sort = it },
+                visibleCount = visible.size,
+                onShare = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shoppingShareText(kind, visible))
+                    }
+                    try {
+                        context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
+                    } catch (_: ActivityNotFoundException) {
+                        shareUnavailable = true
+                    }
+                },
+            )
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,6 +160,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     fontWeight = FontWeight.SemiBold)
                 if (list.isEmpty()) Text("Use + Novo item para adicionar o primeiro.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else TextButton(onClick = { query = ""; filter = null; category = null }) {
+                    Text("Limpar busca e filtros")
+                }
             }
         }
         items(visible, key = { it.id }) { entry ->
@@ -137,6 +176,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }
     }
+
+    if (shareUnavailable) AlertDialog(
+        onDismissRequest = { shareUnavailable = false },
+        title = { Text("Compartilhamento indisponível") },
+        text = { Text("O Android não encontrou um aplicativo para receber a lista.") },
+        confirmButton = { TextButton(onClick = { shareUnavailable = false }) { Text("Fechar") } },
+    )
 
     val editing = records.firstOrNull { it.id == editorId }
     if (editorId == 0L || editing != null) {
@@ -166,6 +212,64 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }) { Text("Só marcar") }
             },
         )
+    }
+}
+
+@Composable
+private fun ShoppingListControls(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sort: ShoppingSort,
+    onSortChange: (ShoppingSort) -> Unit,
+    visibleCount: Int,
+    onShare: () -> Unit,
+) {
+    var showSort by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Buscar na lista") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            shape = AlfaTokens.Card,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Close, contentDescription = "Limpar busca")
+                    }
+                }
+            } else null,
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (visibleCount == 1) "1 item" else "$visibleCount itens",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box {
+                TextButton(onClick = { showSort = true }) {
+                    Text(sort.label)
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Ordenar lista")
+                }
+                DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                    ShoppingSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = { onSortChange(option); showSort = false },
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onShare, enabled = visibleCount > 0) {
+                Icon(Icons.Outlined.Share, contentDescription = "Compartilhar itens exibidos")
+            }
+        }
     }
 }
 

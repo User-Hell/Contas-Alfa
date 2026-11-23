@@ -1,0 +1,40 @@
+package br.com.contasalfa.data
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import br.com.contasalfa.MainActivity
+import org.junit.Rule
+import org.junit.Test
+
+class AppNavigationTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun opensReportsUnderExtractAndKeepsShoppingAndPlanningInTheBar() {
+        compose.onNodeWithTag("tab-home").assertIsSelected()
+        compose.onNodeWithTag("add-transaction").assertIsDisplayed()
+        compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
+
+        compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Ver extrato do mês").performClick()
+        compose.onNodeWithText("Lançamentos").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Análises").assertIsDisplayed()
+        compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
+        compose.onNodeWithText("Histórico e fatura").assertIsDisplayed().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Histórico").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
+        compose.onNodeWithText("Desejos").assertIsDisplayed()
+        compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
+    }
+}

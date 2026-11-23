@@ -1,0 +1,197 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.finance.CategorySpending
+import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.WeeklyFlow
+import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.monthlyInsights
+import java.time.YearMonth
+
+@Composable
+internal fun InsightsScreen(
+    summary: MonthlySummary,
+    transactions: List<TransactionEntity>,
+    previous: MonthlySummary?,
+    onMonthChange: (YearMonth) -> Unit,
+    maxMonth: YearMonth,
+    onOpenHistory: () -> Unit,
+    onOpenTransactions: (category: String?) -> Unit,
+) {
+    val month = summary.month
+    val insights = remember(summary, transactions, previous) { monthlyInsights(summary, transactions, previous) }
+    var view by rememberSaveable { mutableIntStateOf(0) }
+
+    FinanceScreen(title = "Análises") {
+        InsightMonthPicker(month, maxMonth, onMonthChange)
+        FinanceCard {
+            InsightHeading("Saldo disponível")
+            Text(
+                formatMoney(summary.availableCents),
+                style = MaterialTheme.typography.headlineLarge,
+                color = if (summary.availableCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+            HorizontalDivider()
+            InsightAmount("Entradas", summary.incomeCents)
+            InsightAmount("Saídas", summary.spentCents)
+            if (summary.savedCents > 0L) InsightAmount("Guardado", summary.savedCents)
+            TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
+        }
+        FinanceCard {
+            InsightHeading("Comparação mensal")
+            val previousMonth = insights.previousMonth
+            if (previousMonth != null) {
+                InsightAmount("Saídas em ${monthLabel(previousMonth.month).lowercase(brazil)}", previousMonth.spentCents)
+                val change = summary.spentCents - previousMonth.spentCents
+                val description = when {
+                    change > 0L -> "${formatMoney(change)} a mais neste mês"
+                    change < 0L -> "${formatMoney(-change)} a menos neste mês"
+                    else -> "Mesmo total de saídas"
+                }
+                Text(description, style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Text("Os dados do mês anterior aparecem aqui quando disponíveis.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onOpenHistory) { Text("Abrir histórico") }
+        }
+
+        AlfaSegments(listOf("Por categoria", "Por semana"), view) { view = it }
+        if (view == 0) {
+            FinanceCard {
+                InsightHeading("Para onde foi o dinheiro")
+                if (insights.categories.isEmpty()) {
+                    Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    val count = insights.recordedExpenses
+                    Text(if (count == 1) "1 saída registrada" else "$count saídas registradas",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val greatest = insights.categories.first().cents
+                    insights.categories.forEach { category ->
+                        InsightCategoryRow(category, greatest) { onOpenTransactions(category.category) }
+                    }
+                }
+                if (insights.unitemizedCreditCents > 0L) {
+                    HorizontalDivider()
+                    InsightAmount("Fatura sem detalhamento", insights.unitemizedCreditCents)
+                }
+            }
+        } else {
+            FinanceCard {
+                InsightHeading("Entradas e saídas por semana")
+                val weeks = insights.weeklyFlow
+                val scale = weeks.maxOf { maxOf(it.incomeCents, it.spendingCents) }
+                if (scale == 0L) {
+                    Text("Nenhuma movimentação lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    weeks.forEachIndexed { index, week ->
+                        if (index > 0) HorizontalDivider()
+                        InsightWeekRow(week, scale)
+                    }
+                }
+                if (insights.unitemizedCreditCents > 0L) {
+                    Text("A parte sem detalhamento da fatura aparece apenas no total do mês.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightMonthPicker(month: YearMonth, maxMonth: YearMonth, onChange: (YearMonth) -> Unit) {
+    Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onChange(month.minusMonths(1)) }) {
+                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mês anterior")
+            }
+            Text(monthLabel(month), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < maxMonth) {
+                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Próximo mês")
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightHeading(label: String) {
+    Text(label, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun InsightAmount(label: String, cents: Long) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(formatMoney(cents), textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun InsightCategoryRow(category: CategorySpending, greatest: Long, onOpen: () -> Unit) {
+    Surface(onClick = onOpen, shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            InsightAmount(category.category.ifBlank { "Sem categoria" }, category.cents)
+            InsightBar(category.cents, greatest)
+        }
+    }
+}
+
+@Composable
+private fun InsightWeekRow(week: WeeklyFlow, scale: Long) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val period = if (week.firstDay == week.lastDay) "Dia ${week.firstDay}"
+            else "${week.firstDay} a ${week.lastDay}"
+        Text(period, style = MaterialTheme.typography.labelLarge)
+        InsightAmount("Entradas", week.incomeCents)
+        InsightBar(week.incomeCents, scale, MaterialTheme.colorScheme.tertiary)
+        InsightAmount("Saídas", week.spendingCents)
+        InsightBar(week.spendingCents, scale)
+    }
+}
+
+@Composable
+private fun InsightBar(
+    value: Long,
+    scale: Long,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+) {
+    val fraction = (value.toDouble() / scale.coerceAtLeast(1L)).coerceIn(0.0, 1.0).toFloat()
+    LinearProgressIndicator(progress = { fraction }, color = color,
+        modifier = Modifier.fillMaxWidth().height(5.dp).clearAndSetSemantics {})
+}
