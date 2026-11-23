@@ -41,6 +41,7 @@ import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
+import br.com.contasalfa.feature.CalendarScreen
 import br.com.contasalfa.feature.HomeScreen
 import br.com.contasalfa.feature.InsightsScreen
 import br.com.contasalfa.feature.PlanningScreen
@@ -50,6 +51,7 @@ import br.com.contasalfa.feature.TransactionEditorScreen
 import br.com.contasalfa.feature.TransactionsScreen
 import br.com.contasalfa.finance.MonthlySummary
 import java.time.YearMonth
+import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
@@ -66,6 +68,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
     var extractMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryFocus by rememberSaveable { mutableStateOf<String?>(null) }
+    var dateFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var expensesOnly by rememberSaveable { mutableStateOf(false) }
     var filterRequest by rememberSaveable { mutableStateOf(0) }
     var reportMonth by rememberSaveable { mutableStateOf<String?>(null) }
@@ -75,7 +78,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
-            OVERVIEW_ROUTE, HISTORY_ROUTE, EXTRACT_DETAIL_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -94,9 +97,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         nav.navigate(destination) { launchSingleTop = true }
     }
 
-    fun openExtract(month: YearMonth, category: String? = null, fromReport: Boolean = false) {
+    fun openExtract(month: YearMonth, category: String? = null, fromReport: Boolean = false, day: LocalDate? = null) {
         extractMonth = month.toString()
         categoryFocus = category
+        dateFocus = day?.toString()
         expensesOnly = category != null
         filterRequest++
         if (fromReport) openDetail(EXTRACT_DETAIL_ROUTE) else openTab(AppTab.EXTRACT)
@@ -134,7 +138,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             if (route != SETTINGS_ROUTE) {
                 AppBottomBar(AppTab.fromRoute(route), onSelect = { tab ->
                     if (tab == AppTab.PLANNING) planningLimits = false
-                    if (tab == AppTab.EXTRACT && (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE)) {
+                    if (tab == AppTab.EXTRACT &&
+                        (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE)) {
                         openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
                     } else openTab(tab)
                 }, onAdd = { openEditor() })
@@ -149,7 +154,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             ) {
                 composable(AppTab.HOME.route) {
                     val data = planningMonth(model, overviewMonth)
-                    if (data == null) {
+                    val privateHome by model.privateHome.collectAsStateWithLifecycle()
+                    if (data == null || privateHome == null) {
                         Loading()
                     } else {
                         val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
@@ -170,6 +176,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onAddExpense = { openEditor() },
                             onAddIncome = { openEditor(type = TransactionType.INCOME) },
                             showMascot = enabled,
+                            privateHome = privateHome == true,
+                            onPrivateHomeChange = model::setPrivateHome,
                             limits = data.limits,
                             fixed = data.commitments,
                             onMonth = changeMonth,
@@ -188,6 +196,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         onMonthChange = { extractMonth = it.toString() },
                         onViewOverview = { openReport(month, OVERVIEW_ROUTE) },
                         onViewHistory = { openReport(month, HISTORY_ROUTE) },
+                        onViewCalendar = { openReport(month, CALENDAR_ROUTE) },
                         onEdit = { openEditor(it) },
                     )
                 }
@@ -196,8 +205,19 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     ExtractRoute(
                         model, extractMonth?.let(YearMonth::parse) ?: currentMonth,
                         filterRequest, categoryFocus, expensesOnly,
+                        day = dateFocus?.let(LocalDate::parse),
                         onMonthChange = { extractMonth = it.toString() },
                         onEdit = { openEditor(it) },
+                    )
+                }
+
+                composable(CALENDAR_ROUTE) {
+                    val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
+                    val data = ledgerMonth(model, month)
+                    if (data == null) Loading() else CalendarScreen(
+                        month, data.transactions,
+                        onMonthChange = { reportMonth = it.toString() },
+                        onOpenDay = { date -> openExtract(YearMonth.from(date), fromReport = true, day = date) },
                     )
                 }
 
@@ -305,6 +325,8 @@ private fun ExtractRoute(
     onEdit: (Long) -> Unit,
     onViewOverview: (() -> Unit)? = null,
     onViewHistory: (() -> Unit)? = null,
+    onViewCalendar: (() -> Unit)? = null,
+    day: LocalDate? = null,
 ) {
     val data = ledgerMonth(model, month)
     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
@@ -312,8 +334,9 @@ private fun ExtractRoute(
         TransactionsScreen(
             data?.transactions.orEmpty(), onEdit, showMascot = enabled,
             summary = data?.summary, month = month, loading = data == null,
-            onMonthChange = onMonthChange, onViewOverview = onViewOverview, onViewHistory = onViewHistory,
-            initialCategory = category, initialExpensesOnly = expensesOnly,
+            onMonthChange = onMonthChange, onViewOverview = onViewOverview,
+            onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
+            initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,
             onDelete = { model.deleteTransaction(it) {} },
         )
     }

@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         }
     }
 }
-rootProject.name = "ContasAlfa"
+rootProject.name = "Arcanum"
 include(":app")

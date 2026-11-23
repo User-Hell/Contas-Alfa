@@ -36,7 +36,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
 
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
-            OVERVIEW_ROUTE, HISTORY_ROUTE, EXTRACT_DETAIL_ROUTE -> EXTRACT
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE -> EXTRACT
             else -> entries.firstOrNull { it.route == route } ?: HOME
         }
     }
@@ -45,6 +45,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
 internal const val OVERVIEW_ROUTE = "monthly-overview"
 internal const val EXTRACT_DETAIL_ROUTE = "transaction-detail-list"
 internal const val HISTORY_ROUTE = "history"
+internal const val CALENDAR_ROUTE = "calendar"
 internal const val SETTINGS_ROUTE = "settings"
 
 @Composable

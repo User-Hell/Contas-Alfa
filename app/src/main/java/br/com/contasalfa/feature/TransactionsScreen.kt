@@ -90,14 +90,17 @@ fun TransactionsScreen(
     onMonthChange: ((YearMonth) -> Unit)? = null,
     onViewOverview: (() -> Unit)? = null,
     onViewHistory: (() -> Unit)? = null,
+    onViewCalendar: (() -> Unit)? = null,
     initialCategory: String? = null,
     initialExpensesOnly: Boolean = false,
+    initialDay: LocalDate? = null,
     onDelete: ((Long) -> Unit)? = null,
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
     }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
+    var dateFilter by rememberSaveable { mutableStateOf(initialDay?.toString()) }
     val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
     val categories = remember(byType) {
         byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
@@ -105,10 +108,12 @@ fun TransactionsScreen(
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
+    val filteredDate = dateFilter?.let(LocalDate::parse)?.takeIf { YearMonth.from(it) == month }
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
-    val groups = remember(byType, activeCategory, query, exactAmount) {
+    val groups = remember(byType, activeCategory, filteredDate, query, exactAmount) {
         byType.asSequence()
+            .filter { filteredDate == null || it.dateEpochDay == filteredDate.toEpochDay() }
             .filter { activeCategory == null || it.category == activeCategory }
             .filter { it.matchesSearch(query, exactAmount) }
             .groupBy { it.dateEpochDay }
@@ -154,21 +159,31 @@ fun TransactionsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Lançamentos", Modifier.weight(1f), style = AlfaTokens.Title)
                 AssistChip(
-                    onClick = { export.launch("sobra-extrato-$month.csv") },
+                    onClick = { export.launch("arcanum-extrato-${filteredDate ?: month}.csv") },
                     enabled = visible.isNotEmpty() && !exporting,
                     label = { Text("Exportar") },
                     leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
                 )
             }
         }
-        if (onMonthChange != null || onViewOverview != null || onViewHistory != null) item {
+        if (onMonthChange != null || onViewOverview != null || onViewHistory != null || onViewCalendar != null) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (onMonthChange != null) MonthPill(month, onMonthChange)
+                if (onMonthChange != null) MonthPill(month) {
+                    dateFilter = null
+                    onMonthChange(it)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onViewOverview != null) AssistChip(onClick = onViewOverview, label = { Text("Análises do mês") })
                     if (onViewHistory != null) AssistChip(onClick = onViewHistory, label = { Text("Histórico e fatura") })
+                    if (onViewCalendar != null) AssistChip(onClick = onViewCalendar, label = { Text("Calendário") })
                 }
             }
+        }
+        if (filteredDate != null) item {
+            FilterChip(
+                selected = true, onClick = { dateFilter = null },
+                label = { Text("Dia ${filteredDate.format(transactionDateFormat)} ×") },
+            )
         }
         if (loading) {
             item {
@@ -247,7 +262,7 @@ fun TransactionsScreen(
                 if (showMascot) {
                     MascotAvatar(MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp))
                 }
-                val filtering = type != null || activeCategory != null || query.isNotEmpty()
+                val filtering = type != null || activeCategory != null || filteredDate != null || query.isNotEmpty()
                 Text(if (transactions.isEmpty() && !filtering) "Nenhum lançamento neste mês" else "Nada com esses filtros",
                     style = MaterialTheme.typography.titleMedium)
                 if (transactions.isEmpty()) Text(

@@ -37,12 +37,12 @@ jobs:
           grep -F 'assets/Latin.traineddata' apk-contents.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ContasAlfa-debug
+          name: Arcanum-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Sobra-instrumentation
+          name: Arcanum-instrumentation
           path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
 
@@ -53,10 +53,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ContasAlfa-debug
+          name: Arcanum-debug
       - uses: actions/download-artifact@v4
         with:
-          name: Sobra-instrumentation
+          name: Arcanum-instrumentation
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
