@@ -74,7 +74,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
     fun openTab(tab: AppTab) {
-        if (route == tab.route) return
+        when (nav.currentDestination?.route) {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, EXTRACT_DETAIL_ROUTE -> {
+                // Save primary tab state only, so switching tabs cannot restore an open report.
+                if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
+                    nav.popBackStack(AppTab.HOME.route, inclusive = false)
+                }
+            }
+        }
+        if (nav.currentDestination?.route == tab.route) return
         nav.navigate(tab.route) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
