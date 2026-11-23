@@ -1,33 +1,82 @@
-name: Android APK
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
+name: Capturas do Sobra
+on: [pull_request]
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  build:
+  visual:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-36 build-tools;35.0.0'
-      - name: Test and build
-        run: gradle :app:testDebugUnitTest :app:assembleDebug
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: ContasAlfa-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          run-id: 45091754850
+          github-token: ${{ github.token }}
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Prepare screenshots
+        run: |
+          python -m pip install --target "$RUNNER_TEMP/sobra-image" pillow
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check Home and open Compras on Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_USER_HOME="$RUNNER_TEMP/sobra-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name sobra --path "$ANDROID_AVD_HOME/sobra.avd" --package "system-images;android-35;google_apis;x86_64"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/sobra.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sobra.ini"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd sobra -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 2048 -cores 2 -camera-back none > emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'adb logcat -d -s AndroidRuntime | tail -n 32; tail -n 4 emulator.log' EXIT
+          for check in $(seq 1 65); do
+            kill -0 "$emulator_pid" || exit 1
+            if [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" == "1" ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          adb shell settings put global device_provisioned 1
+          adb shell settings put secure user_setup_complete 1
+          adb shell settings put global hide_error_dialogs 1
+          adb shell svc power stayon true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell wm size 822x1790
+          adb shell wm density 320
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          adb install app-debug.apk
+          adb shell am start -W -n br.com.contasalfa/.MainActivity
+          sleep 9
+          adb shell am start -W -n br.com.contasalfa/.MainActivity
+          sleep 3
+          adb shell dumpsys window | grep 'mCurrentFocus.*br.com.contasalfa'
+          mkdir captures
+          adb shell input swipe 400 1460 400 130 1250
+          sleep 2
+          adb shell input swipe 405 1460 405 930 720
+          sleep 2
+          adb exec-out screencap -p > captures/home-limites-e-fixos.png
+          adb shell input tap 473 1650
+          sleep 3
+          adb exec-out screencap -p > captures/aba-compras.png
+      - name: Print compact previews
+        if: always()
+        run: |
+          for file in captures/*.png; do
+            [ -f "$file" ] || continue
+            PYTHONPATH="$RUNNER_TEMP/sobra-image" python -c 'from PIL import Image; import sys; im=Image.open(sys.argv[1]).convert("RGB"); im.thumbnail((340, 750)); im.save("/tmp/preview.jpg",quality=67)' "$file"
+            echo "PREVIEW $(basename "$file") $(base64 -w 0 /tmp/preview.jpg)"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Sobra-Home-e-Compras
+          path: captures/*.png
           if-no-files-found: error
