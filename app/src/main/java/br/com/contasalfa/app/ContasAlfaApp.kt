@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +95,7 @@ private enum class Destination(val route: String, val label: String, val icon: I
     HOME("home", "Início", Icons.Outlined.Home),
     TRANSACTIONS("transactions", "Lançamentos", Icons.Outlined.List),
     HISTORY("history", "Histórico", Icons.Outlined.DateRange),
-    LISTS("lists", "Listas", Icons.Default.Star),
+    LISTS("lists", "Compras", Icons.Outlined.ShoppingCart),
     PLANNING("planning", "Planejar", Icons.Outlined.DateRange),
     SETTINGS("settings", "Ajustes", Icons.Outlined.Settings),
 }
@@ -170,7 +171,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         val slots = listOf(Destination.HOME, Destination.TRANSACTIONS,
-                            null, Destination.HISTORY, Destination.PLANNING)
+                            null, Destination.LISTS, Destination.HISTORY, Destination.PLANNING)
                         slots.forEach { destination ->
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 if (destination == null) {
@@ -182,8 +183,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                         Icon(Icons.Default.Add, "Novo lançamento")
                                     }
                                 } else {
-                                    val selected = route == destination.route ||
-                                        destination == Destination.TRANSACTIONS && route == Destination.LISTS.route
+                                    val selected = route == destination.route
                                     val color = if (selected) MaterialTheme.colorScheme.onSurface
                                         else MaterialTheme.colorScheme.onSurfaceVariant
                                     val highlight by animateColorAsState(

@@ -32,7 +32,7 @@ internal fun FixedCard(
 ) {
     var ending by rememberSaveable { mutableStateOf<String?>(null) }
     SectionCard {
-        SectionHeading(if (planning) "Fixos e salário" else "Fixos do mês", Icons.Default.Refresh,
+        SectionHeading(if (planning) "Fixos e salário" else "Fixos por mês", Icons.Default.Refresh,
             if (planning) "Novo" else "Gerenciar", if (planning) onAdd else onManage)
         if (planning) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(true, false).forEach { income ->
@@ -50,7 +50,12 @@ internal fun FixedCard(
         }
         if (items.isEmpty() && statementCents == 0L) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Refresh, null, Modifier.size(22.dp))
+                    }
+                }
                 Text("Nenhum fixo cadastrado", fontWeight = FontWeight.Bold)
                 Text("Comece pelo salário, aluguel ou assinaturas.", textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

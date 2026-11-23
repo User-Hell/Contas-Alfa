@@ -101,7 +101,8 @@ internal fun categoryExpenses(transactions: List<TransactionEntity>, name: Strin
 
 @Composable
 internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List<TransactionEntity> = emptyList(),
-    onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true, icon: LimitIcon = LimitIcon.GENERAL) {
+    onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true, icon: LimitIcon = LimitIcon.GENERAL,
+    onConfigure: (() -> Unit)? = null) {
     var open by rememberSaveable(name) { mutableStateOf(false) }
     val ratio = limit?.let { (used.toDouble() / it.coerceAtLeast(1)).toFloat() } ?: 0f
     val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(320), label = name)
@@ -109,16 +110,22 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
     val tint = if (ratio > 1f && expandable) MaterialTheme.colorScheme.error
         else if (expandable) AlfaTokens.Accent else AlfaTokens.Income
     Column {
-        Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card).clickable(enabled = expandable) { open = !open }.padding(vertical = 7.dp),
+        Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card)
+            .clickable(enabled = expandable || onConfigure != null) {
+                if (onConfigure != null) onConfigure() else open = !open
+            }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                     LimitGlyph(icon)
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onConfigure != null) {
+                    Text(if (used == 0L) "Definir limite" else "${formatMoney(used)} gastos · Definir limite",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(formatMoney(used), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     if (limit != null) Text("de ${formatMoney(limit)}", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -126,7 +133,13 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
                 if (limit != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
                     color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
             }
-            if (expandable) Icon(Icons.Default.KeyboardArrowDown, if (open) "Recolher" else "Expandir", Modifier.rotate(turn))
+            if (onConfigure != null) {
+                Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (expandable) {
+                Icon(Icons.Default.KeyboardArrowDown, if (open) "Recolher" else "Expandir",
+                    Modifier.size(20.dp).rotate(turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 6.dp)) {
