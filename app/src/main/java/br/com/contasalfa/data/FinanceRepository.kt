@@ -88,6 +88,8 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
         val normalized = transaction.copy(
             description = transaction.description.trim(),
             category = transaction.category.trim().ifBlank { "Sem categoria" },
+            purchaseDay = null,
+            creditGroup = null,
         )
         database.withTransaction {
             val previous = if (normalized.id == 0L) null else checkNotNull(dao.findTransaction(normalized.id))

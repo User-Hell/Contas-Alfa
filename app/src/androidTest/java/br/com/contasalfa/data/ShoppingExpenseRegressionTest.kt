@@ -42,7 +42,10 @@ class ShoppingExpenseRegressionTest {
 
             val edited = finance.observeTransaction(original.id).first().last()
             finance.saveTransaction(edited.copy(amountCents = 19000, dateEpochDay = original.dateEpochDay), null, 1)
-            assertEquals(original.id, finance.observeTransactions(month).first().single().id)
+            val converted = finance.observeTransactions(month).first().single()
+            assertEquals(original.id, converted.id)
+            assertNull(converted.creditGroup)
+            assertNull(converted.purchaseDay)
             assertEquals(original.id, shopping.items.first().single().expenseId)
             finance.deleteTransaction(original.id)
             assertNull(shopping.items.first().single().expenseId)
