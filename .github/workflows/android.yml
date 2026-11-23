@@ -85,6 +85,10 @@ jobs:
             sleep 2
           done
           test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+          adb shell settings put global device_provisioned 1
+          adb shell settings put secure user_setup_complete 1
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           adb shell svc wifi disable
           adb shell svc data disable
           adb install app-debug.apk

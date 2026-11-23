@@ -86,12 +86,12 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         nav.navigate(destination) { launchSingleTop = true }
     }
 
-    fun openExtract(month: YearMonth, category: String? = null, onlyExpenses: Boolean = false) {
+    fun openExtract(month: YearMonth, category: String? = null, fromReport: Boolean = false) {
         extractMonth = month.toString()
         categoryFocus = category
-        expensesOnly = onlyExpenses
+        expensesOnly = category != null
         filterRequest++
-        openTab(AppTab.EXTRACT)
+        if (fromReport) openDetail(EXTRACT_DETAIL_ROUTE) else openTab(AppTab.EXTRACT)
     }
 
     fun openPlanning(limits: Boolean) {
@@ -175,16 +175,21 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                 composable(AppTab.EXTRACT.route) {
                     val month = extractMonth?.let(YearMonth::parse) ?: currentMonth
-                    val data = ledgerMonth(model, month)
-                    val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                    TransactionsScreen(
-                        data?.transactions.orEmpty(), { openEditor(it) }, showMascot = enabled,
-                        summary = data?.summary, month = month, loading = data == null,
+                    ExtractRoute(
+                        model, month, filterRequest, categoryFocus, expensesOnly,
                         onMonthChange = { extractMonth = it.toString() },
                         onViewOverview = { openReport(month, OVERVIEW_ROUTE) },
                         onViewHistory = { openReport(month, HISTORY_ROUTE) },
-                        initialCategory = categoryFocus, initialExpensesOnly = expensesOnly, filterRequest = filterRequest,
-                        onDelete = { model.deleteTransaction(it) {} },
+                        onEdit = { openEditor(it) },
+                    )
+                }
+
+                composable(EXTRACT_DETAIL_ROUTE) {
+                    ExtractRoute(
+                        model, extractMonth?.let(YearMonth::parse) ?: currentMonth,
+                        filterRequest, categoryFocus, expensesOnly,
+                        onMonthChange = { extractMonth = it.toString() },
+                        onEdit = { openEditor(it) },
                     )
                 }
 
@@ -202,7 +207,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onMonthChange = { reportMonth = it.toString() },
                             maxMonth = maxOf(currentMonth, month),
                             onOpenHistory = { openReport(month, HISTORY_ROUTE) },
-                            onOpenTransactions = { category -> openExtract(month, category, onlyExpenses = category != null) },
+                            onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
                         )
                     }
                 }
@@ -217,7 +222,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val statementState by model.settingsState.collectAsStateWithLifecycle()
                         HistoryScreen(
                             month, { reportMonth = it.toString() }, data.summary, data.transactions,
-                            recentMonths = recent, onViewTransactions = { openExtract(month) },
+                            recentMonths = recent, onViewTransactions = { openExtract(month, fromReport = true) },
                             onSaveStatement = { expected, recurring -> model.saveStatement(month, expected, recurring) },
                             onStatementPaid = { model.setStatementPaid(month, it) },
                             statementSaving = statementState.saving, statementError = statementState.error,
@@ -278,6 +283,31 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         ) {
             EditorRoute(model, id, editorType, close)
         }
+    }
+}
+
+@Composable
+private fun ExtractRoute(
+    model: FinanceViewModel,
+    month: YearMonth,
+    filterRequest: Int,
+    category: String?,
+    expensesOnly: Boolean,
+    onMonthChange: (YearMonth) -> Unit,
+    onEdit: (Long) -> Unit,
+    onViewOverview: (() -> Unit)? = null,
+    onViewHistory: (() -> Unit)? = null,
+) {
+    val data = ledgerMonth(model, month)
+    val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+    key(filterRequest) {
+        TransactionsScreen(
+            data?.transactions.orEmpty(), onEdit, showMascot = enabled,
+            summary = data?.summary, month = month, loading = data == null,
+            onMonthChange = onMonthChange, onViewOverview = onViewOverview, onViewHistory = onViewHistory,
+            initialCategory = category, initialExpensesOnly = expensesOnly,
+            onDelete = { model.deleteTransaction(it) {} },
+        )
     }
 }
 

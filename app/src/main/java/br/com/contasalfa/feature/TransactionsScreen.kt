@@ -92,19 +92,18 @@ fun TransactionsScreen(
     onViewHistory: (() -> Unit)? = null,
     initialCategory: String? = null,
     initialExpensesOnly: Boolean = false,
-    filterRequest: Int = 0,
     onDelete: ((Long) -> Unit)? = null,
 ) {
-    var type by rememberSaveable(filterRequest) {
+    var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
     }
-    var category by rememberSaveable(filterRequest) { mutableStateOf(initialCategory) }
+    var category by rememberSaveable { mutableStateOf(initialCategory) }
     val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
     val categories = remember(byType) {
         byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
     }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
-    var search by rememberSaveable(filterRequest) { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
