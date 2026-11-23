@@ -19,6 +19,15 @@ private val scanLock = Mutex()
 private const val maxImageSize = 2200
 
 internal suspend fun readReceipt(context: Context, uri: Uri): ReceiptDraft = withContext(Dispatchers.IO) {
+    val bitmap = decodeReceipt(context, uri)
+    try {
+        recognizeReceipt(context, bitmap)
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+internal suspend fun recognizeReceipt(context: Context, bitmap: Bitmap): ReceiptDraft = withContext(Dispatchers.IO) {
     scanLock.withLock {
         val root = File(context.noBackupFilesDir, "receipt-ocr-v1")
         val data = File(root, "tessdata").apply { mkdirs() }
@@ -28,18 +37,13 @@ internal suspend fun readReceipt(context: Context, uri: Uri): ReceiptDraft = wit
             context.assets.open(model.name).use { asset -> pending.outputStream().use { asset.copyTo(it) } }
             check(pending.renameTo(model))
         }
-        val bitmap = decodeReceipt(context, uri)
+        val engine = TessBaseAPI()
         try {
-            val engine = TessBaseAPI()
-            try {
-                check(engine.init(root.absolutePath, "Latin"))
-                engine.setImage(bitmap)
-                receiptDraft(engine.getUTF8Text().orEmpty())
-            } finally {
-                engine.recycle()
-            }
+            check(engine.init(root.absolutePath, "Latin"))
+            engine.setImage(bitmap)
+            receiptDraft(engine.getUTF8Text().orEmpty())
         } finally {
-            bitmap.recycle()
+            engine.recycle()
         }
     }
 }
