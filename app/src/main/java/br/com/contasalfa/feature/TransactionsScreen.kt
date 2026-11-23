@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -74,6 +77,7 @@ import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.MonthlySummary
 import java.time.LocalDate
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TransactionsScreen(
     transactions: List<TransactionEntity>,
@@ -81,17 +85,27 @@ fun TransactionsScreen(
     modifier: Modifier = Modifier,
     showMascot: Boolean = true,
     summary: MonthlySummary? = null,
+    month: YearMonth = summary?.month ?: YearMonth.now(),
+    loading: Boolean = false,
+    onMonthChange: ((YearMonth) -> Unit)? = null,
+    onViewOverview: (() -> Unit)? = null,
+    onViewHistory: (() -> Unit)? = null,
+    initialCategory: String? = null,
+    initialExpensesOnly: Boolean = false,
+    filterRequest: Int = 0,
     onDelete: ((Long) -> Unit)? = null,
 ) {
-    var type by rememberSaveable { mutableStateOf<TransactionType?>(null) }
-    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var type by rememberSaveable(filterRequest) {
+        mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
+    }
+    var category by rememberSaveable(filterRequest) { mutableStateOf(initialCategory) }
     val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
     val categories = remember(byType) {
         byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
     }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
-    var search by rememberSaveable { mutableStateOf("") }
-    val activeCategory = category?.takeIf { it in categories }
+    var search by rememberSaveable(filterRequest) { mutableStateOf("") }
+    val activeCategory = category
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
     val groups = remember(byType, activeCategory, query, exactAmount) {
@@ -141,12 +155,29 @@ fun TransactionsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Lançamentos", Modifier.weight(1f), style = AlfaTokens.Title)
                 AssistChip(
-                    onClick = { export.launch("sobra-extrato-${summary?.month ?: YearMonth.now()}.csv") },
+                    onClick = { export.launch("sobra-extrato-$month.csv") },
                     enabled = visible.isNotEmpty() && !exporting,
                     label = { Text("Exportar") },
                     leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
                 )
             }
+        }
+        if (onMonthChange != null || onViewOverview != null || onViewHistory != null) item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onMonthChange != null) MonthPill(month, onMonthChange)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onViewOverview != null) AssistChip(onClick = onViewOverview, label = { Text("Análises do mês") })
+                    if (onViewHistory != null) AssistChip(onClick = onViewHistory, label = { Text("Histórico e fatura") })
+                }
+            }
+        }
+        if (loading) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            return@LazyColumn
         }
         item {
         val income = summary?.incomeCents ?: 0L
@@ -173,14 +204,21 @@ fun TransactionsScreen(
         }
         item {
         val filters = listOf(null, TransactionType.INCOME, TransactionType.EXPENSE)
-        AlfaSegments(listOf("Todos", "Entradas", "Saídas"), filters.indexOf(type)) { type = filters[it] }
+        AlfaSegments(listOf("Todos", "Entradas", "Saídas"), filters.indexOf(type)) {
+            type = filters[it]
+            category = null
         }
-        if (categories.isNotEmpty()) item {
+        }
+        if (categories.isNotEmpty() || activeCategory != null) item {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                categories.forEach { name ->
+                if (activeCategory != null) {
+                    FilterChip(selected = true, onClick = { category = null },
+                        label = { Text("$activeCategory ×") })
+                }
+                categories.filterNot { it == activeCategory }.forEach { name ->
                     CategoryTag(name, name == activeCategory) {
                         category = if (name == activeCategory) null else name
                     }
@@ -210,7 +248,8 @@ fun TransactionsScreen(
                 if (showMascot) {
                     MascotAvatar(MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp))
                 }
-                Text(if (transactions.isEmpty()) "Nenhum lançamento ainda" else "Nada com esses filtros",
+                val filtering = type != null || activeCategory != null || query.isNotEmpty()
+                Text(if (transactions.isEmpty() && !filtering) "Nenhum lançamento neste mês" else "Nada com esses filtros",
                     style = MaterialTheme.typography.titleMedium)
                 if (transactions.isEmpty()) Text(
                     if (showMascot) "Gojo: quando gastar, lança no +. Eu tô de olho." else "Use o + para começar.",

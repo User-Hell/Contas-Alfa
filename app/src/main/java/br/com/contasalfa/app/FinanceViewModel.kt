@@ -40,8 +40,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     private val _currentMonth = MutableStateFlow(YearMonth.now())
     val currentMonth: StateFlow<YearMonth> = _currentMonth
-    private val _historyMonth = MutableStateFlow(_currentMonth.value)
-    val historyMonth: StateFlow<YearMonth> = _historyMonth
 
     fun commitments(month: YearMonth) = planning.commitments(month)
 
@@ -70,14 +68,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun copyLimitsFromPreviousMonth(month: YearMonth, names: Set<String>, onSaved: (Int) -> Unit) {
+        var copied = 0
+        write(_settingsState, "Não foi possível copiar os limites.", { onSaved(copied) }) {
+            copied = planning.copyLimitsFromPreviousMonth(month, names)
+        }
+    }
+
     val summary = currentMonth.flatMapLatest(finance::observeSummary)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val transactions = currentMonth.flatMapLatest(finance::observeTransactions)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val historySummary = historyMonth.flatMapLatest(finance::observeSummary)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val historyTransactions = historyMonth.flatMapLatest(finance::observeTransactions)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
     val categories = finance.observeCategories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val recentMonths = finance.observeHistory()
@@ -99,10 +98,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshMonth() {
         _currentMonth.value = YearMonth.now()
-    }
-
-    fun selectHistoryMonth(month: YearMonth) {
-        _historyMonth.value = month
     }
 
     fun observeTransaction(id: Long) = finance.observeTransaction(id)

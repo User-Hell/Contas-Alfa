@@ -77,6 +77,7 @@ fun HomeScreen(
     onSettings: () -> Unit,
     recent: List<TransactionEntity>,
     onViewTransactions: () -> Unit,
+    onViewOverview: () -> Unit,
     onEditTransaction: (Long) -> Unit,
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
@@ -160,7 +161,7 @@ fun HomeScreen(
             QuickAction("Limites", HomeAction.Limits, onAdjustLimits)
         }
         SectionCard {
-            SectionHeading("O mês em uma conta", Icons.Default.List)
+            SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             OverviewLine("Entra", if (projectedIncome == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
                 "+" + formatMoney(projectedIncome))
             OverviewLine("Fixos", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",

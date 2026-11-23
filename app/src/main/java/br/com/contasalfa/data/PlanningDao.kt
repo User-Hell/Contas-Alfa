@@ -7,6 +7,10 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+private const val monthlyLimitsQuery =
+    "SELECT * FROM category_limits WHERE month = :month AND TRIM(name) <> '' " +
+        "AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE"
+
 internal data class InstallmentDue(
     val id: Long,
     val creditGroup: String,
@@ -19,8 +23,11 @@ internal data class InstallmentDue(
 
 @Dao
 internal interface PlanningDao {
-    @Query("SELECT * FROM category_limits WHERE month = :month AND TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE")
+    @Query(monthlyLimitsQuery)
     fun limits(month: String): Flow<List<CategoryLimit>>
+
+    @Query(monthlyLimitsQuery)
+    suspend fun monthLimits(month: String): List<CategoryLimit>
 
     @Query("SELECT DISTINCT name FROM category_limits WHERE TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE ORDER BY name COLLATE NOCASE")
     fun categoryNames(): Flow<List<String>>

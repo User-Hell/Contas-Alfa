@@ -4,18 +4,24 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
@@ -39,6 +45,8 @@ internal fun PlanningScreen(
     onCreateFixed: (String, Long, Boolean) -> Unit,
     saving: Boolean,
     error: String?,
+    previousMonthLimits: List<CategoryLimit> = emptyList(),
+    onCopyLimits: (Set<String>, (Int) -> Unit) -> Unit = { _, _ -> },
 ) {
     val month = summary.month
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
@@ -51,6 +59,14 @@ internal fun PlanningScreen(
     }
     var suggesting by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
+    var copyPreview by rememberSaveable(month.toString()) { mutableStateOf(false) }
+    var copiedLimits by rememberSaveable(month.toString()) { mutableStateOf<Int?>(null) }
+    val previousMonth = month.minusMonths(1)
+    val templates = previousMonthLimits.filter { it.month == previousMonth.toString() }
+    val existingKeys = limits.filter { it.month == month.toString() }
+        .mapTo(hashSetOf()) { limitCategoryKey(it.name) }
+    val copyCandidates = templates.distinctBy { limitCategoryKey(it.name) }
+        .filter { limitCategoryKey(it.name) !in existingKeys }
     FinanceScreen(title = "Planejar") {
         MonthPill(month, onMonth)
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
@@ -69,6 +85,24 @@ internal fun PlanningScreen(
                 Text("Sem limites por categoria", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
             }
+            if (copyCandidates.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { copyPreview = true },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Reaproveitar limites de ${monthLabel(previousMonth).lowercase()}") }
+            }
+            copiedLimits?.let { count ->
+                Text(
+                    when (count) {
+                        0 -> "Nenhum limite novo para copiar."
+                        1 -> "1 limite copiado."
+                        else -> "$count limites copiados."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             limits.forEach { limit ->
                 key(limit.name) {
                     val entries = categoryExpenses(transactions, limit.name)
@@ -85,6 +119,21 @@ internal fun PlanningScreen(
         creatingFixed = false
     }
     if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit)
+    if (copyPreview) {
+        CopyLimitsDialog(
+            source = previousMonth,
+            candidates = copyCandidates,
+            saving = saving,
+            error = error,
+            onClose = { copyPreview = false },
+            onCopy = { selected ->
+                onCopyLimits(selected) { count ->
+                    copiedLimits = count
+                    copyPreview = false
+                }
+            },
+        )
+    }
     editing?.let { initial ->
         key(initial) {
             LimitEditor(
@@ -93,6 +142,60 @@ internal fun PlanningScreen(
             )
         }
     }
+}
+
+@Composable
+private fun CopyLimitsDialog(
+    source: YearMonth,
+    candidates: List<CategoryLimit>,
+    saving: Boolean,
+    error: String?,
+    onClose: () -> Unit,
+    onCopy: (Set<String>) -> Unit,
+) {
+    var selected by rememberSaveable(source.toString()) {
+        mutableStateOf(ArrayList(candidates.map { it.name }))
+    }
+    val selectedNames = candidates.map { it.name }.filter { it in selected }.toSet()
+    AlertDialog(
+        onDismissRequest = { if (!saving) onClose() },
+        title = { Text("Reaproveitar limites") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    if (candidates.isEmpty()) "Todos os limites de ${monthLabel(source).lowercase()} já foram configurados."
+                    else "Escolha quais categorias de ${monthLabel(source).lowercase()} quer adicionar ao mês em exibição.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                candidates.forEach { limit ->
+                    val checked = limit.name in selectedNames
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .toggleable(checked, enabled = !saving, role = Role.Checkbox) { enabled ->
+                                selected = ArrayList(if (enabled) selected + limit.name else selected - limit.name)
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(checked, onCheckedChange = null, enabled = !saving)
+                        Text(limit.name, Modifier.weight(1f))
+                        Text(formatMoney(limit.cents))
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCopy(selectedNames) },
+                enabled = selectedNames.isNotEmpty() && !saving,
+            ) { Text(if (saving) "Copiando…" else "Copiar (${selectedNames.size})") }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose, enabled = !saving) { Text("Cancelar") }
+        },
+    )
 }
 
 @Composable
