@@ -9,12 +9,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,8 +79,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Listas", Modifier.weight(1f), style = AlfaTokens.Title)
-                Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Item") }
+                Text("Compras", Modifier.weight(1f), style = AlfaTokens.Title)
+                Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
             }
         }
         item {
@@ -89,8 +92,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
         item {
             FinanceCard {
-                Text("Total no carrinho", style = MaterialTheme.typography.labelLarge)
-                Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+                SectionHeading("Total no carrinho", Icons.Outlined.ShoppingCart)
+                Text(formatMoney(total), style = AlfaTokens.Title)
                 monthlyBalance?.let {
                     Text("Se comprar tudo, sobra ${formatMoney(it - total)}",
                         style = MaterialTheme.typography.bodyMedium)
@@ -115,8 +118,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         if (visible.isEmpty()) item {
-            Text(if (list.isEmpty()) "Sua lista está vazia." else "Nenhum item com esses filtros.",
-                Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FinanceCard {
+                Text(if (list.isEmpty()) "Sua lista está vazia" else "Nenhum item com esses filtros",
+                    fontWeight = FontWeight.SemiBold)
+                if (list.isEmpty()) Text("Use + Novo item para adicionar o primeiro.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         items(visible, key = { it.id }) { entry ->
             ShoppingRow(entry, enabled = !busy, onEdit = { editorId = entry.id }) { status ->
@@ -164,10 +171,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 @Composable
 private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Unit, onStatus: (ListStatus) -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    FinanceCard {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onEdit).padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,7 +198,6 @@ private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Uni
             CategoryTag("Prioridade ${entry.priority.label.lowercase()}")
             if (entry.category.isNotBlank()) Box(Modifier.weight(1f)) { CategoryTag(entry.category) }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

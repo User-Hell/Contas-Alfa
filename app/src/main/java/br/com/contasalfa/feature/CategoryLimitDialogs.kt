@@ -19,9 +19,9 @@ import br.com.contasalfa.data.isUncategorized
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 
-private data class LimitTemplate(val name: String, val cents: Long, val icon: LimitIcon)
+internal data class LimitTemplate(val name: String, val cents: Long, val icon: LimitIcon)
 
-private val limitTemplates = listOf(
+internal val limitTemplates = listOf(
     LimitTemplate("Mercado e alimentação", 40_000, LimitIcon.GROCERIES),
     LimitTemplate("Restaurantes e delivery", 20_000, LimitIcon.DELIVERY),
     LimitTemplate("Transporte", 20_000, LimitIcon.TRANSPORT),
