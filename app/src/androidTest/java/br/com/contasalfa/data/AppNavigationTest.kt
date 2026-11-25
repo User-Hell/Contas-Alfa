@@ -33,7 +33,8 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Histórico").fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
-        compose.onNodeWithText("Desejos").assertIsDisplayed()
+        compose.onNodeWithText("+ Novo item").assertIsDisplayed()
+        compose.onNodeWithText("Desejos").assertDoesNotExist()
         compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
     }

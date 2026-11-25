@@ -104,7 +104,6 @@ jobs:
           adb install app-debug.apk
           adb install app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
-          grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
           if [[ -f baseline/app-debug.apk ]]; then
             adb shell wm size 1080x2200
             adb shell wm density 400
@@ -114,6 +113,7 @@ jobs:
             adb install baseline/app-debug.apk
             python3 .github/scripts/capture-android-ui.py antes || echo "::warning::Captura da versão anterior incompleta"
           fi
+          grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
