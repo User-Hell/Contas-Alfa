@@ -1,5 +1,6 @@
 package br.com.contasalfa.finance
 
+import br.com.contasalfa.data.STATEMENT_LEDGER_ID
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 
@@ -34,6 +35,8 @@ internal fun monthlyInsights(
     var expenseCount = 0
 
     for (item in transactions) {
+        // The undetailed part of the statement is reported separately below.
+        if (item.id == STATEMENT_LEDGER_ID) continue
         val dayOffset = item.dateEpochDay - firstEpochDay
         if (dayOffset !in 0L until days.toLong()) continue
         val week = dayOffset.toInt() / 7
