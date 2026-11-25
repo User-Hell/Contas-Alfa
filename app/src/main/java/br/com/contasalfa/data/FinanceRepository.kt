@@ -25,7 +25,7 @@ class FinanceRepository internal constructor(
     private val dao = database.financeDao()
 
     fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
-        observeLedger(month).map(MonthlyLedger::transactions)
+        observeLedger(month).map { it.transactions }
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> {
         val firstDay = month.atDay(1).toEpochDay()
