@@ -69,7 +69,7 @@ class PlanningMigrationTest {
                 assertFalse(planning.commitments(month.plusMonths(1)).first().single().settled)
                 assertTrue(planning.commitments(month.plusMonths(2)).first().isEmpty())
                 val summary = finance.observeSummary(month).first()
-                assertEquals(90000L, summary.limitCents)
+                assertEquals(30000L, summary.limitCents)
                 assertEquals(5000L, summary.savedCents)
                 assertTrue(summary.creditPaid)
                 assertEquals(80200L, summary.spentCents)

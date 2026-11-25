@@ -94,7 +94,7 @@ internal fun FixedCard(
 }
 
 @Composable
-private fun FixedPaymentRow(
+internal fun FixedPaymentRow(
     name: String, detail: String, paid: Boolean, enabled: Boolean, onPaid: (Boolean) -> Unit,
     onEnd: (() -> Unit)? = null,
 ) {

@@ -38,6 +38,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.MonthlyLedger
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
@@ -50,6 +51,7 @@ import br.com.contasalfa.feature.ShoppingScreen
 import br.com.contasalfa.feature.TransactionEditorScreen
 import br.com.contasalfa.feature.TransactionsScreen
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.calculateMonthlyBudget
 import java.time.YearMonth
 import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
@@ -141,6 +143,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     if (tab == AppTab.EXTRACT &&
                         (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE)) {
                         openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
+                    } else if (tab == AppTab.EXTRACT && (route == AppTab.HOME.route || route == AppTab.PLANNING.route) &&
+                        (extractMonth?.let(YearMonth::parse) ?: currentMonth) != overviewMonth
+                    ) {
+                        openExtract(overviewMonth)
                     } else openTab(tab)
                 }, onAdd = { openEditor() })
             }
@@ -260,7 +266,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                 composable(AppTab.SHOPPING.route) {
                     val summary by model.summary.collectAsStateWithLifecycle()
-                    ShoppingScreen(model.shopping, summary?.availableCents)
+                    ShoppingScreen(model.shopping, summary?.let { calculateMonthlyBudget(it, LocalDate.now()).canSpendCents })
                 }
 
                 composable(SETTINGS_ROUTE) {
@@ -329,6 +335,7 @@ private fun ExtractRoute(
     day: LocalDate? = null,
 ) {
     val data = ledgerMonth(model, month)
+    val settings by model.settingsState.collectAsStateWithLifecycle()
     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
     key(filterRequest) {
         TransactionsScreen(
@@ -338,15 +345,20 @@ private fun ExtractRoute(
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,
             onDelete = { model.deleteTransaction(it) {} },
+            pendingFixed = data?.ledger?.pendingFixed.orEmpty(),
+            onPayFixed = if (settings.saving) null else ({ id -> model.setCommitmentPaid(month, id, true) }),
+            paymentError = settings.error,
         )
     }
 }
 
-private data class LedgerMonth(val summary: MonthlySummary, val transactions: List<TransactionEntity>)
+private data class LedgerMonth(val summary: MonthlySummary, val ledger: MonthlyLedger) {
+    val transactions get() = ledger.transactions
+}
 
 @Composable
 private fun ledgerMonth(model: FinanceViewModel, month: YearMonth): LedgerMonth? = key(month) {
-    remember(model, month) { combine(model.monthSummary(month), model.monthTransactions(month), ::LedgerMonth) }
+    remember(model, month) { combine(model.monthSummary(month), model.monthLedger(month), ::LedgerMonth) }
         .collectAsStateWithLifecycle(initialValue = null).value
 }
 

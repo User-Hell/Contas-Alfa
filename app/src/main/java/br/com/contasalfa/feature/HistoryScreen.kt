@@ -40,7 +40,8 @@ import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.formatBalance
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
@@ -57,6 +58,8 @@ fun HistoryScreen(
     statementSaving: Boolean,
     statementError: String?,
 ) {
+    val today = LocalDate.now()
+    val budget = calculateMonthlyBudget(summary, today)
     val latestMonth = maxOf(YearMonth.now(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = "Histórico", modifier = modifier) {
         Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
@@ -79,19 +82,23 @@ fun HistoryScreen(
         }
         }
         FinanceCard {
-            Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
-            Text(formatBalance(summary.incomeCents - summary.spentCents),
-                style = AlfaTokens.Number)
-            val scale = maxOf(summary.spentCents, summary.incomeCents)
-            StatRow("Entradas", summary.incomeCents)
-            SpendingBar(summary.incomeCents, scale)
-            StatRow("Saídas", summary.spentCents)
-            SpendingBar(summary.spentCents, scale)
+            Text("Sobra do mês", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(budget.spareCents), style = AlfaTokens.Number,
+                color = if (budget.spareCents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            val scale = maxOf(budget.spendingCents, budget.incomeCents)
+            StatRow("Entradas previstas", budget.incomeCents)
+            SpendingBar(budget.incomeCents, scale)
+            StatRow("Fixos, parcelas e fatura", budget.committedCents)
+            StatRow("Dia a dia", budget.everydayCents)
+            if (summary.savedCents > 0L) StatRow("Guardado", summary.savedCents)
+            StatRow("Saídas realizadas e previstas", budget.spendingCents)
+            SpendingBar(budget.spendingCents, scale)
+            StatRow("Pode gastar", budget.canSpendCents)
         }
-        val creditTotal = maxOf(summary.creditCents, summary.expectedCreditCents)
+        val creditTotal = budget.statementCents
         HistoryDetails("Fatura · " + formatMoney(creditTotal)) {
             StatRow("Compras lançadas", summary.creditCents)
-            StatRow("Não detalhado", creditTotal - summary.creditCents)
+            StatRow("Não detalhado", budget.statementRemainderCents)
             StatRow("A pagar", if (summary.creditPaid) 0 else creditTotal)
             var expected by rememberSaveable(month.toString(), summary.expectedCreditCents) {
                 mutableStateOf(summary.expectedCreditCents.takeIf { it > 0 }?.let(::moneyInput).orEmpty())
@@ -137,22 +144,22 @@ fun HistoryScreen(
                         CategoryTag(category)
                         Text(formatMoney(amount))
                     }
-                    SpendingBar(amount, summary.spentCents)
+                    SpendingBar(amount, budget.realizedSpendingCents)
                 }
             }
         }
         if (recentMonths.isNotEmpty()) {
             FinanceCard {
-                Text("Gastos nos últimos 6 meses", style = MaterialTheme.typography.titleMedium)
+                Text("Saídas previstas e realizadas em 6 meses", style = MaterialTheme.typography.titleMedium)
                 val summaries = recentMonths.associateBy { it.month }
                 val chartEnd = maxOf(YearMonth.now(), month)
                 val amounts = (5 downTo 0).map { offset ->
                     val sampleMonth = chartEnd.minusMonths(offset.toLong())
-                    sampleMonth to if (sampleMonth == month) summary.spentCents
-                        else (summaries[sampleMonth]?.spentCents ?: 0L)
+                    sampleMonth to if (sampleMonth == month) budget.spendingCents
+                        else (summaries[sampleMonth]?.let { calculateMonthlyBudget(it, today).spendingCents } ?: 0L)
                 }
                 val max = amounts.maxOf { it.second }
-                StatRow(monthLabel(month), summary.spentCents)
+                StatRow(monthLabel(month), budget.spendingCents)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     amounts.forEach { (sampleMonth, amount) ->
                         val selected = sampleMonth == month

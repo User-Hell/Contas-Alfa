@@ -65,6 +65,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun monthSummary(month: YearMonth) = finance.observeSummary(month)
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
+    internal fun monthLedger(month: YearMonth) = finance.observeLedger(month)
 
     fun categoryLimits(month: YearMonth) = planning.limits(month)
 

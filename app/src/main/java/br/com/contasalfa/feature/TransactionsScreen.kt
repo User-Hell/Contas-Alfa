@@ -82,10 +82,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
 
@@ -107,6 +109,9 @@ fun TransactionsScreen(
     initialExpensesOnly: Boolean = false,
     initialDay: LocalDate? = null,
     onDelete: ((Long) -> Unit)? = null,
+    pendingFixed: List<FixedCommitment> = emptyList(),
+    onPayFixed: ((String) -> Unit)? = null,
+    paymentError: String? = null,
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
@@ -114,16 +119,23 @@ fun TransactionsScreen(
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var dateFilter by rememberSaveable { mutableStateOf(initialDay?.toString()) }
     val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
-    val categories = remember(byType) {
-        byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted()
+    val categories = remember(byType, pendingFixed, type) {
+        val recorded = byType.map { it.category }.filter { it != "Sem categoria" }
+        (recorded + if (pendingFixed.isNotEmpty() && type != TransactionType.INCOME) listOf("Fixos") else emptyList())
+            .distinct().sorted()
     }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
     val today = LocalDate.now()
-    val totals = remember(transactions) {
-        val (income, expenses) = transactions.partition { it.type == TransactionType.INCOME }
-        income.sumOf { it.amountCents } to expenses.sumOf { it.amountCents }
+    val budget = remember(summary, transactions, month, today) {
+        val inputs = summary ?: MonthlySummary(
+            month,
+            transactions.sumOf { if (it.type == TransactionType.EXPENSE) it.amountCents else 0L },
+            transactions.sumOf { if (it.type == TransactionType.INCOME) it.amountCents else 0L },
+            null,
+        )
+        calculateMonthlyBudget(inputs, today)
     }
     val filteredDate = dateFilter?.let(LocalDate::parse)?.takeIf { YearMonth.from(it) == month }
     val query = remember(search) { transactionSearchKey(search) }
@@ -136,6 +148,15 @@ fun TransactionsScreen(
             .groupBy { it.dateEpochDay }
     }
     val visible = remember(groups) { groups.values.flatten() }
+    val visiblePending = if (filteredDate == null && type != TransactionType.INCOME &&
+        (activeCategory == null || activeCategory == "Fixos")
+    ) {
+        pendingFixed.filter {
+            transactionSearchKey(it.name).contains(query) ||
+                transactionSearchKey("Fixos pendentes").contains(query) ||
+                it.cents == exactAmount
+        }
+    } else emptyList()
     val resolver = LocalContext.current.contentResolver
     val exportScope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -165,7 +186,7 @@ fun TransactionsScreen(
     }
     Box(modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("ledger-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
             top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
@@ -211,7 +232,7 @@ fun TransactionsScreen(
             return@LazyColumn
         }
         item {
-            LedgerBalance(totals.first, totals.second)
+            LedgerBalance(budget.spareCents, summary?.incomeCents ?: budget.incomeCents, budget.realizedSpendingCents)
         }
         item {
             OutlinedTextField(
@@ -255,6 +276,19 @@ fun TransactionsScreen(
                 }
             }
         }
+        paymentError?.let { message ->
+            item(key = "fixed-error") { Text(message, color = MaterialTheme.colorScheme.error) }
+        }
+        if (visiblePending.isNotEmpty()) {
+            item(key = "pending-heading") {
+                Text("Fixos pendentes", Modifier.padding(top = 7.dp, start = 4.dp),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
+            items(visiblePending, key = { "pending-${it.id}" }) { fixed ->
+                FixedPaymentRow(fixed.name, "− ${formatMoney(fixed.cents)}", false, onPayFixed != null,
+                    onPaid = { if (it) onPayFixed?.invoke(fixed.id) })
+            }
+        }
         groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
             val label = when (date) {
@@ -282,7 +316,7 @@ fun TransactionsScreen(
                     requestDelete = onDelete?.let { { id -> deleting = id } })
             }
         }
-        if (groups.isEmpty()) item {
+        if (groups.isEmpty() && visiblePending.isEmpty()) item {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -322,19 +356,20 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun LedgerBalance(income: Long, expenses: Long) {
+private fun LedgerBalance(spare: Long, income: Long, expenses: Long) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
-    val accent = if (expenses > income) colors.error else colors.primary
+    val accent = if (spare < 0) colors.error else colors.primary
     val scale = maxOf(income, expenses, 1L).toFloat()
     ArcanumPanel(accent) {
         Text("Saldo do mês", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-        Text(formatMoney(income - expenses), style = AlfaTokens.Title,
-            color = if (expenses > income) colors.error else colors.onSurface)
-        Spacer(Modifier.height(16.dp))
+        Text(formatMoney(spare), style = AlfaTokens.Title,
+            color = if (spare < 0) colors.error else colors.onSurface)
+        Text("Inclui os compromissos pendentes", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LedgerMetric("Entradas", income, scale, positive, Modifier.weight(1f))
-            LedgerMetric("Saídas", expenses, scale, colors.error, Modifier.weight(1f))
+            LedgerMetric("Entradas recebidas", income, scale, positive, Modifier.weight(1f))
+            LedgerMetric("Saídas realizadas", expenses, scale, colors.error, Modifier.weight(1f))
         }
     }
 }

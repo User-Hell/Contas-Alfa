@@ -25,6 +25,8 @@ import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import java.time.LocalDate
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 import java.time.YearMonth
@@ -51,7 +53,8 @@ internal fun PlanningScreen(
     onCopyLimits: (Set<String>, (Int) -> Unit) -> Unit = { _, _ -> },
 ) {
     val month = summary.month
-    val categoryTransactions = transactions.filterNot { it.isManagedPayment }
+    val categoryTransactions = transactions.filter { !it.isManagedPayment && it.creditGroup == null }
+    val budget = calculateMonthlyBudget(summary, LocalDate.now())
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val limitsPosition = remember { BringIntoViewRequester() }
     LaunchedEffect(showLimits) {
@@ -73,14 +76,14 @@ internal fun PlanningScreen(
     FinanceScreen(title = "Planejar") {
         MonthPill(month, onMonth)
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
-            maxOf(summary.creditCents, summary.expectedCreditCents), summary.creditPaid, onStatementPaid, saving)
+            budget.statementCents, summary.creditPaid, onStatementPaid, saving)
         if (fixed.isNotEmpty()) Text("Fixos entram na projeção. A marcação de pago acompanha o compromisso no mês.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SectionCard {
             Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
                 SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
             }
-            OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(limits.sumOf { it.cents }), total = true)
+            OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(summary.limitCents ?: 0L), total = true)
             summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
                 Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")
             }

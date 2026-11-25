@@ -1,20 +1,59 @@
 package br.com.contasalfa.data
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-internal data class TransactionTotals(
-    val dateEpochDay: Long,
-    val spentCents: Long,
-    val incomeCents: Long,
-    val creditCents: Long,
-)
+private const val budgetTotalsQuery = """
+    , pending AS (
+        SELECT periods.month,
+            SUM(CASE WHEN f.income = 0 THEN f.cents ELSE 0 END) AS expenseCents,
+            SUM(CASE WHEN f.income = 1 THEN f.cents ELSE 0 END) AS incomeCents,
+            SUM(CASE WHEN f.income = 0 THEN 1 ELSE 0 END) AS expenseCount
+        FROM periods
+        JOIN fixed_items f ON f.starts <= periods.month AND (f.endsBefore IS NULL OR periods.month < f.endsBefore)
+        LEFT JOIN monthly_payments p ON p.month = periods.month AND p.id = f.id
+        WHERE p.paid IS NOT 1
+        GROUP BY periods.month
+    )
+    SELECT periods.month AS month,
+        COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amountCents ELSE 0 END), 0) AS spentCents,
+        COALESCE(SUM(CASE WHEN t.type = 'INCOME' THEN t.amountCents ELSE 0 END), 0) AS incomeCents,
+        COALESCE(
+            (SELECT SUM(cents) FROM category_limits
+             WHERE month = periods.month AND TRIM(name) <> '' AND name <> 'Sem categoria' COLLATE NOCASE),
+            (SELECT limitCents FROM monthly_budgets WHERE month = periods.month)
+        ) AS limitCents,
+        COALESCE(SUM(CASE WHEN t.creditGroup IS NOT NULL THEN t.amountCents ELSE 0 END), 0) AS creditCents,
+        COALESCE((SELECT expectedCents FROM credit_statements WHERE month = periods.month),
+            (SELECT cents FROM recurring_statements WHERE month <= periods.month ORDER BY month DESC LIMIT 1), 0) AS expectedCents,
+        COALESCE((SELECT paid FROM monthly_payments WHERE month = periods.month AND id = 'statement'),
+            (SELECT paid FROM credit_statements WHERE month = periods.month), 0) AS paid,
+        COALESCE((SELECT cents FROM recurring_statements WHERE month <= periods.month ORDER BY month DESC LIMIT 1), 0) > 0 AS recurringStatement,
+        (SELECT targetCents FROM monthly_savings WHERE month = periods.month) AS savingsTargetCents,
+        COALESCE((SELECT savedCents FROM monthly_savings WHERE month = periods.month), 0) AS savedCents,
+        COALESCE(SUM(CASE WHEN t.id < 0 AND t.type = 'EXPENSE' THEN t.amountCents ELSE 0 END), 0) AS fixedSpentCents,
+        COALESCE(SUM(CASE WHEN t.id < 0 AND t.type = 'EXPENSE' THEN 1 ELSE 0 END), 0) AS fixedPaidCount,
+        COALESCE(MAX(pending.expenseCents), 0) AS pendingFixedCents,
+        COALESCE(MAX(pending.expenseCount), 0) AS pendingFixedCount,
+        COALESCE(MAX(pending.incomeCents), 0) AS pendingIncomeCents,
+        (SELECT paidEpochDay FROM monthly_payments WHERE month = periods.month AND id = 'statement') AS statementPaidEpochDay
+    FROM periods
+    LEFT JOIN pending ON pending.month = periods.month
+    LEFT JOIN ledger_transactions t
+        ON t.dateEpochDay >= CAST(strftime('%s', periods.month || '-01') AS INTEGER) / 86400
+        AND t.dateEpochDay < CAST(strftime('%s', periods.month || '-01', '+1 month') AS INTEGER) / 86400
+    WHERE periods.month IS NOT NULL
+    GROUP BY periods.month
+    ORDER BY periods.month DESC
+"""
 
 internal data class BudgetTotals(
+    val month: String,
     val spentCents: Long,
     val incomeCents: Long,
     val limitCents: Long?,
@@ -25,17 +64,34 @@ internal data class BudgetTotals(
     val savedCents: Long,
     val recurringStatement: Boolean,
     val fixedSpentCents: Long,
+    val fixedPaidCount: Int,
+    val pendingFixedCents: Long,
+    val pendingFixedCount: Int,
+    val pendingIncomeCents: Long,
     val statementPaidEpochDay: Long?,
+)
+
+internal data class LedgerEntry(
+    @Embedded val transaction: TransactionEntity,
+    val pendingFixedId: String?,
 )
 
 @Dao
 internal interface FinanceDao {
     @Query("""
-        SELECT * FROM ledger_transactions
+        SELECT id, amountCents, description, type, dateEpochDay, category, purchaseDay, creditGroup,
+            NULL AS pendingFixedId
+        FROM ledger_transactions
         WHERE dateEpochDay >= :startDay AND dateEpochDay < :endDay
-        ORDER BY dateEpochDay DESC, id DESC
+        UNION ALL
+        SELECT 0, f.cents, f.name, 'EXPENSE', :startDay, 'Fixos', NULL, NULL, f.id
+        FROM fixed_items f
+        LEFT JOIN monthly_payments p ON p.month = :month AND p.id = f.id
+        WHERE f.income = 0 AND f.starts <= :month AND (f.endsBefore IS NULL OR :month < f.endsBefore)
+            AND p.paid IS NOT 1
+        ORDER BY dateEpochDay DESC, id DESC, description COLLATE NOCASE
     """)
-    fun observeTransactions(startDay: Long, endDay: Long): Flow<List<TransactionEntity>>
+    fun observeLedger(month: String, startDay: Long, endDay: Long): Flow<List<LedgerEntry>>
 
     @Query("SELECT DISTINCT category FROM transactions ORDER BY category COLLATE NOCASE")
     fun observeCategories(): Flow<List<String>>
@@ -62,47 +118,29 @@ internal interface FinanceDao {
     @Query("SELECT * FROM monthly_budgets WHERE month = :month")
     fun observeBudget(month: String): Flow<MonthlyBudgetEntity?>
 
-    @Query("SELECT * FROM credit_statements")
-    fun observeStatements(): Flow<List<CreditStatement>>
-
     @Query("SELECT * FROM credit_statements WHERE month = :month")
     suspend fun findStatement(month: String): CreditStatement?
 
     @Upsert
     suspend fun saveStatement(statement: CreditStatement)
 
-    @Query("SELECT * FROM monthly_budgets")
-    fun observeBudgets(): Flow<List<MonthlyBudgetEntity>>
+    @Query("WITH periods(month) AS (SELECT :month) " + budgetTotalsQuery)
+    fun observeSummary(month: String): Flow<BudgetTotals>
 
     @Query("""
-        SELECT dateEpochDay,
-            SUM(CASE WHEN type = 'EXPENSE' THEN amountCents ELSE 0 END) AS spentCents,
-            SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END) AS incomeCents,
-            SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END) AS creditCents
-        FROM ledger_transactions
-        GROUP BY dateEpochDay
-    """)
-    fun observeDailyTotals(): Flow<List<TransactionTotals>>
-
-    @Query("""
-        SELECT
-            COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amountCents ELSE 0 END), 0) AS spentCents,
-            COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END), 0) AS incomeCents,
-            (SELECT limitCents FROM monthly_budgets WHERE month = :month) AS limitCents,
-            COALESCE(SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END), 0) AS creditCents,
-            COALESCE((SELECT expectedCents FROM credit_statements WHERE month = :month),
-                (SELECT cents FROM recurring_statements WHERE month <= :month ORDER BY month DESC LIMIT 1), 0) AS expectedCents,
-            COALESCE((SELECT paid FROM monthly_payments WHERE month = :month AND id = 'statement'),
-                (SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid,
-            COALESCE((SELECT cents FROM recurring_statements WHERE month <= :month ORDER BY month DESC LIMIT 1), 0) > 0 AS recurringStatement,
-            (SELECT targetCents FROM monthly_savings WHERE month = :month) AS savingsTargetCents,
-            COALESCE((SELECT savedCents FROM monthly_savings WHERE month = :month), 0) AS savedCents,
-            COALESCE(SUM(CASE WHEN id < 0 AND type = 'EXPENSE' THEN amountCents ELSE 0 END), 0) AS fixedSpentCents,
-            (SELECT paidEpochDay FROM monthly_payments WHERE month = :month AND id = 'statement') AS statementPaidEpochDay
-        FROM ledger_transactions
-        WHERE dateEpochDay >= :startDay AND dateEpochDay < :endDay
-    """)
-    fun observeSummary(month: String, startDay: Long, endDay: Long): Flow<BudgetTotals>
+        WITH recent(n) AS (VALUES (0), (1), (2), (3), (4), (5)),
+        periods(month) AS (
+            SELECT strftime('%Y-%m', :currentMonth || '-01', '-' || n || ' months') FROM recent
+            UNION SELECT strftime('%Y-%m', dateEpochDay * 86400, 'unixepoch') FROM ledger_transactions
+            UNION SELECT month FROM credit_statements
+            UNION SELECT month FROM monthly_budgets
+            UNION SELECT month FROM category_limits
+            UNION SELECT month FROM monthly_savings
+            UNION SELECT starts FROM fixed_items
+            UNION SELECT month FROM recurring_statements
+        )
+    """ + budgetTotalsQuery)
+    fun observeHistory(currentMonth: String): Flow<List<BudgetTotals>>
 
     @Insert
     suspend fun insertTransaction(transaction: TransactionEntity): Long

@@ -1,5 +1,6 @@
 package br.com.contasalfa.finance
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 data class MonthlySummary(
@@ -14,7 +15,11 @@ data class MonthlySummary(
     val savedCents: Long = 0,
     val recurringStatement: Boolean = false,
     val fixedSpentCents: Long = 0,
+    val pendingFixedCents: Long = 0,
+    val pendingIncomeCents: Long = 0,
+    val fixedPaidCount: Int = 0,
+    val pendingFixedCount: Int = 0,
 ) {
-    val availableCents: Long get() = incomeCents - spentCents - savedCents
-    val goalDifferenceCents: Long? get() = limitCents?.minus(spentCents)
+    val availableCents: Long get() = calculateMonthlyBudget(this, LocalDate.now()).spareCents
+    val goalDifferenceCents: Long? get() = calculateMonthlyBudget(this, LocalDate.now()).limitRemainingCents
 }

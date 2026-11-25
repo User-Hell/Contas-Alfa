@@ -1,6 +1,10 @@
 package br.com.contasalfa.data
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,6 +14,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import br.com.contasalfa.MainActivity
+import br.com.contasalfa.ContasAlfaApplication
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import br.com.contasalfa.feature.transactionDateFormat
 import java.time.YearMonth
 import org.junit.Rule
@@ -56,6 +64,41 @@ class ArcanumFeaturesTest {
         clearSearch.performScrollTo().assertIsDisplayed().performClick()
         clearSearch.assertDoesNotExist()
         compose.onNodeWithText("consulta teste").assertDoesNotExist()
+    }
+
+    @Test
+    fun payingAFixedExpenseMovesItToRealizedTransactionsInTheSameLedger() {
+        val name = "Aluguel teste Android"
+        val month = YearMonth.now()
+        val application = compose.activity.application as ContasAlfaApplication
+        val planning = application.planningRepository
+        val finance = application.financeRepository
+        val id = runBlocking {
+            planning.addFixed(month, name, 30_000, false)
+            planning.commitments(month).first().single { it.name == name }.id
+        }
+        try {
+            compose.onNodeWithTag("tab-transactions").performClick()
+            await("Saldo do mês")
+            val list = compose.onNodeWithTag("ledger-list")
+            val pay = "Marcar como pago: $name"
+            list.performScrollToNode(hasContentDescription(pay))
+            compose.onNodeWithContentDescription(pay).assertIsDisplayed().performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithContentDescription(pay).fetchSemanticsNodes().isEmpty()
+            }
+            list.performScrollToNode(hasText(name))
+            compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNodeWithContentDescription(pay).assertDoesNotExist()
+            val ledger = runBlocking { finance.observeLedger(month).first() }
+            assertEquals(30_000L, ledger.transactions.single { it.description == name }.amountCents)
+            assertEquals(0, ledger.pendingFixed.count { it.id == id })
+        } finally {
+            runBlocking {
+                planning.setPaid(month, id, false)
+                planning.endFixed(month, id)
+            }
+        }
     }
 
     private fun await(text: String) {

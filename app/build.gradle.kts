@@ -13,12 +13,13 @@ android {
         applicationId = "br.com.contasalfa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.12.0"
+        versionCode = 23
+        versionName = "0.12.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures { compose = true }
+    testOptions.unitTests.all { it.testLogging.events("passed", "failed", "skipped") }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("receipt-model"))
 
     compileOptions {

@@ -13,18 +13,32 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
+internal data class MonthlyLedger(
+    val transactions: List<TransactionEntity>,
+    val pendingFixed: List<FixedCommitment>,
+)
+
 class FinanceRepository internal constructor(
     private val database: ContasAlfaDatabase,
     private val preparePlanning: suspend () -> Unit = {},
 ) {
     private val dao = database.financeDao()
 
-    fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> {
+    fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
+        observeLedger(month).map(MonthlyLedger::transactions)
+
+    internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> {
         val firstDay = month.atDay(1).toEpochDay()
-        return combine(dao.observeTransactions(firstDay, month.atEndOfMonth().toEpochDay() + 1),
-            observeTotals(month)) { transactions, totals ->
+        return combine(dao.observeLedger(month.toString(), firstDay, month.plusMonths(1).atDay(1).toEpochDay()),
+            observeTotals(month)) { entries, totals ->
+            val (posted, planned) = entries.partition { it.pendingFixedId == null }
+            val transactions = posted.map(LedgerEntry::transaction)
+            val pending = planned.map { row ->
+                FixedCommitment(checkNotNull(row.pendingFixedId), row.transaction.description,
+                    row.transaction.amountCents, false, month, false)
+            }
             val remainder = creditRemainder(totals.expectedCents, totals.creditCents)
-            if (!totals.paid || remainder == 0L) return@combine transactions
+            if (!totals.paid || remainder == 0L) return@combine MonthlyLedger(transactions, pending)
 
             val statement = TransactionEntity(
                 amountCents = remainder,
@@ -34,8 +48,9 @@ class FinanceRepository internal constructor(
                 category = "Fatura",
                 id = STATEMENT_LEDGER_ID,
             )
-            (transactions + statement).sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }
-                .thenByDescending { it.id })
+            val withStatement = (transactions + statement)
+                .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
+            MonthlyLedger(withStatement, pending)
         }.onStart { preparePlanning() }
     }
 
@@ -46,19 +61,10 @@ class FinanceRepository internal constructor(
     fun observeBudget(month: YearMonth): Flow<MonthlyBudgetEntity?> =
         dao.observeBudget(month.toString())
 
-    private fun observeTotals(month: YearMonth) =
-        dao.observeSummary(
-            month.toString(),
-            month.atDay(1).toEpochDay(),
-            month.atEndOfMonth().toEpochDay() + 1,
-        )
+    private fun observeTotals(month: YearMonth) = dao.observeSummary(month.toString())
 
     fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
-        observeTotals(month).map {
-            MonthlySummary(month, it.spentCents + creditRemainder(it.expectedCents, it.creditCents),
-                it.incomeCents, it.limitCents, it.creditCents, it.expectedCents, it.paid,
-                it.savingsTargetCents, it.savedCents, it.recurringStatement, it.fixedSpentCents)
-        }.onStart { preparePlanning() }
+        observeTotals(month).map(BudgetTotals::toMonthlySummary).onStart { preparePlanning() }
 
     suspend fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         require(expected in 0..MAX_AMOUNT_CENTS)
@@ -79,32 +85,9 @@ class FinanceRepository internal constructor(
     }
 
     fun observeHistory(): Flow<List<MonthlySummary>> =
-        combine(dao.observeDailyTotals(), dao.observeBudgets(), dao.observeStatements(),
-            database.planningDao().recurringStatements()) { dailyTotals, budgets, statements, recurring ->
-            val totalsByMonth = dailyTotals.groupBy {
-                YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay))
-            }
-            val budgetsByMonth = budgets.associateBy { YearMonth.parse(it.month) }
-
-            val statementsByMonth = statements.associateBy { YearMonth.parse(it.month) }
-            val today = YearMonth.now()
-            val activeRecurringMonths = generateSequence(today) { it.minusMonths(1) }.take(6)
-                .filter { month -> recurring.lastOrNull { it.month <= month.toString() }?.cents?.let { it > 0 } == true }
-                .toSet()
-            (totalsByMonth.keys + budgetsByMonth.keys + statementsByMonth.keys + activeRecurringMonths)
-                .sortedDescending().map { month ->
-                val totals = totalsByMonth[month].orEmpty()
-                val credit = totals.sumOf { it.creditCents }
-                val expected = statementsByMonth[month]?.expectedCents
-                    ?: recurring.lastOrNull { it.month <= month.toString() }?.cents ?: 0
-                MonthlySummary(
-                    month = month,
-                    spentCents = totals.sumOf { it.spentCents } + creditRemainder(expected, credit),
-                    incomeCents = totals.sumOf { it.incomeCents },
-                    limitCents = budgetsByMonth[month]?.limitCents,
-                )
-            }
-        }.onStart { preparePlanning() }
+        dao.observeHistory(YearMonth.now().toString())
+            .map { totals -> totals.map(BudgetTotals::toMonthlySummary) }
+            .onStart { preparePlanning() }
 
     suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int) {
         require(transaction.amountCents in 1..MAX_AMOUNT_CENTS) { "Valor fora do intervalo aceito." }
@@ -177,3 +160,21 @@ class FinanceRepository internal constructor(
         }
     }
 }
+
+private fun BudgetTotals.toMonthlySummary() = MonthlySummary(
+    month = YearMonth.parse(month),
+    spentCents = spentCents + creditRemainder(expectedCents, creditCents),
+    incomeCents = incomeCents,
+    limitCents = limitCents,
+    creditCents = creditCents,
+    expectedCreditCents = expectedCents,
+    creditPaid = paid,
+    savingsTargetCents = savingsTargetCents,
+    savedCents = savedCents,
+    recurringStatement = recurringStatement,
+    fixedSpentCents = fixedSpentCents,
+    pendingFixedCents = pendingFixedCents,
+    pendingIncomeCents = pendingIncomeCents,
+    fixedPaidCount = fixedPaidCount,
+    pendingFixedCount = pendingFixedCount,
+)

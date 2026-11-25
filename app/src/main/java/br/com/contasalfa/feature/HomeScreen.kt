@@ -9,7 +9,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.List
 import br.com.contasalfa.data.FixedCommitment
-import br.com.contasalfa.data.STATEMENT_LEDGER_ID
 import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
@@ -53,9 +52,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.filled.Check
 import br.com.contasalfa.app.incomeAccent
@@ -65,7 +66,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
-import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.formatBalance
@@ -75,8 +75,8 @@ import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.R
 import java.time.YearMonth
 import java.time.LocalDate
-import br.com.contasalfa.finance.HomeStatus
-import br.com.contasalfa.finance.homeStatus
+import br.com.contasalfa.finance.MonthlyBudget
+import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
@@ -110,25 +110,14 @@ fun HomeScreen(
     onStatement: () -> Unit,
 ) {
     val today = LocalDate.now()
-    val status = summary.homeStatus(today)
-    val daysLeft = when {
-        month == YearMonth.from(today) -> month.lengthOfMonth() - today.dayOfMonth + 1
-        month > YearMonth.from(today) -> month.lengthOfMonth()
-        else -> 0
-    }
+    val status = calculateMonthlyBudget(summary, today)
     val mascot = status.mascot.takeIf { showMascot }
-    val statement = maxOf(summary.creditCents, summary.expectedCreditCents)
-    val everyday = (summary.spentCents - statement - summary.fixedSpentCents).coerceAtLeast(0)
-    val pending = fixed.filter { it.installment == null && !it.settled }
-    val projectedIncome = summary.incomeCents + pending.filter { it.income }.sumOf { it.cents }
-    val pendingExpenses = pending.filterNot { it.income }
-    val commitments = summary.fixedSpentCents + pendingExpenses.sumOf { it.cents } + statement
-    val paidExpenses = recent.count { it.isManagedPayment && it.id != STATEMENT_LEDGER_ID && it.type == TransactionType.EXPENSE }
-    val obligations = paidExpenses + pendingExpenses.size + if (statement > 0) 1 else 0
-    val paid = paidExpenses + if (statement > 0 && summary.creditPaid) 1 else 0
-    val categoryTransactions = recent.filterNot { it.isManagedPayment }
-    val allowance = limits.sumOf { it.cents }
-    val projectedBalance = projectedIncome - commitments - everyday - summary.savedCents
+    val categoryTransactions = recent.filter { !it.isManagedPayment && it.creditGroup == null }
+    val allowance = summary.limitCents
+    val projectedBalance = status.spareCents
+    val obligations = status.paymentCount
+    val paid = status.paymentsSettled
+    val negative = projectedBalance < 0L
     val colors = MaterialTheme.colorScheme
     var suggesting by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var configuringLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
@@ -157,28 +146,36 @@ fun HomeScreen(
                 Text("Valores ocultos", style = MaterialTheme.typography.titleLarge)
             }
         } else ArcanumPanel(
-            accent = if (status.balance < 0) colors.error else colors.primary,
+            accent = if (negative) colors.error else colors.primary,
             alignment = Alignment.CenterHorizontally,
         ) {
-            BudgetDial(status, mascot, emptyMonth = summary.spentCents == 0L && summary.incomeCents == 0L)
+            BudgetDial(status, mascot)
             Spacer(Modifier.height(4.dp))
             val supportingText = buildList {
-                if (summary.incomeCents > 0) add("de ${formatMoney(summary.incomeCents)}")
-                if (daysLeft > 0) add(if (daysLeft == 1) "1 dia" else "$daysLeft dias")
+                if (!negative && status.incomeCents > 0L) {
+                    if (status.limitRemainingCents != null && status.limitRemainingCents < status.spareCents) {
+                        add("Limite restante de ${formatMoney(status.limitRemainingCents.coerceAtLeast(0))}")
+                    } else add("de ${formatMoney(status.incomeCents)}")
+                }
+                if (status.daysLeft > 0) add(if (status.daysLeft == 1) "1 dia" else "${status.daysLeft} dias")
             }.joinToString(" · ")
             Text(
-                if (status.balance < 0 || summary.savedCents > 0 || daysLeft == 0) "Saldo do mês" else "Pode gastar",
+                status.amountLabel,
                 style = MaterialTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant,
+                color = if (negative) colors.error else colors.onSurfaceVariant,
             )
-            HomeAmount(status.balance)
+            HomeAmount(status.amountCents, negative)
             if (supportingText.isNotEmpty()) Text(
                 supportingText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            val statusColor = if (status.alert) colors.error else incomeAccent()
+            val statusColor = when {
+                status.alert -> colors.error
+                status.neutral -> colors.onSurfaceVariant
+                else -> incomeAccent()
+            }
             Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
                 Row(
                     Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
@@ -186,7 +183,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (status.alert) Text("!", color = statusColor, fontWeight = FontWeight.Bold)
-                    else Icon(Icons.Default.Check, null, Modifier.size(15.dp), tint = statusColor)
+                    else if (!status.neutral) Icon(Icons.Default.Check, null, Modifier.size(15.dp), tint = statusColor)
                     Text(status.label, style = MaterialTheme.typography.labelLarge, color = statusColor)
                 }
             }
@@ -206,10 +203,10 @@ fun HomeScreen(
         }
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
-            OverviewLine("Entra", if (projectedIncome == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
-                "+" + formatMoney(projectedIncome))
+            OverviewLine("Entra", if (status.incomeCents == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
+                "+" + formatMoney(status.incomeCents))
             OverviewLine("Fixos", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
-                "−" + formatMoney(commitments))
+                "−" + formatMoney(status.committedCents))
             if (obligations > 0) {
                 LinearProgressIndicator(
                     progress = { (paid.toFloat() / obligations).coerceIn(0f, 1f) },
@@ -218,8 +215,8 @@ fun HomeScreen(
                     trackColor = colors.surfaceContainer,
                 )
             }
-            OverviewLine("Dia a dia", if (allowance > 0) "Limite de ${formatMoney(allowance)}" else "Gastos avulsos",
-                "−" + formatMoney(everyday))
+            OverviewLine("Dia a dia", if (allowance != null) "Limite de ${formatMoney(allowance)}" else "Gastos avulsos",
+                "−" + formatMoney(status.everydayCents))
             if (summary.savedCents > 0) OverviewLine("Guardado", "Separado neste mês", "−" + formatMoney(summary.savedCents))
             val projectionColor = if (projectedBalance < 0) colors.error else incomeAccent()
             Surface(
@@ -233,7 +230,7 @@ fun HomeScreen(
             }
         }
         FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
-            statementCents = statement, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
+            statementCents = status.statementCents, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
             busy = planningBusy)
         SectionCard {
             SectionHeading("Limites por mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
@@ -309,7 +306,7 @@ private fun GojoBubble(message: String) {
 }
 
 @Composable
-private fun HomeAmount(cents: Long) {
+private fun HomeAmount(cents: Long, alert: Boolean) {
     val amount = formatBalance(cents)
     val whole = amount.substringBeforeLast(',').removePrefix("−")
     val currency = if (cents < 0) "−R$\u00a0" else "R$\u00a0"
@@ -323,7 +320,7 @@ private fun HomeAmount(cents: Long) {
                 withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(",$fraction") }
             },
             style = AlfaTokens.Number.copy(fontSize = digitSize.sp, lineHeight = (digitSize * 1.09f).sp),
-            color = if (cents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
     }
@@ -382,13 +379,23 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
 }
 
 @Composable
-private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMonth: Boolean) {
-    val progress = animateFloatAsState(if (emptyMonth) 1f else status.arc, tween(380), label = "Disponível")
+private fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
+    val negative = status.spareCents < 0L
+    val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
-    val accent = if (status.balance < 0) colors.error else colors.primary
-    val ringEnd = if (LocalAlfaDark.current && status.balance >= 0) lerp(accent, AlfaTokens.Accent, .75f) else accent
-    val track = lerp(colors.surface, accent, .18f)
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    val accent = if (negative) colors.error else colors.primary
+    val ringEnd = if (LocalAlfaDark.current && !negative) lerp(accent, AlfaTokens.Accent, .75f) else accent
+    val track = lerp(colors.surface, accent, if (negative) .30f else .18f)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().semantics {
+            stateDescription = when {
+                negative -> "Arco em alerta, sem sobra disponível"
+                status.neutral -> "Arco neutro"
+                else -> "${(status.arc * 100).toInt()}% da sobra disponível"
+            }
+        },
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
         val avatarSize = diameter * .46f
         Box(Modifier.size(diameter, diameter * .873f), contentAlignment = Alignment.TopCenter) {
@@ -406,8 +413,10 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMon
                     drawLine(accent.copy(alpha = .35f), center + direction * (radius - 23.dp.toPx()),
                         center + direction * (radius - 19.dp.toPx()), 1.dp.toPx(), StrokeCap.Round)
                 }
-                drawArc(track, 135f, 270f, false, Offset(inset, inset), area, style = style)
-                if (progress.value > 0f) {
+                val trackStyle = if (negative) Stroke(width = stroke, cap = StrokeCap.Butt,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) else style
+                drawArc(track, 135f, 270f, false, Offset(inset, inset), area, style = trackStyle)
+                if (!negative && progress.value > 0f) {
                     drawArc(
                         Brush.linearGradient(listOf(ringEnd, accent), end = Offset(size.width, 0f)),
                         135f, 270f * progress.value, false, Offset(inset, inset), area, style = style,
@@ -419,9 +428,9 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMon
                 contentAlignment = Alignment.Center,
             ) {
                 if (mascot != null) MascotAvatar(mascot, Modifier.matchParentSize(), framed = false)
-                else if (status.balance >= 0 && !emptyMonth) {
+                else if (!negative && !status.neutral) {
                     Text("${(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
-                } else if (status.balance < 0) {
+                } else if (negative) {
                     Text("!", style = MaterialTheme.typography.titleLarge, color = accent)
                 }
             }
