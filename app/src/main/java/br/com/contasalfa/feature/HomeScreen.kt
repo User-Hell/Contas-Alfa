@@ -17,12 +17,10 @@ import br.com.contasalfa.data.LimitIcon
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -32,14 +30,13 @@ import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,10 +51,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.filled.Check
+import br.com.contasalfa.app.incomeAccent
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -125,14 +128,15 @@ fun HomeScreen(
     val paid = paidExpenses + if (statement > 0 && summary.creditPaid) 1 else 0
     val categoryTransactions = recent.filterNot { it.isManagedPayment }
     val allowance = limits.sumOf { it.cents }
+    val projectedBalance = projectedIncome - commitments - everyday - summary.savedCents
+    val colors = MaterialTheme.colorScheme
     var suggesting by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var configuringLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), style = AlfaTokens.Title,
-                color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.app_name), style = AlfaTokens.Title, color = colors.onSurface)
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
                 IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(21.dp)) }
             }
@@ -152,27 +156,20 @@ fun HomeScreen(
                 )
                 Text("Valores ocultos", style = MaterialTheme.typography.titleLarge)
             }
-        } else Column(
-            Modifier.fillMaxWidth().clip(AlfaTokens.Card).background(
-                Brush.verticalGradient(listOf(
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = .54f),
-                    MaterialTheme.colorScheme.surface,
-                )),
-            ).padding(vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        } else ArcanumPanel(
+            accent = if (status.balance < 0) colors.error else colors.primary,
+            alignment = Alignment.CenterHorizontally,
         ) {
-            AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
-                if (message != null) GojoBubble(message)
-            }
             BudgetDial(status, mascot, emptyMonth = summary.spentCents == 0L && summary.incomeCents == 0L)
+            Spacer(Modifier.height(4.dp))
             val supportingText = buildList {
                 if (summary.incomeCents > 0) add("de ${formatMoney(summary.incomeCents)}")
                 if (daysLeft > 0) add(if (daysLeft == 1) "1 dia" else "$daysLeft dias")
             }.joinToString(" · ")
             Text(
                 if (status.balance < 0 || summary.savedCents > 0 || daysLeft == 0) "Saldo do mês" else "Pode gastar",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
             )
             HomeAmount(status.balance)
             if (supportingText.isNotEmpty()) Text(
@@ -181,23 +178,27 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+            val statusColor = if (status.alert) colors.error else incomeAccent()
+            Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
                 Row(
                     Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (status.alert) "!" else "✓", fontWeight = FontWeight.Bold,
-                        color = if (status.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                    Text(status.label, style = MaterialTheme.typography.labelLarge)
+                    if (status.alert) Text("!", color = statusColor, fontWeight = FontWeight.Bold)
+                    else Icon(Icons.Default.Check, null, Modifier.size(15.dp), tint = statusColor)
+                    Text(status.label, style = MaterialTheme.typography.labelLarge, color = statusColor)
                 }
             }
+            AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
+                if (message != null) GojoBubble(message)
+            }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            QuickAction("Gasto", HomeAction.Expense, onAddExpense)
-            QuickAction("Receita", HomeAction.Income, onAddIncome)
-            QuickAction("Fixos", HomeAction.Fixed, onBudget)
-            QuickAction("Limites", HomeAction.Limits, onAdjustLimits)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
+            QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
+            QuickAction("Fixos", HomeAction.Fixed, onBudget, Modifier.weight(1f))
+            QuickAction("Limites", HomeAction.Limits, onAdjustLimits, Modifier.weight(1f))
         }
         if (privateHome) {
             if (planningError != null) Text(planningError, color = MaterialTheme.colorScheme.error)
@@ -209,13 +210,31 @@ fun HomeScreen(
                 "+" + formatMoney(projectedIncome))
             OverviewLine("Fixos", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
                 "−" + formatMoney(commitments))
+            if (obligations > 0) {
+                LinearProgressIndicator(
+                    progress = { (paid.toFloat() / obligations).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(AlfaTokens.Pill),
+                    color = if (paid == obligations) incomeAccent() else colors.primary,
+                    trackColor = colors.surfaceContainer,
+                )
+            }
             OverviewLine("Dia a dia", if (allowance > 0) "Limite de ${formatMoney(allowance)}" else "Gastos avulsos",
                 "−" + formatMoney(everyday))
             if (summary.savedCents > 0) OverviewLine("Guardado", "Separado neste mês", "−" + formatMoney(summary.savedCents))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            OverviewLine("Sobra", "Contando o que ainda vai entrar e sair",
-                formatMoney(projectedIncome - commitments - everyday - summary.savedCents), total = true)
+            val projectionColor = if (projectedBalance < 0) colors.error else incomeAccent()
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = lerp(colors.surface, projectionColor, .09f),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    OverviewLine("Sobra", "Inclui o que ainda vai entrar e sair",
+                        formatMoney(projectedBalance), total = true)
+                }
+            }
         }
+        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
+            statementCents = statement, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
+            busy = planningBusy)
         SectionCard {
             SectionHeading("Limites por mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -245,9 +264,6 @@ fun HomeScreen(
                 TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
             }
         }
-        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
-            statementCents = statement, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
-            busy = planningBusy)
         val target = summary.savingsTargetCents
         if (target != null || summary.savedCents > 0) SectionCard {
             SectionHeading("Dinheiro guardado", Icons.Default.List, "Ajustar", onBudget)
@@ -279,29 +295,16 @@ private val homeLimitIcons = setOf(LimitIcon.GROCERIES, LimitIcon.TRANSPORT, Lim
 
 @Composable
 private fun GojoBubble(message: String) {
-    val bubble = AlfaTokens.Ink
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth(.91f),
-            shape = RoundedCornerShape(16.dp),
-            color = bubble,
-            contentColor = Color.White,
-            border = if (LocalAlfaDark.current) androidx.compose.foundation.BorderStroke(
-                1.dp, MaterialTheme.colorScheme.outlineVariant,
-            ) else null,
-        ) {
-            Text(message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        }
-        Canvas(Modifier.size(16.dp, 7.dp)) {
-            drawPath(Path().apply {
-                moveTo(0f, 0f)
-                lineTo(size.width, 0f)
-                lineTo(size.width / 2, size.height)
-                close()
-            }, bubble)
-        }
-        Spacer(Modifier.height(8.dp))
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.padding(top = 14.dp).widthIn(max = 400.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface.copy(alpha = .72f),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Text(message, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center)
     }
 }
 
@@ -312,7 +315,7 @@ private fun HomeAmount(cents: Long) {
     val currency = if (cents < 0) "−R$\u00a0" else "R$\u00a0"
     val fraction = amount.substringAfterLast(',')
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val digitSize = minOf(54f, maxWidth.value / (whole.length * .65f + 2.3f))
+        val digitSize = minOf(58f, maxWidth.value / (whole.length * .65f + 2.3f))
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(currency) }
@@ -329,17 +332,22 @@ private fun HomeAmount(cents: Long) {
 private enum class HomeAction { Expense, Income, Fixed, Limits }
 
 @Composable
-private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit) {
-    val tint = MaterialTheme.colorScheme.onSurface
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(50.dp).semantics { contentDescription = label },
-            colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-        ) {
-            Canvas(Modifier.size(24.dp)) {
+private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val tint = when (action) {
+        HomeAction.Expense -> colors.error
+        HomeAction.Income -> incomeAccent()
+        HomeAction.Fixed, HomeAction.Limits -> colors.primary
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = label },
+        shape = RoundedCornerShape(17.dp),
+        color = lerp(colors.surface, tint, .055f),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Column(Modifier.padding(vertical = 11.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(23.dp)) {
                 val unit = size.width / 24
                 val stroke = 1.8.dp.toPx()
                 fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
@@ -367,18 +375,21 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit) 
                     }
                 }
             }
+            Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurface)
         }
-        Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
 private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMonth: Boolean) {
     val progress = animateFloatAsState(if (emptyMonth) 1f else status.arc, tween(380), label = "Disponível")
-    val track = MaterialTheme.colorScheme.surface
-    val accent = if (status.balance < 0) AlfaTokens.Deficit else AlfaTokens.Accent
+    val colors = MaterialTheme.colorScheme
+    val accent = if (status.balance < 0) colors.error else colors.primary
+    val ringEnd = if (LocalAlfaDark.current && status.balance >= 0) lerp(accent, AlfaTokens.Accent, .75f) else accent
+    val track = lerp(colors.surface, accent, .18f)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val diameter = ((maxWidth + AlfaTokens.ScreenPadding * 2) * .66f).coerceAtMost(maxWidth).coerceAtMost(294.dp)
+        val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
         val avatarSize = diameter * .46f
         Box(Modifier.size(diameter, diameter * .873f), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
@@ -386,15 +397,34 @@ private fun BudgetDial(status: HomeStatus, mascot: MascotPresentation?, emptyMon
                 val inset = stroke / 2
                 val area = Size(size.width - stroke, size.width - stroke)
                 val style = Stroke(width = stroke, cap = StrokeCap.Round)
+                val center = Offset(size.width / 2, size.width / 2)
+                val radius = size.width / 2
+                drawCircle(accent.copy(alpha = .12f), radius * .52f, center)
+                for (tick in 0..12) {
+                    val angle = (135f + 22.5f * tick) * (Math.PI / 180).toFloat()
+                    val direction = Offset(cos(angle), sin(angle))
+                    drawLine(accent.copy(alpha = .35f), center + direction * (radius - 23.dp.toPx()),
+                        center + direction * (radius - 19.dp.toPx()), 1.dp.toPx(), StrokeCap.Round)
+                }
                 drawArc(track, 135f, 270f, false, Offset(inset, inset), area, style = style)
                 if (progress.value > 0f) {
-                    drawArc(accent, 135f, 270f * progress.value,
-                        false, Offset(inset, inset), area, style = style)
+                    drawArc(
+                        Brush.linearGradient(listOf(ringEnd, accent), end = Offset(size.width, 0f)),
+                        135f, 270f * progress.value, false, Offset(inset, inset), area, style = style,
+                    )
                 }
             }
-            if (mascot != null) MascotAvatar(
-                mascot, Modifier.offset(y = (diameter - avatarSize) / 2).size(avatarSize), framed = false,
-            )
+            Box(
+                Modifier.offset(y = (diameter - avatarSize) / 2).size(avatarSize),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (mascot != null) MascotAvatar(mascot, Modifier.matchParentSize(), framed = false)
+                else if (status.balance >= 0 && !emptyMonth) {
+                    Text("${(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
+                } else if (status.balance < 0) {
+                    Text("!", style = MaterialTheme.typography.titleLarge, color = accent)
+                }
+            }
         }
     }
 }

@@ -20,24 +20,26 @@ internal object AlfaTokens {
     val Ink = Color(0xFF211932)
     val Deficit = Color(0xFFBA3937)
     val Income = Color(0xFF2FB36D)
-    val ScreenPadding = 20.dp
+    val ScreenPadding = 18.dp
     val Gap = 8.dp
-    val Card = RoundedCornerShape(24.dp)
+    val Card = RoundedCornerShape(22.dp)
     val Sheet = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     val Pill = CircleShape
     private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
     val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
         fontFamily = Display, fontFeatureSettings = "tnum")
-    val Title = TextStyle(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Display)
+    val Title = TextStyle(fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-.6).sp,
+        fontWeight = FontWeight.ExtraBold, fontFamily = Display)
 }
 
 private val darkColors = darkColorScheme(
     primary = Color(0xFFD0B8FF), onPrimary = Color(0xFF30195C),
     primaryContainer = Color(0xFF3B2858), onPrimaryContainer = Color(0xFFF0E4FF),
     secondaryContainer = Color(0xFF2E2540), onSecondaryContainer = Color(0xFFF1E9FF),
-    background = Color(0xFF111019), surface = Color(0xFF1C1927), surfaceContainer = Color(0xFF1C1927),
+    background = Color(0xFF100E19), surface = Color(0xFF1A1726), surfaceContainer = Color(0xFF231D32),
     onBackground = Color(0xFFF3EFFA), onSurface = Color(0xFFF3EFFA),
-    outlineVariant = Color(0xFF383045), onSurfaceVariant = Color(0xFFB7AEC4),
+    outlineVariant = Color(0xFF3C344C), onSurfaceVariant = Color(0xFFC3B9D0),
+    error = Color(0xFFFFAABD), errorContainer = Color(0xFF482338), onErrorContainer = Color(0xFFFFDCE6),
 )
 
 private val lightColors = lightColorScheme(
@@ -47,11 +49,15 @@ private val lightColors = lightColorScheme(
     background = Color(0xFFF8F6FD), surface = Color(0xFFFEFCFF), surfaceContainer = Color(0xFFF1EDF8),
     onBackground = Color(0xFF21192D), onSurface = Color(0xFF21192D),
     outlineVariant = Color(0xFFDDD4E8), onSurfaceVariant = Color(0xFF5F556B),
+    error = Color(0xFFA42D4B), errorContainer = Color(0xFFFFDCE6), onErrorContainer = Color(0xFF531126),
 )
 
 internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }
 
 internal val LocalAlfaDark = staticCompositionLocalOf { true }
+
+@Composable
+internal fun incomeAccent(): Color = if (LocalAlfaDark.current) Color(0xFF78D9B0) else Color(0xFF17694C)
 
 @Composable
 fun ContasAlfaTheme(dark: Boolean = true, content: @Composable () -> Unit) {

@@ -3,10 +3,12 @@ package br.com.contasalfa.data
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import br.com.contasalfa.MainActivity
 import br.com.contasalfa.feature.transactionDateFormat
 import java.time.YearMonth
@@ -42,6 +44,18 @@ class ArcanumFeaturesTest {
         await("Dia $day ×")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         await("Calendário financeiro")
+    }
+
+    @Test
+    fun clearsTheSearchInTheLedger() {
+        compose.onNodeWithTag("tab-transactions").performClick()
+        await("Saldo do mês")
+        val search = compose.onNodeWithTag("ledger-search")
+        search.performScrollTo().performTextInput("consulta teste")
+        val clearSearch = compose.onNodeWithContentDescription("Limpar busca")
+        clearSearch.performScrollTo().assertIsDisplayed().performClick()
+        clearSearch.assertDoesNotExist()
+        compose.onNodeWithText("consulta teste").assertDoesNotExist()
     }
 
     private fun await(text: String) {

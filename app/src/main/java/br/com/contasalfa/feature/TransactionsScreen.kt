@@ -8,6 +8,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import br.com.contasalfa.finance.writeTransactionCsv
 import br.com.contasalfa.finance.matchesSearch
 import br.com.contasalfa.finance.parseMoney
@@ -40,6 +41,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -50,12 +54,18 @@ import br.com.contasalfa.mascot.MascotAvatar
 import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.MascotPresentation
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.app.LocalBottomBarClearance
 import java.time.format.DateTimeFormatter
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
@@ -109,6 +120,11 @@ fun TransactionsScreen(
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
+    val today = LocalDate.now()
+    val totals = remember(transactions) {
+        val (income, expenses) = transactions.partition { it.type == TransactionType.INCOME }
+        income.sumOf { it.amountCents } to expenses.sumOf { it.amountCents }
+    }
     val filteredDate = dateFilter?.let(LocalDate::parse)?.takeIf { YearMonth.from(it) == month }
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
@@ -195,27 +211,26 @@ fun TransactionsScreen(
             return@LazyColumn
         }
         item {
-        val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents }
-        val spent = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
-        FinanceCard {
-            Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(income - spent), style = MaterialTheme.typography.headlineMedium)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Entradas", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(income), color = AlfaTokens.Income, fontWeight = FontWeight.Bold)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Saídas", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(spent), fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+            LedgerBalance(totals.first, totals.second)
         }
         item {
-        AlfaField(search, { search = it }, label = { Text("Buscar lançamentos") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = { Text("Buscar lançamentos") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = if (search.isNotEmpty()) {
+                    { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
+                } else null,
+                modifier = Modifier.fillMaxWidth().testTag("ledger-search"),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+            )
         }
         item {
         val filters = listOf(null, TransactionType.INCOME, TransactionType.EXPENSE)
@@ -242,13 +257,26 @@ fun TransactionsScreen(
         }
         groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
-            val today = LocalDate.now()
             val label = when (date) {
                 today -> "Hoje"
                 today.minusDays(1) -> "Ontem"
                 else -> date.format(DateTimeFormatter.ofPattern("d MMM", brazil))
             }
-            item(key = "day-$day") { Text(label, style = MaterialTheme.typography.labelLarge) }
+            item(key = "day-$day") {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 7.dp, start = 4.dp, end = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(
+                        if (entries.size == 1) "1 lançamento" else "${entries.size} lançamentos",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             items(entries, key = { it.id }) { entry ->
                 TransactionList(listOf(entry), onEdit, showDate = false,
                     requestDelete = onDelete?.let { { id -> deleting = id } })
@@ -270,6 +298,12 @@ fun TransactionsScreen(
                     if (showMascot) "Gojo: quando gastar, lança no +. Eu tô de olho." else "Use o + para começar.",
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (filtering) TextButton(onClick = {
+                    search = ""
+                    category = null
+                    dateFilter = null
+                    type = null
+                }) { Text("Limpar filtros") }
             }
         }
     }
@@ -283,6 +317,38 @@ fun TransactionsScreen(
             text = { Text("Se for parcelado, todas as parcelas serão removidas.") },
             confirmButton = { TextButton(onClick = { deleting = null; onDelete?.invoke(id) }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+private fun LedgerBalance(income: Long, expenses: Long) {
+    val colors = MaterialTheme.colorScheme
+    val positive = incomeAccent()
+    val accent = if (expenses > income) colors.error else colors.primary
+    val scale = maxOf(income, expenses, 1L).toFloat()
+    ArcanumPanel(accent) {
+        Text("Saldo do mês", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Text(formatMoney(income - expenses), style = AlfaTokens.Title,
+            color = if (expenses > income) colors.error else colors.onSurface)
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            LedgerMetric("Entradas", income, scale, positive, Modifier.weight(1f))
+            LedgerMetric("Saídas", expenses, scale, colors.error, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LedgerMetric(label: String, amount: Long, scale: Float, tint: Color, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall, color = tint)
+        LinearProgressIndicator(
+            progress = { amount / scale },
+            modifier = Modifier.fillMaxWidth().height(4.dp).clip(AlfaTokens.Pill),
+            color = tint, trackColor = colors.outlineVariant,
         )
     }
 }
@@ -302,6 +368,14 @@ internal fun TransactionList(
     transactions.forEachIndexed { index, transaction ->
         val income = transaction.type == TransactionType.INCOME
         val sign = if (income) "+" else "−"
+        val colors = MaterialTheme.colorScheme
+        val tint = when {
+            income -> incomeAccent()
+            transaction.isManagedPayment -> colors.primary
+            else -> colors.error
+        }
+        val card = if (showDate) Modifier else Modifier.clip(AlfaTokens.Card)
+            .border(1.dp, colors.outlineVariant, AlfaTokens.Card)
         val deleteEntry = requestDelete?.takeUnless { transaction.isManagedPayment }
         val action = if (onEdit != null && !transaction.isManagedPayment) {
             Modifier.clickable(onClickLabel = "Editar lançamento") { onEdit(transaction.id) }
@@ -309,15 +383,17 @@ internal fun TransactionList(
         val row: @Composable () -> Unit = {
         var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                .then(action).padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().then(card).background(colors.surface)
+                .then(action).padding(start = if (showDate) 0.dp else 11.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center) {
-                Text(transaction.category.takeUnless { it == "Sem categoria" }?.take(1)?.uppercase()
-                    ?: if (income) "+" else "−")
+            Box(
+                Modifier.size(38.dp).background(lerp(colors.surface, tint, .15f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (transaction.isManagedPayment) Icon(Icons.Default.Check, null, Modifier.size(17.dp), tint = tint)
+                else Text(sign, style = MaterialTheme.typography.titleMedium, color = tint)
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(transaction.description.ifBlank {
@@ -330,7 +406,7 @@ internal fun TransactionList(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     "$sign ${formatMoney(transaction.amountCents)}",
-                    color = if (income) AlfaTokens.Income else MaterialTheme.colorScheme.onSurface,
+                    color = if (income) tint else colors.onSurface,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge,
                 )

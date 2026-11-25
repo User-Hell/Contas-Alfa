@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -13,6 +14,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.lerp
+import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
@@ -95,15 +98,31 @@ private fun FixedPaymentRow(
     name: String, detail: String, paid: Boolean, enabled: Boolean, onPaid: (Boolean) -> Unit,
     onEnd: (() -> Unit)? = null,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(name, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = MaterialTheme.typography.bodySmall)
+    val colors = MaterialTheme.colorScheme
+    val settledColor = incomeAccent()
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (paid) lerp(colors.surface, settledColor, .09f) else colors.surfaceContainer,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, fontWeight = FontWeight.SemiBold)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text(if (paid) "Pago" else "Pendente", style = MaterialTheme.typography.labelSmall,
+                    color = if (paid) settledColor else colors.onSurfaceVariant)
+            }
+            Checkbox(
+                paid, onPaid, enabled = enabled,
+                colors = CheckboxDefaults.colors(checkedColor = settledColor, checkmarkColor = colors.surface),
+                modifier = Modifier.semantics {
+                    contentDescription = if (paid) "Reabrir pagamento: $name" else "Marcar como pago: $name"
+                },
+            )
+            if (onEnd != null) TextButton(onClick = onEnd, enabled = enabled) { Text("Encerrar") }
         }
-        Checkbox(paid, onPaid, enabled = enabled, modifier = Modifier.semantics {
-            contentDescription = if (paid) "Reabrir pagamento: $name" else "Marcar como pago: $name"
-        })
-        if (onEnd != null) TextButton(onClick = onEnd, enabled = enabled) { Text("Encerrar") }
     }
 }
 
