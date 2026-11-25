@@ -65,6 +65,8 @@ class PlanningMigrationTest {
                 val legacyItem = ShoppingRepository(db).items.first().single()
                 assertEquals("Fone", legacyItem.name)
                 assertEquals(ListKind.WISH, legacyItem.kind)
+                assertEquals(ListStatus.OPEN, legacyItem.status)
+                assertEquals(ListPriority.MEDIUM, legacyItem.priority)
                 val finance = FinanceRepository(db)
                 val planning = PlanningRepository(db, prefs)
                 assertEquals(30000L, planning.limits(month).first().single().cents)

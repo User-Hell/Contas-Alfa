@@ -62,6 +62,7 @@ internal val migrateFinance5To6 = object : Migration(5, 6) {
 
 internal val migrateFinance6To7 = object : Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE shopping_items SET status = 'OPEN' WHERE status = 'WANTED'")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN dueDay INTEGER")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN card TEXT")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN method TEXT")
