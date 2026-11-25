@@ -64,8 +64,11 @@ class FixedPaymentsLedgerTest {
 
     private suspend fun withDatabase(block: suspend (ContasAlfaDatabase, FinanceRepository) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build().use { database ->
+        val database = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
+        try {
             block(database, FinanceRepository(database))
+        } finally {
+            database.close()
         }
     }
 }
