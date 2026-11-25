@@ -17,6 +17,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import br.com.contasalfa.finance.ShoppingProjection
+import br.com.contasalfa.finance.TransactionSuggestions
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.tools.ToolSetting
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,6 +34,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     private val finance = app.financeRepository
     internal val cards = app.cardRepository
     internal val backups get() = app.backups
+    internal val tools = app.financeTools
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository
@@ -61,7 +68,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun commitments(month: YearMonth) = planning.commitments(month)
 
     fun addCommitment(month: YearMonth, draft: FixedDraft) {
-        write(_settingsState, "Não foi possível criar o fixo.") { planning.addFixed(month, draft) }
+        write(_settingsState, "Não foi possível criar o fixo.") {
+            val id = planning.addFixed(month, draft)
+            draft.reminderDays?.let { tools.setLead("fixed:$id", it) }
+        }
     }
 
     fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
@@ -105,12 +115,45 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val recentMonths = finance.observeHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val today = MutableStateFlow(LocalDate.now())
+    internal val payments = today.flatMapLatest(tools::observePayments)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    internal val suggestions = finance.observeSuggestionHistory().map(::TransactionSuggestions)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionSuggestions())
+
+    internal val projection = today.flatMapLatest { date ->
+        val month = YearMonth.from(date)
+        val periods = (-3L..24).map(month::plusMonths)
+        combine(periods.map(finance::observeSummary)) { ShoppingProjection(it.toList(), date) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    internal fun addFrequent(item: TransactionEntity, done: (Long) -> Unit) {
+        var id = 0L
+        write(_editorState, "Não foi possível lançar o frequente.", { done(id) }) {
+            id = finance.saveTransaction(item.copy(id = 0L, dateEpochDay = LocalDate.now().toEpochDay()), null, 1)
+        }
+    }
+
     private val _editorState = MutableStateFlow(SaveState())
     val editorState: StateFlow<SaveState> = _editorState
     private val _settingsState = MutableStateFlow(SaveState())
     val settingsState: StateFlow<SaveState> = _settingsState
 
     init {
+        tools.schedule()
+        viewModelScope.launch {
+            combine(tools.settings, summary, today) { config, month, date ->
+                if (ToolSetting.PLAN in config.enabled && month?.month == YearMonth.from(date)) {
+                    tools.checkPlan(date, calculateMonthlyBudget(month, date).planOverrunCents)
+                }
+            }.collect {}
+        }
+        viewModelScope.launch {
+            combine(tools.settings, payments, today) { config, due, date ->
+                if (ToolSetting.DUE in config.enabled) tools.checkPayments(date, due)
+            }.collect {}
+        }
         viewModelScope.launch {
             while (true) {
                 refreshMonth()
@@ -120,7 +163,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshMonth() {
-        _currentMonth.value = YearMonth.now()
+        val date = LocalDate.now()
+        today.value = date
+        _currentMonth.value = YearMonth.from(date)
     }
 
     fun observeTransaction(id: Long) = finance.observeTransaction(id)

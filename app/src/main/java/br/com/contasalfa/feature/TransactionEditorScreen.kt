@@ -44,7 +44,7 @@ import java.time.format.ResolverStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransactionEditorScreen(
+internal fun TransactionEditorScreen(
     transaction: TransactionEntity?,
     initialType: TransactionType,
     onSave: (Long, String, TransactionType, LocalDate, String, LocalDate?, Int) -> Unit,
@@ -55,6 +55,8 @@ fun TransactionEditorScreen(
     savedCategories: List<String> = emptyList(),
     installmentCount: Int = 1,
     cards: List<BankCard> = emptyList(),
+    suggestions: br.com.contasalfa.finance.TransactionSuggestions? = null,
+    onFrequent: (TransactionEntity) -> Unit = {},
     onSaveCard: ((String, Long, Int, LocalDate, String, String) -> Unit)? = null,
 ) {
     val id = transaction?.id
@@ -154,6 +156,18 @@ fun TransactionEditorScreen(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val frequent = suggestions?.frequent.orEmpty()
+            if (id == null && frequent.isNotEmpty()) {
+                Text("Frequentes", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    frequent.forEach { item ->
+                        AssistChip(onClick = { keyboard?.hide(); onFrequent(item) },
+                            enabled = !saving && !scanning,
+                            label = { Text("${item.description} · ${formatMoney(item.amountCents)} · ${item.category}") },
+                            modifier = Modifier.heightIn(min = 48.dp))
+                    }
+                }
+            }
             AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
                 enabled = !saving && !scanning) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             AmountField(amount, focus, saving || scanning, submitted, count, ::submit)
@@ -190,6 +204,17 @@ fun TransactionEditorScreen(
             if (details) {
                 AlfaField(description, { description = it }, label = { Text("Descrição") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                val suggested = if (id == null) suggestions?.matching(description, type) else null
+                if (suggested != null) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (suggested.category.isNotBlank() && suggested.category != category) AssistChip(
+                            onClick = { category = suggested.category }, enabled = !saving,
+                            label = { Text("Categoria · ${suggested.category}") }, modifier = Modifier.heightIn(min = 48.dp))
+                        if (suggested.amountCents != total) AssistChip(
+                            onClick = { amount.value = moneyInput(suggested.amountCents); byParcel = false }, enabled = !saving,
+                            label = { Text("Último valor · ${formatMoney(suggested.amountCents)}") }, modifier = Modifier.heightIn(min = 48.dp))
+                    }
+                }
                 AlfaField(category, { category = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
                 if (type == TransactionType.EXPENSE) {

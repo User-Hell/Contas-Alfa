@@ -74,7 +74,7 @@ internal class PlanningRepository(
                     it.method?.let(::add)
                     it.card?.let(::add)
                 }.joinToString(" · ")
-                FixedCommitment(it.id, it.name, it.cents, it.income, starts, it.id in settled, details = details)
+                FixedCommitment(it.id, it.name, it.cents, it.income, starts, it.id in settled, details = details, dueDay = it.dueDay)
             } + installments.map {
                 val id = "credit:${it.creditGroup}:${it.number}"
                 val name = it.description.ifBlank { it.category.takeUnless(::isUncategorized) ?: "Compra no cartão" }
@@ -112,7 +112,7 @@ internal class PlanningRepository(
         addFixed(month, FixedDraft(name, cents, income, null, "", null, null, null))
     }
 
-    suspend fun addFixed(month: YearMonth, draft: FixedDraft) {
+    suspend fun addFixed(month: YearMonth, draft: FixedDraft): String {
         importOnce()
         require(draft.name.isNotBlank() && draft.cents in 1..MAX_AMOUNT_CENTS)
         require(draft.dueDay == null || draft.dueDay in 1..31)
@@ -120,9 +120,11 @@ internal class PlanningRepository(
         val total = draft.totalInstallments
         require((first == null && total == null) || (first != null && total != null && first in 1..total && total <= 120))
         val end = if (first != null && total != null) month.plusMonths((total - first + 1).toLong()) else null
-        dao.addFixed(FixedItem(UUID.randomUUID().toString(), draft.name.trim(), draft.cents, draft.income,
+        val id = UUID.randomUUID().toString()
+        dao.addFixed(FixedItem(id, draft.name.trim(), draft.cents, draft.income,
             month.toString(), end?.toString(), draft.dueDay, draft.card.trim().ifEmpty { null },
             draft.method, first, total))
+        return id
     }
 
     suspend fun setPaid(month: YearMonth, id: String, paid: Boolean) {

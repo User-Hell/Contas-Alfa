@@ -52,6 +52,8 @@ internal fun CardsScreen(
     repository: CardRepository, data: CardSnapshot, month: YearMonth, changeMonth: (YearMonth) -> Unit,
     commitments: (YearMonth) -> Flow<List<FixedCommitment>>,
     summary: (YearMonth) -> Flow<MonthlySummary>,
+    reminders: Map<String, Int> = emptyMap(),
+    setReminder: (String, Int?) -> Unit = { _, _ -> },
     back: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -135,8 +137,13 @@ internal fun CardsScreen(
     }
     if (fixing && invoice != null) {
         key(invoice.card.id, invoice.month.toString()) {
-            CorrectInvoice(invoice, busy, error, { if (!busy) fixing = false }) { expected, actual ->
-                write { repository.correct(invoice.card, invoice.month, expected, actual); fixing = false }
+            val key = br.com.contasalfa.finance.invoiceReminderKey(invoice.card.id, invoice.month)
+            CorrectInvoice(invoice, busy, error, reminders[key], { if (!busy) fixing = false }) { expected, actual, lead ->
+                write {
+                    repository.correct(invoice.card, invoice.month, expected, actual)
+                    setReminder(key, lead)
+                    fixing = false
+                }
             }
         }
     }
@@ -351,18 +358,23 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
 }
 
 @Composable
-private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, close: () -> Unit, save: (Long?, Long?) -> Unit) {
+private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, reminder: Int?, close: () -> Unit, save: (Long?, Long?, Int?) -> Unit) {
     var expected by rememberSaveable { mutableStateOf(invoice.saved?.expectedCents?.let(::moneyInput).orEmpty()) }
     var actual by rememberSaveable { mutableStateOf(invoice.saved?.actualCents?.let(::moneyInput).orEmpty()) }
+    var lead by rememberSaveable { mutableStateOf(reminder?.toString().orEmpty()) }
     val e = parseMoney(expected)
     val a = parseMoney(actual)
     ArcanumSheet(onDismissRequest = close, title = { Text("Corrigir valor da fatura") }, text = {
         SheetMoneyField(expected, { expected = it }, "Valor esperado")
         SheetMoneyField(actual, { actual = it }, "Valor real")
+        var details by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { details = !details }) { Text("Mais detalhes") }
+        if (details) LeadDaysField(lead, { lead = it }, "Dias de antecedência · opcional")
         Text("O valor real tem prioridade. O total inclui, no mínimo, as compras já lançadas.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
-        SheetButton(enabled = !busy && (expected.isBlank() || e != null) && (actual.isBlank() || a != null),
-            onClick = { save(e, a) }) { Text("Salvar valores") }
+        SheetButton(enabled = !busy && (expected.isBlank() || e != null) && (actual.isBlank() || a != null) &&
+            (lead.isBlank() || lead.toIntOrNull()?.let { it in 0..30 } == true),
+            onClick = { save(e, a, lead.toIntOrNull()) }) { Text("Salvar valores") }
     })
 }

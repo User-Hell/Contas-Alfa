@@ -7,6 +7,9 @@ import java.time.YearMonth
 
 internal data class MonthlyBudget(
     val incomeCents: Long,
+    val plannedCommitmentsCents: Long,
+    val plannedSavingsCents: Long,
+    val planOverrunCents: Long,
     val statementCents: Long,
     val statementRemainderCents: Long,
     val committedCents: Long,
@@ -34,6 +37,9 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
     val statementRemainder = creditRemainder(summary.expectedCreditCents, summary.creditCents)
     val statement = summary.creditCents + statementRemainder
     val committed = summary.fixedSpentCents + statement + summary.manualScheduleAdjustment + summary.cardBookedCents
+    val plannedCommitments = summary.fixedSpentCents + summary.pendingFixedCents + statement +
+        (summary.cardInvoiceCents ?: summary.cardBookedCents)
+    val plannedSavings = maxOf(summary.savedCents, summary.savingsTargetCents ?: 0L)
     val everyday = (summary.spentCents - summary.fixedSpentCents - statement).coerceAtLeast(0)
     val spending = committed + everyday
     val spare = unreserved - spending
@@ -82,6 +88,9 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
     }
     return MonthlyBudget(
         incomeCents = income,
+        plannedCommitmentsCents = plannedCommitments,
+        plannedSavingsCents = plannedSavings,
+        planOverrunCents = (plannedCommitments + plannedSavings + (summary.limitCents ?: 0L) - income).coerceAtLeast(0),
         statementCents = statement,
         statementRemainderCents = statementRemainder,
         committedCents = committed,

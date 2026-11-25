@@ -108,6 +108,7 @@ fun TransactionsScreen(
     initialExpensesOnly: Boolean = false,
     initialDay: LocalDate? = null,
     onDelete: ((Long) -> Unit)? = null,
+    onTools: (() -> Unit)? = null,
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
@@ -179,6 +180,7 @@ fun TransactionsScreen(
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                onTools?.let { ToolsButton(it) }
                 Text("Lançamentos", Modifier.weight(1f), style = AlfaTokens.Title)
                 AssistChip(
                     onClick = { export.launch("arcanum-extrato-${filteredDate ?: month}.csv") },

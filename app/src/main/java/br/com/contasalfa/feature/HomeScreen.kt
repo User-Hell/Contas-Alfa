@@ -111,6 +111,10 @@ fun HomeScreen(
     onStatement: () -> Unit,
     cardShortcut: @Composable () -> Unit = {},
     onBackupReminder: (() -> Unit)? = null,
+    onTools: (() -> Unit)? = null,
+    onPlanTool: (() -> Unit)? = null,
+    onDueTool: (() -> Unit)? = null,
+    upcoming: List<br.com.contasalfa.finance.UpcomingPayment> = emptyList(),
 ) {
     val today = LocalDate.now()
     val status = calculateMonthlyBudget(summary, today)
@@ -128,7 +132,10 @@ fun HomeScreen(
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), style = AlfaTokens.Title, color = colors.onSurface)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                onTools?.let { ToolsButton(it) }
+                Text(stringResource(R.string.app_name), style = AlfaTokens.Title, color = colors.onSurface)
+            }
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
                 IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(21.dp)) }
             }
@@ -210,6 +217,10 @@ fun HomeScreen(
         if (privateHome) {
             if (planningError != null) Text(planningError, color = MaterialTheme.colorScheme.error)
             return@FinanceScreen
+        }
+        if (!privateHome) {
+            onPlanTool?.let { PlanNotice(status.planOverrunCents, it, compact = true) }
+            onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
         }
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)

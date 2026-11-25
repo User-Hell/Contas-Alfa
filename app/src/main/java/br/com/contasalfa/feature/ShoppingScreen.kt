@@ -43,7 +43,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?) {
+internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
+    projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null) {
     val records by repository.items.collectAsStateWithLifecycle(initialValue = emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -95,6 +96,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                onTools?.let { ToolsButton(it) }
                 Text("Listas", Modifier.weight(1f), style = AlfaTokens.Title)
                 Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
             }
@@ -166,7 +168,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         items(visible, key = { it.id }) { entry ->
-            ShoppingRow(entry, enabled = !busy, onEdit = { editorId = entry.id }) { status ->
+            ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id }) { status ->
                 if (status == ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
                     purchaseId = entry.id
                 } else {
@@ -277,8 +279,12 @@ private fun ShoppingListControls(
 }
 
 @Composable
-private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Unit, onStatus: (ListStatus) -> Unit) {
+private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
+    projection: br.com.contasalfa.finance.ShoppingProjection?, onEdit: () -> Unit, onStatus: (ListStatus) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var simulate by rememberSaveable { mutableStateOf(false) }
+    val estimate = projection.takeUnless { entry.status == ListStatus.BOUGHT }
+    val price = entry.price
     FinanceCard {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onEdit).padding(vertical = 6.dp),
@@ -321,7 +327,17 @@ private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Uni
             CategoryTag("Prioridade ${entry.priority.label.lowercase()}")
             if (entry.category.isNotBlank()) Box(Modifier.weight(1f)) { CategoryTag(entry.category) }
         }
-    }
+        if (estimate != null && price != null) {
+            androidx.compose.material3.AssistChip(
+                onClick = { simulate = true },
+                label = { Text(estimate.label(price)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            TextButton(onClick = { simulate = true }) { Text("E se parcelar?") }
+        }
+    } 
+    if (simulate && estimate != null && price != null) InstallmentProjection(entry.name, price, estimate) { simulate = false }
+
 }
 
 @Composable
@@ -386,4 +402,30 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         },
         dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
     )
+}
+
+
+@Composable
+private fun InstallmentProjection(
+    name: String, price: Long, projection: br.com.contasalfa.finance.ShoppingProjection, close: () -> Unit,
+) {
+    var count by rememberSaveable { mutableStateOf("2") }
+    val parcels = count.toIntOrNull()?.takeIf { it in 1..24 }
+    ArcanumSheet(onDismissRequest = close, title = { Text("Simular parcelas") }, text = {
+        Text(name)
+        LeadDaysField(count, { count = it }, "Número de parcelas · 1 a 24")
+        if (parcels != null) {
+            val results = projection.installments(price, parcels)
+            val fits = results.all { it.second >= 0L }
+            val amount = price / parcels
+            val extra = price % parcels
+            Text(if (extra == 0L) "${parcels}x de ${formatMoney(amount)}"
+                else "$extra × ${formatMoney(amount + 1)} e ${parcels - extra} × ${formatMoney(amount)}")
+            Text(if (fits) "Cabe em todos os meses simulados." else "Há meses em que a parcela passa da sobra.",
+                color = if (fits) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+            results.forEach { (month, balance) ->
+                OverviewLine(monthLabel(month), "Sobra após a parcela", formatMoney(balance))
+            }
+        }
+    })
 }

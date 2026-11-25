@@ -73,6 +73,8 @@ class FinanceRepository internal constructor(
         return MonthlyLedger(withStatement, pending, summary)
     }
 
+    internal fun observeSuggestionHistory() = dao.observeSuggestionHistory()
+
     fun observeCategories(): Flow<List<String>> = dao.observeCategories()
 
     fun observeTransaction(id: Long) = dao.observeTransactionGroup(id)
@@ -110,7 +112,7 @@ class FinanceRepository internal constructor(
         }
             .onStart { preparePlanning() }
 
-    suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int) {
+    suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int): Long {
         require(transaction.amountCents in 1..MAX_AMOUNT_CENTS) { "Valor fora do intervalo aceito." }
         require(firstDue == null || transaction.type == TransactionType.EXPENSE)
         require(firstDue == null || firstDue.toEpochDay() >= transaction.dateEpochDay)
@@ -121,7 +123,7 @@ class FinanceRepository internal constructor(
             purchaseDay = null,
             creditGroup = null,
         )
-        database.withTransaction {
+        return database.withTransaction {
             val previous = if (normalized.id == 0L) null else checkNotNull(dao.findTransaction(normalized.id))
             val firstId = previous?.creditGroup?.let { checkNotNull(dao.firstInstallmentId(it)) } ?: normalized.id
             if (previous?.type == TransactionType.EXPENSE && normalized.type == TransactionType.INCOME) {
@@ -137,6 +139,7 @@ class FinanceRepository internal constructor(
                         purchaseDay = normalized.dateEpochDay, creditGroup = group,
                     )
                 })
+                checkNotNull(dao.firstInstallmentId(group))
             } else if (previous?.creditGroup != null) {
                 deleteExisting(previous)
                 dao.insertTransaction(normalized.copy(id = firstId))
@@ -144,6 +147,7 @@ class FinanceRepository internal constructor(
                 dao.insertTransaction(normalized)
             } else {
                 check(dao.updateTransaction(normalized) == 1)
+                normalized.id
             }
         }
     }
@@ -205,5 +209,6 @@ private fun BudgetTotals.toMonthlySummary() = MonthlySummary(
 private fun MonthlySummary.withCards(cards: CardSnapshot) = copy(
     cardBookedCents = cards.booked(month, LocalDate.now()),
     cardFirstCents = cards.firstBooked(month, LocalDate.now()),
+    cardInvoiceCents = cards.cards.sumOf { cards.invoice(it, month).total },
     cardRealizedCents = cards.paidForLedger(month).sumOf { it.amountCents },
 )

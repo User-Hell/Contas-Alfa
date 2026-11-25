@@ -11,6 +11,7 @@ data class FixedCommitment(
     val settled: Boolean,
     val installment: String? = null,
     val details: String = "",
+    val dueDay: Int? = null,
 )
 
 data class FixedDraft(
@@ -22,4 +23,5 @@ data class FixedDraft(
     val method: String?,
     val firstInstallment: Int?,
     val totalInstallments: Int?,
+    val reminderDays: Int? = null,
 )

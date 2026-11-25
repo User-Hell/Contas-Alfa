@@ -129,6 +129,7 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
     var installment by rememberSaveable { mutableStateOf(false) }
     var first by rememberSaveable { mutableStateOf("1") }
     var total by rememberSaveable { mutableStateOf("") }
+    var reminder by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable { mutableStateOf("") }
     var card by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -158,6 +159,7 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
                 }
                 FixedNumberField(day, { day = it }, "Dia do mês · opcional")
                 if (!income) {
+                    if (dueDay != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
                     Text("Pagamento", style = MaterialTheme.typography.labelLarge)
                     AlfaSegments(listOf("Sem especificar", "Débito", "Crédito"), method ?: 0) { method = it }
                     if (method == 1 || method == 2) {
@@ -173,9 +175,11 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
                     val payment = if (income) null else when (method) { 1 -> "Débito"; 2 -> "Crédito"; else -> null }
                     onSave(FixedDraft(name.trim(), checkNotNull(value), income, dueDay,
                         if (payment == null) "" else card, payment,
-                        firstNumber.takeIf { installment }, totalNumber.takeIf { installment }))
+                        firstNumber.takeIf { installment }, totalNumber.takeIf { installment },
+                        reminder.toIntOrNull().takeIf { !income && dueDay != null }))
                 },
-                enabled = name.isNotBlank() && value != null && scheduleValid && (day.isBlank() || dueDay != null && dueDay in 1..31),
+                enabled = name.isNotBlank() && value != null && scheduleValid &&
+                    (income || dueDay == null || reminder.isBlank() || reminder.toIntOrNull()?.let { it in 0..30 } == true) && (day.isBlank() || dueDay != null && dueDay in 1..31),
             ) { Text("Salvar fixo") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },

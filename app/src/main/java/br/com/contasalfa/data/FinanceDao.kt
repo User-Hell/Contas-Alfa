@@ -95,6 +95,9 @@ internal data class LedgerEntry(
 
 @Dao
 internal interface FinanceDao {
+    @Query("SELECT * FROM transactions WHERE creditGroup IS NULL AND TRIM(description) <> '' ORDER BY dateEpochDay DESC, id DESC LIMIT 2000")
+    fun observeSuggestionHistory(): Flow<List<TransactionEntity>>
+
     @Query("""
         SELECT id, amountCents, description, type, dateEpochDay, category, purchaseDay, creditGroup,
             NULL AS pendingFixedId

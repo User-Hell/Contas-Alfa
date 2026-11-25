@@ -24,6 +24,7 @@ class ContasAlfaApplication : Application() {
                 migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8).build()
     }
 
+    internal val financeTools by lazy { br.com.contasalfa.tools.FinanceTools(this) }
     internal val cardRepository by lazy { CardRepository(database) }
     val shoppingRepository by lazy { ShoppingRepository(database) }
     val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) }

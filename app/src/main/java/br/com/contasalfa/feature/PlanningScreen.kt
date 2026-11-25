@@ -51,6 +51,8 @@ internal fun PlanningScreen(
     onCards: () -> Unit = {},
     saving: Boolean,
     error: String?,
+    onTools: (() -> Unit)? = null,
+    onPlanTool: (() -> Unit)? = null,
     previousMonthLimits: List<CategoryLimit> = emptyList(),
     onCopyLimits: (Set<String>, (Int) -> Unit) -> Unit = { _, _ -> },
 ) {
@@ -75,8 +77,15 @@ internal fun PlanningScreen(
         .mapTo(hashSetOf()) { limitCategoryKey(it.name) }
     val copyCandidates = templates.distinctBy { limitCategoryKey(it.name) }
         .filter { limitCategoryKey(it.name) !in existingKeys }
-    FinanceScreen(title = "Planejar") {
+    FinanceScreen(title = if (onTools == null) "Planejar" else null) {
+        onTools?.let { open ->
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                ToolsButton(open)
+                Text("Planejar", style = br.com.contasalfa.app.AlfaTokens.Title)
+            }
+        }
         MonthPill(month, onMonth)
+        onPlanTool?.let { PlanNotice(budget.planOverrunCents, it) }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving)
