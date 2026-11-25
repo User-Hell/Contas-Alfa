@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -49,8 +50,17 @@ jobs:
   android-tests:
     runs-on: ubuntu-latest
     needs: build
-    timeout-minutes: 14
+    timeout-minutes: 18
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 25
+        continue-on-error: true
+        with:
+          name: Arcanum-debug
+          path: baseline
+          run-id: 45541059196
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: Arcanum-debug
@@ -95,3 +105,18 @@ jobs:
           adb install app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
+          if [[ -f baseline/app-debug.apk ]]; then
+            adb shell wm size 1080x2200
+            adb shell wm density 400
+            python3 .github/scripts/capture-android-ui.py depois || echo "::warning::Captura da nova versão incompleta"
+            adb uninstall br.com.contasalfa.test || true
+            adb uninstall br.com.contasalfa
+            adb install baseline/app-debug.apk
+            python3 .github/scripts/capture-android-ui.py antes || echo "::warning::Captura da versão anterior incompleta"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Arcanum-antes-e-depois
+          path: arcanum-ui/*.png
+          if-no-files-found: warn

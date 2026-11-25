@@ -101,6 +101,30 @@ class ArcanumFeaturesTest {
         }
     }
 
+    @Test
+    fun legacyShoppingAndWishAppearInOneList() {
+        val application = compose.activity.application as ContasAlfaApplication
+        val shopping = application.shoppingRepository
+        runBlocking {
+            shopping.save(ShoppingItem("Compra teste", ListKind.SHOPPING, null, "", ListPriority.HIGH, "", "", ""))
+            shopping.save(ShoppingItem("Desejo teste", ListKind.WISH, null, "", ListPriority.LOW, "", "", ""))
+        }
+        try {
+            compose.onNodeWithTag("tab-lists").performClick()
+            await("Listas")
+            val list = compose.onNodeWithTag("shopping-list")
+            list.performScrollToNode(hasText("Compra teste"))
+            compose.onNodeWithText("Compra teste").assertIsDisplayed()
+            list.performScrollToNode(hasText("Desejo teste"))
+            compose.onNodeWithText("Desejo teste").assertIsDisplayed()
+        } finally {
+            runBlocking {
+                shopping.items.first().filter { it.name in listOf("Compra teste", "Desejo teste") }
+                    .forEach { shopping.delete(it) }
+            }
+        }
+    }
+
     private fun await(text: String) {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
