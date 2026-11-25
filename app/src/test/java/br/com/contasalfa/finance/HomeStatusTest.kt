@@ -16,39 +16,33 @@ class HomeStatusTest {
         fixedPaidCount = 1, pendingFixedCount = 0,
     )
 
-    @Test fun pendingFixedCreatesDeficitOf250AndAlertsTheWholeHome() {
+    @Test fun aPendingFixedExpenseDoesNotReduceHomeBalance() {
         val result = calculateMonthlyBudget(withPendingFixed, today)
-        assertEquals(30_000L, result.committedCents)
-        assertEquals(0L, result.everydayCents)
-        assertEquals(-25_000L, result.spareCents)
-        assertEquals(0L, result.canSpendCents)
-        assertEquals("Faltam", result.amountLabel)
-        assertEquals(25_000L, result.amountCents)
-        assertEquals("Negativo", result.label)
-        assertEquals(MascotExpression.DISAPPOINTED, result.mascot.expression)
-        assertTrue(result.mascot.message.contains(formatMoney(25_000)))
-        assertTrue(result.alert)
-        assertEquals(0f, result.arc, 0f)
+        assertEquals(0L, result.committedCents)
+        assertEquals(5_000L, result.spareCents)
+        assertEquals(5_000L, result.canSpendCents)
+        assertFalse(result.alert)
     }
 
-    @Test fun payingTheFixedKeepsTheSameDeficitAndMovesItToRealizedSpending() {
-        val pending = calculateMonthlyBudget(withPendingFixed, today)
+    @Test fun theFixedExpenseReducesBalanceOnlyAfterPayment() {
         val paid = calculateMonthlyBudget(withPaidFixed, today)
-        assertEquals(0L, pending.realizedSpendingCents)
+        assertEquals(-25_000L, paid.spareCents)
         assertEquals(30_000L, paid.realizedSpendingCents)
         assertEquals(1, paid.paymentsSettled)
-        assertEquals(pending, paid.copy(realizedSpendingCents = 0, paymentsSettled = 0))
+        assertEquals("Faltam", paid.amountLabel)
+        assertEquals("Negativo", paid.label)
+        assertEquals(MascotExpression.DISAPPOINTED, paid.mascot.expression)
     }
 
-    @Test fun lowerLimitAllows500OutOf4500WithOnPaceStatus() {
+    @Test fun lowerLimitAllows500OutOf4800WithOnPaceStatus() {
         val summary = MonthlySummary(month, 20_000, 500_000, 70_000, pendingFixedCents = 30_000)
         for (day in listOf(month.atDay(1), today)) {
             val result = calculateMonthlyBudget(summary, day)
-            assertEquals(450_000L, result.spareCents)
+            assertEquals(480_000L, result.spareCents)
             assertEquals(50_000L, result.limitRemainingCents)
             assertEquals(50_000L, result.canSpendCents)
             assertEquals("No ritmo", result.label)
-            assertEquals(.9f, result.arc, .001f)
+            assertEquals(.96f, result.arc, .001f)
         }
     }
 
@@ -65,9 +59,9 @@ class HomeStatusTest {
     @Test fun oneHundredOfEverydaySpendingLeavesThreeHundredOfTheLimit() {
         val result = calculateMonthlyBudget(MonthlySummary(month, 10_000, 100_000, 40_000,
             pendingFixedCents = 30_000), today)
-        assertEquals(60_000L, result.spareCents)
+        assertEquals(90_000L, result.spareCents)
         assertEquals(30_000L, result.canSpendCents)
-        assertEquals(.6f, result.arc, .001f)
+        assertEquals(.9f, result.arc, .001f)
     }
 
     @Test fun halfOfIncomeIsSeriousAndAnythingAboveIsDisappointed() {

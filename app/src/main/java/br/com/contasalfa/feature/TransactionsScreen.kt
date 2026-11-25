@@ -108,9 +108,6 @@ fun TransactionsScreen(
     initialExpensesOnly: Boolean = false,
     initialDay: LocalDate? = null,
     onDelete: ((Long) -> Unit)? = null,
-    pendingFixed: List<FixedCommitment> = emptyList(),
-    onPayFixed: ((String) -> Unit)? = null,
-    paymentError: String? = null,
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
@@ -118,11 +115,7 @@ fun TransactionsScreen(
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var dateFilter by rememberSaveable { mutableStateOf(initialDay?.toString()) }
     val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
-    val categories = remember(byType, pendingFixed, type) {
-        val recorded = byType.map { it.category }.filter { it != "Sem categoria" }
-        (recorded + if (pendingFixed.isNotEmpty() && type != TransactionType.INCOME) listOf("Fixos") else emptyList())
-            .distinct().sorted()
-    }
+    val categories = remember(byType) { byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted() }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
@@ -147,15 +140,7 @@ fun TransactionsScreen(
             .groupBy { it.dateEpochDay }
     }
     val visible = remember(groups) { groups.values.flatten() }
-    val visiblePending = if (filteredDate == null && type != TransactionType.INCOME &&
-        (activeCategory == null || activeCategory == "Fixos")
-    ) {
-        pendingFixed.filter {
-            transactionSearchKey(it.name).contains(query) ||
-                transactionSearchKey("Fixos pendentes").contains(query) ||
-                it.cents == exactAmount
-        }
-    } else emptyList()
+
     val resolver = LocalContext.current.contentResolver
     val exportScope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -231,7 +216,8 @@ fun TransactionsScreen(
             return@LazyColumn
         }
         item {
-            LedgerBalance(budget.spareCents, summary?.incomeCents ?: budget.incomeCents, budget.realizedSpendingCents)
+            val income = summary?.incomeCents ?: budget.incomeCents
+            LedgerBalance(income - budget.realizedSpendingCents, income, budget.realizedSpendingCents)
         }
         item {
             OutlinedTextField(
@@ -275,19 +261,6 @@ fun TransactionsScreen(
                 }
             }
         }
-        paymentError?.let { message ->
-            item(key = "fixed-error") { Text(message, color = MaterialTheme.colorScheme.error) }
-        }
-        if (visiblePending.isNotEmpty()) {
-            item(key = "pending-heading") {
-                Text("Fixos pendentes", Modifier.padding(top = 7.dp, start = 4.dp),
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
-            items(visiblePending, key = { "pending-${it.id}" }) { fixed ->
-                FixedPaymentRow(fixed.name, "− ${formatMoney(fixed.cents)}", false, onPayFixed != null,
-                    onPaid = { if (it) onPayFixed?.invoke(fixed.id) })
-            }
-        }
         groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
             val label = when (date) {
@@ -315,7 +288,7 @@ fun TransactionsScreen(
                     requestDelete = onDelete?.let { { id -> deleting = id } })
             }
         }
-        if (groups.isEmpty() && visiblePending.isEmpty()) item {
+        if (groups.isEmpty()) item {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -364,7 +337,7 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long) {
         Text("Saldo do mês", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         Text(formatMoney(spare), style = AlfaTokens.Title,
             color = if (spare < 0) colors.error else colors.onSurface)
-        Text("Inclui os compromissos pendentes", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Text("Entradas e saídas realizadas", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LedgerMetric("Entradas recebidas", income, scale, positive, Modifier.weight(1f))
@@ -418,7 +391,7 @@ internal fun TransactionList(
         var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().then(card).background(colors.surface)
-                .then(action).padding(start = if (showDate) 0.dp else 11.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
+                .then(action).padding(start = if (showDate) 0.dp else 12.dp, end = if (deleteEntry == null) 12.dp else 5.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -435,11 +408,16 @@ internal fun TransactionList(
                         .ifBlank { if (income) "Entrada" else "Gasto" }
                 }, style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (transaction.category != "Sem categoria" && transaction.description.isNotBlank()) CategoryTag(transaction.category)
+                if (transaction.isManagedPayment && transaction.category == "Fixos") {
+                    Text(if (income) "Fixo · Recebido" else "Fixo · Pago",
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                } else if (transaction.category != "Sem categoria" && transaction.description.isNotBlank()) {
+                    CategoryTag(transaction.category)
+                }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    "$sign ${formatMoney(transaction.amountCents)}",
+                    (if (transaction.isManagedPayment) "" else "$sign ") + formatMoney(transaction.amountCents),
                     color = if (income) tint else colors.onSurface,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge,

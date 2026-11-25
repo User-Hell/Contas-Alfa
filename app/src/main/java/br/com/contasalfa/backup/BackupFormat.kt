@@ -21,6 +21,9 @@ private val tables = listOf(
     BackupTable("fixed_items", 5, listOf("id")),
     BackupTable("monthly_payments", 5, listOf("month", "id")),
     BackupTable("recurring_statements", 5, listOf("month")),
+    BackupTable("bank_cards", 8, listOf("id")),
+    BackupTable("card_purchases", 8, listOf("id")),
+    BackupTable("card_invoices", 8, listOf("cardId", "month")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -130,19 +133,21 @@ internal fun validateManifest(
     }
     val fixed = rows.getValue("fixed_items")
     val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
-        fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
+        rows.getValue("bank_cards").size + fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
         rows.getValue("shopping_items").size, media.size, schema)
     return ValidatedBackup(rows, restored, media, summary)
 }
 
 private fun validateRow(table: String, row: ContentValues) {
-    listOf("month", "starts", "endsBefore").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
+    listOf("month", "starts", "endsBefore", "firstInvoice", "stopMonth").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
     listOf("paidEpochDay", "dateEpochDay", "purchaseDay").forEach { field -> row.getAsLong(field)?.let { LocalDate.ofEpochDay(it) } }
     listOf("paid", "income").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
     listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents").forEach {
         field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
     }
     when (table) {
+        "bank_cards" -> require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
+        "card_purchases" -> require(row.getAsInteger("count") in 1..24 && row.getAsLong("totalCents") >= row.getAsInteger("count").toLong())
         "transactions" -> {
             require(row.getAsLong("id") > 0)
             require(row.getAsString("type") in setOf("INCOME", "EXPENSE"))

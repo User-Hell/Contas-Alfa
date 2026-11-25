@@ -297,11 +297,26 @@ private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Uni
             Box {
                 FilterChip(entry.status == ListStatus.BOUGHT, { menu = true }, { Text(entry.status.label) },
                     enabled = enabled)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    ListStatus.entries.forEach { value ->
-                        DropdownMenuItem(text = { Text(value.label) }, onClick = { menu = false; onStatus(value) })
-                    }
-                }
+                if (menu) ArcanumSheet(
+                    onDismissRequest = { menu = false },
+                    title = { Text("Status da compra") },
+                    text = {
+                        ListStatus.entries.forEach { value ->
+                            val selected = value == entry.status
+                            Surface(
+                                onClick = { menu = false; if (!selected) onStatus(value) },
+                                modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(value.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                    if (selected) Text("Atual", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    },
+                )
             }
             CategoryTag("Prioridade ${entry.priority.label.lowercase()}")
             if (entry.category.isNotBlank()) Box(Modifier.weight(1f)) { CategoryTag(entry.category) }

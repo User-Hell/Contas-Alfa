@@ -80,13 +80,17 @@ class ArcanumFeaturesTest {
         try {
             compose.onNodeWithTag("tab-transactions").performClick()
             await("Saldo do mês")
-            val list = compose.onNodeWithTag("ledger-list")
+            compose.onNodeWithText(name).assertDoesNotExist()
+            compose.onNodeWithTag("tab-planning").performClick()
+            await("Fixos e salário")
             val pay = "Marcar como pago: $name"
-            list.performScrollToNode(hasContentDescription(pay))
-            compose.onNodeWithContentDescription(pay).assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription(pay).performScrollTo().assertIsDisplayed().performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithContentDescription(pay).fetchSemanticsNodes().isEmpty()
             }
+            compose.onNodeWithTag("tab-transactions").performClick()
+            await("Saldo do mês")
+            val list = compose.onNodeWithTag("ledger-list")
             list.performScrollToNode(hasText(name))
             compose.onNodeWithText(name).assertIsDisplayed()
             compose.onNodeWithContentDescription(pay).assertDoesNotExist()

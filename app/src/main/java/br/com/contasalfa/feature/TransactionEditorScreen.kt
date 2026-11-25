@@ -30,7 +30,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.com.contasalfa.data.BankCard
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.parseMoney
 import java.math.BigDecimal
@@ -51,6 +54,8 @@ fun TransactionEditorScreen(
     error: String?,
     savedCategories: List<String> = emptyList(),
     installmentCount: Int = 1,
+    cards: List<BankCard> = emptyList(),
+    onSaveCard: ((String, Long, Int, LocalDate, String, String) -> Unit)? = null,
 ) {
     val id = transaction?.id
     val today = LocalDate.now()
@@ -75,12 +80,20 @@ fun TransactionEditorScreen(
     var details by rememberSaveable(id) { mutableStateOf(false) }
     var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
+    var cardId by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var byParcel by rememberSaveable(id) { mutableStateOf(false) }
+    var chooseCard by rememberSaveable(id) { mutableStateOf(false) }
+    var chooseCount by rememberSaveable(id) { mutableStateOf(false) }
+    val selectedCard = cards.firstOrNull { it.id == cardId }
     val isCredit = credit && type == TransactionType.EXPENSE
     val purchase = remember(date) { readDate(date) }
-    val firstDue = remember(isCredit, due) { if (isCredit) readDate(due) else null }
+    val firstDue = remember(isCredit, due, selectedCard) { if (isCredit && selectedCard == null) readDate(due) else null }
     val count = if (isCredit) installments.toIntOrNull() else 1
-    val validCredit = !isCredit || (firstDue != null && purchase != null && firstDue >= purchase &&
-        count != null && count in 1..60)
+    val validCredit = !isCredit || (count != null && count in 1..(if (id == null) 24 else 60) &&
+        (selectedCard != null || firstDue != null && purchase != null && firstDue >= purchase))
+    val total = parseMoney(amount.value)?.let { value ->
+        (if (isCredit && byParcel) value * (count ?: 1) else value).takeIf { it <= MAX_AMOUNT_CENTS }
+    }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
@@ -117,13 +130,15 @@ fun TransactionEditorScreen(
     fun submit() {
         submitted = true
         if (saving || scanning) return
-        val parsedAmount = parseMoney(amount.value)
+        val parsedAmount = total
         if (parsedAmount == null || purchase == null || !validCredit || count == null || parsedAmount < count) {
             if (purchase == null || !validCredit || isCredit && parsedAmount != null) details = true
             return
         }
         keyboard?.hide()
-        onSave(parsedAmount, description, type, purchase, category, firstDue, count)
+        if (isCredit && selectedCard != null && onSaveCard != null) {
+            onSaveCard(selectedCard.id, parsedAmount, count, purchase, description, category)
+        } else onSave(parsedAmount, description, type, purchase, category, firstDue, count)
     }
 
     LaunchedEffect(id) {
@@ -179,16 +194,33 @@ fun TransactionEditorScreen(
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
                 if (type == TransactionType.EXPENSE) {
                     FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
+                    if (credit && cards.isNotEmpty()) AssistChip(
+                        onClick = { keyboard?.hide(); chooseCard = true },
+                        label = { Text(selectedCard?.name ?: "Selecionar cartão") },
+                        enabled = !saving,
+                    )
                 }
                 if (isCredit) {
-                    AlfaField(due, { due = it }, label = { Text("Primeiro vencimento · DD/MM/AAAA") },
+                    if (selectedCard == null) AlfaField(due, { due = it }, label = { Text("Primeiro vencimento · DD/MM/AAAA") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                    AlfaField(installments, { installments = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Parcelas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                    Text("Cada parcela entra no mês do vencimento.", style = MaterialTheme.typography.bodySmall)
+                    AssistChip(onClick = { keyboard?.hide(); chooseCount = true },
+                        label = { Text("${count ?: 1}x · Parcelas") }, enabled = !saving)
+                    AlfaSegments(listOf("Valor total", "Valor da parcela"), if (byParcel) 1 else 0, !saving) {
+                        byParcel = it == 1
+                    }
+                    if (total != null && count != null && count > 0) {
+                        val base = total / count
+                        val extra = total % count
+                        val preview = if (extra == 0L) "${count}x de ${formatMoney(base)}"
+                            else "${count - extra}x de ${formatMoney(base)} + ${extra}x de ${formatMoney(base + 1)}"
+                        Text(preview, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (selectedCard != null && purchase != null) {
+                        val month = br.com.contasalfa.finance.cardFirstInvoice(purchase, selectedCard.closeDay)
+                        Text("Primeira fatura · ${monthLabel(month)}", style = MaterialTheme.typography.bodySmall)
+                    }
                     if (submitted && !validCredit) Text(
-                        "Confira o vencimento e o número de parcelas (1 a 60).",
+                        "Confira o vencimento e o número de parcelas.",
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -196,7 +228,7 @@ fun TransactionEditorScreen(
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         SheetButton(onClick = { submit() }, enabled = !saving && !scanning && validCredit &&
-            purchase != null && count != null && (parseMoney(amount.value) ?: 0L) >= count) {
+            purchase != null && count != null && (total ?: 0L) >= count) {
             Text(if (saving) "Salvando" else "Salvar")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -204,6 +236,32 @@ fun TransactionEditorScreen(
             if (onDelete != null) TextButton(onClick = { delete = true }, enabled = !saving) { Text("Excluir") }
         }
     }
+    if (chooseCard) ArcanumSheet(
+        onDismissRequest = { chooseCard = false },
+        title = { Text("Cartão da compra") },
+        text = {
+            (listOf<BankCard?>(null) + cards).forEach { card ->
+                TextButton(onClick = { cardId = card?.id; chooseCard = false }) {
+                    Text(card?.name ?: "Sem cartão · vencimento manual")
+                }
+            }
+        },
+    )
+    if (chooseCount) ArcanumSheet(
+        onDismissRequest = { chooseCount = false },
+        title = { Text("Número de parcelas") },
+        text = {
+            val max = if (id == null) 24 else maxOf(24, installmentCount)
+            (1..max).chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { value ->
+                        FilterChip(count == value, onClick = { installments = value.toString(); chooseCount = false },
+                            label = { Text("${value}x") }, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        },
+    )
     if (pickingDate) {
         val picker = rememberDatePickerState(
             initialSelectedDateMillis = (purchase ?: today).atStartOfDay(ZoneOffset.UTC)

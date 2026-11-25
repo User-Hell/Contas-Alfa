@@ -50,6 +50,7 @@ internal const val OVERVIEW_ROUTE = "monthly-overview"
 internal const val EXTRACT_DETAIL_ROUTE = "transaction-detail-list"
 internal const val HISTORY_ROUTE = "history"
 internal const val CALENDAR_ROUTE = "calendar"
+internal const val CARDS_ROUTE = "cards"
 internal const val SETTINGS_ROUTE = "settings"
 
 @Composable

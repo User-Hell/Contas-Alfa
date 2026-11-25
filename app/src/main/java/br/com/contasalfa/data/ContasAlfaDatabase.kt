@@ -5,16 +5,18 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 7
+internal const val DATABASE_SCHEMA = 8
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
-        CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class],
+        CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
+        BankCard::class, CardPurchase::class, SavedCardInvoice::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
+    abstract fun cardsDao(): CardsDao
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingDao(): ShoppingDao
     abstract fun planningDao(): PlanningDao
@@ -70,5 +72,14 @@ internal val migrateFinance6To7 = object : Migration(6, 7) {
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN method TEXT")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN firstInstallment INTEGER")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN totalInstallments INTEGER")
+    }
+}
+
+internal val migrateFinance7To8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS bank_cards (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, closeDay INTEGER NOT NULL, dueDay INTEGER NOT NULL, limitCents INTEGER)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS card_purchases (id TEXT NOT NULL PRIMARY KEY, cardId TEXT NOT NULL, totalCents INTEGER NOT NULL, count INTEGER NOT NULL, dateEpochDay INTEGER NOT NULL, firstInvoice TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL, stopMonth TEXT, stoppedAs TEXT)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_card_purchases_cardId ON card_purchases(cardId)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS card_invoices (cardId TEXT NOT NULL, month TEXT NOT NULL, expectedCents INTEGER, actualCents INTEGER, paidEpochDay INTEGER, PRIMARY KEY(cardId, month))")
     }
 }

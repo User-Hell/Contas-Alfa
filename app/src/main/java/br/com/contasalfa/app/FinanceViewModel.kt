@@ -26,6 +26,7 @@ data class SaveState(val saving: Boolean = false, val error: String? = null)
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ContasAlfaApplication
     private val finance = app.financeRepository
+    internal val cards = app.cardRepository
     internal val backups get() = app.backups
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
@@ -126,6 +127,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearEditorError() {
         if (!_editorState.value.saving) _editorState.value = SaveState()
+    }
+
+    internal fun saveCardPurchase(card: String, cents: Long, count: Int, date: java.time.LocalDate,
+        description: String, category: String, done: () -> Unit) {
+        write(_editorState, "Não foi possível salvar a compra no cartão", onSuccess = done) {
+            cards.purchase(card, cents, count, date, description, category)
+        }
     }
 
     fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int, onSaved: () -> Unit) {

@@ -48,6 +48,7 @@ internal fun PlanningScreen(
     onFixedPaid: (String, Boolean) -> Unit,
     onEndFixed: (String) -> Unit,
     onCreateFixed: (FixedDraft) -> Unit,
+    onCards: () -> Unit = {},
     saving: Boolean,
     error: String?,
     previousMonthLimits: List<CategoryLimit> = emptyList(),
@@ -76,6 +77,7 @@ internal fun PlanningScreen(
         .filter { limitCategoryKey(it.name) !in existingKeys }
     FinanceScreen(title = "Planejar") {
         MonthPill(month, onMonth)
+        OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving)
         if (fixed.isNotEmpty()) Text("Fixos entram na projeção. A marcação de pago acompanha o compromisso no mês.",

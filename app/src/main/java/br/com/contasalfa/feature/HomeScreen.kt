@@ -109,6 +109,7 @@ fun HomeScreen(
     onCreateFixed: (FixedDraft) -> Unit,
     onCreditPaid: (Boolean) -> Unit,
     onStatement: () -> Unit,
+    cardShortcut: @Composable () -> Unit = {},
     onBackupReminder: (() -> Unit)? = null,
 ) {
     val today = LocalDate.now()
@@ -214,7 +215,7 @@ fun HomeScreen(
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             OverviewLine("Entra", if (status.incomeCents == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
                 "+" + formatMoney(status.incomeCents))
-            OverviewLine("Fixos", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
+            OverviewLine("Fixos e cartão", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
                 "−" + formatMoney(status.committedCents))
             if (obligations > 0) {
                 LinearProgressIndicator(
@@ -238,6 +239,7 @@ fun HomeScreen(
                 }
             }
         }
+        cardShortcut()
         FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
             statementCents = status.statementCents, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
             busy = planningBusy)

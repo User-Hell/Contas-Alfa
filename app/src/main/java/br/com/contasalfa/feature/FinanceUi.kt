@@ -142,11 +142,11 @@ internal fun AlfaField(
 internal fun SheetMoneyField(value: String, onChange: (String) -> Unit, label: String, enabled: Boolean = true) {
     AlfaField(
         value, { raw ->
-            val digits = raw.filter(Char::isDigit).take(11)
-            onChange(if (digits.isEmpty()) "" else moneyInput(digits.toLong()))
+            val normalized = raw.replace('.', ',')
+            if (normalized.matches(Regex("""\d{0,9}(,\d{0,2})?"""))) onChange(normalized)
         }, { Text(label) },
         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         prefix = { Text("R$ ") }, textStyle = MaterialTheme.typography.headlineMedium,
     )
 }

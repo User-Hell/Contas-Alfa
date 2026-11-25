@@ -46,6 +46,9 @@ import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
 import br.com.contasalfa.feature.CalendarScreen
 import br.com.contasalfa.feature.HomeScreen
+import br.com.contasalfa.feature.CardsScreen
+import br.com.contasalfa.feature.CardHomeTile
+import br.com.contasalfa.data.CardSnapshot
 import br.com.contasalfa.feature.InsightsScreen
 import br.com.contasalfa.feature.PlanningScreen
 import br.com.contasalfa.feature.SettingsScreen
@@ -68,6 +71,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val cards by model.cards.state.collectAsStateWithLifecycle(initialValue = CardSnapshot())
     val currentMonth by model.currentMonth.collectAsStateWithLifecycle()
     var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
     val overviewMonth = selectedMonth?.let(YearMonth::parse) ?: currentMonth
@@ -199,6 +203,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onCreateFixed = { model.addCommitment(overviewMonth, it) },
                             onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                             onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
+                            cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
                             onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
                         )
                     }
@@ -278,6 +283,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     ShoppingScreen(model.shopping, summary?.let { calculateMonthlyBudget(it, LocalDate.now()).spareCents })
                 }
 
+                composable(CARDS_ROUTE) {
+                    CardsScreen(model.cards, cards, overviewMonth, changeMonth, model::commitments,
+                        model::monthSummary) { nav.popBackStack() }
+                }
+
                 composable(SETTINGS_ROUTE) {
                     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
                     val accent by model.accentSeed.collectAsStateWithLifecycle()
@@ -308,6 +318,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
                             onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
                             onCreateFixed = { model.addCommitment(overviewMonth, it) },
+                            onCards = { openDetail(CARDS_ROUTE) },
                             onEndFixed = { id ->
                                 val monthToEnd = overviewMonth
                                 model.endCommitment(monthToEnd, id) { undo ->
@@ -353,7 +364,6 @@ private fun ExtractRoute(
     day: LocalDate? = null,
 ) {
     val data = ledgerMonth(model, month)
-    val settings by model.settingsState.collectAsStateWithLifecycle()
     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
     key(filterRequest) {
         TransactionsScreen(
@@ -363,9 +373,6 @@ private fun ExtractRoute(
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,
             onDelete = { model.deleteTransaction(it) {} },
-            pendingFixed = data?.pendingFixed.orEmpty(),
-            onPayFixed = if (settings.saving) null else ({ id -> model.setCommitmentPaid(month, id, true) }),
-            paymentError = settings.error,
         )
     }
 }
@@ -419,7 +426,12 @@ private fun EditorRoute(model: FinanceViewModel, id: Long, initialType: Transact
     }
     val haptic = LocalHapticFeedback.current
     val categories by model.plannedCategories.collectAsStateWithLifecycle()
+    val cards by model.cards.state.collectAsStateWithLifecycle(initialValue = CardSnapshot())
     TransactionEditorScreen(
+        cards = if (id == 0L) cards.cards else emptyList(),
+        onSaveCard = { card, cents, count, date, description, category ->
+            model.saveCardPurchase(card, cents, count, date, description, category, close)
+        },
         installmentCount = group.size.coerceAtLeast(1),
         savedCategories = categories,
         transaction = transaction,

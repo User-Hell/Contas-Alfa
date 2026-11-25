@@ -9,6 +9,7 @@ import br.com.contasalfa.finance.MonthlySummary
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
@@ -33,10 +34,10 @@ class FinanceRepository internal constructor(
         val lastDay = month.plusMonths(1).atDay(1).toEpochDay()
         return database.invalidationTracker.createFlow(
             "transactions", "fixed_items", "monthly_payments", "category_limits", "monthly_budgets",
-            "credit_statements", "recurring_statements", "monthly_savings",
+            "credit_statements", "recurring_statements", "monthly_savings", *cardTables,
         ).map {
             database.withTransaction {
-                assembleLedger(month, firstDay, dao.monthLedger(period, firstDay, lastDay), dao.monthTotals(period))
+                assembleLedger(month, firstDay, dao.monthLedger(period, firstDay, lastDay), dao.monthTotals(period), database.cardsDao().snapshot())
             }
         }.onStart { preparePlanning() }
     }
@@ -46,15 +47,17 @@ class FinanceRepository internal constructor(
         firstDay: Long,
         entries: List<LedgerEntry>,
         totals: BudgetTotals,
+        cards: CardSnapshot,
     ): MonthlyLedger {
         val (posted, planned) = entries.partition { it.pendingFixedId == null }
-        val transactions = posted.map(LedgerEntry::transaction)
+        val transactions = (posted.map(LedgerEntry::transaction) + cards.paidForLedger(month))
+            .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
         val pending = planned.map { row ->
             FixedCommitment(checkNotNull(row.pendingFixedId), row.transaction.description,
                 row.transaction.amountCents, false, month, false)
         }
         val remainder = creditRemainder(totals.expectedCents, totals.creditCents)
-        val summary = totals.toMonthlySummary()
+        val summary = totals.toMonthlySummary().withCards(cards)
         if (!totals.paid || remainder == 0L) return MonthlyLedger(transactions, pending, summary)
 
         val statement = TransactionEntity(
@@ -80,7 +83,8 @@ class FinanceRepository internal constructor(
     private fun observeTotals(month: YearMonth) = dao.observeSummary(month.toString())
 
     fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
-        observeTotals(month).map(BudgetTotals::toMonthlySummary).onStart { preparePlanning() }
+        combine(observeTotals(month), CardRepository(database).state) { totals, cards -> totals.toMonthlySummary().withCards(cards) }
+            .onStart { preparePlanning() }
 
     suspend fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         require(expected in 0..MAX_AMOUNT_CENTS)
@@ -101,8 +105,9 @@ class FinanceRepository internal constructor(
     }
 
     fun observeHistory(): Flow<List<MonthlySummary>> =
-        dao.observeHistory(YearMonth.now().toString())
-            .map { totals -> totals.map(BudgetTotals::toMonthlySummary) }
+        combine(dao.observeHistory(YearMonth.now().toString()), CardRepository(database).state) { totals, cards ->
+            totals.map { it.toMonthlySummary().withCards(cards) }
+        }
             .onStart { preparePlanning() }
 
     suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int) {
@@ -193,4 +198,9 @@ private fun BudgetTotals.toMonthlySummary() = MonthlySummary(
     pendingIncomeCents = pendingIncomeCents,
     fixedPaidCount = fixedPaidCount,
     pendingFixedCount = pendingFixedCount,
+)
+
+private fun MonthlySummary.withCards(cards: CardSnapshot) = copy(
+    cardBookedCents = cards.booked(month, LocalDate.now()),
+    cardRealizedCents = cards.paidForLedger(month).sumOf { it.amountCents },
 )

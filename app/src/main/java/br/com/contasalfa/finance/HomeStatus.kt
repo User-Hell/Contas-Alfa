@@ -33,7 +33,7 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
     val unreserved = income - summary.savedCents
     val statementRemainder = creditRemainder(summary.expectedCreditCents, summary.creditCents)
     val statement = summary.creditCents + statementRemainder
-    val committed = summary.fixedSpentCents + summary.pendingFixedCents + statement
+    val committed = summary.fixedSpentCents + statement + summary.cardBookedCents
     val everyday = (summary.spentCents - summary.fixedSpentCents - statement).coerceAtLeast(0)
     val spending = committed + everyday
     val spare = unreserved - spending
@@ -87,7 +87,8 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
         committedCents = committed,
         everydayCents = everyday,
         spendingCents = spending,
-        realizedSpendingCents = summary.spentCents - if (summary.creditPaid) 0L else statementRemainder,
+        realizedSpendingCents = summary.spentCents + summary.cardRealizedCents -
+            if (summary.creditPaid) 0L else statementRemainder,
         spareCents = spare,
         limitRemainingCents = limitRemaining,
         canSpendCents = canSpend,
