@@ -191,10 +191,10 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
 
 private fun findMatchingRow(db: SupportSQLiteDatabase, table: String, row: ContentValues, used: Set<Long>): Long? {
     val id = row.getAsLong("id")
-    val entries = row.valueSet().filterNot { it.key == "id" }
-    val where = entries.joinToString(" AND ") { "${it.key} IS ?" }
+    val entries = row.keySet().filterNot { it == "id" }
+    val where = entries.joinToString(" AND ") { "$it IS ?" }
     db.query("SELECT id FROM $table WHERE $where ORDER BY id = ? DESC, id",
-        (entries.map { it.value } + id).toTypedArray()).use { cursor ->
+        (entries.map { row.get(it) } + id).toTypedArray()).use { cursor ->
         while (cursor.moveToNext()) {
             val candidate = cursor.getLong(0)
             if (candidate !in used) return candidate
