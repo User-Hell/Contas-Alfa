@@ -11,11 +11,33 @@ import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
-class FinanceRepository internal constructor(private val database: ContasAlfaDatabase) {
+class FinanceRepository internal constructor(
+    private val database: ContasAlfaDatabase,
+    private val preparePlanning: suspend () -> Unit = {},
+) {
     private val dao = database.financeDao()
-    fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
-        dao.observeTransactions(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay() + 1)
+
+    fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> {
+        val firstDay = month.atDay(1).toEpochDay()
+        return combine(dao.observeTransactions(firstDay, month.atEndOfMonth().toEpochDay() + 1),
+            observeTotals(month)) { transactions, totals ->
+            val remainder = creditRemainder(totals.expectedCents, totals.creditCents)
+            if (!totals.paid || remainder == 0L) return@combine transactions
+
+            val statement = TransactionEntity(
+                amountCents = remainder,
+                description = if (totals.creditCents == 0L) "Fatura do cartão" else "Fatura do cartão · parte não detalhada",
+                type = TransactionType.EXPENSE,
+                dateEpochDay = totals.statementPaidEpochDay ?: firstDay,
+                category = "Fatura",
+                id = STATEMENT_LEDGER_ID,
+            )
+            (transactions + statement).sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }
+                .thenByDescending { it.id })
+        }.onStart { preparePlanning() }
+    }
 
     fun observeCategories(): Flow<List<String>> = dao.observeCategories()
 
@@ -24,16 +46,19 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
     fun observeBudget(month: YearMonth): Flow<MonthlyBudgetEntity?> =
         dao.observeBudget(month.toString())
 
-    fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
+    private fun observeTotals(month: YearMonth) =
         dao.observeSummary(
             month.toString(),
             month.atDay(1).toEpochDay(),
             month.atEndOfMonth().toEpochDay() + 1,
-        ).map {
+        )
+
+    fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
+        observeTotals(month).map {
             MonthlySummary(month, it.spentCents + creditRemainder(it.expectedCents, it.creditCents),
                 it.incomeCents, it.limitCents, it.creditCents, it.expectedCents, it.paid,
-                it.savingsTargetCents, it.savedCents, it.recurringStatement)
-        }
+                it.savingsTargetCents, it.savedCents, it.recurringStatement, it.fixedSpentCents)
+        }.onStart { preparePlanning() }
 
     suspend fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         require(expected in 0..MAX_AMOUNT_CENTS)
@@ -49,7 +74,8 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
     }
 
     suspend fun setStatementPaid(month: YearMonth, paid: Boolean) {
-        database.planningDao().savePayment(MonthlyPayment(month.toString(), "statement", paid))
+        preparePlanning()
+        saveMonthlyPayment(database, month, "statement", paid)
     }
 
     fun observeHistory(): Flow<List<MonthlySummary>> =
@@ -78,7 +104,7 @@ class FinanceRepository internal constructor(private val database: ContasAlfaDat
                     limitCents = budgetsByMonth[month]?.limitCents,
                 )
             }
-        }
+        }.onStart { preparePlanning() }
 
     suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int) {
         require(transaction.amountCents in 1..MAX_AMOUNT_CENTS) { "Valor fora do intervalo aceito." }

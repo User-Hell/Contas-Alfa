@@ -72,9 +72,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.TransactionType
-import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -194,8 +195,8 @@ fun TransactionsScreen(
             return@LazyColumn
         }
         item {
-        val income = summary?.incomeCents ?: 0L
-        val spent = summary?.spentCents ?: 0L
+        val income = transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents }
+        val spent = transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents }
         FinanceCard {
             Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
             Text(formatMoney(income - spent), style = MaterialTheme.typography.headlineMedium)
@@ -301,7 +302,8 @@ internal fun TransactionList(
     transactions.forEachIndexed { index, transaction ->
         val income = transaction.type == TransactionType.INCOME
         val sign = if (income) "+" else "−"
-        val action = if (onEdit != null) {
+        val deleteEntry = requestDelete?.takeUnless { transaction.isManagedPayment }
+        val action = if (onEdit != null && !transaction.isManagedPayment) {
             Modifier.clickable(onClickLabel = "Editar lançamento") { onEdit(transaction.id) }
         } else Modifier
         val row: @Composable () -> Unit = {
@@ -335,7 +337,7 @@ internal fun TransactionList(
                 if (showDate) Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (requestDelete != null) {
+            if (deleteEntry != null) {
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "Opções do lançamento")
@@ -352,7 +354,7 @@ internal fun TransactionList(
                         dismissButton = {
                             TextButton(onClick = {
                                 menuOpen = false
-                                requestDelete(transaction.id)
+                                deleteEntry(transaction.id)
                             }) { Text("Excluir") }
                         },
                     )
@@ -360,12 +362,12 @@ internal fun TransactionList(
             }
         }
         }
-        if (requestDelete == null) {
+        if (deleteEntry == null) {
             row()
         } else {
             androidx.compose.runtime.key(transaction.id) {
                 val swipeState = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
-                    if (target == SwipeToDismissBoxValue.EndToStart) requestDelete(transaction.id)
+                    if (target == SwipeToDismissBoxValue.EndToStart) deleteEntry(transaction.id)
                     false
                 })
                 SwipeToDismissBox(

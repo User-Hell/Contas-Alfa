@@ -24,12 +24,14 @@ internal data class BudgetTotals(
     val savingsTargetCents: Long?,
     val savedCents: Long,
     val recurringStatement: Boolean,
+    val fixedSpentCents: Long,
+    val statementPaidEpochDay: Long?,
 )
 
 @Dao
 internal interface FinanceDao {
     @Query("""
-        SELECT * FROM transactions
+        SELECT * FROM ledger_transactions
         WHERE dateEpochDay >= :startDay AND dateEpochDay < :endDay
         ORDER BY dateEpochDay DESC, id DESC
     """)
@@ -77,7 +79,7 @@ internal interface FinanceDao {
             SUM(CASE WHEN type = 'EXPENSE' THEN amountCents ELSE 0 END) AS spentCents,
             SUM(CASE WHEN type = 'INCOME' THEN amountCents ELSE 0 END) AS incomeCents,
             SUM(CASE WHEN creditGroup IS NOT NULL THEN amountCents ELSE 0 END) AS creditCents
-        FROM transactions
+        FROM ledger_transactions
         GROUP BY dateEpochDay
     """)
     fun observeDailyTotals(): Flow<List<TransactionTotals>>
@@ -94,8 +96,10 @@ internal interface FinanceDao {
                 (SELECT paid FROM credit_statements WHERE month = :month), 0) AS paid,
             COALESCE((SELECT cents FROM recurring_statements WHERE month <= :month ORDER BY month DESC LIMIT 1), 0) > 0 AS recurringStatement,
             (SELECT targetCents FROM monthly_savings WHERE month = :month) AS savingsTargetCents,
-            COALESCE((SELECT savedCents FROM monthly_savings WHERE month = :month), 0) AS savedCents
-        FROM transactions
+            COALESCE((SELECT savedCents FROM monthly_savings WHERE month = :month), 0) AS savedCents,
+            COALESCE(SUM(CASE WHEN id < 0 AND type = 'EXPENSE' THEN amountCents ELSE 0 END), 0) AS fixedSpentCents,
+            (SELECT paidEpochDay FROM monthly_payments WHERE month = :month AND id = 'statement') AS statementPaidEpochDay
+        FROM ledger_transactions
         WHERE dateEpochDay >= :startDay AND dateEpochDay < :endDay
     """)
     fun observeSummary(month: String, startDay: Long, endDay: Long): Flow<BudgetTotals>

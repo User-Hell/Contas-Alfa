@@ -65,6 +65,11 @@ internal interface PlanningDao {
     @Query("SELECT * FROM monthly_payments WHERE month = :month AND paid = 1")
     fun paid(month: String): Flow<List<MonthlyPayment>>
 
+    @Query("""
+        SELECT * FROM monthly_payments WHERE month = :month AND id = :id
+    """)
+    suspend fun findPayment(month: String, id: String): MonthlyPayment?
+
     @Upsert
     suspend fun savePayment(payment: MonthlyPayment)
 

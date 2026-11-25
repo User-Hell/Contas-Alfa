@@ -22,6 +22,7 @@ import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
@@ -50,6 +51,7 @@ internal fun PlanningScreen(
     onCopyLimits: (Set<String>, (Int) -> Unit) -> Unit = { _, _ -> },
 ) {
     val month = summary.month
+    val categoryTransactions = transactions.filterNot { it.isManagedPayment }
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val limitsPosition = remember { BringIntoViewRequester() }
     LaunchedEffect(showLimits) {
@@ -106,7 +108,7 @@ internal fun PlanningScreen(
             }
             limits.forEach { limit ->
                 key(limit.name) {
-                    val entries = categoryExpenses(transactions, limit.name)
+                    val entries = categoryExpenses(categoryTransactions, limit.name)
                     LimitRow(limit.name, entries.sumOf { it.amountCents }, limit.cents, entries, icon = limit.symbol)
                     TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
                 }

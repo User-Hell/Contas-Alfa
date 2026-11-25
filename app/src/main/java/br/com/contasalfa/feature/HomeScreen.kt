@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.List
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.STATEMENT_LEDGER_ID
+import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.LimitIcon
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.formatBalance
@@ -112,12 +115,15 @@ fun HomeScreen(
     }
     val mascot = status.mascot.takeIf { showMascot }
     val statement = maxOf(summary.creditCents, summary.expectedCreditCents)
-    val everyday = (summary.spentCents - statement).coerceAtLeast(0)
-    val projectedIncome = summary.incomeCents + fixed.filter { it.income }.sumOf { it.cents }
-    val scheduled = fixed.filter { it.installment == null }
-    val commitments = scheduled.filterNot { it.income }.sumOf { it.cents } + statement
-    val obligations = scheduled.count { !it.income } + if (statement > 0) 1 else 0
-    val paid = scheduled.count { !it.income && it.settled } + if (statement > 0 && summary.creditPaid) 1 else 0
+    val everyday = (summary.spentCents - statement - summary.fixedSpentCents).coerceAtLeast(0)
+    val pending = fixed.filter { it.installment == null && !it.settled }
+    val projectedIncome = summary.incomeCents + pending.filter { it.income }.sumOf { it.cents }
+    val pendingExpenses = pending.filterNot { it.income }
+    val commitments = summary.fixedSpentCents + pendingExpenses.sumOf { it.cents } + statement
+    val paidExpenses = recent.count { it.isManagedPayment && it.id != STATEMENT_LEDGER_ID && it.type == TransactionType.EXPENSE }
+    val obligations = paidExpenses + pendingExpenses.size + if (statement > 0) 1 else 0
+    val paid = paidExpenses + if (statement > 0 && summary.creditPaid) 1 else 0
+    val categoryTransactions = recent.filterNot { it.isManagedPayment }
     val allowance = limits.sumOf { it.cents }
     var suggesting by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var configuringLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
@@ -208,14 +214,14 @@ fun HomeScreen(
             if (summary.savedCents > 0) OverviewLine("Guardado", "Separado neste mês", "−" + formatMoney(summary.savedCents))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             OverviewLine("Sobra", "Contando o que ainda vai entrar e sair",
-                formatBalance(projectedIncome - commitments - everyday - summary.savedCents), total = true)
+                formatMoney(projectedIncome - commitments - everyday - summary.savedCents), total = true)
         }
         SectionCard {
             SectionHeading("Limites por mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 limits.forEach { limit ->
                     key(limit.name) {
-                        val entries = categoryExpenses(recent, limit.name)
+                        val entries = categoryExpenses(categoryTransactions, limit.name)
                         LimitRow(limit.name, entries.sumOf { it.amountCents }, limit.cents, entries,
                             onEditTransaction, icon = limit.symbol)
                     }
@@ -224,12 +230,12 @@ fun HomeScreen(
                     template.icon in homeLimitIcons && limits.none { it.name.equals(template.name, ignoreCase = true) }
                 }.forEach { template ->
                     key(template.name) {
-                        val spent = categoryExpenses(recent, template.name).sumOf { it.amountCents }
+                        val spent = categoryExpenses(categoryTransactions, template.name).sumOf { it.amountCents }
                         LimitRow(template.name, spent, null, icon = template.icon,
                             onConfigure = { configuringLimit = template.name })
                     }
                 }
-                val uncategorized = categoryExpenses(recent, "Sem categoria")
+                val uncategorized = categoryExpenses(categoryTransactions, "Sem categoria")
                 val unassignedTotal = uncategorized.sumOf { it.amountCents }
                 if (unassignedTotal > 0) {
                     LimitRow("Sem categoria", unassignedTotal, null, uncategorized, onEditTransaction)
@@ -302,12 +308,14 @@ private fun GojoBubble(message: String) {
 @Composable
 private fun HomeAmount(cents: Long) {
     val amount = formatBalance(cents)
-    val whole = amount.substringBeforeLast(',')
+    val whole = amount.substringBeforeLast(',').removePrefix("−")
+    val currency = if (cents < 0) "−R$\u00a0" else "R$\u00a0"
     val fraction = amount.substringAfterLast(',')
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val digitSize = minOf(54f, maxWidth.value / (whole.length * .65f + 1.2f))
+        val digitSize = minOf(54f, maxWidth.value / (whole.length * .65f + 2.3f))
         Text(
             buildAnnotatedString {
+                withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(currency) }
                 append(whole)
                 withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(",$fraction") }
             },

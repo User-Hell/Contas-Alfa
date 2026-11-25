@@ -3,6 +3,7 @@ package br.com.contasalfa.data
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.text.Normalizer
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.flow.combine
@@ -20,7 +21,7 @@ internal class PlanningRepository(
     private val migrationLock = Mutex()
     @Volatile private var imported = false
 
-    private suspend fun importOnce() = migrationLock.withLock {
+    internal suspend fun importOnce() = migrationLock.withLock {
         if (imported) return@withLock
         preferences.importPlanning { limits, items, payments ->
             database.withTransaction {
@@ -105,12 +106,24 @@ internal class PlanningRepository(
 
     suspend fun setPaid(month: YearMonth, id: String, paid: Boolean) {
         importOnce()
-        dao.savePayment(MonthlyPayment(month.toString(), id, paid))
+        saveMonthlyPayment(database, month, id, paid)
     }
 
     suspend fun endFixed(month: YearMonth, id: String) {
         importOnce()
         dao.endFixed(month.toString(), id)
+    }
+}
+
+internal suspend fun saveMonthlyPayment(database: ContasAlfaDatabase, month: YearMonth, id: String, paid: Boolean) {
+    database.withTransaction {
+        val dao = database.planningDao()
+        val period = month.toString()
+        if (dao.findPayment(period, id)?.paid == paid) return@withTransaction
+        val date = if (paid) {
+            LocalDate.now().coerceIn(month.atDay(1), month.atEndOfMonth()).toEpochDay()
+        } else null
+        dao.savePayment(MonthlyPayment(period, id, paid, date))
     }
 }
 

@@ -13,6 +13,7 @@ data class MonthlySummary(
     val savingsTargetCents: Long? = null,
     val savedCents: Long = 0,
     val recurringStatement: Boolean = false,
+    val fixedSpentCents: Long = 0,
 ) {
     val availableCents: Long get() = incomeCents - spentCents - savedCents
     val goalDifferenceCents: Long? get() = limitCents?.minus(spentCents)
