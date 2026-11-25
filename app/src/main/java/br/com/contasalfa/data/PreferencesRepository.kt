@@ -85,6 +85,24 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[importedKey] = true }
     }
 
+    internal suspend fun backupPreferences(): Map<String, Any> =
+        preferences.data.first().asMap().mapKeys { it.key.name }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home") }
+
+    internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
+        preferences.edit { stored ->
+            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey)
+            booleans.forEach { key ->
+                val value = values[key.name] as Boolean?
+                if (value != null && (replace || !stored.contains(key))) stored[key] = value
+                else if (replace && value == null) stored.remove(key)
+            }
+            val accent = values[seedKey.name] as Int?
+            if (accent != null && (replace || !stored.contains(seedKey))) stored[seedKey] = accent
+            else if (replace && accent == null) stored.remove(seedKey)
+        }
+    }
+
     suspend fun setLightTheme(light: Boolean) {
         preferences.edit { it[lightKey] = light }
     }

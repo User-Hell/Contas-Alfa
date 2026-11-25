@@ -1,0 +1,204 @@
+package br.com.contasalfa.backup
+
+import android.content.ContentValues
+import android.database.Cursor
+import androidx.sqlite.db.SupportSQLiteDatabase
+import br.com.contasalfa.data.DATABASE_SCHEMA
+import java.time.LocalDate
+import java.time.YearMonth
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class BackupTable(val name: String, val since: Int, val key: List<String>)
+
+private val tables = listOf(
+    BackupTable("transactions", 1, listOf("id")),
+    BackupTable("monthly_budgets", 1, listOf("month")),
+    BackupTable("credit_statements", 2, listOf("month")),
+    BackupTable("shopping_items", 3, listOf("id")),
+    BackupTable("monthly_savings", 4, listOf("month")),
+    BackupTable("category_limits", 5, listOf("month", "name")),
+    BackupTable("fixed_items", 5, listOf("id")),
+    BackupTable("monthly_payments", 5, listOf("month", "id")),
+    BackupTable("recurring_statements", 5, listOf("month")),
+)
+
+internal const val MANIFEST_ENTRY = "arcanum.json"
+internal const val BACKUP_FORMAT = 1
+
+internal data class BackupSummary(
+    val transactions: Int,
+    val fixed: Int,
+    val cards: Int,
+    val shopping: Int,
+    val images: Int,
+    val schema: Int,
+)
+
+internal data class ValidatedBackup(
+    val rows: Map<String, List<ContentValues>>,
+    val preferences: Map<String, Any>,
+    val media: Map<String, ByteArray>,
+    val summary: BackupSummary,
+)
+
+internal fun SupportSQLiteDatabase.backupManifest(preferences: Map<String, Any>): JSONObject {
+    val data = JSONObject()
+    tables.forEach { table ->
+        val rows = JSONArray()
+        query("SELECT * FROM ${table.name}").use { cursor ->
+            while (cursor.moveToNext()) rows.put(JSONObject().apply {
+                cursor.columnNames.forEachIndexed { index, name ->
+                    put(name, when (cursor.getType(index)) {
+                        Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
+                        Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+                        Cursor.FIELD_TYPE_STRING -> cursor.getString(index)
+                        else -> error("Tipo de coluna não suportado")
+                    })
+                }
+            })
+        }
+        data.put(table.name, rows)
+    }
+    return JSONObject().put("format", BACKUP_FORMAT).put("schema", DATABASE_SCHEMA)
+        .put("tables", data).put("preferences", JSONObject(preferences))
+}
+
+private data class Column(val name: String, val integer: Boolean, val required: Boolean)
+
+internal fun validateManifest(
+    db: SupportSQLiteDatabase,
+    manifest: JSONObject,
+    media: Map<String, ByteArray>,
+): ValidatedBackup {
+    require(manifest.get("format") == BACKUP_FORMAT)
+    val schema = manifest.get("schema") as? Int ?: error("Esquema inválido")
+    require(schema in 1..DATABASE_SCHEMA)
+    val data = manifest.getJSONObject("tables")
+    require(data.keys().asSequence().all { name -> tables.any { it.name == name } })
+    val rows = tables.associate { table ->
+        val columns = db.query("PRAGMA table_info(${table.name})").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(Column(cursor.getString(1), cursor.getString(2) == "INTEGER", cursor.getInt(3) == 1))
+                }
+            }
+        }
+        val array = if (data.has(table.name)) data.getJSONArray(table.name) else {
+            require(schema < table.since) { "Tabela ausente: ${table.name}" }
+            JSONArray()
+        }
+        val keys = HashSet<List<String>>()
+        table.name to List(array.length()) { index ->
+            val row = array.getJSONObject(index)
+            require(row.keys().asSequence().all { key -> columns.any { it.name == key } })
+            val values = ContentValues()
+            columns.forEach { column ->
+                val value = row.opt(column.name)
+                when {
+                    value == null || value == JSONObject.NULL -> {
+                        require(!column.required)
+                        values.putNull(column.name)
+                    }
+                    column.integer -> {
+                        require(value is Int || value is Long)
+                        values.put(column.name, (value as Number).toLong())
+                    }
+                    else -> {
+                        require(value is String && value.length <= 262_144)
+                        values.put(column.name, value)
+                    }
+                }
+            }
+            if (schema < 7 && table.name == "shopping_items" && values.getAsString("status") == "WANTED") {
+                values.put("status", "OPEN")
+            }
+            require(keys.add(table.key.map { checkNotNull(values.getAsString(it)) }))
+            validateRow(table.name, values)
+            values
+        }
+    }
+    val preferences = manifest.optJSONObject("preferences") ?: JSONObject()
+    val restored = preferences.keys().asSequence().associateWith { key ->
+        val value = preferences.get(key)
+        require(when (key) {
+            "light_theme", "mascot_enabled", "private_home" -> value is Boolean
+            "accent_seed" -> value is Int
+            else -> false
+        })
+        value
+    }
+    val fixed = rows.getValue("fixed_items")
+    val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
+        fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
+        rows.getValue("shopping_items").size, media.size, schema)
+    return ValidatedBackup(rows, restored, media, summary)
+}
+
+private fun validateRow(table: String, row: ContentValues) {
+    listOf("month", "starts", "endsBefore").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
+    listOf("paidEpochDay", "dateEpochDay", "purchaseDay").forEach { field -> row.getAsLong(field)?.let { LocalDate.ofEpochDay(it) } }
+    listOf("paid", "income").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
+    listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents").forEach {
+        field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
+    }
+    when (table) {
+        "transactions" -> {
+            require(row.getAsLong("id") > 0)
+            require(row.getAsString("type") in setOf("INCOME", "EXPENSE"))
+        }
+        "shopping_items" -> {
+            require(row.getAsLong("id") > 0)
+            require(row.getAsString("kind") in setOf("SHOPPING", "WISH"))
+            require(row.getAsString("priority") in setOf("LOW", "MEDIUM", "HIGH"))
+            require(row.getAsString("status") in setOf("OPEN", "CART", "BOUGHT"))
+        }
+    }
+}
+
+internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
+    if (replace) {
+        tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
+    }
+    val transactionIds = HashMap<Long, Long>()
+    tables.forEach { table ->
+        if (!replace && table.name in setOf("transactions", "shopping_items")) {
+            val used = HashSet<Long>()
+            backup.rows.getValue(table.name).forEach { input ->
+                val row = ContentValues(input)
+                if (table.name == "shopping_items") {
+                    row.getAsLong("expenseId")?.let { old ->
+                        transactionIds[old]?.let { row.put("expenseId", it) } ?: row.putNull("expenseId")
+                    }
+                }
+                val oldId = row.getAsLong("id")
+                val found = findMatchingRow(db, table.name, row, used)
+                val id = found ?: run {
+                    if (db.query("SELECT 1 FROM ${table.name} WHERE id = ?", arrayOf<Any>(oldId))
+                            .use { it.moveToFirst() }) row.remove("id")
+                    db.insert(table.name, android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT, row)
+                }
+                used.add(id)
+                if (table.name == "transactions") transactionIds[oldId] = id
+            }
+        } else {
+            val strategy = if (replace) android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT
+                else android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
+            backup.rows.getValue(table.name).forEach { db.insert(table.name, strategy, it) }
+        }
+    }
+}
+
+private fun findMatchingRow(db: SupportSQLiteDatabase, table: String, row: ContentValues, used: Set<Long>): Long? {
+    val id = row.getAsLong("id")
+    val entries = row.valueSet().filterNot { it.key == "id" }
+    val where = entries.joinToString(" AND ") { "${it.key} IS ?" }
+    db.query("SELECT id FROM $table WHERE $where ORDER BY id = ? DESC, id",
+        (entries.map { it.value } + id).toTypedArray()).use { cursor ->
+        while (cursor.moveToNext()) {
+            val candidate = cursor.getLong(0)
+            if (candidate !in used) return candidate
+        }
+    }
+    return null
+}

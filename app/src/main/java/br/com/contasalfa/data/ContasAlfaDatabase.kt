@@ -5,11 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+internal const val DATABASE_SCHEMA = 7
+
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class],
     views = [LedgerTransaction::class],
-    version = 7,
+    version = DATABASE_SCHEMA,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {

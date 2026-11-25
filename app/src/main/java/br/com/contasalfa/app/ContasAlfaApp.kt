@@ -49,6 +49,8 @@ import br.com.contasalfa.feature.HomeScreen
 import br.com.contasalfa.feature.InsightsScreen
 import br.com.contasalfa.feature.PlanningScreen
 import br.com.contasalfa.feature.SettingsScreen
+import br.com.contasalfa.feature.DataSettings
+import java.util.concurrent.TimeUnit
 import br.com.contasalfa.feature.ShoppingScreen
 import br.com.contasalfa.feature.ArcanumSheet
 import br.com.contasalfa.feature.TransactionEditorScreen
@@ -165,6 +167,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 composable(AppTab.HOME.route) {
                     val data = planningMonth(model, overviewMonth)
                     val privateHome by model.privateHome.collectAsStateWithLifecycle()
+                    val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
+                    val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
                     if (data == null || privateHome == null) {
                         Loading()
                     } else {
@@ -195,6 +199,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onCreateFixed = { model.addCommitment(overviewMonth, it) },
                             onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                             onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
+                            onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
                         )
                     }
                 }
@@ -279,7 +284,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     val light by model.lightTheme.collectAsStateWithLifecycle()
                     val state by model.settingsState.collectAsStateWithLifecycle()
                     SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
-                        accent, model::setAccentSeed)
+                        accent, model::setAccentSeed, dataSettings = { DataSettings(model.backups) })
                 }
 
                 composable(AppTab.PLANNING.route) {

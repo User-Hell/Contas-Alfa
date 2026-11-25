@@ -109,6 +109,7 @@ fun HomeScreen(
     onCreateFixed: (FixedDraft) -> Unit,
     onCreditPaid: (Boolean) -> Unit,
     onStatement: () -> Unit,
+    onBackupReminder: (() -> Unit)? = null,
 ) {
     val today = LocalDate.now()
     val status = calculateMonthlyBudget(summary, today)
@@ -138,6 +139,9 @@ fun HomeScreen(
                 onClick = { onPrivateHomeChange(!privateHome) },
                 label = { Text(if (privateHome) "Mostrar valores" else "Ocultar valores") },
             )
+        }
+        if (onBackupReminder != null) {
+            TextButton(onClick = onBackupReminder) { Text("Fazer backup dos dados") }
         }
         if (privateHome) {
             SectionCard {

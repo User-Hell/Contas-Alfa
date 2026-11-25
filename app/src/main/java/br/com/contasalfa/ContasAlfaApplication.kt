@@ -2,6 +2,7 @@ package br.com.contasalfa
 
 import android.app.Application
 import androidx.room.Room
+import br.com.contasalfa.backup.BackupRepository
 import br.com.contasalfa.data.ContasAlfaDatabase
 import br.com.contasalfa.data.FinanceRepository
 import br.com.contasalfa.data.migrateFinance1To2
@@ -24,5 +25,7 @@ class ContasAlfaApplication : Application() {
     val shoppingRepository by lazy { ShoppingRepository(database) }
     val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) }
     internal val planningRepository by lazy { PlanningRepository(database, preferencesRepository) }
+    internal val backups by lazy { BackupRepository(this, database, preferencesRepository, planningRepository::importOnce) }
+
     val preferencesRepository by lazy { PreferencesRepository(this) }
 }

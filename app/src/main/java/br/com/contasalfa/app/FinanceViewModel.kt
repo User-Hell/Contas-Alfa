@@ -26,6 +26,7 @@ data class SaveState(val saving: Boolean = false, val error: String? = null)
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ContasAlfaApplication
     private val finance = app.financeRepository
+    internal val backups get() = app.backups
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository

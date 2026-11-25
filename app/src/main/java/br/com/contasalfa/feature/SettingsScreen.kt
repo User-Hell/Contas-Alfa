@@ -41,6 +41,7 @@ fun SettingsScreen(
     error: String?,
     accent: Int = DefaultAccent,
     onAccentChange: (Int) -> Unit = {},
+    dataSettings: @Composable () -> Unit = {},
 ) {
     FinanceScreen(title = "Ajustes") {
         FinanceCard {
@@ -59,6 +60,7 @@ fun SettingsScreen(
             }
             MascotMediaSettings()
         }
+        dataSettings()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }

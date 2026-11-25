@@ -1,0 +1,134 @@
+package br.com.contasalfa.feature
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.contasalfa.backup.BackupRepository
+import br.com.contasalfa.backup.ValidatedBackup
+import br.com.contasalfa.backup.setWeeklyBackup
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun DataSettings(backups: BackupRepository) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lastBackup by backups.lastBackup.collectAsStateWithLifecycle()
+    val folder by backups.backupFolder.collectAsStateWithLifecycle()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var failed by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<ValidatedBackup?>(null) }
+    var replace by remember { mutableStateOf(false) }
+
+    fun run(failure: String, action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        message = ""
+        failed = false
+        scope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
+                message = failure
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) run("Não foi possível gravar o ZIP no destino escolhido.") {
+            backups.export(uri)
+            message = "Backup exportado."
+        }
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) run("Backup inválido, corrompido ou incompatível. Seus dados foram mantidos.") {
+            replace = false
+            preview = backups.preview(uri)
+        }
+    }
+    val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) run("A pasta não concedeu permissão permanente de gravação.") {
+            setWeeklyBackup(context, backups, uri)
+        }
+    }
+
+    FinanceCard {
+        Text("Dados", style = MaterialTheme.typography.titleMedium)
+        val last = if (lastBackup == 0L) "Nenhum backup" else Instant.ofEpochMilli(lastBackup)
+            .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+        Text("Último backup: $last", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") },
+                enabled = !busy, modifier = Modifier.weight(1f)) { Text("Exportar ZIP") }
+            OutlinedButton(onClick = { import.launch(arrayOf("*/*")) },
+                enabled = !busy, modifier = Modifier.weight(1f)) { Text("Importar ZIP") }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Backup automático semanal", Modifier.weight(1f))
+            Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
+                if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
+                else run("Não foi possível desativar o agendamento.") { setWeeklyBackup(context, backups, null) }
+            })
+        }
+        if (folder != null) {
+            TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                Text("Trocar pasta")
+            }
+        }
+        Text("O ZIP contém seus dados financeiros. Escolha um destino privado.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurface)
+    }
+
+    preview?.let { file ->
+        ArcanumSheet(
+            onDismissRequest = { if (!busy) preview = null },
+            title = { Text("Importar backup") },
+            text = {
+                val summary = file.summary
+                Text("${summary.transactions} lançamentos · ${summary.fixed} fixos · ${summary.cards} cartões")
+                Text("${summary.shopping} itens de lista · ${summary.images} imagens do Gojo · esquema ${summary.schema}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AlfaSegments(listOf("Mesclar", "Substituir tudo"), if (replace) 1 else 0, !busy) { replace = it == 1 }
+                Text(
+                    if (replace) "Substitui os dados e as imagens atuais pelo conteúdo do ZIP."
+                    else "Mantém os dados locais quando houver conflito e acrescenta os registros do backup.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (failed) Text(message, color = MaterialTheme.colorScheme.error)
+            },
+            confirmButton = {
+                SheetButton(enabled = !busy, destructive = replace, onClick = {
+                    run("A restauração falhou. Seus dados foram mantidos.") {
+                        backups.restore(file, replace)
+                        message = "Backup restaurado."
+                        preview = null
+                    }
+                }) { Text(if (replace) "Substituir e restaurar" else "Mesclar e restaurar") }
+            },
+            dismissButton = { TextButton(onClick = { preview = null }, enabled = !busy) { Text("Cancelar") } },
+        )
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="contas-alfa.db" requireFlags="clientSideEncryption"/>
+    <include domain="database" path="contas-alfa.db-wal" requireFlags="clientSideEncryption"/>
+    <include domain="file" path="datastore/contas_alfa_settings.preferences_pb" requireFlags="clientSideEncryption"/>
+    <include domain="file" path="gojo_confiante.image" requireFlags="clientSideEncryption"/>
+    <include domain="file" path="gojo_serio.image" requireFlags="clientSideEncryption"/>
+    <include domain="file" path="gojo_seis_olhos.image" requireFlags="clientSideEncryption"/>
+    <include domain="file" path="gojo_decepcionado.image" requireFlags="clientSideEncryption"/>
+    <include domain="file" path="gojo_machucado.image" requireFlags="clientSideEncryption"/>
+</full-backup-content>
