@@ -410,20 +410,19 @@ private fun InstallmentProjection(
     name: String, price: Long, projection: br.com.contasalfa.finance.ShoppingProjection, close: () -> Unit,
 ) {
     var count by rememberSaveable { mutableStateOf("2") }
-    val parcels = count.toIntOrNull()?.takeIf { it in 1..24 }
+    val parcels = count.toIntOrNull()?.takeIf { it in 1..24 && it.toLong() <= price }
     ArcanumSheet(onDismissRequest = close, title = { Text("Simular parcelas") }, text = {
         Text(name)
         LeadDaysField(count, { count = it }, "Número de parcelas · 1 a 24")
         if (parcels != null) {
             val results = projection.installments(price, parcels)
-            val fits = results.all { it.second >= 0L }
-            val amount = price / parcels
-            val extra = price % parcels
-            Text(if (extra == 0L) "${parcels}x de ${formatMoney(amount)}"
-                else "$extra × ${formatMoney(amount + 1)} e ${parcels - extra} × ${formatMoney(amount)}")
+            val fits = results.all { it.remainingCents >= 0L }
+            Text(results.groupingBy { it.amountCents }.eachCount().entries.joinToString(" + ") { (amount, number) ->
+                "${number}x de ${formatMoney(amount)}"
+            })
             Text(if (fits) "Cabe em todos os meses simulados." else "Há meses em que a parcela passa da sobra.",
                 color = if (fits) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-            results.forEach { (month, balance) ->
+            results.forEach { (month, _, balance) ->
                 OverviewLine(monthLabel(month), "Sobra após a parcela", formatMoney(balance))
             }
         }

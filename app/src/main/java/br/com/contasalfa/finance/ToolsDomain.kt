@@ -41,6 +41,9 @@ internal fun upcomingPayments(
         .sortedWith(compareBy(UpcomingPayment::due, UpcomingPayment::title))
 }
 
+internal fun shouldNotifyPlan(overrun: Long, wasOver: Boolean, sentToday: Boolean): Boolean =
+    overrun > 0L && !wasOver && !sentToday
+
 internal fun planWarning(cents: Long) = "Seu plano passa ${formatMoney(cents)} da renda prevista"
 internal const val PLAN_MASCOT = "Eu revisaria os limites ou o quanto você quer guardar neste mês."
 
@@ -71,14 +74,13 @@ internal class ShoppingProjection(
         return "Não cabe no ritmo atual"
     }
 
-    fun installments(price: Long, count: Int): List<Pair<YearMonth, Long>> {
-        require(count in 1..24)
-        return (listOf(month to spare) + future).take(count).mapIndexed { index, (period, available) ->
-            val installment = price / count + if (index < price % count) 1L else 0L
-            period to available - installment
+    fun installments(price: Long, count: Int): List<ProjectedInstallment> =
+        creditSchedule(price, month.atDay(1), count).zip(listOf(spare) + future.map { it.second }) { (date, amount), available ->
+            ProjectedInstallment(YearMonth.from(date), amount, available - amount)
         }
-    }
 }
+
+internal data class ProjectedInstallment(val month: YearMonth, val amountCents: Long, val remainingCents: Long)
 
 internal val toolDateFormat = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private val wordSeparator = Regex("[^\\p{L}\\p{N}]+")

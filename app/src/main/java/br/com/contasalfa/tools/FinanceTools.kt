@@ -23,6 +23,7 @@ import br.com.contasalfa.finance.UpcomingPayment
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.planWarning
+import br.com.contasalfa.finance.shouldNotifyPlan
 import br.com.contasalfa.finance.toolDateFormat
 import br.com.contasalfa.finance.upcomingPayments
 import java.time.LocalDate
@@ -105,7 +106,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         val isOver = overrun > 0
         val day = today.toString()
         val edit = prefs.edit().putBoolean(key, isOver)
-        if (isOver && !wasOver && prefs.getString("plan:last", null) != day) {
+        if (shouldNotifyPlan(overrun, wasOver, prefs.getString("plan:last", null) == day)) {
             post("plan", 1, "Alerta do plano", planWarning(overrun))
             edit.putString("plan:last", day)
         }

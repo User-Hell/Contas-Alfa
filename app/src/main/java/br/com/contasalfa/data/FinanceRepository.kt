@@ -6,6 +6,7 @@ import br.com.contasalfa.finance.creditRemainder
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.ShoppingProjection
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -87,6 +88,14 @@ class FinanceRepository internal constructor(
     fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
         combine(observeTotals(month), CardRepository(database).state) { totals, cards -> totals.toMonthlySummary().withCards(cards) }
             .onStart { preparePlanning() }
+
+    internal fun observeProjection(today: LocalDate): Flow<ShoppingProjection> {
+        val month = YearMonth.from(today)
+        val totals = dao.observeProjection(month.minusMonths(3).toString(), month.plusMonths(24).toString())
+        return combine(totals, CardRepository(database).state) { records, cards ->
+            ShoppingProjection(records.map { it.toMonthlySummary().withCards(cards) }, today)
+        }.onStart { preparePlanning() }
+    }
 
     suspend fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         require(expected in 0..MAX_AMOUNT_CENTS)

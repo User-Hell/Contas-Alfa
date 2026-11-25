@@ -23,6 +23,13 @@ class ToolsDomainTest {
         assertEquals(240_000L, calculateMonthlyBudget(pending, today).spareCents)
     }
 
+    @Test fun notifiesOnlyOnTransitionAndAtMostOncePerDay() {
+        assertTrue(shouldNotifyPlan(100, wasOver = false, sentToday = false))
+        assertEquals(false, shouldNotifyPlan(100, wasOver = true, sentToday = false))
+        assertEquals(false, shouldNotifyPlan(100, wasOver = false, sentToday = true))
+        assertEquals(false, shouldNotifyPlan(0, wasOver = false, sentToday = false))
+    }
+
     @Test fun skipsPaidIncomeAndUndatedItemsAndClampsDueDay() {
         val original = FixedCommitment("rent", "Aluguel", 90_000, false, month, false, dueDay = 31)
         val entries = listOf(original, original.copy(id = "paid", settled = true),
@@ -39,7 +46,7 @@ class ToolsDomainTest {
         val projection = ShoppingProjection(history + current + future + future.copy(month = month.plusMonths(2), pendingFixedCents = 0), today)
         assertTrue(projection.label(20_000).startsWith("Cabe agora"))
         assertEquals("A partir de 01/01/2027", projection.label(90_000))
-        assertEquals(listOf(15_000L, -5_000L), projection.installments(30_000, 2).map { it.second })
+        assertEquals(listOf(15_000L, -5_000L), projection.installments(30_000, 2).map { it.remainingCents })
     }
 
     @Test fun historyChoosesMostUsedCategoryAndMostRecentAmount() {

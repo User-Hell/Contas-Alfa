@@ -147,6 +147,15 @@ internal interface FinanceDao {
     @Query("WITH periods(month) AS (SELECT :month) " + budgetTotalsQuery)
     fun observeSummary(month: String): Flow<BudgetTotals>
 
+    @Query("""
+        WITH RECURSIVE periods(month) AS (
+            SELECT :start
+            UNION ALL
+            SELECT strftime('%Y-%m', month || '-01', '+1 month') FROM periods WHERE month < :end
+        )
+    """ + budgetTotalsQuery)
+    fun observeProjection(start: String, end: String): Flow<List<BudgetTotals>>
+
     @Query("WITH periods(month) AS (SELECT :month) " + budgetTotalsQuery)
     suspend fun monthTotals(month: String): BudgetTotals
 

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,5 +38,16 @@ class AppNavigationTest {
         compose.onNodeWithText("Desejos").assertDoesNotExist()
         compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun toolsOpenAboveTheCurrentTabAndReturnToIt() {
+        compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Vencimentos e lembretes").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Antecedência padrão · 3 dias").assertIsDisplayed()
+        compose.onNodeWithTag("tab-lists").assertIsSelected()
+        compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithText("+ Novo item").assertIsDisplayed()
     }
 }

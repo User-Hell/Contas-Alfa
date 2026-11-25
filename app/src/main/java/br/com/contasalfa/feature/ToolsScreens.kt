@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.List
@@ -26,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.R
-import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.app.CARDS_ROUTE
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.*
@@ -51,7 +51,7 @@ internal fun ToolsButton(open: () -> Unit) {
 }
 
 @Composable
-internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, select: (ToolPage) -> Unit) {
+internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
         modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
         drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
@@ -65,6 +65,9 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, select: (ToolP
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                     mascot?.let { Text(it.message, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall) }
+                }
+                IconButton(onClick = close, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Fechar menu Ferramentas")
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 10.dp))
@@ -96,7 +99,7 @@ internal fun PlanNotice(overrun: Long, onClick: () -> Unit, compact: Boolean = f
         if (overrun > 0) {
             Text(planWarning(overrun), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.titleSmall)
-            Text(PLAN_MASCOT, style = MaterialTheme.typography.bodySmall)
+            Text("Gojo · $PLAN_MASCOT", style = MaterialTheme.typography.bodySmall)
             if (showAction) TextButton(onClick = onClick) { Text("Alertas do plano") }
         } else Text("O plano cabe na renda prevista.")
     }
@@ -162,7 +165,7 @@ internal fun ToolDetail(
                 Text("A notificação é enviada quando o plano passa da renda prevista, no máximo uma vez por dia.")
             }
             ToolPage.PROJECTION -> {
-                Text("As estimativas usam seus compromissos e a média de gastos dos três meses anteriores.")
+                Text("A projeção usa seus compromissos e a média de gastos dos três meses anteriores. Quando a renda de um mês futuro ainda não está cadastrada, a estimativa usa a renda prevista deste mês.")
                 projection?.let { data ->
                     SectionCard {
                         OverviewLine("Sobra atual", "Depois dos gastos do mês", formatMoney(data.spare))

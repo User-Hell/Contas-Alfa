@@ -1,6 +1,9 @@
 package br.com.contasalfa.app
 
 import android.Manifest
+import android.animation.ValueAnimator
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -197,6 +200,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     if (balancesHidden == true) it.copy(message = "Valores ocultos") else it
                 },
                 due.count { it.due <= weekEnd },
+                close = { coroutineScope.launch { drawer.close() } },
             ) { page ->
                 coroutineScope.launch {
                     drawer.close()
@@ -205,223 +209,223 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
         },
     ) {
-    Scaffold(
-        snackbarHost = { SnackbarHost(feedback) },
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (route != SETTINGS_ROUTE) {
-                AppBottomBar(AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route), onSelect = { tab ->
-                    if (tab == AppTab.PLANNING) planningLimits = false
-                    if (tab == AppTab.EXTRACT &&
-                        (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE)) {
-                        openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
-                    } else if (tab == AppTab.EXTRACT && (route == AppTab.HOME.route || route == AppTab.PLANNING.route) &&
-                        (extractMonth?.let(YearMonth::parse) ?: currentMonth) != overviewMonth
-                    ) {
-                        openExtract(overviewMonth)
-                    } else openTab(tab)
-                }, onAdd = { openEditor() })
-            }
-        },
-    ) { padding ->
-        CompositionLocalProvider(LocalBottomBarClearance provides padding.calculateBottomPadding()) {
-            NavHost(
-                nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding()),
-                enterTransition = { fadeIn(tween(135)) },
-                exitTransition = { fadeOut(tween(85)) },
-            ) {
-                composable(AppTab.HOME.route) {
-                    val data = planningMonth(model, overviewMonth)
-                    val privateHome by model.privateHome.collectAsStateWithLifecycle()
-                    val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
-                    val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
-                    if (data == null || privateHome == null) {
-                        Loading()
-                    } else {
-                        val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                        val planningState by model.settingsState.collectAsStateWithLifecycle()
-                        HomeScreen(
-                            summary = data.summary,
-                            month = overviewMonth,
-                            onBudget = { openPlanning(limits = false) },
-                            onAdjustLimits = { openPlanning(limits = true) },
-                            onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
-                            planningBusy = planningState.saving,
-                            planningError = planningState.error,
-                            onSettings = { openDetail(SETTINGS_ROUTE) },
-                            recent = data.transactions,
-                            onViewTransactions = { openExtract(overviewMonth) },
-                            onViewOverview = { openReport(overviewMonth, OVERVIEW_ROUTE) },
-                            onEditTransaction = { openEditor(it) },
-                            onAddExpense = { openEditor() },
-                            onAddIncome = { openEditor(type = TransactionType.INCOME) },
-                            showMascot = enabled,
-                            privateHome = privateHome == true,
-                            onPrivateHomeChange = model::setPrivateHome,
-                            limits = data.limits,
-                            fixed = data.commitments,
-                            onMonth = changeMonth,
-                            onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
-                            onCreateFixed = { model.addCommitment(overviewMonth, it) },
-                            onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
-                            onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
-                            cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
+        Scaffold(
+            snackbarHost = { SnackbarHost(feedback) },
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (route != SETTINGS_ROUTE) {
+                    AppBottomBar(AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route), onSelect = { tab ->
+                        if (tab == AppTab.PLANNING) planningLimits = false
+                        if (tab == AppTab.EXTRACT &&
+                            (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE)) {
+                            openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
+                        } else if (tab == AppTab.EXTRACT && (route == AppTab.HOME.route || route == AppTab.PLANNING.route) &&
+                            (extractMonth?.let(YearMonth::parse) ?: currentMonth) != overviewMonth
+                        ) {
+                            openExtract(overviewMonth)
+                        } else openTab(tab)
+                    }, onAdd = { openEditor() })
+                }
+            },
+        ) { padding ->
+            CompositionLocalProvider(LocalBottomBarClearance provides padding.calculateBottomPadding()) {
+                NavHost(
+                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding()),
+                    enterTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeIn(tween(135)) else EnterTransition.None },
+                    exitTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeOut(tween(85)) else ExitTransition.None },
+                ) {
+                    composable(AppTab.HOME.route) {
+                        val data = planningMonth(model, overviewMonth)
+                        val privateHome by model.privateHome.collectAsStateWithLifecycle()
+                        val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
+                        val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
+                        if (data == null || privateHome == null) {
+                            Loading()
+                        } else {
+                            val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                            val planningState by model.settingsState.collectAsStateWithLifecycle()
+                            HomeScreen(
+                                summary = data.summary,
+                                month = overviewMonth,
+                                onBudget = { openPlanning(limits = false) },
+                                onAdjustLimits = { openPlanning(limits = true) },
+                                onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
+                                planningBusy = planningState.saving,
+                                planningError = planningState.error,
+                                onSettings = { openDetail(SETTINGS_ROUTE) },
+                                recent = data.transactions,
+                                onViewTransactions = { openExtract(overviewMonth) },
+                                onViewOverview = { openReport(overviewMonth, OVERVIEW_ROUTE) },
+                                onEditTransaction = { openEditor(it) },
+                                onAddExpense = { openEditor() },
+                                onAddIncome = { openEditor(type = TransactionType.INCOME) },
+                                showMascot = enabled,
+                                privateHome = privateHome == true,
+                                onPrivateHomeChange = model::setPrivateHome,
+                                limits = data.limits,
+                                fixed = data.commitments,
+                                onMonth = changeMonth,
+                                onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
+                                onCreateFixed = { model.addCommitment(overviewMonth, it) },
+                                onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
+                                onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
+                                cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
+                                onTools = showTools,
+                                onPlanTool = { openDetail(ToolPage.PLAN.route) },
+                                onDueTool = { openDetail(ToolPage.DUE.route) },
+                                upcoming = due,
+                                onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
+                            )
+                        }
+                    }
+
+                    composable(AppTab.EXTRACT.route) {
+                        val month = extractMonth?.let(YearMonth::parse) ?: currentMonth
+                        ExtractRoute(
+                            model, month, filterRequest, categoryFocus, expensesOnly,
+                            onMonthChange = { extractMonth = it.toString() },
+                            onViewOverview = { openReport(month, OVERVIEW_ROUTE) },
+                            onViewHistory = { openReport(month, HISTORY_ROUTE) },
+                            onViewCalendar = { openReport(month, CALENDAR_ROUTE) },
                             onTools = showTools,
-                            onPlanTool = { openDetail(ToolPage.PLAN.route) },
-                            onDueTool = { openDetail(ToolPage.DUE.route) },
-                            upcoming = due,
-                            onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
+                            onEdit = { openEditor(it) },
                         )
                     }
-                }
 
-                composable(AppTab.EXTRACT.route) {
-                    val month = extractMonth?.let(YearMonth::parse) ?: currentMonth
-                    ExtractRoute(
-                        model, month, filterRequest, categoryFocus, expensesOnly,
-                        onMonthChange = { extractMonth = it.toString() },
-                        onViewOverview = { openReport(month, OVERVIEW_ROUTE) },
-                        onViewHistory = { openReport(month, HISTORY_ROUTE) },
-                        onViewCalendar = { openReport(month, CALENDAR_ROUTE) },
-                        onTools = showTools,
-                        onEdit = { openEditor(it) },
-                    )
-                }
+                    composable(EXTRACT_DETAIL_ROUTE) {
+                        ExtractRoute(
+                            model, extractMonth?.let(YearMonth::parse) ?: currentMonth,
+                            filterRequest, categoryFocus, expensesOnly,
+                            day = dateFocus?.let(LocalDate::parse),
+                            onMonthChange = { extractMonth = it.toString() },
+                            onEdit = { openEditor(it) },
+                        )
+                    }
 
-                composable(EXTRACT_DETAIL_ROUTE) {
-                    ExtractRoute(
-                        model, extractMonth?.let(YearMonth::parse) ?: currentMonth,
-                        filterRequest, categoryFocus, expensesOnly,
-                        day = dateFocus?.let(LocalDate::parse),
-                        onMonthChange = { extractMonth = it.toString() },
-                        onEdit = { openEditor(it) },
-                    )
-                }
-
-                composable(CALENDAR_ROUTE) {
-                    val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                    val data = ledgerMonth(model, month)
-                    if (data == null) Loading() else CalendarScreen(
-                        month, data.transactions,
-                        onMonthChange = { reportMonth = it.toString() },
-                        onOpenDay = { date -> openExtract(YearMonth.from(date), fromReport = true, day = date) },
-                    )
-                }
-
-                composable(OVERVIEW_ROUTE) {
-                    val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                    val data = ledgerMonth(model, month)
-                    val previous = remember(model, month) { model.monthSummary(month.minusMonths(1)) }
-                        .collectAsStateWithLifecycle(initialValue = null).value
-                    if (data == null) {
-                        Loading()
-                    } else {
-                        InsightsScreen(
-                            summary = data.summary, transactions = data.transactions,
-                            previous = previous?.takeIf { it.month == month.minusMonths(1) },
+                    composable(CALENDAR_ROUTE) {
+                        val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
+                        val data = ledgerMonth(model, month)
+                        if (data == null) Loading() else CalendarScreen(
+                            month, data.transactions,
                             onMonthChange = { reportMonth = it.toString() },
-                            maxMonth = maxOf(currentMonth, month),
-                            onOpenHistory = { openReport(month, HISTORY_ROUTE) },
-                            onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
+                            onOpenDay = { date -> openExtract(YearMonth.from(date), fromReport = true, day = date) },
                         )
                     }
-                }
 
-                composable(HISTORY_ROUTE) {
-                    val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                    val data = ledgerMonth(model, month)
-                    if (data == null) {
-                        Loading()
-                    } else {
-                        val recent by model.recentMonths.collectAsStateWithLifecycle()
-                        val statementState by model.settingsState.collectAsStateWithLifecycle()
-                        HistoryScreen(
-                            month, { reportMonth = it.toString() }, data.summary, data.transactions,
-                            recentMonths = recent, onViewTransactions = { openExtract(month, fromReport = true) },
-                            onSaveStatement = { expected, recurring -> model.saveStatement(month, expected, recurring) },
-                            onStatementPaid = { model.setStatementPaid(month, it) },
-                            statementSaving = statementState.saving, statementError = statementState.error,
-                        )
+                    composable(OVERVIEW_ROUTE) {
+                        val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
+                        val data = ledgerMonth(model, month)
+                        val previous = remember(model, month) { model.monthSummary(month.minusMonths(1)) }
+                            .collectAsStateWithLifecycle(initialValue = null).value
+                        if (data == null) {
+                            Loading()
+                        } else {
+                            InsightsScreen(
+                                summary = data.summary, transactions = data.transactions,
+                                previous = previous?.takeIf { it.month == month.minusMonths(1) },
+                                onMonthChange = { reportMonth = it.toString() },
+                                maxMonth = maxOf(currentMonth, month),
+                                onOpenHistory = { openReport(month, HISTORY_ROUTE) },
+                                onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
+                            )
+                        }
                     }
-                }
 
-                composable(AppTab.SHOPPING.route) {
-                    val projection = if (ToolSetting.PROJECTION in config.enabled) {
-                        model.projection.collectAsStateWithLifecycle().value
-                    } else null
-                    ShoppingScreen(model.shopping, currentBudget?.spareCents, projection, showTools)
-                }
-
-                composable(CARDS_ROUTE) {
-                    CardsScreen(model.cards, cards, overviewMonth, changeMonth, model::commitments,
-                        model::monthSummary, config.overrides,
-                        { key, days -> tools.setLead(key, days) }) { nav.popBackStack() }
-                }
-
-                ToolPage.entries.filter { it != ToolPage.CARDS }.forEach { page ->
-                    composable(page.route) {
-                        val projection = if (page == ToolPage.PROJECTION) model.projection.collectAsStateWithLifecycle().value else null
-                        val frequent = if (page == ToolPage.FREQUENT) model.suggestions.collectAsStateWithLifecycle().value.frequent
-                            else emptyList()
-                        val budget = if (page == ToolPage.PLAN) {
-                            ledgerMonth(model, overviewMonth)?.summary?.let { calculateMonthlyBudget(it, LocalDate.now()) }
-                        } else currentBudget
-                        ToolDetail(page, config, budget, due, projection, frequent,
-                            back = { nav.popBackStack() }, toggle = toggleTool, setLead = tools::setLead)
+                    composable(HISTORY_ROUTE) {
+                        val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
+                        val data = ledgerMonth(model, month)
+                        if (data == null) {
+                            Loading()
+                        } else {
+                            val recent by model.recentMonths.collectAsStateWithLifecycle()
+                            val statementState by model.settingsState.collectAsStateWithLifecycle()
+                            HistoryScreen(
+                                month, { reportMonth = it.toString() }, data.summary, data.transactions,
+                                recentMonths = recent, onViewTransactions = { openExtract(month, fromReport = true) },
+                                onSaveStatement = { expected, recurring -> model.saveStatement(month, expected, recurring) },
+                                onStatementPaid = { model.setStatementPaid(month, it) },
+                                statementSaving = statementState.saving, statementError = statementState.error,
+                            )
+                        }
                     }
-                }
 
-                composable(SETTINGS_ROUTE) {
-                    val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-                    val accent by model.accentSeed.collectAsStateWithLifecycle()
-                    val light by model.lightTheme.collectAsStateWithLifecycle()
-                    val state by model.settingsState.collectAsStateWithLifecycle()
-                    SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
-                        accent, model::setAccentSeed, dataSettings = { DataSettings(model.backups) })
-                }
-
-                composable(AppTab.PLANNING.route) {
-                    val state by model.settingsState.collectAsStateWithLifecycle()
-                    val categories by model.categories.collectAsStateWithLifecycle()
-                    val previousLimits = key(overviewMonth) {
-                        remember(model, overviewMonth) { model.categoryLimits(overviewMonth.minusMonths(1)) }
-                            .collectAsStateWithLifecycle(initialValue = emptyList()).value
+                    composable(AppTab.SHOPPING.route) {
+                        val projection = if (ToolSetting.PROJECTION in config.enabled) {
+                            model.projection.collectAsStateWithLifecycle().value
+                        } else null
+                        ShoppingScreen(model.shopping, currentBudget?.spareCents, projection, showTools)
                     }
-                    val data = planningMonth(model, overviewMonth)
-                    if (data == null) {
-                        Loading()
-                    } else {
-                        PlanningScreen(
-                            data.summary, data.limits, data.transactions, data.commitments, categories, changeMonth,
-                            onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
-                            previousMonthLimits = previousLimits,
-                            onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
-                            showLimits = planningLimits,
-                            onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
-                            onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
-                            onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
-                            onCreateFixed = { model.addCommitment(overviewMonth, it) },
-                            onCards = { openDetail(CARDS_ROUTE) },
-                            onTools = showTools,
-                            onPlanTool = { openDetail(ToolPage.PLAN.route) },
-                            onEndFixed = { id ->
-                                val monthToEnd = overviewMonth
-                                model.endCommitment(monthToEnd, id) { undo ->
-                                    feedback.currentSnackbarData?.dismiss()
-                                    coroutineScope.launch {
-                                        if (feedback.showSnackbar("Fixo encerrado", actionLabel = "Desfazer",
-                                                withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
-                                        ) undo()
+
+                    composable(CARDS_ROUTE) {
+                        CardsScreen(model.cards, cards, overviewMonth, changeMonth, model::commitments,
+                            model::monthSummary, config.overrides,
+                            { key, days -> tools.setLead(key, days) }) { nav.popBackStack() }
+                    }
+
+                    ToolPage.entries.filter { it != ToolPage.CARDS }.forEach { page ->
+                        composable(page.route) {
+                            val projection = if (page == ToolPage.PROJECTION) model.projection.collectAsStateWithLifecycle().value else null
+                            val frequent = if (page == ToolPage.FREQUENT) model.suggestions.collectAsStateWithLifecycle().value.frequent
+                                else emptyList()
+                            val budget = if (page == ToolPage.PLAN) {
+                                ledgerMonth(model, overviewMonth)?.summary?.let { calculateMonthlyBudget(it, LocalDate.now()) }
+                            } else currentBudget
+                            ToolDetail(page, config, budget, due, projection, frequent,
+                                back = { nav.popBackStack() }, toggle = toggleTool, setLead = tools::setLead)
+                        }
+                    }
+
+                    composable(SETTINGS_ROUTE) {
+                        val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                        val accent by model.accentSeed.collectAsStateWithLifecycle()
+                        val light by model.lightTheme.collectAsStateWithLifecycle()
+                        val state by model.settingsState.collectAsStateWithLifecycle()
+                        SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
+                            accent, model::setAccentSeed, dataSettings = { DataSettings(model.backups) })
+                    }
+
+                    composable(AppTab.PLANNING.route) {
+                        val state by model.settingsState.collectAsStateWithLifecycle()
+                        val categories by model.categories.collectAsStateWithLifecycle()
+                        val previousLimits = key(overviewMonth) {
+                            remember(model, overviewMonth) { model.categoryLimits(overviewMonth.minusMonths(1)) }
+                                .collectAsStateWithLifecycle(initialValue = emptyList()).value
+                        }
+                        val data = planningMonth(model, overviewMonth)
+                        if (data == null) {
+                            Loading()
+                        } else {
+                            PlanningScreen(
+                                data.summary, data.limits, data.transactions, data.commitments, categories, changeMonth,
+                                onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
+                                previousMonthLimits = previousLimits,
+                                onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
+                                showLimits = planningLimits,
+                                onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
+                                onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
+                                onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
+                                onCreateFixed = { model.addCommitment(overviewMonth, it) },
+                                onCards = { openDetail(CARDS_ROUTE) },
+                                onTools = showTools,
+                                onPlanTool = { openDetail(ToolPage.PLAN.route) },
+                                onEndFixed = { id ->
+                                    val monthToEnd = overviewMonth
+                                    model.endCommitment(monthToEnd, id) { undo ->
+                                        feedback.currentSnackbarData?.dismiss()
+                                        coroutineScope.launch {
+                                            if (feedback.showSnackbar("Fixo encerrado", actionLabel = "Desfazer",
+                                                    withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+                                            ) undo()
+                                        }
                                     }
-                                }
-                            },
-                            saving = state.saving, error = state.error,
-                        )
+                                },
+                                saving = state.saving, error = state.error,
+                            )
+                        }
                     }
                 }
             }
         }
-    }
 
     }
 

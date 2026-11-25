@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import br.com.contasalfa.finance.ShoppingProjection
 import br.com.contasalfa.finance.TransactionSuggestions
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.tools.ToolSetting
@@ -122,11 +121,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal val suggestions = finance.observeSuggestionHistory().map(::TransactionSuggestions)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionSuggestions())
 
-    internal val projection = today.flatMapLatest { date ->
-        val month = YearMonth.from(date)
-        val periods = (-3L..24).map(month::plusMonths)
-        combine(periods.map(finance::observeSummary)) { ShoppingProjection(it.toList(), date) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    internal val projection = today.flatMapLatest(finance::observeProjection)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     internal fun addFrequent(item: TransactionEntity, done: (Long) -> Unit) {
         var id = 0L
@@ -144,7 +140,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         tools.schedule()
         viewModelScope.launch {
             combine(tools.settings, summary, today) { config, month, date ->
-                if (ToolSetting.PLAN in config.enabled && month?.month == YearMonth.from(date)) {
+                if (ToolSetting.PLAN in config.enabled && month != null && month.month == YearMonth.from(date)) {
                     tools.checkPlan(date, calculateMonthlyBudget(month, date).planOverrunCents)
                 }
             }.collect {}
