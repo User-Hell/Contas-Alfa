@@ -60,7 +60,7 @@ class PlanningMigrationTest {
             }
 
             val db = Room.databaseBuilder(context, ContasAlfaDatabase::class.java, legacy.absolutePath)
-                .addMigrations(migrateFinance4To5, migrateFinance5To6).build()
+                .addMigrations(migrateFinance4To5, migrateFinance5To6, migrateFinance6To7).build()
             try {
                 val finance = FinanceRepository(db)
                 val planning = PlanningRepository(db, prefs)

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.TransactionEntity
@@ -46,7 +47,7 @@ internal fun PlanningScreen(
     onSaveSavings: (Long?, Long) -> Unit,
     onFixedPaid: (String, Boolean) -> Unit,
     onEndFixed: (String) -> Unit,
-    onCreateFixed: (String, Long, Boolean) -> Unit,
+    onCreateFixed: (FixedDraft) -> Unit,
     saving: Boolean,
     error: String?,
     previousMonthLimits: List<CategoryLimit> = emptyList(),
@@ -120,8 +121,8 @@ internal fun PlanningScreen(
         SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-    if (creatingFixed) FixedDialog({ creatingFixed = false }) { name, cents, income ->
-        onCreateFixed(name, cents, income)
+    if (creatingFixed) FixedDialog({ creatingFixed = false }) { draft ->
+        onCreateFixed(draft)
         creatingFixed = false
     }
     if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit)
@@ -163,7 +164,7 @@ private fun CopyLimitsDialog(
         mutableStateOf(ArrayList(candidates.map { it.name }))
     }
     val selectedNames = candidates.map { it.name }.filter { it in selected }.toSet()
-    AlertDialog(
+    ArcanumSheet(
         onDismissRequest = { if (!saving) onClose() },
         title = { Text("Reaproveitar limites") },
         text = {
@@ -193,7 +194,7 @@ private fun CopyLimitsDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            SheetButton(
                 onClick = { onCopy(selectedNames) },
                 enabled = selectedNames.isNotEmpty() && !saving,
             ) { Text(if (saving) "Copiando…" else "Copiar (${selectedNames.size})") }

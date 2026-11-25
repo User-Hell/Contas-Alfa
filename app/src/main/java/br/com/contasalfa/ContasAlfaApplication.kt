@@ -9,6 +9,7 @@ import br.com.contasalfa.data.migrateFinance2To3
 import br.com.contasalfa.data.migrateFinance3To4
 import br.com.contasalfa.data.migrateFinance4To5
 import br.com.contasalfa.data.migrateFinance5To6
+import br.com.contasalfa.data.migrateFinance6To7
 import br.com.contasalfa.data.PlanningRepository
 import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.data.PreferencesRepository
@@ -17,7 +18,7 @@ class ContasAlfaApplication : Application() {
     private val database by lazy {
         Room.databaseBuilder(this, ContasAlfaDatabase::class.java, "contas-alfa.db")
             .addMigrations(migrateFinance1To2, migrateFinance2To3, migrateFinance3To4,
-                migrateFinance4To5, migrateFinance5To6).build()
+                migrateFinance4To5, migrateFinance5To6, migrateFinance6To7).build()
     }
 
     val shoppingRepository by lazy { ShoppingRepository(database) }

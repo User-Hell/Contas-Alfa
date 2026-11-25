@@ -133,10 +133,10 @@ fun TransactionEditorScreen(
         }
     }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).imePadding(),
+    Column(Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
@@ -195,26 +195,26 @@ fun TransactionEditorScreen(
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        Button(onClick = { submit() }, enabled = !saving && !scanning, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        SheetButton(onClick = { submit() }, enabled = !saving && !scanning && validCredit &&
+            purchase != null && count != null && (parseMoney(amount.value) ?: 0L) >= count) {
             Text(if (saving) "Salvando" else "Salvar")
         }
-        if (onDelete != null) {
-            Row {
-                TextButton(onClick = onCancel, enabled = !saving) { Text("Fechar") }
-                TextButton(onClick = { delete = true }, enabled = !saving) { Text("Excluir") }
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
+            if (onDelete != null) TextButton(onClick = { delete = true }, enabled = !saving) { Text("Excluir") }
         }
-        Spacer(Modifier.height(8.dp))
     }
     if (pickingDate) {
         val picker = rememberDatePickerState(
             initialSelectedDateMillis = (purchase ?: today).atStartOfDay(ZoneOffset.UTC)
                 .toInstant().toEpochMilli(),
         )
-        DatePickerDialog(
+        ArcanumSheet(
             onDismissRequest = { pickingDate = false },
+            title = { Text("Data do lançamento") },
+            text = { DatePicker(picker, title = null, headline = null) },
             confirmButton = {
-                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                SheetButton(enabled = picker.selectedDateMillis != null, onClick = {
                     picker.selectedDateMillis?.let {
                         date = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()
                             .format(transactionDateFormat)
@@ -223,14 +223,14 @@ fun TransactionEditorScreen(
                 }) { Text("Selecionar") }
             },
             dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancelar") } },
-        ) { DatePicker(picker) }
+        )
     }
     if (delete && onDelete != null) {
-        AlertDialog(
+        ArcanumSheet(
             onDismissRequest = { delete = false },
             title = { Text("Excluir lançamento?") },
             text = { Text(if (installmentCount > 1) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.") },
-            confirmButton = { TextButton(onClick = { delete = false; onDelete() }) { Text("Excluir") } },
+            confirmButton = { SheetButton(onClick = { delete = false; onDelete() }, destructive = true) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancelar") } },
         )
     }
@@ -254,7 +254,7 @@ private fun AmountField(
         decorationBox = { field ->
             Surface(
                 shape = AlfaTokens.Card,
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

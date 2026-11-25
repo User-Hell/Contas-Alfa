@@ -10,12 +10,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +50,7 @@ import br.com.contasalfa.feature.InsightsScreen
 import br.com.contasalfa.feature.PlanningScreen
 import br.com.contasalfa.feature.SettingsScreen
 import br.com.contasalfa.feature.ShoppingScreen
+import br.com.contasalfa.feature.ArcanumSheet
 import br.com.contasalfa.feature.TransactionEditorScreen
 import br.com.contasalfa.feature.TransactionsScreen
 import br.com.contasalfa.finance.MonthlySummary
@@ -124,6 +127,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         editorId = id
     }
 
+    val coroutineScope = rememberCoroutineScope()
     val feedback = remember { SnackbarHostState() }
     val editorFeedback by model.editorState.collectAsStateWithLifecycle()
     LaunchedEffect(editorId, editorFeedback.error) {
@@ -188,7 +192,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             fixed = data.commitments,
                             onMonth = changeMonth,
                             onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
-                            onCreateFixed = { name, cents, income -> model.addCommitment(overviewMonth, name, cents, income) },
+                            onCreateFixed = { model.addCommitment(overviewMonth, it) },
                             onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                             onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
                         )
@@ -266,14 +270,16 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                 composable(AppTab.SHOPPING.route) {
                     val summary by model.summary.collectAsStateWithLifecycle()
-                    ShoppingScreen(model.shopping, summary?.let { calculateMonthlyBudget(it, LocalDate.now()).canSpendCents })
+                    ShoppingScreen(model.shopping, summary?.let { calculateMonthlyBudget(it, LocalDate.now()).spareCents })
                 }
 
                 composable(SETTINGS_ROUTE) {
                     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
+                    val accent by model.accentSeed.collectAsStateWithLifecycle()
                     val light by model.lightTheme.collectAsStateWithLifecycle()
                     val state by model.settingsState.collectAsStateWithLifecycle()
-                    SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error)
+                    SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
+                        accent, model::setAccentSeed)
                 }
 
                 composable(AppTab.PLANNING.route) {
@@ -296,8 +302,18 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
                             onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
                             onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
-                            onCreateFixed = { name, cents, income -> model.addCommitment(overviewMonth, name, cents, income) },
-                            onEndFixed = { model.endCommitment(overviewMonth, it) },
+                            onCreateFixed = { model.addCommitment(overviewMonth, it) },
+                            onEndFixed = { id ->
+                                val monthToEnd = overviewMonth
+                                model.endCommitment(monthToEnd, id) { undo ->
+                                    feedback.currentSnackbarData?.dismiss()
+                                    coroutineScope.launch {
+                                        if (feedback.showSnackbar("Fixo encerrado", actionLabel = "Desfazer",
+                                                withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+                                        ) undo()
+                                    }
+                                }
+                            },
                             saving = state.saving, error = state.error,
                         )
                     }
@@ -309,14 +325,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     editorId?.let { id ->
         val state by model.editorState.collectAsStateWithLifecycle()
         val close = { editorId = null }
-        ModalBottomSheet(
+        ArcanumSheet(
             onDismissRequest = { if (!state.saving) close() },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = AlfaTokens.Sheet,
-            containerColor = MaterialTheme.colorScheme.surface,
-        ) {
-            EditorRoute(model, id, editorType, close)
-        }
+            title = { Text(if (id == 0L) "Novo lançamento" else "Editar lançamento") },
+            text = { EditorRoute(model, id, editorType, close) },
+        )
     }
 }
 
@@ -345,20 +358,16 @@ private fun ExtractRoute(
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,
             onDelete = { model.deleteTransaction(it) {} },
-            pendingFixed = data?.ledger?.pendingFixed.orEmpty(),
+            pendingFixed = data?.pendingFixed.orEmpty(),
             onPayFixed = if (settings.saving) null else ({ id -> model.setCommitmentPaid(month, id, true) }),
             paymentError = settings.error,
         )
     }
 }
 
-private data class LedgerMonth(val summary: MonthlySummary, val ledger: MonthlyLedger) {
-    val transactions get() = ledger.transactions
-}
-
 @Composable
-private fun ledgerMonth(model: FinanceViewModel, month: YearMonth): LedgerMonth? = key(month) {
-    remember(model, month) { combine(model.monthSummary(month), model.monthLedger(month), ::LedgerMonth) }
+private fun ledgerMonth(model: FinanceViewModel, month: YearMonth): MonthlyLedger? = key(month) {
+    remember(model, month) { model.monthLedger(month) }
         .collectAsStateWithLifecycle(initialValue = null).value
 }
 
@@ -372,8 +381,9 @@ private data class PlanningMonth(
 @Composable
 private fun planningMonth(model: FinanceViewModel, month: YearMonth): PlanningMonth? = key(month) {
     remember(model, month) {
-        combine(model.monthSummary(month), model.monthTransactions(month),
-            model.categoryLimits(month), model.commitments(month), ::PlanningMonth)
+        combine(model.monthLedger(month), model.categoryLimits(month), model.commitments(month)) { ledger, limits, commitments ->
+            PlanningMonth(ledger.summary, ledger.transactions, limits, commitments)
+        }
     }.collectAsStateWithLifecycle(initialValue = null).value
 }
 

@@ -91,7 +91,7 @@ internal interface FinanceDao {
             AND p.paid IS NOT 1
         ORDER BY dateEpochDay DESC, id DESC, description COLLATE NOCASE
     """)
-    fun observeLedger(month: String, startDay: Long, endDay: Long): Flow<List<LedgerEntry>>
+    suspend fun monthLedger(month: String, startDay: Long, endDay: Long): List<LedgerEntry>
 
     @Query("SELECT DISTINCT category FROM transactions ORDER BY category COLLATE NOCASE")
     fun observeCategories(): Flow<List<String>>
@@ -126,6 +126,9 @@ internal interface FinanceDao {
 
     @Query("WITH periods(month) AS (SELECT :month) " + budgetTotalsQuery)
     fun observeSummary(month: String): Flow<BudgetTotals>
+
+    @Query("WITH periods(month) AS (SELECT :month) " + budgetTotalsQuery)
+    suspend fun monthTotals(month: String): BudgetTotals
 
     @Query("""
         WITH recent(n) AS (VALUES (0), (1), (2), (3), (4), (5)),

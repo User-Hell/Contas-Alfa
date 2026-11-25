@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.List
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
@@ -105,7 +106,7 @@ fun HomeScreen(
     fixed: List<FixedCommitment>,
     onMonth: (YearMonth) -> Unit,
     onFixedPaid: (String, Boolean) -> Unit,
-    onCreateFixed: (String, Long, Boolean) -> Unit,
+    onCreateFixed: (FixedDraft) -> Unit,
     onCreditPaid: (Boolean) -> Unit,
     onStatement: () -> Unit,
 ) {
@@ -186,6 +187,10 @@ fun HomeScreen(
                     else if (!status.neutral) Icon(Icons.Default.Check, null, Modifier.size(15.dp), tint = statusColor)
                     Text(status.label, style = MaterialTheme.typography.labelLarge, color = statusColor)
                 }
+            }
+            if (obligations > 0) {
+                Text("$paid de $obligations compromissos pagos", Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
             AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
                 if (message != null) GojoBubble(message)
@@ -282,9 +287,9 @@ fun HomeScreen(
         LimitEditor(limits, planningBusy, planningError, { configuringLimit = null }, onSaveLimit,
             suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon)
     }
-    if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { name, cents, income ->
+    if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { draft ->
         creatingFixed = false
-        onCreateFixed(name, cents, income)
+        onCreateFixed(draft)
     }
 }
 
@@ -384,7 +389,7 @@ private fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
     val accent = if (negative) colors.error else colors.primary
-    val ringEnd = if (LocalAlfaDark.current && !negative) lerp(accent, AlfaTokens.Accent, .75f) else accent
+    val ringEnd = if (LocalAlfaDark.current && !negative) MaterialTheme.colorScheme.secondary else accent
     val track = lerp(colors.surface, accent, if (negative) .30f else .18f)
     BoxWithConstraints(
         Modifier.fillMaxWidth().semantics {

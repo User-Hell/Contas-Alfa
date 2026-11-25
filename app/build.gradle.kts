@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.contasalfa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.12.1"
+        versionCode = 24
+        versionName = "0.13.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,6 +33,7 @@ room { schemaDirectory("$projectDir/schemas") }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.compose.material3:material3")
+    implementation("com.google.android.material:material:1.13.0")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.navigation:navigation-compose:2.9.6")

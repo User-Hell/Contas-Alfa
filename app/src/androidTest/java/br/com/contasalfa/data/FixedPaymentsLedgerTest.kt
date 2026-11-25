@@ -22,7 +22,11 @@ class FixedPaymentsLedgerTest {
             planning.savePayment(MonthlyPayment(month.minusMonths(1).toString(), "rent", true))
             planning.savePayment(MonthlyPayment(month.toString(), "rent", true))
 
-            val imported = finance.observeTransactions(month).first().single()
+            val before = finance.observeLedger(month).first()
+            assertEquals(30_000L, before.summary.fixedSpentCents)
+            assertEquals(0L, before.summary.pendingFixedCents)
+            assertTrue(before.pendingFixed.isEmpty())
+            val imported = before.transactions.single()
             assertEquals("Aluguel", imported.description)
             assertEquals(month.atDay(1).toEpochDay(), imported.dateEpochDay)
             assertEquals(30_000L, finance.observeSummary(month).first().fixedSpentCents)

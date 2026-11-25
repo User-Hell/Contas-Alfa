@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import br.com.contasalfa.app.DefaultAccent
 import org.json.JSONObject
 import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.emptyPreferences
@@ -25,6 +27,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
         .map { it[mascotEnabledKey] ?: true }
+
+    private val seedKey = intPreferencesKey("accent_seed")
+    val accentSeed = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[seedKey] ?: DefaultAccent }
+
+    suspend fun setAccentSeed(seed: Int) {
+        preferences.edit { it[seedKey] = seed or 0xFF000000.toInt() }
+    }
 
     private val lightKey = booleanPreferencesKey("light_theme")
     val lightTheme: Flow<Boolean> = preferences.data

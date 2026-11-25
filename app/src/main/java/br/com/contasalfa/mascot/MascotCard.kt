@@ -4,7 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
-import br.com.contasalfa.app.AlfaTokens
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,7 +29,7 @@ internal fun MascotAvatar(
         context.resources.getIdentifier(name, "drawable", context.packageName)
     }
     val custom = mascotMedia(context, presentation.expression)
-    val frame = (if (framed) modifier.border(3.dp, AlfaTokens.Accent, CircleShape).padding(4.dp)
+    val frame = (if (framed) modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(4.dp)
         else modifier).clip(CircleShape)
 
     if (custom.isFile) {

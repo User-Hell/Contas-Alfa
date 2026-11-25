@@ -61,7 +61,7 @@ internal fun LimitSuggestions(
     val available = limitTemplates.filter { item ->
         item.name !in hidden && limits.none { it.name.equals(item.name, ignoreCase = true) }
     }
-    AlertDialog(
+    ArcanumSheet(
         onDismissRequest = onClose,
         title = { Text("Sugestões de categorias") },
         text = {
@@ -81,7 +81,7 @@ internal fun LimitSuggestions(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Concluir") } },
+        confirmButton = { SheetButton(onClick = onClose) { Text("Concluir") } },
     )
 }
 
@@ -105,7 +105,7 @@ internal fun LimitEditor(
     val icon = LimitIcon.valueOf(iconName)
     val value = parseMoney(amount)
     val duplicate = limits.any { it.name != current?.name && it.name.equals(name.trim(), ignoreCase = true) }
-    AlertDialog(
+    ArcanumSheet(
         onDismissRequest = { if (!busy) onClose() },
         title = { Text("Limite por categoria") },
         text = {
@@ -121,9 +121,7 @@ internal fun LimitEditor(
                         }
                     }
                 }
-                AlfaField(amount, { amount = it }, label = { Text("Limite em reais") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                SheetMoneyField(amount, { amount = it }, "Limite", !busy)
                 Text("Ícone", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     LimitIcon.entries.forEach { option ->
@@ -140,7 +138,7 @@ internal fun LimitEditor(
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && value != null && !isUncategorized(name.trim()) && !duplicate, onClick = {
+            SheetButton(enabled = !busy && value != null && !isUncategorized(name.trim()) && !duplicate, onClick = {
                 onSave(CategoryLimitChange(current?.name, name, checkNotNull(value), icon), onClose)
             }) { Text(if (suggestedCents == null) "Salvar" else "Usar limite") }
         },

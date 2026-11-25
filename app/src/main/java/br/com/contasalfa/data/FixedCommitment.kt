@@ -10,4 +10,16 @@ data class FixedCommitment(
     val starts: YearMonth,
     val settled: Boolean,
     val installment: String? = null,
+    val details: String = "",
+)
+
+data class FixedDraft(
+    val name: String,
+    val cents: Long,
+    val income: Boolean,
+    val dueDay: Int?,
+    val card: String,
+    val method: String?,
+    val firstInstallment: Int?,
+    val totalInstallments: Int?,
 )

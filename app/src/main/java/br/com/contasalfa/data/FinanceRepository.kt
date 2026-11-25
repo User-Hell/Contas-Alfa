@@ -9,13 +9,13 @@ import br.com.contasalfa.finance.MonthlySummary
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 internal data class MonthlyLedger(
     val transactions: List<TransactionEntity>,
     val pendingFixed: List<FixedCommitment>,
+    val summary: MonthlySummary,
 )
 
 class FinanceRepository internal constructor(
@@ -29,29 +29,45 @@ class FinanceRepository internal constructor(
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> {
         val firstDay = month.atDay(1).toEpochDay()
-        return combine(dao.observeLedger(month.toString(), firstDay, month.plusMonths(1).atDay(1).toEpochDay()),
-            observeTotals(month)) { entries, totals ->
-            val (posted, planned) = entries.partition { it.pendingFixedId == null }
-            val transactions = posted.map(LedgerEntry::transaction)
-            val pending = planned.map { row ->
-                FixedCommitment(checkNotNull(row.pendingFixedId), row.transaction.description,
-                    row.transaction.amountCents, false, month, false)
+        val period = month.toString()
+        val lastDay = month.plusMonths(1).atDay(1).toEpochDay()
+        return database.invalidationTracker.createFlow(
+            "transactions", "fixed_items", "monthly_payments", "category_limits", "monthly_budgets",
+            "credit_statements", "recurring_statements", "monthly_savings",
+        ).map {
+            database.withTransaction {
+                assembleLedger(month, firstDay, dao.monthLedger(period, firstDay, lastDay), dao.monthTotals(period))
             }
-            val remainder = creditRemainder(totals.expectedCents, totals.creditCents)
-            if (!totals.paid || remainder == 0L) return@combine MonthlyLedger(transactions, pending)
-
-            val statement = TransactionEntity(
-                amountCents = remainder,
-                description = if (totals.creditCents == 0L) "Fatura do cartão" else "Fatura do cartão · parte não detalhada",
-                type = TransactionType.EXPENSE,
-                dateEpochDay = totals.statementPaidEpochDay ?: firstDay,
-                category = "Fatura",
-                id = STATEMENT_LEDGER_ID,
-            )
-            val withStatement = (transactions + statement)
-                .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
-            MonthlyLedger(withStatement, pending)
         }.onStart { preparePlanning() }
+    }
+
+    private fun assembleLedger(
+        month: YearMonth,
+        firstDay: Long,
+        entries: List<LedgerEntry>,
+        totals: BudgetTotals,
+    ): MonthlyLedger {
+        val (posted, planned) = entries.partition { it.pendingFixedId == null }
+        val transactions = posted.map(LedgerEntry::transaction)
+        val pending = planned.map { row ->
+            FixedCommitment(checkNotNull(row.pendingFixedId), row.transaction.description,
+                row.transaction.amountCents, false, month, false)
+        }
+        val remainder = creditRemainder(totals.expectedCents, totals.creditCents)
+        val summary = totals.toMonthlySummary()
+        if (!totals.paid || remainder == 0L) return MonthlyLedger(transactions, pending, summary)
+
+        val statement = TransactionEntity(
+            amountCents = remainder,
+            description = if (totals.creditCents == 0L) "Fatura do cartão" else "Fatura do cartão · parte não detalhada",
+            type = TransactionType.EXPENSE,
+            dateEpochDay = totals.statementPaidEpochDay ?: firstDay,
+            category = "Fatura",
+            id = STATEMENT_LEDGER_ID,
+        )
+        val withStatement = (transactions + statement)
+            .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
+        return MonthlyLedger(withStatement, pending, summary)
     }
 
     fun observeCategories(): Flow<List<String>> = dao.observeCategories()

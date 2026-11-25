@@ -1,6 +1,17 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,10 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.TextField
@@ -32,21 +39,30 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        labels.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = selected == index, onClick = { onSelect(index) }, enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                border = SegmentedButtonDefaults.borderStroke(Color.Transparent),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                ),
-                icon = {}, label = { Text(label, maxLines = 1) },
-            )
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Pill, color = colors.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            labels.forEachIndexed { index, label ->
+                val active = selected == index
+                Surface(
+                    modifier = Modifier.weight(1f).clip(AlfaTokens.Pill)
+                        .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
+                    shape = AlfaTokens.Pill,
+                    color = if (active && enabled) colors.primary else Color.Transparent,
+                    contentColor = when {
+                        !enabled -> colors.onSurface.copy(alpha = .40f)
+                        active -> colors.onPrimary
+                        else -> colors.onSurfaceVariant
+                    },
+                ) {
+                    Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 3.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                }
+            }
         }
     }
 }
@@ -103,11 +119,13 @@ internal fun AlfaField(
     singleLine: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     supportingText: (@Composable () -> Unit)? = null,
+    prefix: (@Composable () -> Unit)? = null,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
 ) {
-    val fieldColor = MaterialTheme.colorScheme.secondaryContainer
+    val fieldColor = MaterialTheme.colorScheme.surfaceContainerHigh
     TextField(
         value = value, onValueChange = onValueChange, modifier = modifier,
-        label = label, enabled = enabled, singleLine = singleLine,
+        label = label, enabled = enabled, singleLine = singleLine, prefix = prefix, textStyle = textStyle,
         keyboardOptions = keyboardOptions, supportingText = supportingText,
         shape = RoundedCornerShape(16.dp),
         colors = TextFieldDefaults.colors(
@@ -115,7 +133,20 @@ internal fun AlfaField(
             disabledContainerColor = fieldColor,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
-            focusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
         ),
+    )
+}
+
+@Composable
+internal fun SheetMoneyField(value: String, onChange: (String) -> Unit, label: String, enabled: Boolean = true) {
+    AlfaField(
+        value, { raw ->
+            val digits = raw.filter(Char::isDigit).take(11)
+            onChange(if (digits.isEmpty()) "" else moneyInput(digits.toLong()))
+        }, { Text(label) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        prefix = { Text("R$ ") }, textStyle = MaterialTheme.typography.headlineMedium,
     )
 }

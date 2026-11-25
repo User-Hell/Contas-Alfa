@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 internal enum class AppTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Início", Icons.Outlined.Home),
     EXTRACT("transactions", "Extrato", Icons.Outlined.List),
-    SHOPPING("lists", "Compras", Icons.Outlined.ShoppingCart),
+    SHOPPING("lists", "Listas", Icons.Outlined.ShoppingCart),
     PLANNING("planning", "Planejar", Icons.Outlined.DateRange);
 
     companion object {

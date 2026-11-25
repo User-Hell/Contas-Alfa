@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class],
     views = [LedgerTransaction::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
@@ -57,5 +57,15 @@ internal val migrateFinance5To6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE monthly_payments ADD COLUMN paidEpochDay INTEGER")
         db.execSQL("CREATE VIEW `ledger_transactions` AS $ledgerTransactionsQuery")
+    }
+}
+
+internal val migrateFinance6To7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN dueDay INTEGER")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN card TEXT")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN method TEXT")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN firstInstallment INTEGER")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN totalInstallments INTEGER")
     }
 }

@@ -60,7 +60,13 @@ internal interface PlanningDao {
     suspend fun addFixed(item: FixedItem)
 
     @Query("UPDATE fixed_items SET endsBefore = :month WHERE id = :id AND (endsBefore IS NULL OR endsBefore > :month)")
-    suspend fun endFixed(month: String, id: String)
+    suspend fun endFixed(month: String, id: String): Int
+
+    @Query("SELECT * FROM fixed_items WHERE id = :id")
+    suspend fun findFixed(id: String): FixedItem?
+
+    @Query("UPDATE fixed_items SET endsBefore = :previous WHERE id = :id AND endsBefore = :month")
+    suspend fun restoreFixed(id: String, month: String, previous: String?)
 
     @Query("SELECT * FROM monthly_payments WHERE month = :month AND paid = 1")
     fun paid(month: String): Flow<List<MonthlyPayment>>

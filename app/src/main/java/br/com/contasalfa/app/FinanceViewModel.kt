@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.data.CategoryLimitChange
+import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import java.time.LocalDate
@@ -28,6 +29,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository
+    val accentSeed = preferences.accentSeed.stateIn(viewModelScope, SharingStarted.Eagerly, DefaultAccent)
+
+    fun setAccentSeed(seed: Int) = write(_settingsState, "Não foi possível salvar a cor.") {
+        preferences.setAccentSeed(seed)
+    }
+
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
     val privateHome = preferences.privateHome.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -51,16 +58,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun commitments(month: YearMonth) = planning.commitments(month)
 
-    fun addCommitment(month: YearMonth, name: String, cents: Long, income: Boolean) {
-        write(_settingsState, "Não foi possível criar o fixo.") { planning.addFixed(month, name, cents, income) }
+    fun addCommitment(month: YearMonth, draft: FixedDraft) {
+        write(_settingsState, "Não foi possível criar o fixo.") { planning.addFixed(month, draft) }
     }
 
     fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
         write(_settingsState, "Não foi possível atualizar o fixo.") { planning.setPaid(month, id, paid) }
     }
 
-    fun endCommitment(month: YearMonth, id: String) {
-        write(_settingsState, "Não foi possível encerrar o fixo.") { planning.endFixed(month, id) }
+    fun endCommitment(month: YearMonth, id: String, onEnded: (() -> Unit) -> Unit) {
+        var restore: (suspend () -> Unit)? = null
+        write(_settingsState, "Não foi possível encerrar o fixo.", onSuccess = {
+            restore?.let { action ->
+                onEnded { write(_settingsState, "Não foi possível restaurar o fixo.", operation = action) }
+            }
+        }) { restore = planning.endFixed(month, id) }
     }
 
     fun monthSummary(month: YearMonth) = finance.observeSummary(month)

@@ -109,7 +109,7 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
     val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(320), label = name)
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(180), label = "Detalhes")
     val tint = if (ratio > 1f && expandable) MaterialTheme.colorScheme.error
-        else if (expandable) AlfaTokens.Accent else AlfaTokens.Income
+        else if (expandable) MaterialTheme.colorScheme.primary else AlfaTokens.Income
     Column {
         Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card)
             .clickable(enabled = expandable || onConfigure != null) {

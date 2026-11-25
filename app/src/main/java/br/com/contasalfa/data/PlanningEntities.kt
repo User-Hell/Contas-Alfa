@@ -21,6 +21,11 @@ internal data class FixedItem(
     val income: Boolean,
     val starts: String,
     val endsBefore: String? = null,
+    val dueDay: Int? = null,
+    val card: String? = null,
+    val method: String? = null,
+    val firstInstallment: Int? = null,
+    val totalInstallments: Int? = null,
 )
 
 @Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])

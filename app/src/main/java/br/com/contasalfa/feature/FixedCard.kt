@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
 import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.FixedDraft
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 
@@ -33,7 +36,6 @@ internal fun FixedCard(
     onStatementPaid: (Boolean) -> Unit = {},
     busy: Boolean = false,
 ) {
-    var ending by rememberSaveable { mutableStateOf<String?>(null) }
     SectionCard {
         SectionHeading(if (planning) "Fixos e salário" else "Fixos por mês", Icons.Default.Refresh,
             if (planning) "Novo" else "Gerenciar", if (planning) onAdd else onManage)
@@ -74,22 +76,14 @@ internal fun FixedCard(
             key(item.id) {
                 val installment = item.installment
                 val subtitle = (if (item.income) "+" else "−") + formatMoney(item.cents)
-                val detail = if (installment == null) subtitle else "Parcela $installment · $subtitle"
+                val detail = listOfNotNull(installment?.let { "Parcela $it" }, subtitle,
+                    item.details.takeIf { it.isNotBlank() }).joinToString(" · ")
                 val title = item.name
                 FixedPaymentRow(title, detail, item.settled || installment != null && statementPaid,
                     !busy && (installment == null || !statementPaid), { onPaid(item.id, it) },
-                    onEnd = if (onEnd != null && installment == null) ({ ending = item.id }) else null)
+                    onEnd = if (onEnd != null && installment == null) ({ onEnd(item.id) }) else null)
             }
         }
-    }
-    ending?.let { id ->
-        AlertDialog(
-            onDismissRequest = { ending = null },
-            title = { Text("Encerrar o fixo?") },
-            text = { Text("Ele sai do planejamento deste mês em diante.") },
-            confirmButton = { TextButton(onClick = { onEnd?.invoke(id); ending = null }) { Text("Encerrar") } },
-            dismissButton = { TextButton(onClick = { ending = null }) { Text("Cancelar") } },
-        )
     }
 }
 
@@ -127,26 +121,74 @@ internal fun FixedPaymentRow(
 }
 
 @Composable
-internal fun FixedDialog(onClose: () -> Unit, onSave: (String, Long, Boolean) -> Unit) {
+internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var income by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var installment by rememberSaveable { mutableStateOf(false) }
+    var first by rememberSaveable { mutableStateOf("1") }
+    var total by rememberSaveable { mutableStateOf("") }
+    var day by rememberSaveable { mutableStateOf("") }
+    var card by rememberSaveable { mutableStateOf("") }
+    var method by rememberSaveable { mutableStateOf<Int?>(null) }
     val value = parseMoney(amount)
-    AlertDialog(
+    val firstNumber = first.toIntOrNull()
+    val totalNumber = total.toIntOrNull()
+    val dueDay = day.toIntOrNull()
+    val scheduleValid = !installment ||
+        (firstNumber != null && totalNumber != null && totalNumber <= 120 && firstNumber in 1..totalNumber)
+    ArcanumSheet(
         onDismissRequest = onClose,
-        title = { Text("Novo fixo mensal") },
+        title = { Text("Novo fixo") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AlfaSegments(listOf("Gasto", "Receita"), if (income) 1 else 0) { income = it == 1 }
-                AlfaField(name, { name = it }, label = { Text("Nome") }, singleLine = true)
-                AlfaField(amount, { amount = it }, label = { Text("Valor em reais") }, singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+            AlfaSegments(listOf("Gasto", "Receita"), if (income) 1 else 0) { income = it == 1 }
+            AlfaField(name, { name = it }, label = { Text("Nome") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true)
+            SheetMoneyField(amount, { amount = it }, "Valor")
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Mais detalhes") }
+            if (expanded) {
+                Text("Tipo", style = MaterialTheme.typography.labelLarge)
+                AlfaSegments(listOf("Fixo mensal", "Parcelado"), if (installment) 1 else 0) { installment = it == 1 }
+                if (installment) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FixedNumberField(first, { first = it }, "Parcela atual", Modifier.weight(1f))
+                        FixedNumberField(total, { total = it }, "Total de parcelas", Modifier.weight(1f))
+                    }
+                }
+                FixedNumberField(day, { day = it }, "Dia do mês · opcional")
+                if (!income) {
+                    Text("Pagamento", style = MaterialTheme.typography.labelLarge)
+                    AlfaSegments(listOf("Sem especificar", "Débito", "Crédito"), method ?: 0) { method = it }
+                    if (method == 1 || method == 2) {
+                        AlfaField(card, { card = it }, { Text("Cartão · opcional") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(enabled = name.isNotBlank() && value != null, onClick = {
-            value?.let { onSave(name.trim(), it, income) }
-        }) { Text("Salvar") } },
+        confirmButton = {
+            SheetButton(
+                onClick = {
+                    val payment = if (income) null else when (method) { 1 -> "Débito"; 2 -> "Crédito"; else -> null }
+                    onSave(FixedDraft(name.trim(), checkNotNull(value), income, dueDay,
+                        if (payment == null) "" else card, payment,
+                        firstNumber.takeIf { installment }, totalNumber.takeIf { installment }))
+                },
+                enabled = name.isNotBlank() && value != null && scheduleValid && (day.isBlank() || dueDay != null && dueDay in 1..31),
+            ) { Text("Salvar fixo") }
+        },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun FixedNumberField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+) {
+    AlfaField(value, { onChange(it.filter(Char::isDigit).take(3)) }, { Text(label) },
+        modifier = modifier, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }

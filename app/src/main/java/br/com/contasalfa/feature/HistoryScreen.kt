@@ -136,7 +136,7 @@ fun HistoryScreen(
                 Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     categories.forEachIndexed { index, item ->
                         Box(Modifier.weight(item.value.toFloat()).height(8.dp)
-                            .background(AlfaTokens.Accent.copy(alpha = 1f - (index % 4) * .18f), AlfaTokens.Pill))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 1f - (index % 4) * .18f), AlfaTokens.Pill))
                     }
                 }
                 categories.forEach { (category, amount) ->
@@ -178,7 +178,7 @@ fun HistoryScreen(
                                 val fraction = amount.toFloat() / max.coerceAtLeast(1)
                                 Box(Modifier.width(16.dp).height((fraction * 84).coerceAtLeast(3f).dp)
                                     .background(if (amount == 0L) MaterialTheme.colorScheme.outlineVariant
-                                    else AlfaTokens.Accent.copy(alpha = if (selected) 1f else .55f), AlfaTokens.Pill))
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = if (selected) 1f else .55f), AlfaTokens.Pill))
                             }
                             Text(sampleMonth.month.getDisplayName(java.time.format.TextStyle.SHORT, brazil)
                                 .trimEnd('.'), style = MaterialTheme.typography.labelSmall)

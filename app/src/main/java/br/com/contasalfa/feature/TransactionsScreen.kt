@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextButton
@@ -345,11 +344,11 @@ fun TransactionsScreen(
         .padding(bottom = LocalBottomBarClearance.current))
     }
     deleting?.let { id ->
-        AlertDialog(
+        ArcanumSheet(
             onDismissRequest = { deleting = null },
             title = { Text("Excluir lançamento?") },
             text = { Text("Se for parcelado, todas as parcelas serão removidas.") },
-            confirmButton = { TextButton(onClick = { deleting = null; onDelete?.invoke(id) }) { Text("Excluir") } },
+            confirmButton = { SheetButton(onClick = { deleting = null; onDelete?.invoke(id) }, destructive = true) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
         )
     }
@@ -453,11 +452,11 @@ internal fun TransactionList(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "Opções do lançamento")
                     }
-                    if (menuOpen) AlertDialog(
+                    if (menuOpen) ArcanumSheet(
                         onDismissRequest = { menuOpen = false },
                         title = { Text("Opções do lançamento") },
                         confirmButton = {
-                            if (onEdit != null) TextButton(onClick = {
+                            if (onEdit != null) SheetButton(onClick = {
                                 menuOpen = false
                                 onEdit(transaction.id)
                             }) { Text("Editar") }
