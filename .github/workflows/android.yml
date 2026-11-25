@@ -117,42 +117,7 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           for check in $(seq 1 20); do
-            if adb shell cmd -l | grep -Eq '^[[:space:]]+phone[[:space:]]*
-          adb install app-debug-androidTest.apk
-          adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
-          grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
-          if [[ -f baseline/app-debug.apk ]]; then
-            key="$RUNNER_TEMP/upgrade-ci.p12"
-            keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only \
-              -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum upgrade test only'
-            signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-            for input in baseline/app-debug.apk app-debug.apk app-debug-androidTest.apk; do
-              "$signer" sign --ks "$key" --ks-key-alias arcanum --ks-pass pass:arcanum-ci-only \
-                --out "${input%.apk}-upgrade.apk" "$input"
-            done
-            adb uninstall br.com.contasalfa.test
-            adb uninstall br.com.contasalfa
-            adb install baseline/app-debug-upgrade.apk
-            adb install app-debug-androidTest-upgrade.apk
-            runner=br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner
-            scenario=br.com.contasalfa.data.BackupDeviceScenario
-            run_phase() {
-              adb shell am instrument -w -e class "$scenario" -e arcanum_restore_phase "$1" "$runner" | tee "$1.txt"
-              grep -F 'OK (1 test)' "$1.txt"
-            }
-            run_phase seed
-            python3 tools/Migrar-Arcanum.py --output bridge.zip
-            unzip -t bridge.zip
-            adb install -r app-debug-upgrade.apk
-            run_phase export
-            adb exec-out run-as br.com.contasalfa cat files/arcanum-ci.zip > arcanum-ci.zip
-            adb shell pm clear br.com.contasalfa | grep -F Success
-            adb shell "run-as br.com.contasalfa sh -c 'mkdir -p files && cat > files/arcanum-ci.zip'" < arcanum-ci.zip
-            run_phase restore
-            echo 'Upgrade 0.13.0 → 0.14.0 with matching certificates and data preserved: PASS'
-            echo 'Export → actual pm clear → import → verified transaction and preference: PASS'
-          fi
-; then break; fi
+            if adb shell cmd -l | grep -Eq '^[[:space:]]+phone[[:space:]]*$'; then break; fi
             sleep 2
           done
           adb shell cmd connectivity airplane-mode enable
@@ -182,6 +147,8 @@ jobs:
               grep -F 'OK (1 test)' "$1.txt"
             }
             run_phase seed
+            python3 tools/Migrar-Arcanum.py --output bridge.zip
+            unzip -t bridge.zip
             adb install -r app-debug-upgrade.apk
             run_phase export
             adb exec-out run-as br.com.contasalfa cat files/arcanum-ci.zip > arcanum-ci.zip
