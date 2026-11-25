@@ -25,6 +25,8 @@ class CardAccountingTest {
             val ledger = finance.observeLedger(november).first()
             val budget = calculateMonthlyBudget(ledger.summary.copy(incomeCents = 80_000), date)
             assertEquals(70_000L, budget.canSpendCents)
+            val withLimit = calculateMonthlyBudget(ledger.summary.copy(incomeCents = 80_000, limitCents = 15_000), date)
+            assertEquals(5_000L, withLimit.canSpendCents)
         }
     }
 

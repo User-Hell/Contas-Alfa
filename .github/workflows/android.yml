@@ -155,6 +155,6 @@ jobs:
             adb shell pm clear br.com.contasalfa | grep -F Success
             adb shell "run-as br.com.contasalfa sh -c 'mkdir -p files && cat > files/arcanum-ci.zip'" < arcanum-ci.zip
             run_phase restore
-            echo 'Upgrade 0.13.0 → 0.14.1 with matching certificates and data preserved: PASS'
+            echo 'Upgrade 0.13.0 → 0.15.0 with matching certificates and data preserved: PASS'
             echo 'Export → actual pm clear → import → verified transaction and preference: PASS'
           fi

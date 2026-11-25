@@ -99,6 +99,12 @@ internal data class CardSnapshot(
         purchases.filter { it.cardId == card.id }.flatMap { parts(it) }.filter { it.month == month }
             .sortedBy { it.purchase.dateEpochDay })
 
+    fun firstBooked(month: YearMonth, today: LocalDate): Long =
+        purchases.filter { purchase ->
+            val day = LocalDate.ofEpochDay(purchase.dateEpochDay)
+            YearMonth.from(day) == month && day <= today
+        }.sumOf { purchase -> parts(purchase).firstOrNull { it.index == 1 }?.cents ?: 0L }
+
     fun booked(month: YearMonth, today: LocalDate): Long {
         val invoiced = cards.map { invoice(it, month) }
         val early = purchases.flatMap { parts(it).take(1).filter { part -> part.index == 1 } }.filter { part ->
@@ -144,8 +150,14 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         database.withTransaction {
             require(count in 1..24 && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
+            val first = cardFirstInvoice(date, card.closeDay)
+            repeat(count) { offset ->
+                require(dao.invoice(cardId, first.plusMonths(offset.toLong()).toString())?.paidEpochDay == null) {
+                    "Reabra a fatura paga antes de incluir uma compra nesse período."
+                }
+            }
             dao.save(CardPurchase(UUID.randomUUID().toString(), cardId, total, count, date.toEpochDay(),
-                cardFirstInvoice(date, card.closeDay).toString(), description.trim(), category.trim()))
+                first.toString(), description.trim(), category.trim()))
         }
 
     suspend fun correct(card: BankCard, month: YearMonth, expected: Long?, actual: Long?) = database.withTransaction {

@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.*
@@ -34,7 +36,8 @@ import kotlinx.coroutines.launch
 internal fun CardHomeTile(cards: CardSnapshot, month: YearMonth, open: () -> Unit) {
     val today = LocalDate.now()
     val invoiceMonth = cards.cards.map { cards.invoice(it, month) }
-    val next = cards.cards.flatMap { card -> (0..6).map { cards.invoice(card, month.plusMonths(it.toLong())) } }
+    val upcoming = maxOf(month, YearMonth.from(today)).minusMonths(1)
+    val next = cards.cards.flatMap { card -> (0..7).map { cards.invoice(card, upcoming.plusMonths(it.toLong())) } }
         .filter { it.total > 0L && !it.paid && it.due >= today }.minByOrNull { it.due }
     FinanceCard {
         SectionHeading("Cartões", Icons.Outlined.DateRange, "Abrir", open)
@@ -215,7 +218,11 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
                     Text(purchase.name, style = MaterialTheme.typography.titleMedium)
                     Text("$cleared/${purchase.count} · $status")
                     current?.let { Text("Parcela de ${formatMoney(it.cents)}") }
-                    Text("${remaining.size} restantes · ${formatMoney(remaining.sumOf { it.cents })}")
+                    val value = remaining.firstOrNull()?.cents
+                    val remainderLabel = if (value != null && remaining.all { it.cents == value }) {
+                        "${remaining.size} × ${formatMoney(value)}"
+                    } else "${remaining.size} restantes"
+                    Text("$remainderLabel · ${formatMoney(remaining.sumOf { it.cents })}")
                     parts.lastOrNull()?.let { Text("Término · ${monthLabel(it.month)}") }
                     LinearProgressIndicator(progress = { cleared.toFloat() / purchase.count }, modifier = Modifier.fillMaxWidth())
                     if (status == "Ativo") TextButton(onClick = { stop(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
@@ -224,12 +231,18 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
             if (status == "Ativo") {
                 SwipeToDismissBox(
                     state = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
-                        if (target == SwipeToDismissBoxValue.EndToStart) stop(purchase, "Cancelado")
+                        when (target) {
+                            SwipeToDismissBoxValue.EndToStart -> stop(purchase, "Cancelado")
+                            SwipeToDismissBoxValue.StartToEnd -> stop(purchase, "Finalizado")
+                            else -> Unit
+                        }
                         false
-                    }), enableDismissFromStartToEnd = false,
+                    }),
                     backgroundContent = {
                         Surface(Modifier.fillMaxSize(), shape = AlfaTokens.Card, color = MaterialTheme.colorScheme.errorContainer) {
-                            Box(Modifier.padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) { Text("Cancelar parcelas") }
+                            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                                Text("Encerrar  ←  Parcela  →  Cancelar")
+                            }
                         }
                     },
                 ) { row() }
@@ -271,7 +284,10 @@ private fun CardTimeline(
             val ends = data.invoice(card, entry.month).parts.filter { part ->
                 part.purchase.count > 1 && data.parts(part.purchase).lastOrNull()?.month == entry.month
             }
-            val freed = ends.sumOf { it.cents }
+            val followingFixed = entries.getOrNull(index + 1)?.fixed
+            val fixedEnding = if (followingFixed == null) 0L
+                else entry.fixed.filter { old -> followingFixed.none { it.id == old.id } }.sumOf { it.cents }
+            val freed = ends.sumOf { it.cents } + fixedEnding
             TextButton(onClick = { opened = entry.month.toString() }) {
                 Text("${monthLabel(entry.month)} · ${formatMoney(total)}")
             }
@@ -296,7 +312,8 @@ private fun CardTimeline(
     }
 }
 
-private val cardColors = listOf(0xFF8067F2, 0xFF287FA8, 0xFF359971, 0xFFD98149, 0xFFC34B76)
+private val cardColors = listOf("Roxo" to 0xFF8067F2, "Azul" to 0xFF287FA8, "Verde" to 0xFF359971,
+    "Laranja" to 0xFFD98149, "Rosa" to 0xFFC34B76)
 
 @Composable
 private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -> Unit,
@@ -305,7 +322,7 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
     var closing by rememberSaveable { mutableStateOf(card?.closeDay?.toString().orEmpty()) }
     var due by rememberSaveable { mutableStateOf(card?.dueDay?.toString().orEmpty()) }
     var limit by rememberSaveable { mutableStateOf(card?.limitCents?.let(::moneyInput).orEmpty()) }
-    var color by rememberSaveable { mutableLongStateOf(card?.color ?: cardColors.first()) }
+    var color by rememberSaveable { mutableLongStateOf(card?.color ?: cardColors.first().second) }
     val c = closing.toIntOrNull()
     val d = due.toIntOrNull()
     ArcanumSheet(onDismissRequest = close, title = { Text(if (card == null) "Novo cartão" else "Editar cartão") }, text = {
@@ -318,11 +335,10 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
         }
         SheetMoneyField(limit, { limit = it }, "Limite opcional")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            cardColors.forEachIndexed { index, choice ->
+            cardColors.forEach { (name, choice) ->
                 FilterChip(color == choice, { color = choice }, label = {
-                    Box(Modifier.size(14.dp).clip(AlfaTokens.Pill).background(Color(choice.toInt())))
-                    Text(" ${index + 1}")
-                })
+                    Box(Modifier.size(18.dp).clip(AlfaTokens.Pill).background(Color(choice.toInt())))
+                }, modifier = Modifier.semantics { contentDescription = name })
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

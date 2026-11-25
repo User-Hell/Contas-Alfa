@@ -202,5 +202,6 @@ private fun BudgetTotals.toMonthlySummary() = MonthlySummary(
 
 private fun MonthlySummary.withCards(cards: CardSnapshot) = copy(
     cardBookedCents = cards.booked(month, LocalDate.now()),
+    cardFirstCents = cards.firstBooked(month, LocalDate.now()),
     cardRealizedCents = cards.paidForLedger(month).sumOf { it.amountCents },
 )
