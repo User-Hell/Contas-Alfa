@@ -75,7 +75,7 @@ jobs:
       - name: Build Java runtime for offline APK signing
         shell: pwsh
         run: |
-          & "$env:JAVA_HOME/bin/jlink.exe" --add-modules java.base,jdk.crypto.ec --strip-debug --no-header-files --no-man-pages --output signing-java
+          & "$env:JAVA_HOME/bin/jlink.exe" --add-modules java.base,java.logging,java.naming,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.zipfs --strip-debug --no-header-files --no-man-pages --output signing-java
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-APK-signing-runtime
