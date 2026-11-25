@@ -21,6 +21,8 @@ data class MonthlySummary(
     val pendingFixedCount: Int = 0,
     val cardBookedCents: Long = 0,
     val cardFirstCents: Long = 0,
+    val manualFirstCents: Long = 0,
+    val manualScheduleAdjustment: Long = 0,
     val cardRealizedCents: Long = 0,
 ) {
     val availableCents: Long get() = calculateMonthlyBudget(this, LocalDate.now()).spareCents

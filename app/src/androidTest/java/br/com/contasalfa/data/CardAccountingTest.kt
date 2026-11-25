@@ -93,6 +93,19 @@ class CardAccountingTest {
         }
     }
 
+    @Test fun creditWithManualDueDateAlsoReservesOnlyTheFirstPartEarly() = runBlocking {
+        useCard { _, finance, _ ->
+            val bought = november.atDay(15)
+            val due = november.plusMonths(1).atDay(6)
+            finance.saveTransaction(TransactionEntity(120_000L, "Sem cartão", TransactionType.EXPENSE,
+                bought.toEpochDay(), "Compras"), due, 12)
+            val current = finance.observeLedger(november).first().summary.copy(incomeCents = 50_000)
+            val next = finance.observeLedger(YearMonth.from(due)).first().summary.copy(incomeCents = 50_000)
+            assertEquals(40_000L, calculateMonthlyBudget(current, bought).canSpendCents)
+            assertEquals(50_000L, calculateMonthlyBudget(next, due).canSpendCents)
+        }
+    }
+
     private suspend fun useCard(block: suspend (CardRepository, FinanceRepository, BankCard) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()

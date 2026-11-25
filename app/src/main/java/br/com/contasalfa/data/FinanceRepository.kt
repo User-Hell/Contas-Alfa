@@ -198,6 +198,8 @@ private fun BudgetTotals.toMonthlySummary() = MonthlySummary(
     pendingIncomeCents = pendingIncomeCents,
     fixedPaidCount = fixedPaidCount,
     pendingFixedCount = pendingFixedCount,
+    manualFirstCents = manualFirstCents,
+    manualScheduleAdjustment = manualScheduleAdjustment,
 )
 
 private fun MonthlySummary.withCards(cards: CardSnapshot) = copy(

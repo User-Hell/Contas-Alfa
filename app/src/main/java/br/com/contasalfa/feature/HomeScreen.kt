@@ -216,7 +216,7 @@ fun HomeScreen(
             OverviewLine("Entra", if (status.incomeCents == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
                 "+" + formatMoney(status.incomeCents))
             OverviewLine("Fixos e fatura geral", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
-                "−" + formatMoney(summary.fixedSpentCents + status.statementCents))
+                "−" + formatMoney(summary.fixedSpentCents + status.statementCents + summary.manualScheduleAdjustment))
             if (summary.cardBookedCents > 0L) OverviewLine("Cartões", "Crédito comprometido neste mês",
                 "−" + formatMoney(summary.cardBookedCents))
             if (obligations > 0) {

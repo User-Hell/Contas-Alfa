@@ -19,6 +19,17 @@ private const val budgetTotalsQuery = """
         LEFT JOIN monthly_payments p ON p.month = periods.month AND p.id = f.id
         WHERE p.paid IS NOT 1
         GROUP BY periods.month
+    ), first_credit AS (
+        SELECT amountCents,
+            strftime('%Y-%m', purchaseDay * 86400, 'unixepoch') AS bought,
+            strftime('%Y-%m', dateEpochDay * 86400, 'unixepoch') AS billed
+        FROM transactions p
+        WHERE purchaseDay IS NOT NULL AND creditGroup IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM transactions earlier
+              WHERE earlier.creditGroup = p.creditGroup AND
+                (earlier.dateEpochDay < p.dateEpochDay OR (earlier.dateEpochDay = p.dateEpochDay AND earlier.id < p.id))
+          )
     )
     SELECT periods.month AS month,
         COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amountCents ELSE 0 END), 0) AS spentCents,
@@ -41,7 +52,11 @@ private const val budgetTotalsQuery = """
         COALESCE(MAX(pending.expenseCents), 0) AS pendingFixedCents,
         COALESCE(MAX(pending.expenseCount), 0) AS pendingFixedCount,
         COALESCE(MAX(pending.incomeCents), 0) AS pendingIncomeCents,
-        (SELECT paidEpochDay FROM monthly_payments WHERE month = periods.month AND id = 'statement') AS statementPaidEpochDay
+        (SELECT paidEpochDay FROM monthly_payments WHERE month = periods.month AND id = 'statement') AS statementPaidEpochDay,
+        COALESCE((SELECT SUM(amountCents) FROM first_credit WHERE bought = periods.month), 0) AS manualFirstCents,
+        COALESCE((SELECT SUM(amountCents) FROM first_credit WHERE bought = periods.month AND billed > bought), 0)
+            - COALESCE((SELECT SUM(amountCents) FROM first_credit WHERE billed = periods.month AND bought < billed), 0)
+            AS manualScheduleAdjustment
     FROM periods
     LEFT JOIN pending ON pending.month = periods.month
     LEFT JOIN ledger_transactions t
@@ -69,6 +84,8 @@ internal data class BudgetTotals(
     val pendingFixedCount: Int,
     val pendingIncomeCents: Long,
     val statementPaidEpochDay: Long?,
+    val manualFirstCents: Long,
+    val manualScheduleAdjustment: Long,
 )
 
 internal data class LedgerEntry(
@@ -135,6 +152,7 @@ internal interface FinanceDao {
         periods(month) AS (
             SELECT strftime('%Y-%m', :currentMonth || '-01', '-' || n || ' months') FROM recent
             UNION SELECT strftime('%Y-%m', dateEpochDay * 86400, 'unixepoch') FROM ledger_transactions
+            UNION SELECT strftime('%Y-%m', purchaseDay * 86400, 'unixepoch') FROM transactions WHERE purchaseDay IS NOT NULL
             UNION SELECT month FROM credit_statements
             UNION SELECT month FROM monthly_budgets
             UNION SELECT month FROM category_limits
