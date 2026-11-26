@@ -60,8 +60,13 @@ class PlanningMigrationTest {
             }
 
             val db = Room.databaseBuilder(context, ContasAlfaDatabase::class.java, legacy.absolutePath)
-                .addMigrations(migrateFinance4To5).build()
+                .addMigrations(migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8).build()
             try {
+                val legacyItem = ShoppingRepository(db).items.first().single()
+                assertEquals("Fone", legacyItem.name)
+                assertEquals(ListKind.WISH, legacyItem.kind)
+                assertEquals(ListStatus.OPEN, legacyItem.status)
+                assertEquals(ListPriority.MEDIUM, legacyItem.priority)
                 val finance = FinanceRepository(db)
                 val planning = PlanningRepository(db, prefs)
                 assertEquals(30000L, planning.limits(month).first().single().cents)
@@ -69,19 +74,24 @@ class PlanningMigrationTest {
                 assertFalse(planning.commitments(month.plusMonths(1)).first().single().settled)
                 assertTrue(planning.commitments(month.plusMonths(2)).first().isEmpty())
                 val summary = finance.observeSummary(month).first()
-                assertEquals(90000L, summary.limitCents)
+                assertEquals(30000L, summary.limitCents)
                 assertEquals(5000L, summary.savedCents)
                 assertTrue(summary.creditPaid)
-                assertEquals(5200L, summary.spentCents)
+                assertEquals(80200L, summary.spentCents)
+                assertEquals(75000L, summary.fixedSpentCents)
+                val ledger = finance.observeTransactions(month).first()
+                assertEquals(3, ledger.size)
+                assertEquals(75000L, ledger.single { it.description == "Aluguel" }.amountCents)
+                assertEquals(4000L, ledger.single { it.id == STATEMENT_LEDGER_ID }.amountCents)
                 db.openHelper.readableDatabase.query("SELECT name FROM shopping_items WHERE id = 1").use {
                     assertTrue(it.moveToFirst())
                     assertEquals("Fone", it.getString(0))
                 }
                 planning.saveLimits(month, listOf(CategoryLimitChange("Mercado", "Feira", 35000L, LimitIcon.GROCERIES)))
-                assertEquals("Feira", finance.observeTransactions(month).first().single().category)
+                assertEquals("Feira", finance.observeTransactions(month).first().single { it.id == 1L }.category)
                 planning.saveLimits(month, listOf(CategoryLimitChange("Feira", "Feira", null, LimitIcon.GROCERIES)))
                 assertTrue(PlanningRepository(db, prefs).limits(month).first().isEmpty())
-                assertEquals(1200L, finance.observeTransactions(month).first().single().amountCents)
+                assertEquals(1200L, finance.observeTransactions(month).first().single { it.id == 1L }.amountCents)
             } finally {
                 db.close()
                 scope.cancel()

@@ -19,13 +19,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val model: FinanceViewModel = viewModel()
+            val seed by model.accentSeed.collectAsStateWithLifecycle()
             val light by model.lightTheme.collectAsStateWithLifecycle()
             SideEffect {
                 val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
                     else SystemBarStyle.dark(Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            ContasAlfaTheme(dark = !light) { ContasAlfaApp(model) }
+            ContasAlfaTheme(dark = !light, seed = seed) { ContasAlfaApp(model) }
         }
     }
 }

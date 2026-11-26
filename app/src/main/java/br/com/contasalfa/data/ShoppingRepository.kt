@@ -11,6 +11,7 @@ enum class ListStatus(val label: String) { OPEN("A comprar"), CART("No carrinho"
 @Entity(tableName = "shopping_items")
 data class ShoppingItem(
     val name: String,
+    // Kept to read items created before the lists were unified.
     val kind: ListKind,
     val price: Long?,
     val category: String,
@@ -58,12 +59,12 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     private val dao = database.shoppingDao()
     val items = dao.observe()
 
-    suspend fun save(item: ShoppingItem) = database.withTransaction {
+    suspend fun save(item: ShoppingItem, updateStatus: Boolean = false) = database.withTransaction {
         require(item.name.isNotBlank())
         if (item.id == 0L) dao.insert(item)
         else {
             val stored = checkNotNull(dao.find(item.id))
-            dao.update(item.copy(status = stored.status, expenseId = stored.expenseId))
+            dao.update(item.copy(status = if (updateStatus) item.status else stored.status, expenseId = stored.expenseId))
         }
     }
 

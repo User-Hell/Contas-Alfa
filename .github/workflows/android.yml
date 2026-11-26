@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -24,8 +25,15 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;35.0.0'
+      - name: Make an isolated test certificate
+        run: |
+          key="$RUNNER_TEMP/arcanum-ci.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only \
+            -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
+          echo "ARCANUM_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only" >> "$GITHUB_ENV"
       - name: Test and build
-        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: gradle -Parcanum.ciTestSigning=true :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
       - name: Check APK size and offline model
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
@@ -37,7 +45,7 @@ jobs:
           grep -F 'assets/Latin.traineddata' apk-contents.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Arcanum-debug
+          name: Arcanum-CI-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -46,20 +54,56 @@ jobs:
           path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arcanum-CI-release-for-offline-signing
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-APK-signer
+          path: /usr/local/lib/android/sdk/build-tools/35.0.0/lib/apksigner.jar
+          if-no-files-found: error
+
+  windows-signing-runtime:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Java runtime for offline APK signing
+        shell: pwsh
+        run: |
+          & "$env:JAVA_HOME/bin/jlink.exe" --add-modules java.base,java.logging,java.naming,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.zipfs --strip-debug --no-header-files --no-man-pages --output signing-java
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-APK-signing-runtime
+          path: signing-java
+          if-no-files-found: error
+
   android-tests:
     runs-on: ubuntu-latest
     needs: build
-    timeout-minutes: 14
+    timeout-minutes: 18
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 25
         with:
           name: Arcanum-debug
+          path: baseline
+          run-id: 45550259338
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Arcanum-CI-debug
       - uses: actions/download-artifact@v4
         with:
           name: Arcanum-instrumentation
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
+          packages: 'platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -89,9 +133,52 @@ jobs:
           adb shell settings put secure user_setup_complete 1
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
+          for check in $(seq 1 20); do
+            if adb shell cmd -l | grep -Eq '^[[:space:]]+phone[[:space:]]*$'; then break; fi
+            sleep 2
+          done
+          adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
-          adb shell svc data disable
+          adb shell svc data disable || echo 'Mobile service not available on the offline emulator'
           adb install app-debug.apk
           adb install app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
+          if [[ -f baseline/app-debug.apk ]]; then
+            key="$RUNNER_TEMP/upgrade-ci.p12"
+            keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only \
+              -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum upgrade test only'
+            signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            for input in baseline/app-debug.apk app-debug.apk app-debug-androidTest.apk; do
+              "$signer" sign --ks "$key" --ks-key-alias arcanum --ks-pass pass:arcanum-ci-only \
+                --out "${input%.apk}-upgrade.apk" "$input"
+            done
+            adb uninstall br.com.contasalfa.test
+            adb uninstall br.com.contasalfa
+            adb install baseline/app-debug-upgrade.apk
+            adb install app-debug-androidTest-upgrade.apk
+            runner=br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner
+            scenario=br.com.contasalfa.data.BackupDeviceScenario
+            run_phase() {
+              adb shell am instrument -w -e class "$scenario" -e arcanum_restore_phase "$1" "$runner" | tee "$1.txt"
+              grep -F 'OK (1 test)' "$1.txt"
+            }
+            run_phase seed
+            python3 tools/Migrar-Arcanum.py --output bridge.zip
+            unzip -t bridge.zip
+            adb install -r app-debug-upgrade.apk
+            run_phase export
+            adb exec-out run-as br.com.contasalfa cat files/arcanum-ci.zip > arcanum-ci.zip
+            adb shell pm clear br.com.contasalfa | grep -F Success
+            adb shell "run-as br.com.contasalfa sh -c 'mkdir -p files && cat > files/arcanum-ci.zip'" < arcanum-ci.zip
+            run_phase restore
+            version_name() {
+              "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$1" |
+                sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p"
+            }
+            old_version=$(version_name baseline/app-debug-upgrade.apk)
+            new_version=$(version_name app-debug-upgrade.apk)
+            test -n "$old_version" && test -n "$new_version"
+            echo "Upgrade $old_version → $new_version with matching certificates and data preserved: PASS"
+            echo 'Export → actual pm clear → import → verified transaction and preference: PASS'
+          fi

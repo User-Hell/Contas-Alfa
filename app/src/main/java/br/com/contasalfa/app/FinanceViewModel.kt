@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.data.CategoryLimitChange
+import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import java.time.LocalDate
@@ -16,6 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import br.com.contasalfa.finance.TransactionSuggestions
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.tools.ToolSetting
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,9 +31,18 @@ data class SaveState(val saving: Boolean = false, val error: String? = null)
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ContasAlfaApplication
     private val finance = app.financeRepository
+    internal val cards = app.cardRepository
+    internal val backups get() = app.backups
+    internal val tools = app.financeTools
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository
+    val accentSeed = preferences.accentSeed.stateIn(viewModelScope, SharingStarted.Eagerly, DefaultAccent)
+
+    fun setAccentSeed(seed: Int) = write(_settingsState, "Não foi possível salvar a cor.") {
+        preferences.setAccentSeed(seed)
+    }
+
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
     val privateHome = preferences.privateHome.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -51,20 +66,29 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun commitments(month: YearMonth) = planning.commitments(month)
 
-    fun addCommitment(month: YearMonth, name: String, cents: Long, income: Boolean) {
-        write(_settingsState, "Não foi possível criar o fixo.") { planning.addFixed(month, name, cents, income) }
+    fun addCommitment(month: YearMonth, draft: FixedDraft) {
+        write(_settingsState, "Não foi possível criar o fixo.") {
+            val id = planning.addFixed(month, draft)
+            draft.reminderDays?.let { tools.setLead("fixed:$id", it) }
+        }
     }
 
     fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
         write(_settingsState, "Não foi possível atualizar o fixo.") { planning.setPaid(month, id, paid) }
     }
 
-    fun endCommitment(month: YearMonth, id: String) {
-        write(_settingsState, "Não foi possível encerrar o fixo.") { planning.endFixed(month, id) }
+    fun endCommitment(month: YearMonth, id: String, onEnded: (() -> Unit) -> Unit) {
+        var restore: (suspend () -> Unit)? = null
+        write(_settingsState, "Não foi possível encerrar o fixo.", onSuccess = {
+            restore?.let { action ->
+                onEnded { write(_settingsState, "Não foi possível restaurar o fixo.", operation = action) }
+            }
+        }) { restore = planning.endFixed(month, id) }
     }
 
     fun monthSummary(month: YearMonth) = finance.observeSummary(month)
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
+    internal fun monthLedger(month: YearMonth) = finance.observeLedger(month)
 
     fun categoryLimits(month: YearMonth) = planning.limits(month)
 
@@ -90,12 +114,42 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val recentMonths = finance.observeHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val today = MutableStateFlow(LocalDate.now())
+    internal val payments = today.flatMapLatest(tools::observePayments)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    internal val suggestions = finance.observeSuggestionHistory().map(::TransactionSuggestions)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionSuggestions())
+
+    internal val projection = today.flatMapLatest(finance::observeProjection)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    internal fun addFrequent(item: TransactionEntity, done: (Long) -> Unit) {
+        var id = 0L
+        write(_editorState, "Não foi possível lançar o frequente.", { done(id) }) {
+            id = finance.saveTransaction(item.copy(id = 0L, dateEpochDay = LocalDate.now().toEpochDay()), null, 1)
+        }
+    }
+
     private val _editorState = MutableStateFlow(SaveState())
     val editorState: StateFlow<SaveState> = _editorState
     private val _settingsState = MutableStateFlow(SaveState())
     val settingsState: StateFlow<SaveState> = _settingsState
 
     init {
+        tools.schedule()
+        viewModelScope.launch {
+            combine(tools.settings, summary, today) { config, month, date ->
+                if (ToolSetting.PLAN in config.enabled && month != null && month.month == YearMonth.from(date)) {
+                    tools.checkPlan(date, calculateMonthlyBudget(month, date).planOverrunCents)
+                }
+            }.collect {}
+        }
+        viewModelScope.launch {
+            combine(tools.settings, payments, today) { config, due, date ->
+                if (ToolSetting.DUE in config.enabled) tools.checkPayments(date, due)
+            }.collect {}
+        }
         viewModelScope.launch {
             while (true) {
                 refreshMonth()
@@ -105,13 +159,22 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshMonth() {
-        _currentMonth.value = YearMonth.now()
+        val date = LocalDate.now()
+        today.value = date
+        _currentMonth.value = YearMonth.from(date)
     }
 
     fun observeTransaction(id: Long) = finance.observeTransaction(id)
 
     fun clearEditorError() {
         if (!_editorState.value.saving) _editorState.value = SaveState()
+    }
+
+    internal fun saveCardPurchase(card: String, cents: Long, count: Int, date: java.time.LocalDate,
+        description: String, category: String, done: () -> Unit) {
+        write(_editorState, "Não foi possível salvar a compra no cartão", onSuccess = done) {
+            cards.purchase(card, cents, count, date, description, category)
+        }
     }
 
     fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int, onSaved: () -> Unit) {

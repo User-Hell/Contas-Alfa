@@ -21,10 +21,20 @@ internal data class FixedItem(
     val income: Boolean,
     val starts: String,
     val endsBefore: String? = null,
+    val dueDay: Int? = null,
+    val card: String? = null,
+    val method: String? = null,
+    val firstInstallment: Int? = null,
+    val totalInstallments: Int? = null,
 )
 
 @Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])
-internal data class MonthlyPayment(val month: String, val id: String, val paid: Boolean)
+internal data class MonthlyPayment(
+    val month: String,
+    val id: String,
+    val paid: Boolean,
+    val paidEpochDay: Long? = null,
+)
 
 @Entity(tableName = "recurring_statements")
 internal data class RecurringStatement(@PrimaryKey val month: String, val cents: Long)

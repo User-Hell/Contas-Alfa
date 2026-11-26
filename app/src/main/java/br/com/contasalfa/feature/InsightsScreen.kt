@@ -37,6 +37,8 @@ import br.com.contasalfa.finance.CategorySpending
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.WeeklyFlow
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import java.time.LocalDate
 import br.com.contasalfa.finance.monthlyInsights
 import java.time.YearMonth
 
@@ -51,21 +53,25 @@ internal fun InsightsScreen(
     onOpenTransactions: (category: String?) -> Unit,
 ) {
     val month = summary.month
+    val today = LocalDate.now()
+    val budget = calculateMonthlyBudget(summary, today)
     val insights = remember(summary, transactions, previous) { monthlyInsights(summary, transactions, previous) }
     var view by rememberSaveable { mutableIntStateOf(0) }
 
     FinanceScreen(title = "Análises") {
         InsightMonthPicker(month, maxMonth, onMonthChange)
         FinanceCard {
-            InsightHeading("Saldo disponível")
+            InsightHeading("Sobra do mês")
             Text(
-                formatMoney(summary.availableCents),
+                formatMoney(budget.spareCents),
                 style = MaterialTheme.typography.headlineLarge,
-                color = if (summary.availableCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                color = if (budget.spareCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             HorizontalDivider()
-            InsightAmount("Entradas", summary.incomeCents)
-            InsightAmount("Saídas", summary.spentCents)
+            InsightAmount("Entradas previstas", budget.incomeCents)
+            InsightAmount("Fixos, parcelas e fatura", budget.committedCents)
+            InsightAmount("Dia a dia", budget.everydayCents)
+            InsightAmount("Pode gastar", budget.canSpendCents)
             if (summary.savedCents > 0L) InsightAmount("Guardado", summary.savedCents)
             TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
         }
@@ -73,8 +79,9 @@ internal fun InsightsScreen(
             InsightHeading("Comparação mensal")
             val previousMonth = insights.previousMonth
             if (previousMonth != null) {
-                InsightAmount("Saídas em ${monthLabel(previousMonth.month).lowercase(brazil)}", previousMonth.spentCents)
-                val change = summary.spentCents - previousMonth.spentCents
+                val previousSpending = calculateMonthlyBudget(previousMonth, today).spendingCents
+                InsightAmount("Saídas em ${monthLabel(previousMonth.month).lowercase(brazil)}", previousSpending)
+                val change = budget.spendingCents - previousSpending
                 val description = when {
                     change > 0L -> "${formatMoney(change)} a mais neste mês"
                     change < 0L -> "${formatMoney(-change)} a menos neste mês"
