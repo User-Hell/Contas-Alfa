@@ -1,8 +1,13 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -54,7 +59,10 @@ class FinancialScreensTest {
         try {
             val firstDial = waitForDial(80)
             val before = firstDial.captureToImage()
-            val portrait = compose.onNodeWithContentDescription("Gojo", useUnmergedTree = true)
+            val portrait = compose.onNode(
+                hasContentDescription("Gojo") and hasAnyAncestor(hasStateDescription("80% da sobra disponível")),
+                useUnmergedTree = true,
+            )
             val portraitBounds = portrait.fetchSemanticsNode().boundsInRoot
             val dialBounds = firstDial.fetchSemanticsNode().boundsInRoot
             awaitAmount(240_000L)
@@ -157,7 +165,9 @@ class FinancialScreensTest {
             ).forEach { label -> awaitText(label) }
             compose.onNodeWithText("Seu plano passa ${formatMoney(10_000L)} da renda prevista")
                 .performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Alertas do plano").performScrollTo().assertIsDisplayed()
+            compose.onNode(
+                hasText("Alertas do plano") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+            ).performScrollTo().assertIsDisplayed()
         } finally {
             runBlocking {
                 plan.saveLimits(month, listOf(limit.copy(previous = limit.name, cents = null)))
