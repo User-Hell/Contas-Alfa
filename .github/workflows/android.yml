@@ -172,6 +172,13 @@ jobs:
             adb shell pm clear br.com.contasalfa | grep -F Success
             adb shell "run-as br.com.contasalfa sh -c 'mkdir -p files && cat > files/arcanum-ci.zip'" < arcanum-ci.zip
             run_phase restore
-            echo 'Upgrade 0.13.0 → 0.15.0 with matching certificates and data preserved: PASS'
+            version_name() {
+              "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$1" |
+                awk -F"'" '/^package:/ {print $8}'
+            }
+            old_version=$(version_name baseline/app-debug-upgrade.apk)
+            new_version=$(version_name app-debug-upgrade.apk)
+            test -n "$old_version" && test -n "$new_version"
+            echo "Upgrade $old_version → $new_version with matching certificates and data preserved: PASS"
             echo 'Export → actual pm clear → import → verified transaction and preference: PASS'
           fi

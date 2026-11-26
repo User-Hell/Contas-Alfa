@@ -115,7 +115,11 @@ class ArcanumFeaturesTest {
         }
         try {
             compose.onNodeWithTag("tab-lists").performClick()
-            await("Listas")
+            val testItems = listOf("Compra teste", "Desejo teste")
+            // The header can render before Room loads the first page of the list.
+            compose.waitUntil(10_000) {
+                testItems.any { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+            }
             val list = compose.onNodeWithTag("shopping-list")
             list.performScrollToNode(hasText("Compra teste"))
             compose.onNodeWithText("Compra teste").assertIsDisplayed()
