@@ -416,7 +416,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
 }
 
 @Composable
-private fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
+internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
     val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme

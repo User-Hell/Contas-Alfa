@@ -1,5 +1,12 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,28 +28,30 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.MainActivity
+import br.com.contasalfa.app.ContasAlfaTheme
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.LimitIcon
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
+import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertArrayEquals
 import org.junit.Rule
 import org.junit.Test
-import kotlin.math.abs
 
 class FinancialScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun pendingFixedChangesForecastWithoutChangingTheRenderedHomeDial() {
+    fun pendingFixedChangesForecastWithoutMovingHomeDial() {
         val app = compose.activity.application as ContasAlfaApplication
         val today = LocalDate.now()
         val month = YearMonth.from(today)
@@ -59,7 +68,6 @@ class FinancialScreensTest {
         var fixedId: String? = null
         try {
             val firstDial = waitForDial(80)
-            val before = firstDial.captureToImage()
             val portrait = compose.onNode(
                 hasContentDescription("Gojo") and hasAnyAncestor(hasStateDescription("80% da sobra disponível")),
                 useUnmergedTree = true,
@@ -77,12 +85,8 @@ class FinancialScreensTest {
             awaitAmount(160_000L)
 
             val pendingDial = waitForDial(80)
-            val pending = pendingDial.captureToImage()
             assertEquals(dialBounds, pendingDial.fetchSemanticsNode().boundsInRoot)
             assertEquals(portraitBounds, portrait.fetchSemanticsNode().boundsInRoot)
-            assertEquals(before.width, pending.width)
-            assertEquals(before.height, pending.height)
-            assertSameDialPixels(before, pending)
             awaitAmount(240_000L)
 
             compose.onNodeWithText("Detalhes").performScrollTo().performClick()
@@ -194,24 +198,6 @@ class FinancialScreensTest {
 
     private fun awaitAmount(cents: Long) = awaitText(formatMoney(cents))
 
-    private fun assertSameDialPixels(before: ImageBitmap, after: ImageBitmap) {
-        val previous = pixels(before)
-        val current = pixels(after)
-        // The emulator can vary low-order RGB bits when compositing the same frame.
-        val changed = previous.indices.count { i ->
-            val left = previous[i]
-            val right = current[i]
-            (0..3).any { channel ->
-                val shift = channel * 8
-                abs((left ushr shift and 0xff) - (right ushr shift and 0xff)) > 2
-            }
-        }
-        assertTrue("O arco mudou em $changed de ${previous.size} pixels", changed <= previous.size / 1000)
-    }
-
-    private fun pixels(image: ImageBitmap): IntArray =
-        IntArray(image.width * image.height).also { buffer -> image.readPixels(buffer) }
-
     private fun entry(cents: Long, type: TransactionType, date: LocalDate) =
         TransactionEntity(cents, "Lançamento da regressão", type, date.toEpochDay(), "Categoria da regressão")
 
@@ -226,4 +212,43 @@ class FinancialScreensTest {
             firstInstallment = null,
             totalInstallments = null,
         )
+}
+
+class BudgetDialRenderingTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun pendingFixedLeavesArcAndPortraitPixelsUnchanged() {
+        val month = YearMonth.of(2026, 11)
+        val today = month.atDay(25)
+        val base = MonthlySummary(month, 60_000, 300_000, null)
+        val summary = mutableStateOf(base)
+        compose.runOnIdle {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    // Keep the backdrop fixed. The real panel's decorative gradient
+                    // follows its height as the comment and obligation count change.
+                    Box(Modifier.fillMaxWidth().background(Color.Black)) {
+                        val status = calculateMonthlyBudget(summary.value, today)
+                        BudgetDial(status, status.mascot)
+                    }
+                }
+            }
+        }
+
+        val dial = compose.onNode(hasStateDescription("80% da sobra disponível"), useUnmergedTree = true)
+        val before = dial.captureToImage()
+        compose.runOnIdle {
+            summary.value = base.copy(pendingFixedCents = 80_000, plannedFixedCents = 80_000, pendingFixedCount = 1)
+        }
+        val after = dial.captureToImage()
+
+        assertEquals(before.width, after.width)
+        assertEquals(before.height, after.height)
+        assertArrayEquals(pixels(before), pixels(after))
+    }
+
+    private fun pixels(image: ImageBitmap): IntArray =
+        IntArray(image.width * image.height).also { image.readPixels(it) }
 }
