@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
             jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .conclusion == "success"'
-          git diff --quiet "$SOURCE_SHA" HEAD -- app gradle.properties settings.gradle.kts
+          git diff --quiet "$SOURCE_SHA" HEAD -- app/src app/schemas gradle.properties settings.gradle.kts
       - uses: actions/download-artifact@v4
         with:
           name: Arcanum-CI-release-for-offline-signing

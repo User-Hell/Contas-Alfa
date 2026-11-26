@@ -15,6 +15,7 @@ val ciAllowed = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
 check(!testSigning || ciAllowed) { "A chave temporária serve apenas para a automação de testes do GitHub." }
 
 android {
+    testBuildType = providers.gradleProperty("arcanum.testBuildType").orElse("debug").get()
     signingConfigs {
         create("arcanum") {
             val key = arcanumKey.orNull ?: error("Defina ARCANUM_KEYSTORE com o caminho do seu arquivo .p12.")
