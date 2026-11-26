@@ -90,7 +90,6 @@ internal fun PlanningScreen(
         }
         MonthPill(month, onMonth)
         PlanNotice(budget.planOverrunCents, onPlanTool, distribution = budget)
-        projection?.let { FinancialProjectionCard(it) }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,
@@ -136,6 +135,7 @@ internal fun PlanningScreen(
             }
         }
         SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
+        projection?.let { FinancialProjectionCard(it) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
     if (creatingFixed) FixedDialog({ creatingFixed = false }) { draft ->
