@@ -20,7 +20,11 @@ fun formatBalance(cents: Long): String {
     return if (number.startsWith('-')) "−" + number.drop(1) else number
 }
 
-fun parseMoney(text: String): Long? {
+fun parseMoney(text: String): Long? = parseAmount(text, BigDecimal.ONE)
+
+internal fun parseSettlementMoney(text: String): Long? = parseAmount(text, BigDecimal.ZERO)
+
+private fun parseAmount(text: String, minimum: BigDecimal): Long? {
     val value = text.trim().removePrefix("R$").trim()
     val decimal = when {
         brazilianMoney.matches(value) -> value.replace(".", "").replace(',', '.')
@@ -29,6 +33,6 @@ fun parseMoney(text: String): Long? {
     }
 
     val exactCents = decimal.toBigDecimalOrNull()?.movePointRight(2) ?: return null
-    if (exactCents < BigDecimal.ONE || exactCents > BigDecimal.valueOf(MAX_AMOUNT_CENTS)) return null
+    if (exactCents < minimum || exactCents > BigDecimal.valueOf(MAX_AMOUNT_CENTS)) return null
     return exactCents.longValueExact()
 }

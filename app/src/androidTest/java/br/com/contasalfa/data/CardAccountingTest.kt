@@ -26,7 +26,7 @@ class CardAccountingTest {
             val budget = calculateMonthlyBudget(ledger.summary.copy(incomeCents = 80_000), date)
             assertEquals(70_000L, budget.canSpendCents)
             val withLimit = calculateMonthlyBudget(ledger.summary.copy(incomeCents = 80_000, limitCents = 15_000), date)
-            assertEquals(5_000L, withLimit.canSpendCents)
+            assertEquals(15_000L, withLimit.canSpendCents)
         }
     }
 
@@ -93,7 +93,7 @@ class CardAccountingTest {
         }
     }
 
-    @Test fun creditWithManualDueDateAlsoReservesOnlyTheFirstPartEarly() = runBlocking {
+    @Test fun creditWithManualDueDateReservesFirstPartInItsCompetence() = runBlocking {
         useCard { _, finance, _ ->
             val bought = november.atDay(15)
             val due = november.plusMonths(1).atDay(6)
@@ -101,8 +101,8 @@ class CardAccountingTest {
                 bought.toEpochDay(), "Compras"), due, 12)
             val current = finance.observeLedger(november).first().summary.copy(incomeCents = 50_000)
             val next = finance.observeLedger(YearMonth.from(due)).first().summary.copy(incomeCents = 50_000)
-            assertEquals(40_000L, calculateMonthlyBudget(current, bought).canSpendCents)
-            assertEquals(50_000L, calculateMonthlyBudget(next, due).canSpendCents)
+            assertEquals(50_000L, calculateMonthlyBudget(current, bought).canSpendCents)
+            assertEquals(40_000L, calculateMonthlyBudget(next, due).canSpendCents)
         }
     }
 

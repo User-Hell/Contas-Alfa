@@ -24,6 +24,7 @@ private val tables = listOf(
     BackupTable("bank_cards", 8, listOf("id")),
     BackupTable("card_purchases", 8, listOf("id")),
     BackupTable("card_invoices", 8, listOf("cardId", "month")),
+    BackupTable("obligation_payments", 9, listOf("month", "id", "paidEpochDay")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -141,11 +142,12 @@ internal fun validateManifest(
 private fun validateRow(table: String, row: ContentValues) {
     listOf("month", "starts", "endsBefore", "firstInvoice", "stopMonth").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
     listOf("paidEpochDay", "dateEpochDay", "purchaseDay").forEach { field -> row.getAsLong(field)?.let { LocalDate.ofEpochDay(it) } }
-    listOf("paid", "income").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
-    listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents").forEach {
+    listOf("paid", "income", "settled").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
+    listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents", "plannedCents", "overrideCents", "originalCents").forEach {
         field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
     }
     when (table) {
+        "obligation_payments" -> require(row.getAsLong("cents") > 0L || row.getAsLong("settled") == 1L)
         "bank_cards" -> require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
         "card_purchases" -> require(row.getAsInteger("count") in 1..24 && row.getAsLong("totalCents") >= row.getAsInteger("count").toLong())
         "transactions" -> {

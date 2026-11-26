@@ -23,21 +23,23 @@ internal fun upcomingPayments(
     cards: CardSnapshot,
     periods: List<YearMonth>,
 ): List<UpcomingPayment> {
-    val commitments = fixed.flatMap { (month, items) ->
-        items.filter { !it.income && !it.settled && it.dueDay != null }.map { item ->
-            val date = month.atDay(checkNotNull(item.dueDay).coerceIn(1, month.lengthOfMonth()))
-            UpcomingPayment("fixed:${item.id}:$month", "fixed:${item.id}", item.name, date, item.cents)
+    val commitments = fixed.flatMap { (_, items) ->
+        items.mapNotNull { item ->
+            val competence = item.competence
+            val date = item.due ?: obligationDueDate(competence, item.dueDay)
+            if (item.income || item.settled || item.remainingCents <= 0 || date == null) null
+            else UpcomingPayment("fixed:${item.id}:$competence", "fixed:${item.id}", item.name, date, item.remainingCents)
         }
     }
     val invoices = periods.flatMap { month ->
         cards.cards.mapNotNull { card ->
             val invoice = cards.invoice(card, month)
             val key = invoiceReminderKey(card.id, month)
-            if (invoice.paid || invoice.total <= 0) null
-            else UpcomingPayment(key, key, "Fatura · ${card.name}", invoice.due, invoice.total)
+            if (invoice.paid || invoice.remainingCents <= 0) null
+            else UpcomingPayment(key, key, "Fatura · ${card.name}", invoice.due, invoice.remainingCents)
         }
     }
-    return (commitments + invoices).filter { it.due >= today }
+    return (commitments + invoices).filter { it.due >= today }.distinctBy { it.occurrence }
         .sortedWith(compareBy(UpcomingPayment::due, UpcomingPayment::title))
 }
 
@@ -54,13 +56,13 @@ internal class ShoppingProjection(
     private val month = YearMonth.from(today)
     private val budgets = summaries.associate { it.month to calculateMonthlyBudget(it, today) }
     private val current = budgets.getValue(month)
-    val spare = current.spareCents
+    val spare = current.availability.nowCents
     // A missing future income entry uses the current month's expected income as an estimate.
     private val runningCosts = (1L..3).sumOf { budgets[month.minusMonths(it)]?.everydayCents ?: 0L } / 3
     val future = (1L..24).map { offset ->
         val period = month.plusMonths(offset)
         val budget = budgets[period] ?: current
-        val income = budget.incomeCents.takeIf { it > 0 } ?: current.incomeCents
+        val income = budget.plannedIncomeCents.takeIf { it > 0 } ?: current.plannedIncomeCents
         period to income - budget.plannedCommitmentsCents - budget.plannedSavingsCents - runningCosts
     }
 

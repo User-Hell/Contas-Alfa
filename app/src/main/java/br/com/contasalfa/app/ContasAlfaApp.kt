@@ -63,6 +63,7 @@ import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
 import br.com.contasalfa.feature.CalendarScreen
 import br.com.contasalfa.feature.HomeScreen
+import br.com.contasalfa.feature.ObligationPaymentSheet
 import br.com.contasalfa.feature.CardsScreen
 import br.com.contasalfa.feature.CardHomeTile
 import br.com.contasalfa.data.CardSnapshot
@@ -103,6 +104,20 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var planningLimits by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
+
+    var selectedFixed by remember { mutableStateOf<FixedCommitment?>(null) }
+    var selectedStatement by rememberSaveable { mutableStateOf<String?>(null) }
+    val manageFixed: (FixedCommitment) -> Unit = { item ->
+        model.clearPaymentError()
+        selectedFixed = item
+    }
+    val markFixed: (FixedCommitment, Boolean) -> Unit = { item, paid ->
+        model.setCommitmentPaid(item.competence, item.id, paid)
+    }
+    val manageStatement: (YearMonth) -> Unit = { month ->
+        model.clearPaymentError()
+        selectedStatement = month.toString()
+    }
 
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
@@ -254,6 +269,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 planningError = planningState.error,
                                 onSettings = { openDetail(SETTINGS_ROUTE) },
                                 recent = data.transactions,
+                                statementDetails = data.statementDetails,
                                 onViewTransactions = { openExtract(overviewMonth) },
                                 onViewOverview = { openReport(overviewMonth, OVERVIEW_ROUTE) },
                                 onEditTransaction = { openEditor(it) },
@@ -266,6 +282,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 fixed = data.commitments,
                                 onMonth = changeMonth,
                                 onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
+                                onManageFixed = manageFixed,
+                                onMarkFixed = markFixed,
+                                onManageStatement = { manageStatement(overviewMonth) },
                                 onCreateFixed = { model.addCommitment(overviewMonth, it) },
                                 onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                                 onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
@@ -344,6 +363,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 recentMonths = recent, onViewTransactions = { openExtract(month, fromReport = true) },
                                 onSaveStatement = { expected, recurring -> model.saveStatement(month, expected, recurring) },
                                 onStatementPaid = { model.setStatementPaid(month, it) },
+                                onManageStatement = { manageStatement(month) },
                                 statementSaving = statementState.saving, statementError = statementState.error,
                             )
                         }
@@ -353,7 +373,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val projection = if (ToolSetting.PROJECTION in config.enabled) {
                             model.projection.collectAsStateWithLifecycle().value
                         } else null
-                        ShoppingScreen(model.shopping, currentBudget?.spareCents, projection, showTools)
+                        ShoppingScreen(model.shopping, currentBudget?.availability?.nowCents, projection, showTools)
                     }
 
                     composable(CARDS_ROUTE) {
@@ -404,6 +424,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
                                 onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
                                 onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
+                                onManageFixed = manageFixed,
+                                onMarkFixed = markFixed,
+                                onManageStatement = { manageStatement(overviewMonth) },
                                 onCreateFixed = { model.addCommitment(overviewMonth, it) },
                                 onCards = { openDetail(CARDS_ROUTE) },
                                 onTools = showTools,
@@ -427,6 +450,38 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
         }
 
+    }
+
+    selectedFixed?.let { item ->
+        val state by model.settingsState.collectAsStateWithLifecycle()
+        val month = item.competence
+        val close = { selectedFixed = null }
+        ObligationPaymentSheet(
+            item.name, month, item.paidCents, item.remainingCents, item.plannedCents,
+            item.settled, state.saving, state.error, close,
+            onPayment = { amount, settled, date -> model.recordFixed(month, item.id, amount, settled, date, close) },
+            payments = item.payments,
+            onReverse = { date -> model.reverseFixed(month, item.id, date, close) },
+            onEditAmount = if (item.transactionId == null) ({ amount -> model.editFixed(month, item.id, amount, close) }) else null,
+            onCancelOccurrence = if (item.transactionId == null) ({ model.cancelFixed(month, item.id, close) }) else null,
+            onEditEntry = item.transactionId?.let { id -> { close(); openEditor(id) } },
+        )
+    }
+    selectedStatement?.let { selection ->
+        val month = YearMonth.parse(selection)
+        val statement = remember(model, month) { model.statementObligation(month) }
+            .collectAsStateWithLifecycle(initialValue = null).value
+        val state by model.settingsState.collectAsStateWithLifecycle()
+        val close = { selectedStatement = null }
+        statement?.let {
+            ObligationPaymentSheet(
+                "Fatura do cartão", month, it.paidCents, it.remainingCents, it.plannedCents,
+                it.settled, state.saving, state.error, close,
+                onPayment = { amount, settled, date -> model.recordStatement(month, amount, settled, date, close) },
+                payments = it.payments,
+                onReverse = { date -> model.reverseStatement(month, date, close) },
+            )
+        }
     }
 
     editorId?.let { id ->
@@ -491,13 +546,14 @@ private data class PlanningMonth(
     val transactions: List<TransactionEntity>,
     val limits: List<CategoryLimit>,
     val commitments: List<FixedCommitment>,
+    val statementDetails: List<TransactionEntity>,
 )
 
 @Composable
 private fun planningMonth(model: FinanceViewModel, month: YearMonth): PlanningMonth? = key(month) {
     remember(model, month) {
         combine(model.monthLedger(month), model.categoryLimits(month), model.commitments(month)) { ledger, limits, commitments ->
-            PlanningMonth(ledger.summary, ledger.transactions, limits, commitments)
+            PlanningMonth(ledger.summary, ledger.transactions, limits, commitments, ledger.statementDetails)
         }
     }.collectAsStateWithLifecycle(initialValue = null).value
 }

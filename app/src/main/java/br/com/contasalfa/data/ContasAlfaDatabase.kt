@@ -5,12 +5,12 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 8
+internal const val DATABASE_SCHEMA = 9
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
-        BankCard::class, CardPurchase::class, SavedCardInvoice::class],
+        BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -81,5 +81,20 @@ internal val migrateFinance7To8 = object : Migration(7, 8) {
         db.execSQL("CREATE TABLE IF NOT EXISTS card_purchases (id TEXT NOT NULL PRIMARY KEY, cardId TEXT NOT NULL, totalCents INTEGER NOT NULL, count INTEGER NOT NULL, dateEpochDay INTEGER NOT NULL, firstInvoice TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL, stopMonth TEXT, stoppedAs TEXT)")
         db.execSQL("CREATE INDEX IF NOT EXISTS index_card_purchases_cardId ON card_purchases(cardId)")
         db.execSQL("CREATE TABLE IF NOT EXISTS card_invoices (cardId TEXT NOT NULL, month TEXT NOT NULL, expectedCents INTEGER, actualCents INTEGER, paidEpochDay INTEGER, PRIMARY KEY(cardId, month))")
+    }
+}
+
+internal val migrateFinance8To9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE monthly_payments ADD COLUMN overrideCents INTEGER")
+        db.execSQL("ALTER TABLE monthly_payments ADD COLUMN originalCents INTEGER")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS obligation_payments (
+                month TEXT NOT NULL, id TEXT NOT NULL, paidEpochDay INTEGER NOT NULL,
+                cents INTEGER NOT NULL, settled INTEGER NOT NULL, plannedCents INTEGER NOT NULL,
+                PRIMARY KEY(month, id, paidEpochDay)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_obligation_payments_paidEpochDay ON obligation_payments(paidEpochDay)")
     }
 }

@@ -25,7 +25,21 @@ data class MonthlySummary(
     val manualScheduleAdjustment: Long = 0,
     val cardRealizedCents: Long = 0,
     val cardInvoiceCents: Long? = null,
+    val cashExpenseCents: Long? = null,
+    val cashEverydayCents: Long? = null,
+    val plannedFixedCents: Long? = null,
+    val plannedOtherObligationsCents: Long? = null,
+    val openOtherObligationsCents: Long? = null,
+    val realizedOtherObligationsCents: Long? = null,
+    val statementPaidCents: Long? = null,
+    val statementOutstandingCents: Long? = null,
+    val overdueObligationsCents: Long = 0,
+    val priorOpenObligationsCents: Long = 0,
+    val upcomingObligationCount: Int = 0,
+    val futureInstallmentCount: Int = 0,
+    val categoryLimitRemainingCents: Long? = null,
+    val overdrawnCategoryCount: Int = 0,
 ) {
-    val availableCents: Long get() = calculateMonthlyBudget(this, LocalDate.now()).spareCents
+    val availableCents: Long get() = calculateMonthlyBudget(this, LocalDate.now()).plannedBalanceCents
     val goalDifferenceCents: Long? get() = calculateMonthlyBudget(this, LocalDate.now()).limitRemainingCents
 }

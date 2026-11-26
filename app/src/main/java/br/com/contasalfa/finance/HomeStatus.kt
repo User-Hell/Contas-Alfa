@@ -6,22 +6,34 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 internal data class MonthlyBudget(
-    val incomeCents: Long,
-    val plannedCommitmentsCents: Long,
+    val receivedIncomeCents: Long,
+    val futureIncomeCents: Long,
+    val cashExpenseCents: Long,
+    val realizedFixedCents: Long,
+    val realizedOtherObligationsCents: Long,
+    val realBalanceCents: Long,
+    val plannedIncomeCents: Long,
+    val plannedFixedCents: Long,
+    val plannedOtherObligationsCents: Long,
     val plannedSavingsCents: Long,
+    val plannedEverydayLimitCents: Long?,
+    val plannedBalanceCents: Long,
+    val freeMarginCents: Long,
     val planOverrunCents: Long,
+    val reservedCents: Long,
+    val remainingSavingsCents: Long,
     val statementCents: Long,
     val statementRemainderCents: Long,
+    val statementOutstandingCents: Long,
+    val statementPaidCents: Long,
+    val periodOpenObligationsCents: Long,
     val committedCents: Long,
+    val overdueObligationsCents: Long,
     val everydayCents: Long,
-    val spendingCents: Long,
-    val realizedSpendingCents: Long,
-    val spareCents: Long,
     val limitRemainingCents: Long?,
-    val canSpendCents: Long,
+    val availability: SpendingAvailability,
     val paymentCount: Int,
     val paymentsSettled: Int,
-    val daysLeft: Int,
     val arc: Float,
     val neutral: Boolean,
     val alert: Boolean,
@@ -29,90 +41,157 @@ internal data class MonthlyBudget(
     val amountCents: Long,
     val label: String,
     val mascot: MascotPresentation,
+) {
+    val incomeCents: Long get() = plannedIncomeCents
+    val plannedCommitmentsCents: Long get() = plannedFixedCents + plannedOtherObligationsCents
+    val spendingCents: Long get() = cashExpenseCents + periodOpenObligationsCents
+    val realizedSpendingCents: Long get() = cashExpenseCents
+    val spareCents: Long get() = plannedBalanceCents
+    val canSpendCents: Long get() = availability.nowCents
+    val daysLeft: Int get() = availability.daysLeft
+}
+
+internal data class SpendingAvailability(
+    val nowCents: Long,
+    val projectedCents: Long,
+    val dailyCents: Long,
+    val weeklyCents: Long,
+    val projectedDailyCents: Long,
+    val projectedWeeklyCents: Long,
+    val deficitCents: Long,
+    val projectedDeficitCents: Long,
+    val daysLeft: Int,
 )
 
 internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): MonthlyBudget {
-    val income = summary.incomeCents + summary.pendingIncomeCents
-    val unreserved = income - summary.savedCents
+    val received = summary.incomeCents
+    val plannedIncome = received + summary.pendingIncomeCents
     val statementRemainder = creditRemainder(summary.expectedCreditCents, summary.creditCents)
     val statement = summary.creditCents + statementRemainder
-    val committed = summary.fixedSpentCents + statement + summary.manualScheduleAdjustment + summary.cardBookedCents
-    val plannedCommitments = summary.fixedSpentCents + summary.pendingFixedCents + statement +
-        (summary.cardInvoiceCents ?: summary.cardBookedCents)
-    val plannedSavings = maxOf(summary.savedCents, summary.savingsTargetCents ?: 0L)
-    val everyday = (summary.spentCents - summary.fixedSpentCents - statement).coerceAtLeast(0)
-    val spending = committed + everyday
-    val spare = unreserved - spending
-    val limitRemaining = summary.limitCents?.minus(everyday + summary.cardFirstCents + summary.manualFirstCents)
-    val canSpend = minOf(spare, limitRemaining ?: spare).coerceAtLeast(0)
-    val deficit = (-spare).coerceAtLeast(0)
-    val neutral = income == 0L && spending == 0L && summary.savedCents == 0L
-    val arc = if (unreserved > 0) (spare.toDouble() / unreserved).coerceIn(0.0, 1.0) else 0.0
+    val oldUnpaidStatement = if (summary.creditPaid) 0L else statement
+    val cardInvoices = summary.cardInvoiceCents ?: summary.cardBookedCents
+    val cashExpense = summary.cashExpenseCents
+        ?: ((summary.spentCents - oldUnpaidStatement).coerceAtLeast(0) + summary.cardRealizedCents)
+    val realizedOther = summary.realizedOtherObligationsCents
+        ?: (statement - oldUnpaidStatement + summary.cardRealizedCents)
+    val paidFixed = summary.fixedSpentCents
+    val everyday = summary.cashEverydayCents ?: (cashExpense - paidFixed - realizedOther).coerceAtLeast(0)
+
+    val periodOpen = summary.pendingFixedCents + (summary.openOtherObligationsCents
+        ?: (oldUnpaidStatement + remainingObligationCents(cardInvoices, summary.cardRealizedCents, false)))
     val currentMonth = YearMonth.from(today)
+    // Carry prior open items into today's reserves only; every historical item remains in its own competence.
+    val committed = periodOpen + if (summary.month == currentMonth) summary.priorOpenObligationsCents else 0L
+    val plannedFixed = summary.plannedFixedCents ?: (paidFixed + summary.pendingFixedCents)
+    val plannedOther = summary.plannedOtherObligationsCents ?: (statement + cardInvoices)
+    val plannedSavings = summary.savingsTargetCents ?: 0L
+    val remainingSavings = (plannedSavings - summary.savedCents).coerceAtLeast(0)
+    val freeMargin = plannedIncome - plannedFixed - plannedOther - plannedSavings - (summary.limitCents ?: 0L)
+    val planOverrun = (-freeMargin).coerceAtLeast(0)
+    val realBalance = received - cashExpense
+    val plannedBalance = realBalance + summary.pendingIncomeCents - periodOpen
+    val limitRemaining = summary.categoryLimitRemainingCents ?: summary.limitCents?.minus(everyday)
     val daysLeft = when {
         summary.month > currentMonth -> summary.month.lengthOfMonth()
         summary.month < currentMonth -> 0
         else -> summary.month.lengthOfMonth() - today.dayOfMonth + 1
     }
+    val availability = spendingAvailability(
+        realBalance - committed - summary.savedCents - remainingSavings,
+        summary.pendingIncomeCents, limitRemaining, daysLeft, summary.month == currentMonth,
+    )
+
+    val neutral = received == 0L && cashExpense == 0L
+    val arc = if (received > 0) (realBalance.toDouble() / received).coerceIn(0.0, 1.0) else 0.0
     val elapsed = when {
         summary.month < currentMonth -> 1.0
         summary.month > currentMonth -> 0.0
         else -> today.dayOfMonth.toDouble() / summary.month.lengthOfMonth()
     }
-    val discretionaryCapacity = minOf(unreserved - committed, summary.limitCents ?: Long.MAX_VALUE)
-    val pace = if (discretionaryCapacity > 0) everyday.toDouble() / discretionaryCapacity else 0.0
+    val paceCapacity = minOf(received - paidFixed - realizedOther, summary.limitCents ?: Long.MAX_VALUE)
+    val pace = if (paceCapacity > 0) everyday.toDouble() / paceCapacity else 0.0
     val paceThreshold = maxOf(elapsed + .10, if (summary.limitCents == null) 0.0 else .30)
+    val realDeficit = (-realBalance).coerceAtLeast(0)
     val expression = when {
-        deficit > 0 && deficit > income / 2 -> MascotExpression.DISAPPOINTED
-        deficit > 0 -> MascotExpression.SERIOUS
+        realDeficit > received / 2 -> MascotExpression.DISAPPOINTED
+        realDeficit > 0 -> MascotExpression.SERIOUS
         neutral -> MascotExpression.CONFIDENT
-        canSpend == 0L -> MascotExpression.SIX_EYES
+        realBalance == 0L || limitRemaining != null && limitRemaining <= 0 || summary.overdrawnCategoryCount > 0 ->
+            MascotExpression.SIX_EYES
         arc <= .10 -> MascotExpression.HURT
         pace > paceThreshold -> MascotExpression.SIX_EYES
         else -> MascotExpression.CONFIDENT
     }
     val label = when {
-        deficit > 0 -> "Negativo"
+        realDeficit > 0 -> "Negativo"
         neutral -> "Começando"
         expression != MascotExpression.CONFIDENT -> "Apertado"
         else -> "No ritmo"
     }
-    val message = when {
-        deficit > 0 -> "Faltam ${formatMoney(deficit)} pra fechar o mês."
-        neutral -> "Lance uma entrada ou um gasto pra começar o mês."
-        limitRemaining != null && limitRemaining <= 0 -> "O limite do dia a dia acabou. A sobra do mês é ${formatMoney(spare)}."
-        canSpend == 0L -> "Você chegou ao fim do dinheiro disponível para este mês."
-        expression == MascotExpression.HURT -> "Só dá pra gastar mais ${formatMoney(canSpend)}. Fica de olho no mês."
-        expression == MascotExpression.SIX_EYES -> "Ainda dá pra gastar ${formatMoney(canSpend)}. Tô de olho nesse ritmo."
-        else -> "Você ainda pode gastar ${formatMoney(canSpend)} neste mês."
-    }
+    val message = monthlyComment(
+        summary, today, realDeficit, plannedBalance, committed, planOverrun, freeMargin, remainingSavings,
+        limitRemaining, availability, neutral, expression,
+    )
     return MonthlyBudget(
-        incomeCents = income,
-        plannedCommitmentsCents = plannedCommitments,
+        receivedIncomeCents = received,
+        futureIncomeCents = summary.pendingIncomeCents,
+        cashExpenseCents = cashExpense,
+        realizedFixedCents = paidFixed,
+        realizedOtherObligationsCents = realizedOther,
+        realBalanceCents = realBalance,
+        plannedIncomeCents = plannedIncome,
+        plannedFixedCents = plannedFixed,
+        plannedOtherObligationsCents = plannedOther,
         plannedSavingsCents = plannedSavings,
-        planOverrunCents = (plannedCommitments + plannedSavings + (summary.limitCents ?: 0L) - income).coerceAtLeast(0),
+        plannedEverydayLimitCents = summary.limitCents,
+        plannedBalanceCents = plannedBalance,
+        freeMarginCents = freeMargin,
+        planOverrunCents = planOverrun,
+        reservedCents = summary.savedCents,
+        remainingSavingsCents = remainingSavings,
         statementCents = statement,
         statementRemainderCents = statementRemainder,
+        statementOutstandingCents = summary.statementOutstandingCents ?: oldUnpaidStatement,
+        statementPaidCents = summary.statementPaidCents ?: (statement - oldUnpaidStatement),
+        periodOpenObligationsCents = periodOpen,
         committedCents = committed,
+        overdueObligationsCents = summary.overdueObligationsCents,
         everydayCents = everyday,
-        spendingCents = spending,
-        realizedSpendingCents = summary.spentCents + summary.cardRealizedCents -
-            if (summary.creditPaid) 0L else statementRemainder,
-        spareCents = spare,
         limitRemainingCents = limitRemaining,
-        canSpendCents = canSpend,
+        availability = availability,
         paymentCount = summary.fixedPaidCount + summary.pendingFixedCount + if (statement > 0) 1 else 0,
         paymentsSettled = summary.fixedPaidCount + if (statement > 0 && summary.creditPaid) 1 else 0,
-        daysLeft = daysLeft,
         arc = arc.toFloat(),
         neutral = neutral,
         alert = !neutral && expression != MascotExpression.CONFIDENT,
-        amountLabel = if (deficit > 0) "Faltam" else "Pode gastar",
-        amountCents = if (deficit > 0) deficit else canSpend,
+        amountLabel = if (realDeficit > 0) "Faltam" else "Saldo real",
+        amountCents = if (realDeficit > 0) realDeficit else realBalance,
         label = label,
         mascot = MascotPresentation(expression, message),
     )
 }
 
+private fun spendingAvailability(
+    cashAfterReservations: Long,
+    futureIncome: Long,
+    limitRemaining: Long?,
+    days: Int,
+    currentPeriod: Boolean,
+): SpendingAvailability {
+    val projectedCash = cashAfterReservations + futureIncome
+    fun cap(cents: Long): Long = minOf(cents, limitRemaining ?: cents).coerceAtLeast(0)
+    val now = if (currentPeriod && days > 0) cap(cashAfterReservations) else 0L
+    val projected = if (days > 0) cap(projectedCash) else 0L
+    fun daily(cents: Long): Long = if (days > 0) cents / days else 0L
+    fun weekly(cents: Long): Long {
+        if (days <= 7) return cents
+        return (cents / days) * 7 + (cents % days) * 7 / days
+    }
+    return SpendingAvailability(
+        now, projected, daily(now), weekly(now), daily(projected), weekly(projected),
+        (-cashAfterReservations).coerceAtLeast(0), (-projectedCash).coerceAtLeast(0), days,
+    )
+}
+
 internal fun creditRemainder(expected: Long, detailed: Long): Long =
-    (expected - detailed).coerceAtLeast(0)
+    remainingObligationCents(expected, detailed, settled = false)

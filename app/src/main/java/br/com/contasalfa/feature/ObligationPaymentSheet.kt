@@ -1,0 +1,121 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import br.com.contasalfa.data.ObligationPayment
+import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.parseSettlementMoney
+import java.time.LocalDate
+import java.time.YearMonth
+
+@Composable
+internal fun ObligationPaymentSheet(
+    name: String,
+    competence: YearMonth,
+    paidCents: Long,
+    remainingCents: Long,
+    plannedCents: Long,
+    settled: Boolean,
+    busy: Boolean,
+    error: String?,
+    onClose: () -> Unit,
+    onPayment: (Long, Boolean, LocalDate) -> Unit,
+    payments: List<ObligationPayment> = emptyList(),
+    onReverse: ((LocalDate) -> Unit)? = null,
+    onEditAmount: ((Long) -> Unit)? = null,
+    onCancelOccurrence: (() -> Unit)? = null,
+    onEditEntry: (() -> Unit)? = null,
+) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var editingPayment by rememberSaveable { mutableStateOf(false) }
+    var cancelOccurrence by rememberSaveable { mutableStateOf(false) }
+    var closeObligation by rememberSaveable { mutableStateOf(true) }
+    var amountText by rememberSaveable { mutableStateOf(if (remainingCents > 0) moneyInput(remainingCents) else "") }
+    var plannedText by rememberSaveable { mutableStateOf(moneyInput(plannedCents)) }
+    val today = LocalDate.now()
+    var paymentDate by rememberSaveable { mutableStateOf(today.format(transactionDateFormat)) }
+    val date = runCatching { LocalDate.parse(paymentDate, transactionDateFormat) }
+        .getOrNull()?.takeIf { it.format(transactionDateFormat) == paymentDate }
+    val amount = if (closeObligation) parseSettlementMoney(amountText) else parseMoney(amountText)
+    val adjustedPlan = parseMoney(plannedText)
+    ArcanumSheet(onDismissRequest = { if (!busy) onClose() }, title = { Text(name) }, text = {
+        Text("Competência · ${monthLabel(competence)}", style = MaterialTheme.typography.labelLarge)
+        OverviewLine("Previsto originalmente", "", formatMoney(plannedCents))
+        OverviewLine("Já registrado", "", formatMoney(paidCents))
+        OverviewLine("Em aberto", "", formatMoney(remainingCents))
+        if (cancelOccurrence) {
+            Text("Remover a obrigação desta competência?", color = MaterialTheme.colorScheme.error)
+        } else if (editing) {
+            SheetMoneyField(plannedText, { plannedText = it }, "Novo valor da obrigação", !busy)
+        } else if (!settled || editingPayment) {
+            SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
+            AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy && !editingPayment, singleLine = true)
+            AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1) { closeObligation = it == 0 }
+            if (!editingPayment && payments.any { it.date == date }) {
+                Text("Já existe um movimento nesse dia. Salvar atualiza o registro existente.")
+            }
+            Text(if (closeObligation) "Encerra a obrigação e registra o valor efetivo."
+                else "Registra o valor e mantém o restante em aberto.", style = MaterialTheme.typography.bodySmall)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (!editing && !editingPayment && !cancelOccurrence) onEditAmount?.let {
+            TextButton(onClick = { editing = true }, enabled = !busy) { Text("Editar valor") }
+        }
+        if (!editing && !editingPayment && !cancelOccurrence) {
+            onEditEntry?.let { TextButton(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
+            payments.sortedByDescending { it.date }.forEach { payment ->
+                val label = payment.date.format(transactionDateFormat)
+                OverviewLine(label, if (payment.settled) "Quitação" else "Parcial", formatMoney(payment.cents))
+                TextButton(onClick = {
+                    editingPayment = true
+                    paymentDate = label
+                    amountText = moneyInput(payment.cents)
+                    closeObligation = payment.settled
+                }, enabled = !busy) { Text("Editar movimento de $label") }
+                onReverse?.let { reverse ->
+                    TextButton(onClick = { reverse(payment.date) }, enabled = !busy) {
+                        Text("Estornar movimento de $label")
+                    }
+                }
+            }
+            if (paidCents == 0L) onCancelOccurrence?.let {
+                TextButton(onClick = { cancelOccurrence = true }, enabled = !busy) { Text("Remover deste mês") }
+            }
+        }
+    }, confirmButton = {
+        if (cancelOccurrence) SheetButton(
+            enabled = !busy,
+            onClick = { onCancelOccurrence?.invoke() },
+        ) { Text("Confirmar remoção") }
+        else if (editing) SheetButton(
+            enabled = !busy && adjustedPlan != null,
+            onClick = { adjustedPlan?.let { onEditAmount?.invoke(it) } },
+        ) { Text("Salvar valor") }
+        else if (!settled || editingPayment) SheetButton(
+            enabled = !busy && amount != null && date != null && date <= today,
+            onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date) },
+        ) { Text(if (closeObligation) "Registrar quitação" else "Registrar parcial") }
+    }, dismissButton = {
+        TextButton(onClick = { when {
+            cancelOccurrence -> cancelOccurrence = false
+            editing -> editing = false
+            editingPayment -> {
+                editingPayment = false
+                paymentDate = today.format(transactionDateFormat)
+                amountText = if (remainingCents > 0) moneyInput(remainingCents) else ""
+                closeObligation = true
+            }
+            else -> onClose()
+        } }, enabled = !busy) { Text("Voltar") }
+    })
+}

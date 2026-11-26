@@ -22,6 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.fixedMonthlyTotals
+import java.time.YearMonth
 
 @Composable
 internal fun FixedCard(
@@ -35,10 +37,15 @@ internal fun FixedCard(
     statementPaid: Boolean = false,
     onStatementPaid: (Boolean) -> Unit = {},
     busy: Boolean = false,
+    onManageFixed: ((FixedCommitment) -> Unit)? = null,
+    onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
+    onManageStatement: (() -> Unit)? = null,
+    competence: YearMonth? = null,
 ) {
     SectionCard {
         SectionHeading(if (planning) "Fixos e salário" else "Fixos por mês", Icons.Default.Refresh,
             if (planning) "Novo" else "Gerenciar", if (planning) onAdd else onManage)
+        val monthly = fixedMonthlyTotals(items, statementCents, competence)
         if (planning) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(true, false).forEach { income ->
                 Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
@@ -46,8 +53,7 @@ internal fun FixedCard(
                     Column(Modifier.padding(12.dp)) {
                         Text(if (income) "Entra por mês" else "Sai por mês",
                             style = MaterialTheme.typography.labelMedium)
-                        val total = items.filter { it.income == income && it.installment == null }.sumOf { it.cents }
-                        Text(formatMoney(total + if (income) 0 else statementCents),
+                        Text(formatMoney(if (income) monthly.incomeCents else monthly.expenseCents),
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -70,18 +76,23 @@ internal fun FixedCard(
                     contentColor = MaterialTheme.colorScheme.surface)) { Text("+ Novo fixo") }
         }
         if (statementCents > 0) {
-            FixedPaymentRow("Fatura do cartão", formatMoney(statementCents), statementPaid, !busy, onStatementPaid)
+            FixedPaymentRow("Fatura do cartão", formatMoney(statementCents), statementPaid, !busy, onStatementPaid,
+                onManagePayment = onManageStatement)
         }
         items.forEach { item ->
-            key(item.id) {
+            key(item.id, item.competence) {
                 val installment = item.installment
                 val subtitle = (if (item.income) "+" else "−") + formatMoney(item.cents)
                 val detail = listOfNotNull(installment?.let { "Parcela $it" }, subtitle,
-                    item.details.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    item.details.takeIf { it.isNotBlank() },
+                    item.competence.takeIf { item.overdue }?.let(::monthLabel),
+                    item.paidCents.takeIf { it > 0 }?.let { "Registrado ${formatMoney(it)}" }
+                ).joinToString(" · ")
                 val title = item.name
-                FixedPaymentRow(title, detail, item.settled || installment != null && statementPaid,
-                    !busy && (installment == null || !statementPaid), { onPaid(item.id, it) },
-                    onEnd = if (onEnd != null && installment == null) ({ onEnd(item.id) }) else null)
+                FixedPaymentRow(title, detail, item.settled, !busy, { paid ->
+                    if (onMarkFixed != null) onMarkFixed(item, paid) else onPaid(item.id, paid)
+                }, onEnd = if (onEnd != null && installment == null && !item.overdue) ({ onEnd(item.id) }) else null,
+                    overdue = item.overdue, onManagePayment = onManageFixed?.let { manage -> { manage(item) } })
             }
         }
     }
@@ -91,6 +102,8 @@ internal fun FixedCard(
 internal fun FixedPaymentRow(
     name: String, detail: String, paid: Boolean, enabled: Boolean, onPaid: (Boolean) -> Unit,
     onEnd: (() -> Unit)? = null,
+    overdue: Boolean = false,
+    onManagePayment: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val settledColor = incomeAccent()
@@ -105,8 +118,19 @@ internal fun FixedPaymentRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, fontWeight = FontWeight.SemiBold)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                Text(if (paid) "Pago" else "Pendente", style = MaterialTheme.typography.labelSmall,
-                    color = if (paid) settledColor else colors.onSurfaceVariant)
+                Text(when {
+                    paid -> "Pago"
+                    overdue -> "Atrasado"
+                    else -> "Pendente"
+                }, style = MaterialTheme.typography.labelSmall,
+                    color = when {
+                        paid -> settledColor
+                        overdue -> colors.error
+                        else -> colors.onSurfaceVariant
+                    })
+                onManagePayment?.let { manage ->
+                    TextButton(onClick = manage, enabled = enabled) { Text("Detalhes") }
+                }
             }
             Checkbox(
                 paid, onPaid, enabled = enabled,

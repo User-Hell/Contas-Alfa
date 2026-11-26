@@ -2,7 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.creditSchedule
-import br.com.contasalfa.finance.creditRemainder
+import br.com.contasalfa.finance.categorySpending
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
@@ -10,7 +10,6 @@ import br.com.contasalfa.finance.ShoppingProjection
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
@@ -18,6 +17,7 @@ internal data class MonthlyLedger(
     val transactions: List<TransactionEntity>,
     val pendingFixed: List<FixedCommitment>,
     val summary: MonthlySummary,
+    val statementDetails: List<TransactionEntity> = emptyList(),
 )
 
 class FinanceRepository internal constructor(
@@ -29,50 +29,23 @@ class FinanceRepository internal constructor(
     fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
         observeLedger(month).map { it.transactions }
 
-    internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> {
-        val firstDay = month.atDay(1).toEpochDay()
-        val period = month.toString()
-        val lastDay = month.plusMonths(1).atDay(1).toEpochDay()
-        return database.invalidationTracker.createFlow(
-            "transactions", "fixed_items", "monthly_payments", "category_limits", "monthly_budgets",
-            "credit_statements", "recurring_statements", "monthly_savings", *cardTables,
-        ).map {
+    private val overviewTables = (obligationTables + cardTables +
+        arrayOf("category_limits", "monthly_budgets", "monthly_savings")).distinct().toTypedArray()
+
+    internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
+        observeFinancialState { state -> state.ledger(dao.monthTotals(month.toString())) }
+
+    private fun <T> observeFinancialState(read: suspend (FinanceRead) -> T): Flow<T> =
+        database.invalidationTracker.createFlow(*overviewTables).map {
             database.withTransaction {
-                assembleLedger(month, firstDay, dao.monthLedger(period, firstDay, lastDay), dao.monthTotals(period), database.cardsDao().snapshot())
+                val obligations = database.obligations()
+                read(FinanceRead(dao, database.planningDao(), obligations,
+                    database.cardSnapshot(obligations.history), LocalDate.now()))
             }
         }.onStart { preparePlanning() }
-    }
 
-    private fun assembleLedger(
-        month: YearMonth,
-        firstDay: Long,
-        entries: List<LedgerEntry>,
-        totals: BudgetTotals,
-        cards: CardSnapshot,
-    ): MonthlyLedger {
-        val (posted, planned) = entries.partition { it.pendingFixedId == null }
-        val transactions = (posted.map(LedgerEntry::transaction) + cards.paidForLedger(month))
-            .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
-        val pending = planned.map { row ->
-            FixedCommitment(checkNotNull(row.pendingFixedId), row.transaction.description,
-                row.transaction.amountCents, false, month, false)
-        }
-        val remainder = creditRemainder(totals.expectedCents, totals.creditCents)
-        val summary = totals.toMonthlySummary().withCards(cards)
-        if (!totals.paid || remainder == 0L) return MonthlyLedger(transactions, pending, summary)
-
-        val statement = TransactionEntity(
-            amountCents = remainder,
-            description = if (totals.creditCents == 0L) "Fatura do cartão" else "Fatura do cartão · parte não detalhada",
-            type = TransactionType.EXPENSE,
-            dateEpochDay = totals.statementPaidEpochDay ?: firstDay,
-            category = "Fatura",
-            id = STATEMENT_LEDGER_ID,
-        )
-        val withStatement = (transactions + statement)
-            .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
-        return MonthlyLedger(withStatement, pending, summary)
-    }
+    fun observeStatementObligation(month: YearMonth): Flow<StatementObligation> =
+        observeFinancialState { it.obligations.statement(month).display() }
 
     internal fun observeSuggestionHistory() = dao.observeSuggestionHistory()
 
@@ -83,27 +56,31 @@ class FinanceRepository internal constructor(
     fun observeBudget(month: YearMonth): Flow<MonthlyBudgetEntity?> =
         dao.observeBudget(month.toString())
 
-    private fun observeTotals(month: YearMonth) = dao.observeSummary(month.toString())
-
     fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
-        combine(observeTotals(month), CardRepository(database).state) { totals, cards -> totals.toMonthlySummary().withCards(cards) }
-            .onStart { preparePlanning() }
+        observeLedger(month).map { it.summary }
 
     internal fun observeProjection(today: LocalDate): Flow<ShoppingProjection> {
         val month = YearMonth.from(today)
-        val totals = dao.observeProjection(month.minusMonths(3).toString(), month.plusMonths(24).toString())
-        return combine(totals, CardRepository(database).state) { records, cards ->
-            ShoppingProjection(records.map { it.toMonthlySummary().withCards(cards) }, today)
-        }.onStart { preparePlanning() }
+        return observeFinancialState { state ->
+            val totals = dao.projectionTotals(month.minusMonths(3).toString(), month.plusMonths(24).toString())
+            ShoppingProjection(totals.map { state.ledger(it).summary }, today)
+        }
     }
 
     suspend fun saveStatement(month: YearMonth, expected: Long, recurring: Boolean) {
         require(expected in 0..MAX_AMOUNT_CENTS)
         val period = month.toString()
         database.withTransaction {
+            val snapshot = database.obligations()
+            val bill = snapshot.statement(month)
+            val rules = database.planningDao()
+            val frozen = bill.settlement.latest
+            if (frozen != null && snapshot.history.rows(bill.key).isEmpty()) {
+                rules.saveRecordedPayment(ObligationPaymentRow(period, bill.key.id,
+                    frozen.date.toEpochDay(), frozen.cents, true, bill.planned))
+            }
             val existing = dao.findStatement(period)
             dao.saveStatement(CreditStatement(period, expected, existing?.paid ?: false))
-            val rules = database.planningDao()
             if (recurring || rules.recurringAmount(period) > 0) {
                 rules.saveRecurring(RecurringStatement(period, if (recurring) expected else 0))
             }
@@ -115,11 +92,26 @@ class FinanceRepository internal constructor(
         saveMonthlyPayment(database, month, "statement", paid)
     }
 
-    fun observeHistory(): Flow<List<MonthlySummary>> =
-        combine(dao.observeHistory(YearMonth.now().toString()), CardRepository(database).state) { totals, cards ->
-            totals.map { it.toMonthlySummary().withCards(cards) }
+    suspend fun recordStatementPayment(month: YearMonth, cents: Long, settled: Boolean, date: LocalDate) {
+        preparePlanning()
+        database.withTransaction {
+            val snapshot = database.obligations()
+            val bill = snapshot.statement(month)
+            require(bill.total > 0)
+            database.planningDao().recordMovement(bill.key, snapshot.history, bill.settlement, bill.base,
+                bill.planned, cents, settled, date)
         }
-            .onStart { preparePlanning() }
+    }
+
+    suspend fun revertStatementPayment(month: YearMonth, date: LocalDate) {
+        preparePlanning()
+        database.withTransaction { database.planningDao().revertMovement(ObligationKey(month, "statement"), date) }
+    }
+
+    fun observeHistory(): Flow<List<MonthlySummary>> = observeFinancialState { state ->
+        val totals = dao.historyTotals(YearMonth.now().toString())
+        totals.map { state.ledger(it).summary }
+    }
 
     suspend fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int): Long {
         require(transaction.amountCents in 1..MAX_AMOUNT_CENTS) { "Valor fora do intervalo aceito." }
@@ -174,6 +166,15 @@ class FinanceRepository internal constructor(
         if (group == null) {
             check(dao.deleteTransaction(transaction.id) == 1)
         } else {
+            val snapshot = database.obligations()
+            val parts = snapshot.parts.filter { it.entry.creditGroup == group }
+            require(parts.none { it.settlement.movements.isNotEmpty() ||
+                snapshot.statement(it.key.month).settlement.movements.isNotEmpty() }) {
+                "Estorne os pagamentos vinculados antes de editar ou excluir a compra."
+            }
+            val planning = database.planningDao()
+            planning.deletePaymentsForCredit("credit:$group:%")
+            planning.deleteMarkersForCredit("credit:$group:%")
             check(dao.deleteCreditGroup(group) > 0)
         }
     }
@@ -195,29 +196,116 @@ class FinanceRepository internal constructor(
     }
 }
 
-private fun BudgetTotals.toMonthlySummary() = MonthlySummary(
-    month = YearMonth.parse(month),
-    spentCents = spentCents + creditRemainder(expectedCents, creditCents),
-    incomeCents = incomeCents,
-    limitCents = limitCents,
-    creditCents = creditCents,
-    expectedCreditCents = expectedCents,
-    creditPaid = paid,
-    savingsTargetCents = savingsTargetCents,
-    savedCents = savedCents,
-    recurringStatement = recurringStatement,
-    fixedSpentCents = fixedSpentCents,
-    pendingFixedCents = pendingFixedCents,
-    pendingIncomeCents = pendingIncomeCents,
-    fixedPaidCount = fixedPaidCount,
-    pendingFixedCount = pendingFixedCount,
-    manualFirstCents = manualFirstCents,
-    manualScheduleAdjustment = manualScheduleAdjustment,
-)
+private class FinanceRead(
+    private val finance: FinanceDao,
+    private val planning: PlanningDao,
+    val obligations: ObligationSnapshot,
+    private val cards: CardSnapshot,
+    private val today: LocalDate,
+) {
+    private val allInvoices = cards.allInvoices()
+    private val invoicesByMonth = allInvoices.groupBy(CardInvoice::month)
+    private val paidFixeds by lazy { obligations.fixedWithMovements() }
+    private val statementLedger by lazy {
+        obligations.relevantStatementMonths().flatMap { obligations.statement(it).ledger() }
+    }
 
-private fun MonthlySummary.withCards(cards: CardSnapshot) = copy(
-    cardBookedCents = cards.booked(month, LocalDate.now()),
-    cardFirstCents = cards.firstBooked(month, LocalDate.now()),
-    cardInvoiceCents = cards.cards.sumOf { cards.invoice(it, month).total },
-    cardRealizedCents = cards.paidForLedger(month).sumOf { it.amountCents },
-)
+    suspend fun ledger(totals: BudgetTotals): MonthlyLedger {
+        val month = YearMonth.parse(totals.month)
+        val first = month.atDay(1).toEpochDay()
+        val last = month.plusMonths(1).atDay(1).toEpochDay()
+        val posted = finance.cashTransactions(first, last)
+        val fixed = obligations.fixedAt(month)
+        val fixedCash = paidFixeds.flatMap { occurrence ->
+            occurrence.settlement.movements.filter { it.cents > 0 && YearMonth.from(it.date) == month }.map {
+                occurrence to paymentEntry(it, occurrence.item.name, occurrence.item.income, "Fixos")
+            }
+        }
+        val cardCash = cards.paidForLedger(month)
+        val otherCash = statementLedger.filter { it.dateEpochDay in first until last } + cardCash
+        val entries = (posted + fixedCash.map { it.second } + otherCash)
+            .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
+        val expenses = entries.filter { it.type == TransactionType.EXPENSE }
+        val paidFixed = fixedCash.filter { it.second.type == TransactionType.EXPENSE }
+        val statement = obligations.statement(month)
+        val invoices = invoicesByMonth[month].orEmpty()
+        val fixedOut = fixed.filterNot { it.item.income }
+        val current = YearMonth.from(today)
+        val pastFixed = if (month == current) obligations.fixedThrough(month.minusMonths(1))
+            .filter { !it.item.income && it.remaining > 0 }.sumOf { it.remaining } else 0L
+        val pastStatements = if (month == current) obligations.priorStatementMonths(month)
+            .sumOf { obligations.statement(it).remaining } else 0L
+        val pastInvoices = if (month == current) allInvoices.filter { it.month < month } else emptyList()
+        val pastOther = pastStatements + pastInvoices.sumOf(CardInvoice::remainingCents)
+        val dueParts = statement.partBalances()
+        val detailedOverdue = dueParts.filter { (part, _) -> part.due < today }.sumOf { it.second }
+        val statementOverdue = if (statement.due < today) statement.remaining else detailedOverdue
+        val overdue = fixedOut.filter { it.dueOrEnd < today }.sumOf(FixedOccurrence::remaining) + pastFixed +
+            statementOverdue + pastStatements + (invoices + pastInvoices).filter { it.due < today }
+                .sumOf(CardInvoice::remainingCents)
+        val upcoming = if (month == current) {
+            val end = today.plusDays(7)
+            val through = YearMonth.from(end)
+            val soonFixed = obligations.fixedAt(month) + if (through > month) obligations.fixedAt(through) else emptyList()
+            val months = if (through > month) listOf(month, through) else listOf(month)
+            val soonStatements = months.map(obligations::statement)
+            soonFixed.count { !it.item.income && it.remaining > 0 && (it.due ?: LocalDate.MIN) in today..end } +
+                allInvoices.count { it.remainingCents > 0 && it.due in today..end } +
+                soonStatements.sumOf { st ->
+                    val parts = st.partBalances()
+                    parts.count { (part, balance) -> balance > 0 && part.due in today..end } +
+                        if (st.due in today..end && st.remaining > parts.sumOf { it.second }) 1 else 0
+                }
+        } else 0
+        val limits = planning.monthLimits(totals.month)
+        val remainingByCategory = limits.map { it.cents - categorySpending(posted, it.name).cents }
+        val nominalFixed = fixedOut.filter { it.item.firstInstallment == null }
+        val nominalInstallments = fixedOut.filter { it.item.firstInstallment != null }
+        val statementDisplay = statement.display()
+        val expenseCents = expenses.sumOf(TransactionEntity::amountCents)
+        val fixedPaidCents = paidFixed.filter { it.first.item.firstInstallment == null }.sumOf { it.second.amountCents }
+        val summary = MonthlySummary(
+            month = month,
+            spentCents = expenseCents,
+            incomeCents = entries.filter { it.type == TransactionType.INCOME }.sumOf(TransactionEntity::amountCents),
+            limitCents = totals.limitCents,
+            creditCents = statement.detailed,
+            expectedCreditCents = totals.expectedCents,
+            creditPaid = statement.settled,
+            savingsTargetCents = totals.savingsTargetCents,
+            savedCents = totals.savedCents,
+            recurringStatement = totals.recurringStatement,
+            fixedSpentCents = fixedPaidCents,
+            pendingFixedCents = fixedOut.sumOf(FixedOccurrence::remaining),
+            pendingIncomeCents = fixed.filter { it.item.income }.sumOf(FixedOccurrence::remaining),
+            fixedPaidCount = fixedOut.count { it.settlement.settled },
+            pendingFixedCount = fixedOut.count { it.remaining > 0 },
+            cardBookedCents = cards.booked(month, today),
+            cardFirstCents = cards.firstBooked(month, today),
+            manualFirstCents = totals.manualFirstCents,
+            manualScheduleAdjustment = totals.manualScheduleAdjustment,
+            cardRealizedCents = cardCash.sumOf(TransactionEntity::amountCents),
+            cardInvoiceCents = invoices.sumOf(CardInvoice::total),
+            cashExpenseCents = expenseCents,
+            cashEverydayCents = posted.filter { it.type == TransactionType.EXPENSE }.sumOf(TransactionEntity::amountCents),
+            plannedFixedCents = nominalFixed.sumOf(FixedOccurrence::original),
+            plannedOtherObligationsCents = nominalInstallments.sumOf(FixedOccurrence::original) +
+                statement.planned + invoices.sumOf(CardInvoice::plannedCents),
+            realizedOtherObligationsCents = otherCash.sumOf(TransactionEntity::amountCents) +
+                paidFixed.filter { it.first.item.firstInstallment != null }.sumOf { it.second.amountCents },
+            openOtherObligationsCents = statement.remaining + invoices.sumOf(CardInvoice::remainingCents),
+            overdueObligationsCents = overdue,
+            priorOpenObligationsCents = pastFixed + pastOther,
+            upcomingObligationCount = upcoming,
+            categoryLimitRemainingCents = remainingByCategory.takeIf { it.isNotEmpty() }
+                ?.sumOf { it.coerceAtLeast(0) },
+            overdrawnCategoryCount = remainingByCategory.count { it < 0 },
+            futureInstallmentCount = obligations.parts.count { it.key.month > month } +
+                allInvoices.filter { it.month > month }.sumOf { it.parts.size },
+            statementPaidCents = statementDisplay.paidCents,
+            statementOutstandingCents = statement.remaining,
+        )
+        val pending = fixedOut.filter { it.remaining > 0 }.map { it.commitment(today) }
+        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry))
+    }
+}
