@@ -34,7 +34,12 @@ private const val budgetTotalsQuery = """
         COALESCE((SELECT SUM(amountCents) FROM first_credit WHERE bought = periods.month), 0) AS manualFirstCents,
         COALESCE((SELECT SUM(amountCents) FROM first_credit WHERE bought = periods.month AND billed > bought), 0)
             - COALESCE((SELECT SUM(amountCents) FROM first_credit WHERE billed = periods.month AND bought < billed), 0)
-            AS manualScheduleAdjustment
+            AS manualScheduleAdjustment,
+        EXISTS(SELECT 1 FROM credit_statements WHERE month = periods.month) AS hasExplicitStatement,
+        (EXISTS(SELECT 1 FROM monthly_budgets WHERE month = periods.month)
+            OR EXISTS(SELECT 1 FROM category_limits WHERE month = periods.month)
+            OR EXISTS(SELECT 1 FROM monthly_savings WHERE month = periods.month
+                AND (targetCents IS NOT NULL OR savedCents <> 0))) AS hasExplicitPlan
     FROM periods
     WHERE periods.month IS NOT NULL
     ORDER BY periods.month DESC
@@ -49,6 +54,8 @@ internal data class BudgetTotals(
     val recurringStatement: Boolean,
     val manualFirstCents: Long,
     val manualScheduleAdjustment: Long,
+    val hasExplicitStatement: Boolean,
+    val hasExplicitPlan: Boolean,
 )
 
 @Dao

@@ -25,6 +25,7 @@ import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.ShoppingProjection
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.categorySpending
 import java.time.LocalDate
@@ -58,6 +59,7 @@ internal fun PlanningScreen(
     onManageFixed: ((FixedCommitment) -> Unit)? = null,
     onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
     onManageStatement: (() -> Unit)? = null,
+    projection: ShoppingProjection? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
@@ -88,6 +90,7 @@ internal fun PlanningScreen(
         }
         MonthPill(month, onMonth)
         PlanNotice(budget.planOverrunCents, onPlanTool, distribution = budget)
+        projection?.let { FinancialProjectionCard(it) }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,

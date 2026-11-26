@@ -1,0 +1,95 @@
+package br.com.contasalfa.finance
+
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+
+internal data class ProjectionEvidence(
+    val explicit: Boolean,
+    val recurring: Boolean,
+    val incomeKnown: Boolean,
+    val installmentCents: Long = 0,
+    val installmentsEnding: List<String> = emptyList(),
+)
+
+internal data class ProjectedBudgetMonth(
+    val month: YearMonth,
+    val budget: MonthlyBudget?,
+    val evidence: ProjectionEvidence,
+) {
+    val incomeCents: Long? get() = budget?.plannedIncomeCents?.takeIf { evidence.incomeKnown }
+    val installmentCents: Long get() = evidence.installmentCents
+        .coerceIn(0, budget?.plannedOtherObligationsCents ?: 0)
+    val otherObligationsCents: Long? get() = budget?.plannedOtherObligationsCents?.minus(installmentCents)
+    val freeMarginCents: Long? get() = budget?.freeMarginCents?.takeIf { evidence.incomeKnown }
+    val deficitCents: Long? get() = freeMarginCents?.let { (-it).coerceAtLeast(0) }
+}
+
+internal class ShoppingProjection(
+    summaries: List<MonthlySummary>,
+    today: LocalDate,
+    private val evidenceByMonth: Map<YearMonth, ProjectionEvidence> = summaries.associate { summary ->
+        summary.month to ProjectionEvidence(explicit = true, recurring = false, incomeKnown = true)
+    },
+) {
+    private val month = YearMonth.from(today)
+    private val budgets = summaries.associate { it.month to calculateMonthlyBudget(it, today) }
+    val spare = budgets[month]?.availability?.nowCents ?: 0L
+    private val runningCosts = (1L..3).sumOf { budgets[month.minusMonths(it)]?.everydayCents ?: 0L } / 3
+
+    private fun period(period: YearMonth): ProjectedBudgetMonth {
+        val evidence = evidenceByMonth[period] ?: ProjectionEvidence(false, false, false)
+        val budget = budgets[period]?.takeIf { evidence.explicit || evidence.recurring || period == month }
+        return ProjectedBudgetMonth(period, budget, evidence)
+    }
+
+    fun months(horizon: Int): List<ProjectedBudgetMonth> {
+        require(horizon in setOf(3, 6, 12))
+        return (1L..horizon.toLong()).map { period(month.plusMonths(it)) }
+    }
+
+    fun impact(quote: PurchaseQuote): List<PurchaseMonthImpact> {
+        val margins = quote.impactByMonth.keys.mapNotNull { period ->
+            period(period).freeMarginCents?.let { period to it }
+        }.toMap()
+        return projectPurchase(quote, margins)
+    }
+
+    private fun affordability(period: YearMonth): Long? {
+        val projection = period(period)
+        val budget = projection.budget ?: return null
+        val income = projection.incomeCents ?: return null
+        return income - budget.plannedCommitmentsCents - budget.plannedSavingsCents - runningCosts
+    }
+
+    // An unknown month prevents a chronological estimate of when savings will add up.
+    val future = (1L..24).asSequence().map { month.plusMonths(it) }
+        .map { it to affordability(it) }.takeWhile { it.second != null }
+        .map { (period, cents) -> period to checkNotNull(cents) }.toList()
+
+    fun label(price: Long): String {
+        if (price <= spare) return "Cabe agora (sobra ${formatMoney(spare - price)})"
+        var saved = spare
+        for ((period, change) in future) {
+            saved += change
+            if (saved >= price) return "A partir de ${period.atDay(1).format(toolDateFormat)}"
+        }
+        return if (future.size < 24) "Planejamento futuro insuficiente" else "Não cabe no ritmo atual"
+    }
+
+    fun installments(price: Long, count: Int): List<ProjectedInstallment> =
+        creditSchedule(price, month.atDay(1), count).map { (date, amount) ->
+            val period = YearMonth.from(date)
+            val available = if (period == month) spare else affordability(period)
+            ProjectedInstallment(period, amount, available?.minus(amount) ?: 0L, available != null)
+        }
+}
+
+internal data class ProjectedInstallment(
+    val month: YearMonth,
+    val amountCents: Long,
+    val remainingCents: Long,
+    val hasPlanning: Boolean = true,
+)
+
+internal val toolDateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy")

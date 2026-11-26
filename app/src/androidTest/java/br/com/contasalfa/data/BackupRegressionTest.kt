@@ -11,14 +11,19 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.backup.BackupRepository
 import br.com.contasalfa.backup.MANIFEST_ENTRY
 import br.com.contasalfa.backup.backupManifest
+import br.com.contasalfa.finance.PurchasePayment
+import br.com.contasalfa.finance.PurchaseTerms
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -44,8 +49,9 @@ class BackupRegressionTest {
             val manifest = db.withTransaction { db.openHelper.readableDatabase.backupManifest(emptyMap()) }
                 .put("schema", 6)
             val tables = manifest.getJSONObject("tables")
+            tables.remove("purchase_simulations")
             tables.getJSONArray("shopping_items").getJSONObject(0).put("status", "WANTED")
-            for (column in listOf("dueDay", "card", "method", "firstInstallment", "totalInstallments")) {
+            for (column in listOf("dueDay", "card", "method", "firstInstallment", "totalInstallments", "category")) {
                 tables.getJSONArray("fixed_items").getJSONObject(0).remove(column)
             }
             val zip = ByteArrayOutputStream()
@@ -60,6 +66,8 @@ class BackupRegressionTest {
             val after = JSONObject(snapshot(db)).getJSONObject("tables")
             assertEquals("OPEN", after.getJSONArray("shopping_items").getJSONObject(0).getString("status"))
             assertTrue(after.getJSONArray("fixed_items").getJSONObject(0).isNull("card"))
+            assertTrue(after.getJSONArray("fixed_items").getJSONObject(0).isNull("category"))
+            assertEquals(0, after.getJSONArray("purchase_simulations").length())
         }
     }
 
@@ -120,6 +128,41 @@ class BackupRegressionTest {
                 assertEquals("Parcela", it.getString(0))
                 assertFalse(it.moveToNext())
             }
+        }
+    }
+
+    @Test fun restoreRemapsSimulationCashLinkAndKeepsScheduledCategory() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val shopping = ShoppingRepository(db)
+            shopping.save(ShoppingItem("Fone", ListKind.WISH, 9_000L, "Áudio", ListPriority.MEDIUM, "", "", ""))
+            val item = shopping.items.first().single()
+            val today = LocalDate.now()
+            val month = YearMonth.from(today)
+            val draft = PurchaseSimulationDraft("Com entrada", "Fone novo", "Áudio", 9_000L,
+                month.plusMonths(1), PurchaseTerms.NoInterest(2), PurchasePayment(month, 1_000L))
+            val id = shopping.saveSimulation(item.id, draft)
+            val converted = shopping.convertSimulation(item.id, id, PurchaseConversion(today, today))
+            val paidExpenseId = checkNotNull(converted.paidExpenseId)
+            val archived = backups.readBackup(export(backups).inputStream())
+            db.withTransaction {
+                db.openHelper.writableDatabase.execSQL("UPDATE transactions SET description='Outra despesa' WHERE id=?",
+                    arrayOf(paidExpenseId))
+            }
+            repeat(2) { backups.restore(archived, replace = false) }
+            val remapped = shopping.items.first().single { it.expenseId != paidExpenseId }
+            val restored = shopping.observeSimulations(remapped.id).first().single()
+            assertEquals(remapped.expenseId, restored.convertedExpenseId)
+            assertEquals("Fone novo", db.financeDao().findTransaction(checkNotNull(restored.convertedExpenseId))?.description)
+            assertEquals(draft.quote, restored.draft.quote)
+            assertEquals(converted.obligationIds.toSet(), db.planningDao().allFixed().map { it.id }.toSet())
+            assertTrue(db.planningDao().allFixed().all { it.category == "Áudio" })
+
+            backups.restore(archived, replace = true)
+            val replaced = shopping.items.first().single()
+            val replacedSimulation = shopping.observeSimulations(replaced.id).first().single()
+            assertEquals(paidExpenseId, replacedSimulation.convertedExpenseId)
+            assertEquals(converted.obligationIds.toSet(), db.planningDao().allFixed().map { it.id }.toSet())
+            assertTrue(db.planningDao().allFixed().all { it.category == "Áudio" })
         }
     }
 

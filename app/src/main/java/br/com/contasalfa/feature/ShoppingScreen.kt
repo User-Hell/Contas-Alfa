@@ -54,6 +54,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(ShoppingSort.RECENT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -168,7 +169,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         items(visible, key = { it.id }) { entry ->
-            ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id }) { status ->
+            ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id },
+                onSimulate = { simulationItemId = entry.id }) { status ->
                 if (status == ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
                     purchaseId = entry.id
                 } else {
@@ -185,6 +187,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         text = { Text("O Android não encontrou um aplicativo para receber a lista.") },
         confirmButton = { SheetButton(onClick = { shareUnavailable = false }) { Text("Fechar") } },
     )
+
+    records.firstOrNull { it.id == simulationItemId }?.let { entry ->
+        PurchaseSimulatorSheet(repository, entry, projection) { simulationItemId = null }
+    }
 
     val editing = records.firstOrNull { it.id == editorId }
     if (editorId == 0L || editing != null) {
@@ -280,9 +286,9 @@ private fun ShoppingListControls(
 
 @Composable
 private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
-    projection: br.com.contasalfa.finance.ShoppingProjection?, onEdit: () -> Unit, onStatus: (ListStatus) -> Unit) {
+    projection: br.com.contasalfa.finance.ShoppingProjection?, onEdit: () -> Unit, onSimulate: () -> Unit,
+    onStatus: (ListStatus) -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    var simulate by rememberSaveable { mutableStateOf(false) }
     val estimate = projection.takeUnless { entry.status == ListStatus.BOUGHT }
     val price = entry.price
     FinanceCard {
@@ -329,15 +335,13 @@ private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
         }
         if (estimate != null && price != null) {
             androidx.compose.material3.AssistChip(
-                onClick = { simulate = true },
+                onClick = onSimulate,
                 label = { Text(estimate.label(price)) },
                 modifier = Modifier.heightIn(min = 48.dp),
             )
-            TextButton(onClick = { simulate = true }) { Text("E se parcelar?") }
         }
-    } 
-    if (simulate && estimate != null && price != null) InstallmentProjection(entry.name, price, estimate) { simulate = false }
-
+        TextButton(onClick = onSimulate, enabled = enabled) { Text("Simular compra") }
+    }
 }
 
 @Composable
@@ -402,29 +406,4 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         },
         dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
     )
-}
-
-
-@Composable
-private fun InstallmentProjection(
-    name: String, price: Long, projection: br.com.contasalfa.finance.ShoppingProjection, close: () -> Unit,
-) {
-    var count by rememberSaveable { mutableStateOf("2") }
-    val parcels = count.toIntOrNull()?.takeIf { it in 1..24 && it.toLong() <= price }
-    ArcanumSheet(onDismissRequest = close, title = { Text("Simular parcelas") }, text = {
-        Text(name)
-        LeadDaysField(count, { count = it }, "Número de parcelas · 1 a 24")
-        if (parcels != null) {
-            val results = projection.installments(price, parcels)
-            val fits = results.all { it.remainingCents >= 0L }
-            Text(results.groupingBy { it.amountCents }.eachCount().entries.joinToString(" + ") { (amount, number) ->
-                "${number}x de ${formatMoney(amount)}"
-            })
-            Text(if (fits) "Cabe em todos os meses simulados." else "Há meses em que a parcela passa da sobra.",
-                color = if (fits) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-            results.forEach { (month, _, balance) ->
-                OverviewLine(monthLabel(month), "Sobra após a parcela", formatMoney(balance))
-            }
-        }
-    })
 }

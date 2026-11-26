@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão a publicar, por exemplo v0.17.0'
+        description: 'Tag da versão a publicar, por exemplo v0.18.0'
         required: true
         type: string
       previous_tag:
         description: 'Tag oficial que servirá de base para testar a atualização'
-        default: 'v0.16.0'
+        default: 'v0.17.0'
         required: true
         type: string
 
@@ -58,7 +58,7 @@ jobs:
           trap 'rm -f "$ARCANUM_KEYSTORE"' EXIT
           printf '%s' "$ARCANUM_P12_BASE64" | base64 --decode > "$ARCANUM_KEYSTORE"
           unset ARCANUM_P12_BASE64
-          gradle --no-daemon --no-build-cache :app:testDebugUnitTest :app:assembleRelease :app:assembleDebugAndroidTest
+          gradle --no-daemon --no-build-cache -Parcanum.testBuildType=release :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest
           cp app/build/outputs/apk/release/app-release.apk Arcanum.apk
       - name: Download the previously published official APK
         env:
@@ -73,7 +73,7 @@ jobs:
       - name: Test the actual signed APK and upgrade
         env:
           TAG: ${{ inputs.tag }}
-        run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$TAG"
+        run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$TAG"
       - uses: actions/upload-artifact@v4
         with:
           name: verified-official-apk

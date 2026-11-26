@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +77,7 @@ import br.com.contasalfa.feature.ShoppingScreen
 import br.com.contasalfa.feature.ArcanumSheet
 import br.com.contasalfa.feature.TransactionEditorScreen
 import br.com.contasalfa.feature.TransactionsScreen
+import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import java.time.YearMonth
@@ -101,6 +103,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var expensesOnly by rememberSaveable { mutableStateOf(false) }
     var filterRequest by rememberSaveable { mutableStateOf(0) }
     var reportMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarCardMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var planningLimits by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
@@ -323,11 +327,26 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                     composable(CALENDAR_ROUTE) {
                         val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                        val data = ledgerMonth(model, month)
+                        val data = key(month) {
+                            remember(model, month) { model.monthCalendar(month) }
+                                .collectAsStateWithLifecycle(initialValue = null).value
+                        }
                         if (data == null) Loading() else CalendarScreen(
-                            month, data.transactions,
+                            month, data,
                             onMonthChange = { reportMonth = it.toString() },
                             onOpenDay = { date -> openExtract(YearMonth.from(date), fromReport = true, day = date) },
+                            onOpenEvent = { source ->
+                                when (source) {
+                                    is CalendarEventSource.LedgerEntry -> openEditor(source.id)
+                                    is CalendarEventSource.Commitment -> manageFixed(source.item)
+                                    is CalendarEventSource.Statement -> manageStatement(source.month)
+                                    is CalendarEventSource.CardBill -> {
+                                        calendarCardId = source.cardId
+                                        calendarCardMonth = source.month.toString()
+                                        openDetail(CARDS_ROUTE)
+                                    }
+                                }
+                            },
                         )
                     }
 
@@ -377,9 +396,20 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     }
 
                     composable(CARDS_ROUTE) {
-                        CardsScreen(model.cards, cards, overviewMonth, changeMonth, model::commitments,
+                        val cardMonth = calendarCardMonth?.let(YearMonth::parse) ?: overviewMonth
+                        val changeCardMonth: (YearMonth) -> Unit = if (calendarCardId == null) changeMonth
+                            else ({ calendarCardMonth = it.toString() })
+                        DisposableEffect(Unit) {
+                            onDispose {
+                                if (nav.currentDestination?.route != CARDS_ROUTE) {
+                                    calendarCardId = null
+                                    calendarCardMonth = null
+                                }
+                            }
+                        }
+                        CardsScreen(model.cards, cards, cardMonth, changeCardMonth, model::commitments,
                             model::monthSummary, config.overrides,
-                            { key, days -> tools.setLead(key, days) }) { nav.popBackStack() }
+                            { key, days -> tools.setLead(key, days) }, initialCardId = calendarCardId) { nav.popBackStack() }
                     }
 
                     ToolPage.entries.filter { it != ToolPage.CARDS }.forEach { page ->
@@ -443,6 +473,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     }
                                 },
                                 saving = state.saving, error = state.error,
+                                projection = model.projection.collectAsStateWithLifecycle().value,
                             )
                         }
                     }

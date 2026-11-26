@@ -49,42 +49,6 @@ internal fun shouldNotifyPlan(overrun: Long, wasOver: Boolean, sentToday: Boolea
 internal fun planWarning(cents: Long) = "Seu plano passa ${formatMoney(cents)} da renda prevista"
 internal const val PLAN_MASCOT = "Eu revisaria os limites ou o quanto você quer guardar neste mês."
 
-internal class ShoppingProjection(
-    summaries: List<MonthlySummary>,
-    private val today: LocalDate,
-) {
-    private val month = YearMonth.from(today)
-    private val budgets = summaries.associate { it.month to calculateMonthlyBudget(it, today) }
-    private val current = budgets.getValue(month)
-    val spare = current.availability.nowCents
-    // A missing future income entry uses the current month's expected income as an estimate.
-    private val runningCosts = (1L..3).sumOf { budgets[month.minusMonths(it)]?.everydayCents ?: 0L } / 3
-    val future = (1L..24).map { offset ->
-        val period = month.plusMonths(offset)
-        val budget = budgets[period] ?: current
-        val income = budget.plannedIncomeCents.takeIf { it > 0 } ?: current.plannedIncomeCents
-        period to income - budget.plannedCommitmentsCents - budget.plannedSavingsCents - runningCosts
-    }
-
-    fun label(price: Long): String {
-        if (price <= spare) return "Cabe agora (sobra ${formatMoney(spare - price)})"
-        var saved = spare
-        for ((period, change) in future) {
-            saved += change
-            if (saved >= price) return "A partir de ${period.atDay(1).format(toolDateFormat)}"
-        }
-        return "Não cabe no ritmo atual"
-    }
-
-    fun installments(price: Long, count: Int): List<ProjectedInstallment> =
-        creditSchedule(price, month.atDay(1), count).zip(listOf(spare) + future.map { it.second }) { (date, amount), available ->
-            ProjectedInstallment(YearMonth.from(date), amount, available - amount)
-        }
-}
-
-internal data class ProjectedInstallment(val month: YearMonth, val amountCents: Long, val remainingCents: Long)
-
-internal val toolDateFormat = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private val wordSeparator = Regex("[^\\p{L}\\p{N}]+")
 private fun descriptionKey(text: String) = wordSeparator.replace(transactionSearchKey(text), " ").trim()
 
