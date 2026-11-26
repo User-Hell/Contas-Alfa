@@ -59,9 +59,10 @@ internal fun CardsScreen(
     summary: (YearMonth) -> Flow<MonthlySummary>,
     reminders: Map<String, Int> = emptyMap(),
     setReminder: (String, Int?) -> Unit = { _, _ -> },
+    initialCardId: String? = null,
     back: () -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable(initialCardId) { mutableStateOf(initialCardId) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var fixing by rememberSaveable { mutableStateOf(false) }

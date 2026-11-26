@@ -5,12 +5,12 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 9
+internal const val DATABASE_SCHEMA = 10
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
-        BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class],
+        BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -19,6 +19,7 @@ internal abstract class ContasAlfaDatabase : RoomDatabase() {
     abstract fun cardsDao(): CardsDao
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingDao(): ShoppingDao
+    abstract fun purchaseSimulationDao(): PurchaseSimulationDao
     abstract fun planningDao(): PlanningDao
 }
 
@@ -96,5 +97,21 @@ internal val migrateFinance8To9 = object : Migration(8, 9) {
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS index_obligation_payments_paidEpochDay ON obligation_payments(paidEpochDay)")
+    }
+}
+
+internal val migrateFinance9To10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN category TEXT")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS purchase_simulations (
+                itemId INTEGER NOT NULL, productName TEXT NOT NULL, label TEXT NOT NULL,
+                description TEXT NOT NULL, category TEXT NOT NULL, cashPriceCents INTEGER NOT NULL,
+                firstMonth TEXT NOT NULL, terms TEXT NOT NULL, initialMonth TEXT, initialCents INTEGER,
+                convertedEpochDay INTEGER, convertedExpenseId INTEGER, obligationIds TEXT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_simulations_itemId ON purchase_simulations(itemId)")
     }
 }

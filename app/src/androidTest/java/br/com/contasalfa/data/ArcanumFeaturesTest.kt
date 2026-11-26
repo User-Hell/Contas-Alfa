@@ -55,6 +55,36 @@ class ArcanumFeaturesTest {
     }
 
     @Test
+    fun calendarOpensTheScheduledObligationAndRecordsItsPayment() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val month = YearMonth.now()
+        val title = "Obrigação do calendário"
+        val draft = FixedDraft(title, 12_345L, false, 2, "", null, null, null)
+        val id = runBlocking { app.planningRepository.addFixed(month, draft) }
+
+        try {
+            compose.onNodeWithTag("tab-transactions").performClick()
+            compose.onNodeWithText("Calendário").performClick()
+            await("Calendário financeiro")
+            compose.onNodeWithTag("calendar-day-2").performClick()
+            compose.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("Detalhes e pagamentos · $title").performScrollTo().performClick()
+            compose.onNodeWithText("Registrar quitação").performScrollTo().performClick()
+
+            compose.waitUntil(10_000) {
+                runBlocking { app.planningRepository.commitments(month).first().any { it.id == id && it.settled } }
+            }
+            await("Calendário financeiro")
+        } finally {
+            runBlocking {
+                val fixed = app.planningRepository.commitments(month).first().firstOrNull { it.id == id }
+                fixed?.payments?.forEach { app.planningRepository.revertPayment(month, id, it.date) }
+                app.planningRepository.cancelOccurrence(month, id)
+            }
+        }
+    }
+
+    @Test
     fun clearsTheSearchInTheLedger() {
         compose.onNodeWithTag("tab-transactions").performClick()
         await("Saldo do mês")

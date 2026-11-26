@@ -4,6 +4,10 @@ import android.content.ContentValues
 import android.database.Cursor
 import androidx.sqlite.db.SupportSQLiteDatabase
 import br.com.contasalfa.data.DATABASE_SCHEMA
+import br.com.contasalfa.data.parsePurchaseTerms
+import br.com.contasalfa.data.parseSimulationObligationIds
+import br.com.contasalfa.finance.PurchasePayment
+import br.com.contasalfa.finance.quotePurchase
 import java.time.LocalDate
 import java.time.YearMonth
 import org.json.JSONArray
@@ -25,6 +29,7 @@ private val tables = listOf(
     BackupTable("card_purchases", 8, listOf("id")),
     BackupTable("card_invoices", 8, listOf("cardId", "month")),
     BackupTable("obligation_payments", 9, listOf("month", "id", "paidEpochDay")),
+    BackupTable("purchase_simulations", 10, listOf("id")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -148,6 +153,20 @@ private fun validateRow(table: String, row: ContentValues) {
     }
     when (table) {
         "obligation_payments" -> require(row.getAsLong("cents") > 0L || row.getAsLong("settled") == 1L)
+        "purchase_simulations" -> {
+            require(row.getAsLong("id") > 0 && row.getAsLong("itemId") > 0)
+            val firstMonth = YearMonth.parse(row.getAsString("firstMonth"))
+            val initialMonth = row.getAsString("initialMonth")?.let(YearMonth::parse)
+            val initialCents = row.getAsLong("initialCents")
+            require((initialMonth == null) == (initialCents == null))
+            require(firstMonth.year in 1..9994 && (initialMonth == null || initialMonth.year in 1..9994))
+            val initial = initialMonth?.let { PurchasePayment(it, checkNotNull(initialCents)) }
+            quotePurchase(row.getAsLong("cashPriceCents"), firstMonth, parsePurchaseTerms(row.getAsString("terms")), initial)
+            val convertedOn = row.getAsLong("convertedEpochDay")?.let(LocalDate::ofEpochDay)
+            val obligationIds = parseSimulationObligationIds(row.getAsString("obligationIds"))
+            require(obligationIds.size <= 61)
+            require(convertedOn != null || obligationIds.isEmpty() && row.getAsLong("convertedExpenseId") == null)
+        }
         "bank_cards" -> require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
         "card_purchases" -> require(row.getAsInteger("count") in 1..24 && row.getAsLong("totalCents") >= row.getAsInteger("count").toLong())
         "transactions" -> {
@@ -168,25 +187,39 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
         tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
     }
     val transactionIds = HashMap<Long, Long>()
+    val shoppingIds = HashMap<Long, Long>()
+    val incomingFixedIds = backup.rows.getValue("fixed_items").map { it.getAsString("id") }.toSet()
     tables.forEach { table ->
-        if (!replace && table.name in setOf("transactions", "shopping_items")) {
+        if (table.name in setOf("transactions", "shopping_items", "purchase_simulations")) {
             val used = HashSet<Long>()
-            backup.rows.getValue(table.name).forEach { input ->
+            backup.rows.getValue(table.name).forEach row@{ input ->
                 val row = ContentValues(input)
                 if (table.name == "shopping_items") {
                     row.getAsLong("expenseId")?.let { old ->
                         transactionIds[old]?.let { row.put("expenseId", it) } ?: row.putNull("expenseId")
                     }
                 }
+                if (table.name == "purchase_simulations") {
+                    val itemId = shoppingIds[row.getAsLong("itemId")] ?: return@row
+                    row.put("itemId", itemId)
+                    row.getAsLong("convertedExpenseId")?.let { old ->
+                        transactionIds[old]?.let { row.put("convertedExpenseId", it) } ?: row.putNull("convertedExpenseId")
+                    }
+                    row.getAsString("obligationIds")?.let { ids ->
+                        val survivingIds = parseSimulationObligationIds(ids).filter { it in incomingFixedIds }
+                        row.put("obligationIds", JSONArray(survivingIds).toString())
+                    }
+                }
                 val oldId = row.getAsLong("id")
-                val found = findMatchingRow(db, table.name, row, used)
+                val found = if (replace) null else findMatchingRow(db, table.name, row, used)
                 val id = found ?: run {
-                    if (db.query("SELECT 1 FROM ${table.name} WHERE id = ?", arrayOf<Any>(oldId))
+                    if (!replace && db.query("SELECT 1 FROM ${table.name} WHERE id = ?", arrayOf<Any>(oldId))
                             .use { it.moveToFirst() }) row.remove("id")
                     db.insert(table.name, android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT, row)
                 }
                 used.add(id)
                 if (table.name == "transactions") transactionIds[oldId] = id
+                if (table.name == "shopping_items") shoppingIds[oldId] = id
             }
         } else {
             val strategy = if (replace) android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT

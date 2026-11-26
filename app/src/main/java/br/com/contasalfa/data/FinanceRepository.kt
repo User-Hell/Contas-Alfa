@@ -3,12 +3,15 @@ package br.com.contasalfa.data
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.creditSchedule
 import br.com.contasalfa.finance.categorySpending
+import br.com.contasalfa.finance.financialCalendar
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.ProjectionEvidence
 import br.com.contasalfa.finance.ShoppingProjection
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -18,6 +21,7 @@ internal data class MonthlyLedger(
     val pendingFixed: List<FixedCommitment>,
     val summary: MonthlySummary,
     val statementDetails: List<TransactionEntity> = emptyList(),
+    val projectionEvidence: ProjectionEvidence? = null,
 )
 
 class FinanceRepository internal constructor(
@@ -34,6 +38,9 @@ class FinanceRepository internal constructor(
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
         observeFinancialState { state -> state.ledger(dao.monthTotals(month.toString())) }
+
+    internal fun observeCalendar(month: YearMonth) =
+        observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString())) }
 
     private fun <T> observeFinancialState(read: suspend (FinanceRead) -> T): Flow<T> =
         database.invalidationTracker.createFlow(*overviewTables).map {
@@ -63,7 +70,9 @@ class FinanceRepository internal constructor(
         val month = YearMonth.from(today)
         return observeFinancialState { state ->
             val totals = dao.projectionTotals(month.minusMonths(3).toString(), month.plusMonths(24).toString())
-            ShoppingProjection(totals.map { state.ledger(it).summary }, today)
+            val months = totals.map { state.ledger(it, includeProjectionEvidence = true) }
+            ShoppingProjection(months.map { it.summary }, today,
+                months.associate { it.summary.month to checkNotNull(it.projectionEvidence) })
         }
     }
 
@@ -210,7 +219,10 @@ private class FinanceRead(
         obligations.relevantStatementMonths().flatMap { obligations.statement(it).ledger() }
     }
 
-    suspend fun ledger(totals: BudgetTotals): MonthlyLedger {
+    suspend fun calendar(totals: BudgetTotals) =
+        financialCalendar(YearMonth.parse(totals.month), ledger(totals).transactions, obligations, cards, today)
+
+    suspend fun ledger(totals: BudgetTotals, includeProjectionEvidence: Boolean = false): MonthlyLedger {
         val month = YearMonth.parse(totals.month)
         val first = month.atDay(1).toEpochDay()
         val last = month.plusMonths(1).atDay(1).toEpochDay()
@@ -218,7 +230,8 @@ private class FinanceRead(
         val fixed = obligations.fixedAt(month)
         val fixedCash = paidFixeds.flatMap { occurrence ->
             occurrence.settlement.movements.filter { it.cents > 0 && YearMonth.from(it.date) == month }.map {
-                occurrence to paymentEntry(it, occurrence.item.name, occurrence.item.income, "Fixos")
+                occurrence to paymentEntry(it, occurrence.item.name, occurrence.item.income,
+                    occurrence.item.category ?: "Fixos")
             }
         }
         val cardCash = cards.paidForLedger(month)
@@ -306,6 +319,32 @@ private class FinanceRead(
             statementOutstandingCents = statement.remaining,
         )
         val pending = fixedOut.filter { it.remaining > 0 }.map { it.commitment(today) }
-        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry))
+        val projection = if (includeProjectionEvidence) {
+            val cardParts = invoices.flatMap(CardInvoice::parts)
+            ProjectionEvidence(
+                explicit = totals.hasExplicitPlan || totals.hasExplicitStatement || entries.isNotEmpty() ||
+                    fixed.any { it.item.starts == totals.month || it.item.firstInstallment != null } ||
+                    statement.parts.isNotEmpty() || invoices.any { it.saved != null || it.parts.isNotEmpty() },
+                recurring = fixed.any { it.item.firstInstallment == null && it.item.starts < totals.month } ||
+                    totals.recurringStatement && !totals.hasExplicitStatement,
+                incomeKnown = entries.any { it.type == TransactionType.INCOME } || fixed.any { it.item.income } ||
+                    (!month.isAfter(YearMonth.from(today)) && totals.hasExplicitPlan),
+                installmentCents = nominalInstallments.sumOf(FixedOccurrence::original) +
+                    statement.parts.filter { it.count > 1 }.sumOf(ManualPart::amount) +
+                    cardParts.filter { it.purchase.count > 1 }.sumOf(CardPart::cents),
+                installmentsEnding = buildList {
+                    nominalInstallments.forEach { occurrence ->
+                        val item = occurrence.item
+                        val number = checkNotNull(item.firstInstallment) +
+                            ChronoUnit.MONTHS.between(YearMonth.parse(item.starts), month)
+                        if (number == item.totalInstallments?.toLong()) add(item.name)
+                    }
+                    statement.parts.filter { it.count > 1 && it.number == it.count }.forEach { add(it.name) }
+                    cardParts.filter { it.purchase.count > 1 && it.index == it.purchase.count }
+                        .forEach { add(it.purchase.name) }
+                },
+            )
+        } else null
+        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection)
     }
 }

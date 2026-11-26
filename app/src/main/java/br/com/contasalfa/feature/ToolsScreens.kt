@@ -170,17 +170,7 @@ internal fun ToolDetail(
                 if (budget != null) PlanNotice(budget.planOverrunCents)
                 Text("A notificação é enviada quando o plano passa da renda prevista, no máximo uma vez por dia.")
             }
-            ToolPage.PROJECTION -> {
-                Text("A projeção usa seus compromissos e a média de gastos dos três meses anteriores. Quando a renda de um mês futuro ainda não está cadastrada, a estimativa usa a renda prevista deste mês.")
-                projection?.let { data ->
-                    SectionCard {
-                        OverviewLine("Sobra atual", "Depois dos gastos do mês", formatMoney(data.spare))
-                        data.future.take(6).forEach { (month, cents) ->
-                            OverviewLine(monthLabel(month), "Sobra estimada", formatMoney(cents))
-                        }
-                    }
-                }
-            }
+            ToolPage.PROJECTION -> projection?.let { FinancialProjectionCard(it) }
             ToolPage.FREQUENT -> SectionCard {
                 Text("Os atalhos aparecem no Novo lançamento depois que você repete uma combinação de descrição, valor e categoria.")
                 frequent.forEach { OverviewLine(it.description, it.category, formatMoney(it.amountCents)) }
