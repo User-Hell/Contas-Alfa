@@ -5,9 +5,7 @@ import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.text.Normalizer
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 import java.util.UUID
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -59,27 +57,8 @@ internal class PlanningRepository(
 
     fun commitments(month: YearMonth) = flow {
         importOnce()
-        val start = month.atDay(1).toEpochDay()
-        val end = month.plusMonths(1).atDay(1).toEpochDay()
-        emitAll(combine(dao.fixed(month.toString()), dao.paid(month.toString()), dao.installments(start, end)) {
-                items, payments, installments ->
-            val settled = payments.mapTo(hashSetOf()) { it.id }
-            items.map {
-                val starts = YearMonth.parse(it.starts)
-                val details = buildList {
-                    it.firstInstallment?.let { first ->
-                        add("Parcela ${first + ChronoUnit.MONTHS.between(starts, month)}/${it.totalInstallments}")
-                    }
-                    it.dueDay?.let { day -> add("Dia ${day.coerceAtMost(month.lengthOfMonth())}") }
-                    it.method?.let(::add)
-                    it.card?.let(::add)
-                }.joinToString(" · ")
-                FixedCommitment(it.id, it.name, it.cents, it.income, starts, it.id in settled, details = details, dueDay = it.dueDay)
-            } + installments.map {
-                val id = "credit:${it.creditGroup}:${it.number}"
-                val name = it.description.ifBlank { it.category.takeUnless(::isUncategorized) ?: "Compra no cartão" }
-                FixedCommitment(id, name, it.amountCents, false, month, id in settled, "${it.number}/${it.count}")
-            }
+        emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
+            database.withTransaction { database.obligations().commitments(month, LocalDate.now()) }
         })
     }
 
@@ -132,6 +111,68 @@ internal class PlanningRepository(
         saveMonthlyPayment(database, month, id, paid)
     }
 
+    suspend fun recordPayment(month: YearMonth, id: String, cents: Long, settled: Boolean, date: LocalDate) {
+        importOnce()
+        database.withTransaction {
+            val snapshot = database.obligations()
+            val key = ObligationKey(month, id)
+            val fixed = snapshot.fixedAt(key)
+            if (fixed != null) {
+                dao.recordMovement(key, snapshot.history, fixed.settlement, fixed.amount, fixed.original,
+                    cents, settled, date)
+            } else {
+                val statement = snapshot.statement(month)
+                val part = statement.parts.firstOrNull { it.key == key } ?: error("Obrigação indisponível.")
+                require(statement.settlement.movements.isEmpty()) {
+                    "Reabra a fatura antes de alterar uma parcela incluída."
+                }
+                dao.recordMovement(key, snapshot.history, part.settlement, part.amount, part.amount,
+                    cents, settled, date)
+            }
+        }
+    }
+
+    suspend fun revertPayment(month: YearMonth, id: String, date: LocalDate) {
+        importOnce()
+        database.withTransaction {
+            val snapshot = database.obligations()
+            val key = ObligationKey(month, id)
+            require(snapshot.fixedAt(key) != null || snapshot.statement(month).parts.any { it.key == key })
+            val statement = snapshot.statement(month)
+            require(statement.parts.none { it.key == key } || statement.settlement.movements.isEmpty()) {
+                "Reabra a fatura antes de estornar uma parcela incluída."
+            }
+            dao.revertMovement(key, date)
+        }
+    }
+
+    suspend fun editAmount(month: YearMonth, id: String, cents: Long) {
+        require(cents in 1..MAX_AMOUNT_CENTS)
+        importOnce()
+        database.withTransaction {
+            val key = ObligationKey(month, id)
+            val snapshot = database.obligations()
+            val fixed = snapshot.fixedAt(key) ?: error("Obrigação indisponível.")
+            require(!fixed.settlement.settled && cents > fixed.settlement.paidCents) {
+                "Estorne o pagamento antes de reduzir o valor para menos do que já foi pago."
+            }
+            val marker = snapshot.history.marker(key) ?: MonthlyPayment(key.period, id, false)
+            dao.savePayment(marker.copy(overrideCents = cents, originalCents = fixed.original))
+        }
+    }
+
+    suspend fun cancelOccurrence(month: YearMonth, id: String) {
+        importOnce()
+        database.withTransaction {
+            val key = ObligationKey(month, id)
+            val snapshot = database.obligations()
+            val fixed = snapshot.fixedAt(key) ?: return@withTransaction
+            require(fixed.settlement.movements.isEmpty()) { "Estorne os pagamentos antes de excluir a obrigação." }
+            val marker = snapshot.history.marker(key) ?: MonthlyPayment(key.period, id, false)
+            dao.savePayment(marker.copy(overrideCents = 0, originalCents = fixed.original))
+        }
+    }
+
     suspend fun endFixed(month: YearMonth, id: String): (suspend () -> Unit)? {
         importOnce()
         return database.withTransaction {
@@ -142,15 +183,46 @@ internal class PlanningRepository(
     }
 }
 
-internal suspend fun saveMonthlyPayment(database: ContasAlfaDatabase, month: YearMonth, id: String, paid: Boolean) {
+internal suspend fun saveMonthlyPayment(
+    database: ContasAlfaDatabase, month: YearMonth, id: String, paid: Boolean, date: LocalDate = LocalDate.now(),
+) {
     database.withTransaction {
         val dao = database.planningDao()
-        val period = month.toString()
-        if (dao.findPayment(period, id)?.paid == paid) return@withTransaction
-        val date = if (paid) {
-            LocalDate.now().coerceIn(month.atDay(1), month.atEndOfMonth()).toEpochDay()
-        } else null
-        dao.savePayment(MonthlyPayment(period, id, paid, date))
+        val snapshot = database.obligations()
+        val key = ObligationKey(month, id)
+        val fixed = snapshot.fixedAt(key)
+        val bill = snapshot.statement(month)
+        val part = bill.parts.firstOrNull { it.key == key }
+        val settlement: RecordedSettlement
+        val total: Long
+        val original: Long
+        when {
+            id == "statement" -> {
+                if (paid && bill.settled) return@withTransaction
+                settlement = bill.settlement
+                total = bill.base
+                original = bill.planned
+            }
+            fixed != null -> {
+                settlement = fixed.settlement
+                total = fixed.amount
+                original = fixed.original
+            }
+            part != null -> {
+                require(bill.settlement.movements.isEmpty()) { "Reabra a fatura antes de alterar uma parcela incluída." }
+                settlement = part.settlement
+                total = part.amount
+                original = part.amount
+            }
+            else -> return@withTransaction
+        }
+        if (!paid) {
+            dao.revertMovement(key)
+        } else if (!settlement.settled) {
+            val paidToday = settlement.movements.firstOrNull { it.date == date }?.cents ?: 0L
+            dao.recordMovement(key, snapshot.history, settlement, total, original,
+                settlement.balance(total) + paidToday, true, date)
+        }
     }
 }
 

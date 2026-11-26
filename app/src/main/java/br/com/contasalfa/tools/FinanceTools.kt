@@ -100,13 +100,13 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     }
 
     suspend fun checkPlan(today: LocalDate, overrun: Long) = notificationLock.withLock {
-        if (ToolSetting.PLAN !in settings.value.enabled || !app.canNotify()) return@withLock
         val key = "plan:${YearMonth.from(today)}"
         val wasOver = prefs.getBoolean(key, false)
         val isOver = overrun > 0
         val day = today.toString()
         val edit = prefs.edit().putBoolean(key, isOver)
-        if (shouldNotifyPlan(overrun, wasOver, prefs.getString("plan:last", null) == day)) {
+        if (ToolSetting.PLAN in settings.value.enabled && app.canNotify() &&
+            shouldNotifyPlan(overrun, wasOver, prefs.getString("plan:last", null) == day)) {
             post("plan", 1, "Alerta do plano", planWarning(overrun))
             edit.putString("plan:last", day)
         }

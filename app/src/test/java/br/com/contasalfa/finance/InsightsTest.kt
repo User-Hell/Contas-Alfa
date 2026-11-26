@@ -1,5 +1,6 @@
 package br.com.contasalfa.finance
 
+import br.com.contasalfa.data.STATEMENT_LEDGER_ID
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import java.time.YearMonth
@@ -49,6 +50,31 @@ class InsightsTest {
         assertEquals(WeeklyFlow(22, 28, 0, 0), stats.weeklyFlow.last())
         assertEquals(0L, stats.unitemizedCreditCents)
         assertNull(stats.previousMonth)
+    }
+
+    @Test
+    fun countsUndetailedStatementPaymentInTheWeekItWasActuallyPaid() {
+        val payment = item(february, 8, 12_000, "Fatura").copy(id = STATEMENT_LEDGER_ID)
+        val stats = monthlyInsights(MonthlySummary(february, 12_000, 0, null), listOf(payment), null)
+
+        assertEquals(listOf(CategorySpending("Fatura", 12_000, 1)), stats.categories)
+        assertEquals(1, stats.recordedExpenses)
+        assertEquals(WeeklyFlow(8, 14, 0, 12_000), stats.weeklyFlow[1])
+    }
+
+    @Test
+    fun fallbackLedgerTotalsExcludeTransactionsOutsideTheSelectedMonth() {
+        val inputs = listOf(
+            item(february, 1, 300_000, "Salário", TransactionType.INCOME),
+            item(february, 8, 80_000, "Fatura"),
+            item(february.plusMonths(1), 1, 12_000, "Fatura"),
+        )
+        val summary = summaryFromRealizedLedger(february, inputs)
+        val budget = calculateMonthlyBudget(summary, february.atDay(28))
+
+        assertEquals(300_000L, budget.receivedIncomeCents)
+        assertEquals(80_000L, budget.cashExpenseCents)
+        assertEquals(220_000L, budget.realBalanceCents)
     }
 
     private fun item(

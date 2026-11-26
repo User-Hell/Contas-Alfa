@@ -26,10 +26,12 @@ class BackupDeviceScenario {
                 app.preferencesRepository.setLightTheme(true)
                 assertEquals(13244L, preserved().amountCents)
             }
-            "export" -> {
+            "verify", "export" -> {
                 assertEquals(13244L, preserved().amountCents)
                 assertTrue(app.preferencesRepository.lightTheme.first())
-                File(app.filesDir, "arcanum-ci.zip").outputStream().use { app.backups.writeBackup(it) }
+                if (phase == "export") {
+                    File(app.filesDir, "arcanum-ci.zip").outputStream().use { app.backups.writeBackup(it) }
+                }
             }
             "restore" -> {
                 assertTrue(finance.observeTransactions(month).first().isEmpty())

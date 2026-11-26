@@ -6,6 +6,7 @@ import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import br.com.contasalfa.finance.cardFirstInvoice
 import br.com.contasalfa.finance.cardDue
 import br.com.contasalfa.finance.creditRemainder
+import br.com.contasalfa.finance.installmentAmounts
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
@@ -72,11 +73,19 @@ internal data class CardInvoice(
     val month: YearMonth,
     val saved: SavedCardInvoice?,
     val parts: List<CardPart>,
+    private val history: PaymentHistory,
 ) {
     val detailed = parts.sumOf { it.cents }
     val remainder = creditRemainder(saved?.actualCents ?: saved?.expectedCents ?: 0L, detailed)
     val total = detailed + remainder
-    val paid = saved?.paidEpochDay != null
+    val key = invoicePaymentKey(card.id, month)
+    val settlement = history.snapshot(key, total, saved?.paidEpochDay?.let(LocalDate::ofEpochDay),
+        Long.MIN_VALUE / 8 + card.id.hashCode().toLong() * 4_000_000L + month.atDay(1).toEpochDay())
+    val paid = settlement.settled
+    val paidCents = settlement.paidCents
+    val remainingCents = settlement.balance(total)
+    val plannedCents = settlement.originalCents ?: maxOf(saved?.expectedCents ?: 0L, detailed)
+    val payments = settlement.payments()
     val due = cardDue(month, card.closeDay, card.dueDay)
 }
 
@@ -84,20 +93,20 @@ internal data class CardSnapshot(
     val cards: List<BankCard> = emptyList(),
     val purchases: List<CardPurchase> = emptyList(),
     val invoices: List<SavedCardInvoice> = emptyList(),
+    private val paymentHistory: PaymentHistory = PaymentHistory(emptyList(), emptyList()),
 ) {
     private val invoiceIndex = invoices.associateBy { it.cardId to it.month }
 
-    fun parts(purchase: CardPurchase): List<CardPart> = List(purchase.count) { offset ->
-        CardPart(purchase, purchase.start.plusMonths(offset.toLong()), offset + 1,
-            purchase.totalCents / purchase.count + if (offset < purchase.totalCents % purchase.count) 1L else 0L)
-    }.filter { part ->
+    fun parts(purchase: CardPurchase): List<CardPart> = installmentAmounts(purchase.totalCents, purchase.count)
+        .mapIndexed { offset, cents -> CardPart(purchase, purchase.start.plusMonths(offset.toLong()), offset + 1, cents) }.filter { part ->
         purchase.stopMonth == null || part.month.toString() < purchase.stopMonth ||
-            invoiceIndex[purchase.cardId to part.month.toString()]?.paidEpochDay != null
+            invoiceIndex[purchase.cardId to part.month.toString()]?.paidEpochDay != null ||
+            paymentHistory.rows(invoicePaymentKey(purchase.cardId, part.month)).isNotEmpty()
     }
 
     fun invoice(card: BankCard, month: YearMonth) = CardInvoice(card, month, invoiceIndex[card.id to month.toString()],
         purchases.filter { it.cardId == card.id }.flatMap { parts(it) }.filter { it.month == month }
-            .sortedBy { it.purchase.dateEpochDay })
+            .sortedBy { it.purchase.dateEpochDay }, paymentHistory)
 
     fun firstBooked(month: YearMonth, today: LocalDate): Long =
         purchases.filter { purchase ->
@@ -117,28 +126,32 @@ internal data class CardSnapshot(
         return invoiced.sumOf { it.total } + early - alreadyBooked
     }
 
-    fun paidForLedger(month: YearMonth): List<TransactionEntity> = cards.flatMapIndexed { index, card ->
-        // Use the actual payment date in the realized ledger, even when paid early or late.
-        invoices.filter { it.cardId == card.id && it.paidEpochDay != null &&
-            YearMonth.from(LocalDate.ofEpochDay(checkNotNull(it.paidEpochDay))) == month }
-            .sortedBy { it.month }.mapIndexedNotNull { offset, saved ->
-                val invoice = invoice(card, YearMonth.parse(saved.month))
-                invoice.total.takeIf { it > 0 }?.let {
-                    TransactionEntity(it, "Fatura · ${card.name}", TransactionType.EXPENSE,
-                        checkNotNull(saved.paidEpochDay), "Cartões", id = Long.MIN_VALUE + 1 + index * 10_000L + offset)
-                }
-            }
+    private fun invoiceMonths(card: BankCard): Set<YearMonth> =
+        (purchases.filter { it.cardId == card.id }.flatMap { purchase -> parts(purchase).map(CardPart::month) } +
+            invoices.filter { it.cardId == card.id }.map { YearMonth.parse(it.month) } +
+            paymentHistory.months("card:${card.id}")).toSet()
+
+    fun allInvoices(): List<CardInvoice> = cards.flatMap { card ->
+        invoiceMonths(card).map { invoice(card, it) }
+    }
+
+    fun paidForLedger(month: YearMonth): List<TransactionEntity> = allInvoices().flatMap { invoice ->
+        invoice.settlement.movements.filter { it.cents > 0 && YearMonth.from(it.date) == month }.map { movement ->
+            paymentEntry(movement, "Fatura · ${invoice.card.name}", false, "Cartões")
+        }
     }
 }
 
-internal val cardTables = arrayOf("bank_cards", "card_purchases", "card_invoices")
+internal val cardTables = arrayOf("bank_cards", "card_purchases", "card_invoices", "monthly_payments", "obligation_payments")
 
-internal suspend fun CardsDao.snapshot() = CardSnapshot(cards(), purchases(), invoices())
+internal suspend fun ContasAlfaDatabase.cardSnapshot(
+    history: PaymentHistory? = null,
+): CardSnapshot = cardsDao().let { CardSnapshot(it.cards(), it.purchases(), it.invoices(), history ?: planningDao().paymentHistory()) }
 
 internal class CardRepository(private val database: ContasAlfaDatabase) {
     private val dao = database.cardsDao()
     val state: Flow<CardSnapshot> = database.invalidationTracker.createFlow(*cardTables)
-        .map { database.withTransaction { dao.snapshot() } }
+        .map { database.withTransaction { database.cardSnapshot() } }
 
     suspend fun saveCard(name: String, color: Long, closeDay: Int, dueDay: Int, limit: Long?, id: String? = null) {
         require(name.isNotBlank() && closeDay in 1..31 && dueDay in 1..31)
@@ -151,9 +164,11 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             require(count in 1..24 && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
             val first = cardFirstInvoice(date, card.closeDay)
+            val snapshot = database.cardSnapshot()
             repeat(count) { offset ->
-                require(dao.invoice(cardId, first.plusMonths(offset.toLong()).toString())?.paidEpochDay == null) {
-                    "Reabra a fatura paga antes de incluir uma compra nesse período."
+                val invoice = snapshot.invoice(card, first.plusMonths(offset.toLong()))
+                require(invoice.settlement.movements.isEmpty()) {
+                    "Estorne os pagamentos da fatura antes de incluir uma compra nesse período."
                 }
             }
             dao.save(CardPurchase(UUID.randomUUID().toString(), cardId, total, count, date.toEpochDay(),
@@ -163,16 +178,45 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
     suspend fun correct(card: BankCard, month: YearMonth, expected: Long?, actual: Long?) = database.withTransaction {
         require(expected == null || expected in 0..MAX_AMOUNT_CENTS)
         require(actual == null || actual in 0..MAX_AMOUNT_CENTS)
-        val old = dao.invoice(card.id, month.toString())
-        dao.save(SavedCardInvoice(card.id, month.toString(), expected, actual, old?.paidEpochDay))
+        val history = database.planningDao().paymentHistory()
+        val invoice = database.cardSnapshot(history).invoice(card, month)
+        val old = invoice.saved
+        val frozen = invoice.settlement.latest
+        if (frozen != null && history.rows(invoice.key).isEmpty()) {
+            database.planningDao().saveRecordedPayment(ObligationPaymentRow(invoice.key.period, invoice.key.id,
+                frozen.date.toEpochDay(), frozen.cents, true, invoice.plannedCents))
+        }
+        dao.save(SavedCardInvoice(card.id, month.toString(), old?.expectedCents?.takeIf {
+            invoice.settlement.movements.isNotEmpty()
+        } ?: expected, actual, old?.paidEpochDay))
     }
 
     suspend fun setPaid(card: BankCard, month: YearMonth, paid: Boolean, today: LocalDate = LocalDate.now()) =
         database.withTransaction {
-            val old = dao.invoice(card.id, month.toString())
-                ?: SavedCardInvoice(card.id, month.toString(), null, null, null)
-            dao.save(old.copy(paidEpochDay = if (paid) old.paidEpochDay ?: today.toEpochDay() else null))
+            val rules = database.planningDao()
+            val history = rules.paymentHistory()
+            val invoice = database.cardSnapshot(history).invoice(card, month)
+            if (!paid) {
+                rules.revertMovement(invoice.key)
+            } else if (!invoice.paid && invoice.remainingCents > 0) {
+                val paidToday = invoice.settlement.movements.firstOrNull { it.date == today }?.cents ?: 0L
+                rules.recordMovement(invoice.key, history, invoice.settlement, invoice.total, invoice.plannedCents,
+                    invoice.remainingCents + paidToday, true, today)
+            }
         }
+
+    suspend fun recordPayment(card: BankCard, month: YearMonth, cents: Long, settled: Boolean, date: LocalDate) =
+        database.withTransaction {
+            val rules = database.planningDao()
+            val history = rules.paymentHistory()
+            val invoice = database.cardSnapshot(history).invoice(card, month)
+            require(dao.card(card.id) != null && invoice.total > 0)
+            rules.recordMovement(invoice.key, history, invoice.settlement, invoice.total, invoice.plannedCents,
+                cents, settled, date)
+        }
+
+    suspend fun revertPayment(card: BankCard, month: YearMonth, date: LocalDate) =
+        database.withTransaction { database.planningDao().revertMovement(invoicePaymentKey(card.id, month), date) }
 
     suspend fun stop(id: String, cutoff: YearMonth, status: String): (suspend () -> Unit)? =
         database.withTransaction {

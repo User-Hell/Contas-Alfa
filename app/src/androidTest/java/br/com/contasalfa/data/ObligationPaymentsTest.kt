@@ -1,0 +1,122 @@
+package br.com.contasalfa.data
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ObligationPaymentsTest {
+    @Test fun partialPaymentRepeatedThenDiscountSettlementAcrossMonths() = runBlocking {
+        useRepositories { planning, finance, _ ->
+            val today = LocalDate.now()
+            val current = YearMonth.from(today)
+            val dueMonth = current.minusMonths(1)
+            val id = planning.addFixed(dueMonth, FixedDraft("Aluguel", 80_000, false, 8, "", null, 1, 1))
+            val late = planning.commitments(current).first().single()
+            assertTrue(late.overdue)
+            assertEquals(dueMonth, late.competence)
+            assertEquals(80_000L, finance.observeSummary(current).first().priorOpenObligationsCents)
+            val partialDate = dueMonth.atDay(20)
+            repeat(2) { planning.recordPayment(dueMonth, id, 30_000, false, partialDate) }
+            val partial = planning.commitments(current).first().single()
+            assertEquals(50_000L, partial.remainingCents)
+            assertEquals(30_000L, partial.paidCents)
+            assertEquals(30_000L, finance.observeTransactions(dueMonth).first().single().amountCents)
+            assertTrue(finance.observeTransactions(current).first().isEmpty())
+            assertEquals(-80_000L, calculateMonthlyBudget(finance.observeSummary(dueMonth).first(), today).plannedBalanceCents)
+
+            planning.recordPayment(dueMonth, id, 45_000, true, today)
+            assertTrue(planning.commitments(current).first().isEmpty())
+            assertEquals(45_000L, finance.observeTransactions(current).first().single().amountCents)
+            assertEquals(0L, finance.observeSummary(current).first().priorOpenObligationsCents)
+            assertEquals(80_000L, planning.commitments(dueMonth).first().single().plannedCents)
+            planning.revertPayment(dueMonth, id, today)
+            assertEquals(50_000L, planning.commitments(current).first().single().remainingCents)
+            planning.revertPayment(dueMonth, id, partialDate)
+            assertEquals(80_000L, planning.commitments(current).first().single().remainingCents)
+            assertTrue(finance.observeTransactions(dueMonth).first().isEmpty())
+        }
+    }
+
+    @Test fun editsAndCancellationPreserveOriginalPlanAndOtherOccurrences() = runBlocking {
+        useRepositories { planning, finance, _ ->
+            val today = LocalDate.now()
+            val month = YearMonth.from(today)
+            val id = planning.addFixed(month, FixedDraft("Serviço", 80_000, false, null, "", null, null, null))
+            planning.editAmount(month, id, 90_000)
+            val changed = planning.commitments(month).first().single()
+            assertEquals(80_000L, changed.plannedCents)
+            assertEquals(90_000L, changed.remainingCents)
+            assertEquals(80_000L, planning.commitments(month.plusMonths(1)).first().single().remainingCents)
+
+            planning.recordPayment(month, id, 95_000L, true, today)
+            val paid = planning.commitments(month).first().single()
+            assertEquals(95_000L, paid.paidCents)
+            assertEquals(80_000L, paid.plannedCents)
+            assertTrue(paid.settled)
+            assertTrue(runCatching { planning.cancelOccurrence(month, id) }.isFailure)
+            planning.revertPayment(month, id, today)
+            planning.cancelOccurrence(month, id)
+            planning.cancelOccurrence(month, id)
+            assertTrue(planning.commitments(month).first().isEmpty())
+            assertTrue(finance.observeTransactions(month).first().isEmpty())
+            assertEquals(80_000L, planning.commitments(month.plusMonths(1)).first().single().remainingCents)
+        }
+    }
+
+    @Test fun cardInstallmentsRemainCoveredBySingleInvoiceAndPaymentsAreActualCash() = runBlocking {
+        useRepositories { _, finance, cards ->
+            val today = LocalDate.now()
+            val month = YearMonth.from(today)
+            cards.saveCard("Cartão", 0L, 31, 15, null)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 80_001L, 2, month.atDay(1), "Compra", "")
+            val invoice = cards.state.first().invoice(card, month)
+            assertEquals(40_001L, invoice.total)
+            assertEquals(40_001L, finance.observeSummary(month).first().openOtherObligationsCents)
+            assertTrue(finance.observeTransactions(month).first().isEmpty())
+            repeat(2) { cards.recordPayment(card, month, 10_000L, false, today) }
+            val partial = cards.state.first().invoice(card, month)
+            assertFalse(partial.paid)
+            assertEquals(30_001L, partial.remainingCents)
+            assertEquals(10_000L, finance.observeTransactions(month).first().single().amountCents)
+            cards.setPaid(card, month, true, today)
+            cards.setPaid(card, month, true, today)
+            assertEquals(40_001L, finance.observeTransactions(month).first().single().amountCents)
+            assertEquals(0L, finance.observeSummary(month).first().openOtherObligationsCents)
+            cards.revertPayment(card, month, today)
+            assertTrue(finance.observeTransactions(month).first().isEmpty())
+            assertEquals(40_001L, finance.observeSummary(month).first().openOtherObligationsCents)
+        }
+    }
+
+    private suspend fun useRepositories(block: suspend (PlanningRepository, FinanceRepository, CardRepository) -> Unit) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val prefs = PreferencesRepository(PreferenceDataStoreFactory.create(scope = scope) {
+            File(context.cacheDir, "${UUID.randomUUID()}.preferences_pb")
+        })
+        try {
+            val planning = PlanningRepository(db, prefs)
+            block(planning, FinanceRepository(db, planning::importOnce), CardRepository(db))
+        } finally {
+            db.close()
+            scope.cancel()
+        }
+    }
+}

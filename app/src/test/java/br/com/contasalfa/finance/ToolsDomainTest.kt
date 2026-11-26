@@ -20,7 +20,7 @@ class ToolsDomainTest {
         val paid = pending.copy(spentCents = 100_000, fixedSpentCents = 100_000, pendingFixedCents = 0)
         assertEquals(80_000L, calculateMonthlyBudget(pending, today).planOverrunCents)
         assertEquals(80_000L, calculateMonthlyBudget(paid, today).planOverrunCents)
-        assertEquals(240_000L, calculateMonthlyBudget(pending, today).spareCents)
+        assertEquals(140_000L, calculateMonthlyBudget(pending, today).plannedBalanceCents)
     }
 
     @Test fun notifiesOnlyOnTransitionAndAtMostOncePerDay() {
@@ -37,6 +37,27 @@ class ToolsDomainTest {
         val due = upcomingPayments(today, listOf(month to entries), CardSnapshot(), listOf(month))
         assertEquals(listOf(LocalDate.of(2026, 11, 30)), due.map { it.due })
         assertEquals("fixed:rent", due.single().preferenceKey)
+    }
+
+    @Test fun anUpcomingPartialObligationUsesTheOpenBalanceAndStoredDueDate() {
+        val partial = FixedCommitment("rent", "Aluguel", 90_000, false, month.minusMonths(1), false,
+            dueDay = 3, competence = month, remainingCents = 30_000, due = today.plusDays(2))
+        val paid = partial.copy(id = "paid", remainingCents = 0)
+        val due = upcomingPayments(today, listOf(month to listOf(partial, paid), month to listOf(partial)),
+            CardSnapshot(), listOf(month)).single()
+        assertEquals(30_000L, due.cents)
+        assertEquals(today.plusDays(2), due.due)
+        assertEquals("fixed:rent:$month", due.occurrence)
+    }
+
+    @Test fun monthlyFixedDisplayOmitsPriorDebtAndInstallmentsAlreadyInTheInvoice() {
+        val item = FixedCommitment("rent", "Aluguel", 90_000, false, month.minusMonths(1), false, competence = month)
+        val salary = item.copy(id = "salary", cents = 300_000, income = true)
+        val prior = item.copy(competence = month.minusMonths(1))
+        val included = item.copy(id = "credit", cents = 20_000, transactionId = 1)
+        val totals = fixedMonthlyTotals(listOf(item, prior, included, salary), statementCents = 20_000, competence = month)
+        assertEquals(300_000L, totals.incomeCents)
+        assertEquals(110_000L, totals.expenseCents)
     }
 
     @Test fun priceEstimatesUseRecordedSpendingAndCheckEachInstallment() {

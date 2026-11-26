@@ -60,7 +60,7 @@ class PlanningMigrationTest {
             }
 
             val db = Room.databaseBuilder(context, ContasAlfaDatabase::class.java, legacy.absolutePath)
-                .addMigrations(migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8).build()
+                .addMigrations(migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8, migrateFinance8To9).build()
             try {
                 val legacyItem = ShoppingRepository(db).items.first().single()
                 assertEquals("Fone", legacyItem.name)
@@ -124,8 +124,9 @@ class PlanningMigrationTest {
                 val first = planning.commitments(december).first().single()
                 assertEquals("1/2", first.installment)
                 assertEquals("2/2", planning.commitments(january).first().single().installment)
-                assertEquals(8000L, finance.observeSummary(december).first().spentCents)
-                assertEquals(8000L, finance.observeSummary(january).first().spentCents)
+                assertEquals(0L, finance.observeSummary(december).first().spentCents)
+                assertEquals(8000L, finance.observeSummary(december).first().statementOutstandingCents)
+                assertEquals(8000L, finance.observeSummary(january).first().statementOutstandingCents)
                 planning.setPaid(december, first.id, true)
                 assertTrue(planning.commitments(december).first().single().settled)
                 assertFalse(finance.observeSummary(december).first().creditPaid)
@@ -133,7 +134,7 @@ class PlanningMigrationTest {
                 assertTrue(finance.observeSummary(december).first().creditPaid)
                 assertFalse(finance.observeSummary(january).first().creditPaid)
                 finance.saveStatement(january, 0L, recurring = false)
-                assertEquals(6000L, finance.observeSummary(january).first().spentCents)
+                assertEquals(6000L, finance.observeSummary(january).first().statementOutstandingCents)
                 assertEquals(0L, finance.observeSummary(january.plusMonths(1)).first().spentCents)
             } finally {
                 db.close()

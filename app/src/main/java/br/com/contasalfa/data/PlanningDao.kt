@@ -2,6 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.Embedded
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
@@ -21,8 +22,36 @@ internal data class InstallmentDue(
     val count: Int,
 )
 
+internal data class RecordedMarker(val rowId: Long, @Embedded val data: MonthlyPayment)
+
+internal data class RecordedPayment(val rowId: Long, @Embedded val data: ObligationPaymentRow)
+
 @Dao
 internal interface PlanningDao {
+    @Query("SELECT * FROM fixed_items ORDER BY name COLLATE NOCASE")
+    suspend fun allFixed(): List<FixedItem>
+
+    @Query("SELECT rowid AS rowId, * FROM monthly_payments")
+    suspend fun allPayments(): List<RecordedMarker>
+
+    @Query("SELECT rowid AS rowId, * FROM obligation_payments ORDER BY paidEpochDay, rowid")
+    suspend fun recordedPayments(): List<RecordedPayment>
+
+    @Upsert
+    suspend fun saveRecordedPayment(payment: ObligationPaymentRow)
+
+    @Query("DELETE FROM obligation_payments WHERE month = :month AND id = :id AND paidEpochDay = :date")
+    suspend fun deleteRecordedPayment(month: String, id: String, date: Long)
+
+    @Query("DELETE FROM obligation_payments WHERE id LIKE :idPrefix")
+    suspend fun deletePaymentsForCredit(idPrefix: String)
+
+    @Query("DELETE FROM monthly_payments WHERE id LIKE :idPrefix")
+    suspend fun deleteMarkersForCredit(idPrefix: String)
+
+    @Query("SELECT * FROM recurring_statements ORDER BY month")
+    suspend fun allRecurringStatements(): List<RecurringStatement>
+
     @Query(monthlyLimitsQuery)
     fun limits(month: String): Flow<List<CategoryLimit>>
 

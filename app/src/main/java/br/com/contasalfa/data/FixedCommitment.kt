@@ -1,6 +1,9 @@
 package br.com.contasalfa.data
 
+import java.time.LocalDate
 import java.time.YearMonth
+
+data class ObligationPayment(val date: LocalDate, val cents: Long, val settled: Boolean)
 
 data class FixedCommitment(
     val id: String,
@@ -12,6 +15,15 @@ data class FixedCommitment(
     val installment: String? = null,
     val details: String = "",
     val dueDay: Int? = null,
+    val competence: YearMonth = starts,
+    val remainingCents: Long = if (settled) 0 else cents,
+    val paidCents: Long = 0,
+    val due: LocalDate? = null,
+    val overdue: Boolean = false,
+    val paymentDate: LocalDate? = null,
+    val plannedCents: Long = cents,
+    val payments: List<ObligationPayment> = emptyList(),
+    val transactionId: Long? = null,
 )
 
 data class FixedDraft(

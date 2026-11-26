@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.List
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
-import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.LimitIcon
@@ -78,6 +77,7 @@ import java.time.YearMonth
 import java.time.LocalDate
 import br.com.contasalfa.finance.MonthlyBudget
 import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.categorySpending
 import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
@@ -115,20 +115,24 @@ fun HomeScreen(
     onPlanTool: (() -> Unit)? = null,
     onDueTool: (() -> Unit)? = null,
     upcoming: List<br.com.contasalfa.finance.UpcomingPayment> = emptyList(),
+    onManageFixed: ((FixedCommitment) -> Unit)? = null,
+    onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
+    onManageStatement: (() -> Unit)? = null,
+    statementDetails: List<TransactionEntity> = recent.filter { it.creditGroup != null },
 ) {
     val today = LocalDate.now()
     val status = calculateMonthlyBudget(summary, today)
     val mascot = status.mascot.takeIf { showMascot }
-    val categoryTransactions = recent.filter { !it.isManagedPayment && it.creditGroup == null }
     val allowance = summary.limitCents
-    val projectedBalance = status.spareCents
+    val projectedBalance = status.plannedBalanceCents
     val obligations = status.paymentCount
     val paid = status.paymentsSettled
-    val negative = projectedBalance < 0L
+    val negative = status.realBalanceCents < 0L
     val colors = MaterialTheme.colorScheme
     var suggesting by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var configuringLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
+    var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -165,10 +169,8 @@ fun HomeScreen(
             BudgetDial(status, mascot)
             Spacer(Modifier.height(4.dp))
             val supportingText = buildList {
-                if (!negative && status.incomeCents > 0L) {
-                    if (status.limitRemainingCents != null && status.limitRemainingCents < status.spareCents) {
-                        add("Limite restante de ${formatMoney(status.limitRemainingCents.coerceAtLeast(0))}")
-                    } else add("de ${formatMoney(status.incomeCents)}")
+                if (!negative && status.receivedIncomeCents > 0L) {
+                    add("de ${formatMoney(status.receivedIncomeCents)}")
                 }
                 if (status.daysLeft > 0) add(if (status.daysLeft == 1) "1 dia" else "${status.daysLeft} dias")
             }.joinToString(" · ")
@@ -224,12 +226,21 @@ fun HomeScreen(
         }
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
-            OverviewLine("Entra", if (status.incomeCents == 0L) "Lance seu salário em Planejar" else "Receitas e salário previsto",
-                "+" + formatMoney(status.incomeCents))
-            OverviewLine("Fixos e fatura geral", if (obligations == 0) "Sem compromissos" else if (paid == obligations) "Tudo pago" else "$paid de $obligations pagos",
-                "−" + formatMoney(summary.fixedSpentCents + status.statementCents + summary.manualScheduleAdjustment))
-            if (summary.cardBookedCents > 0L) OverviewLine("Cartões", "Crédito comprometido neste mês",
-                "−" + formatMoney(summary.cardBookedCents))
+            OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
+            if (status.futureIncomeCents > 0) {
+                OverviewLine("Entradas previstas", "Ainda a receber", formatMoney(status.futureIncomeCents))
+            }
+            if (status.realizedFixedCents > 0) {
+                OverviewLine("Fixos pagos", "", formatMoney(status.realizedFixedCents))
+            }
+            if (status.realizedOtherObligationsCents > 0) {
+                OverviewLine("Parcelas e faturas pagas", "", formatMoney(status.realizedOtherObligationsCents))
+            }
+            OverviewLine("Valor comprometido", "Obrigações em aberto",
+                formatMoney(status.committedCents))
+            if (status.overdueObligationsCents > 0) {
+                OverviewLine("Em atraso", "Incluído no valor comprometido", formatMoney(status.overdueObligationsCents))
+            }
             if (obligations > 0) {
                 LinearProgressIndicator(
                     progress = { (paid.toFloat() / obligations).coerceIn(0f, 1f) },
@@ -240,29 +251,31 @@ fun HomeScreen(
             }
             OverviewLine("Dia a dia", if (allowance != null) "Limite de ${formatMoney(allowance)}" else "Gastos avulsos",
                 "−" + formatMoney(status.everydayCents))
-            if (summary.savedCents > 0) OverviewLine("Guardado", "Separado neste mês", "−" + formatMoney(summary.savedCents))
+            if (status.reservedCents > 0) OverviewLine("Guardado", "Separado neste mês", formatMoney(status.reservedCents))
             val projectionColor = if (projectedBalance < 0) colors.error else incomeAccent()
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = lerp(colors.surface, projectionColor, .09f),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    OverviewLine("Sobra", "Fixos descontados ao pagar",
+                    OverviewLine("Saldo previsto", "Inclui entradas previstas e obrigações do mês",
                         formatMoney(projectedBalance), total = true)
                 }
             }
+            TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
         }
         cardShortcut()
         FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
             statementCents = status.statementCents, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
-            busy = planningBusy)
+            busy = planningBusy, onManageFixed = onManageFixed,
+            onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
         SectionCard {
             SectionHeading("Limites por mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 limits.forEach { limit ->
                     key(limit.name) {
-                        val entries = categoryExpenses(categoryTransactions, limit.name)
-                        LimitRow(limit.name, entries.sumOf { it.amountCents }, limit.cents, entries,
+                        val spending = categorySpending(recent, limit.name)
+                        LimitRow(limit.name, spending.cents, limit.cents, spending.entries,
                             onEditTransaction, icon = limit.symbol)
                     }
                 }
@@ -270,15 +283,14 @@ fun HomeScreen(
                     template.icon in homeLimitIcons && limits.none { it.name.equals(template.name, ignoreCase = true) }
                 }.forEach { template ->
                     key(template.name) {
-                        val spent = categoryExpenses(categoryTransactions, template.name).sumOf { it.amountCents }
+                        val spent = categorySpending(recent, template.name).cents
                         LimitRow(template.name, spent, null, icon = template.icon,
                             onConfigure = { configuringLimit = template.name })
                     }
                 }
-                val uncategorized = categoryExpenses(categoryTransactions, "Sem categoria")
-                val unassignedTotal = uncategorized.sumOf { it.amountCents }
-                if (unassignedTotal > 0) {
-                    LimitRow("Sem categoria", unassignedTotal, null, uncategorized, onEditTransaction)
+                val uncategorized = categorySpending(recent, "Sem categoria")
+                if (uncategorized.cents > 0) {
+                    LimitRow("Sem categoria", uncategorized.cents, null, uncategorized.entries, onEditTransaction)
                 }
             }
             if (limits.isEmpty()) {
@@ -294,13 +306,14 @@ fun HomeScreen(
         if (planningError != null && !suggesting && configuringLimit == null) {
             Text(planningError, color = MaterialTheme.colorScheme.error)
         }
-        StatementCard(summary, recent, onEditTransaction, onCreditPaid, onStatement)
+        StatementCard(summary, status, statementDetails, onEditTransaction, onCreditPaid, onStatement, onManageStatement)
         SectionCard {
             SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
             TransactionList(recent.take(4), onEditTransaction)
         }
     }
     if (privateHome) return
+    if (showSpending) SpendingAvailabilitySheet(status.availability) { showSpending = false }
     if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit)
     limitTemplates.firstOrNull { it.name == configuringLimit }?.let { template ->
         LimitEditor(limits, planningBusy, planningError, { configuringLimit = null }, onSaveLimit,
@@ -404,7 +417,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
 
 @Composable
 private fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
-    val negative = status.spareCents < 0L
+    val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
     val accent = if (negative) colors.error else colors.primary

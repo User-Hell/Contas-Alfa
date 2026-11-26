@@ -33,7 +33,8 @@ import androidx.compose.ui.unit.sp
 import br.com.contasalfa.data.BankCard
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import br.com.contasalfa.finance.financingTotal
+import br.com.contasalfa.finance.installmentAmounts
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.parseMoney
 import java.math.BigDecimal
@@ -94,7 +95,7 @@ internal fun TransactionEditorScreen(
     val validCredit = !isCredit || (count != null && count in 1..(if (id == null) 24 else 60) &&
         (selectedCard != null || firstDue != null && purchase != null && firstDue >= purchase))
     val total = parseMoney(amount.value)?.let { value ->
-        (if (isCredit && byParcel) value * (count ?: 1) else value).takeIf { it <= MAX_AMOUNT_CENTS }
+        financingTotal(value, count ?: 1, isCredit && byParcel)
     }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -233,11 +234,11 @@ internal fun TransactionEditorScreen(
                     AlfaSegments(listOf("Valor total", "Valor da parcela"), if (byParcel) 1 else 0, !saving) {
                         byParcel = it == 1
                     }
-                    if (total != null && count != null && count > 0) {
-                        val base = total / count
-                        val extra = total % count
-                        val preview = if (extra == 0L) "${count}x de ${formatMoney(base)}"
-                            else "${count - extra}x de ${formatMoney(base)} + ${extra}x de ${formatMoney(base + 1)}"
+                    if (total != null && count != null && count in 1..60 && total >= count) {
+                        val amounts = installmentAmounts(total, count).groupingBy { it }.eachCount()
+                        val preview = amounts.entries.sortedBy { it.key }.joinToString(" + ") {
+                            "${it.value}x de ${formatMoney(it.key)}"
+                        }
                         Text(preview, style = MaterialTheme.typography.bodyMedium)
                     }
                     if (selectedCard != null && purchase != null) {

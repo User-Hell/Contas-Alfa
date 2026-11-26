@@ -61,10 +61,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope, SharingStarted.Eagerly, false,
     )
 
+    private val today = MutableStateFlow(LocalDate.now())
     private val _currentMonth = MutableStateFlow(YearMonth.now())
     val currentMonth: StateFlow<YearMonth> = _currentMonth
 
-    fun commitments(month: YearMonth) = planning.commitments(month)
+    fun commitments(month: YearMonth) = today.flatMapLatest { planning.commitments(month) }
 
     fun addCommitment(month: YearMonth, draft: FixedDraft) {
         write(_settingsState, "Não foi possível criar o fixo.") {
@@ -77,6 +78,42 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         write(_settingsState, "Não foi possível atualizar o fixo.") { planning.setPaid(month, id, paid) }
     }
 
+    internal fun clearPaymentError() {
+        if (!_settingsState.value.saving) _settingsState.value = SaveState()
+    }
+
+    internal fun recordFixed(month: YearMonth, id: String, cents: Long, settled: Boolean, date: LocalDate, done: () -> Unit) =
+        write(_settingsState, "Não foi possível registrar o movimento.", done) {
+            planning.recordPayment(month, id, cents, settled, date)
+        }
+
+    internal fun reverseFixed(month: YearMonth, id: String, date: LocalDate, done: () -> Unit) =
+        write(_settingsState, "Não foi possível estornar o movimento.", done) {
+            planning.revertPayment(month, id, date)
+        }
+
+    internal fun editFixed(month: YearMonth, id: String, cents: Long, done: () -> Unit) =
+        write(_settingsState, "Não foi possível editar a obrigação.", done) {
+            planning.editAmount(month, id, cents)
+        }
+
+    internal fun cancelFixed(month: YearMonth, id: String, done: () -> Unit) =
+        write(_settingsState, "Não foi possível remover a obrigação.", done) {
+            planning.cancelOccurrence(month, id)
+        }
+
+    internal fun statementObligation(month: YearMonth) = finance.observeStatementObligation(month)
+
+    internal fun recordStatement(month: YearMonth, cents: Long, settled: Boolean, date: LocalDate, done: () -> Unit) =
+        write(_settingsState, "Não foi possível registrar o pagamento.", done) {
+            finance.recordStatementPayment(month, cents, settled, date)
+        }
+
+    internal fun reverseStatement(month: YearMonth, date: LocalDate, done: () -> Unit) =
+        write(_settingsState, "Não foi possível estornar o pagamento.", done) {
+            finance.revertStatementPayment(month, date)
+        }
+
     fun endCommitment(month: YearMonth, id: String, onEnded: (() -> Unit) -> Unit) {
         var restore: (suspend () -> Unit)? = null
         write(_settingsState, "Não foi possível encerrar o fixo.", onSuccess = {
@@ -86,9 +123,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }) { restore = planning.endFixed(month, id) }
     }
 
-    fun monthSummary(month: YearMonth) = finance.observeSummary(month)
+    fun monthSummary(month: YearMonth) = today.flatMapLatest { finance.observeSummary(month) }
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
-    internal fun monthLedger(month: YearMonth) = finance.observeLedger(month)
+    internal fun monthLedger(month: YearMonth) = today.flatMapLatest { finance.observeLedger(month) }
 
     fun categoryLimits(month: YearMonth) = planning.limits(month)
 
@@ -107,14 +144,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    val summary = currentMonth.flatMapLatest(finance::observeSummary)
+    val summary = today.flatMapLatest { finance.observeSummary(YearMonth.from(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
     val categories = finance.observeCategories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val recentMonths = finance.observeHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val today = MutableStateFlow(LocalDate.now())
     internal val payments = today.flatMapLatest(tools::observePayments)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -139,8 +175,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     init {
         tools.schedule()
         viewModelScope.launch {
-            combine(tools.settings, summary, today) { config, month, date ->
-                if (ToolSetting.PLAN in config.enabled && month != null && month.month == YearMonth.from(date)) {
+            combine(tools.settings, summary, today) { _, month, date ->
+                if (month != null && month.month == YearMonth.from(date)) {
                     tools.checkPlan(date, calculateMonthlyBudget(month, date).planOverrunCents)
                 }
             }.collect {}

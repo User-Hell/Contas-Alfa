@@ -87,6 +87,8 @@ import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.summaryFromRealizedLedger
+import br.com.contasalfa.finance.limitUsageRatio
 import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
 
@@ -122,13 +124,7 @@ fun TransactionsScreen(
     val activeCategory = category
     val today = LocalDate.now()
     val budget = remember(summary, transactions, month, today) {
-        val inputs = summary ?: MonthlySummary(
-            month,
-            transactions.sumOf { if (it.type == TransactionType.EXPENSE) it.amountCents else 0L },
-            transactions.sumOf { if (it.type == TransactionType.INCOME) it.amountCents else 0L },
-            null,
-        )
-        calculateMonthlyBudget(inputs, today)
+        calculateMonthlyBudget(summary ?: summaryFromRealizedLedger(month, transactions), today)
     }
     val filteredDate = dateFilter?.let(LocalDate::parse)?.takeIf { YearMonth.from(it) == month }
     val query = remember(search) { transactionSearchKey(search) }
@@ -218,8 +214,7 @@ fun TransactionsScreen(
             return@LazyColumn
         }
         item {
-            val income = summary?.incomeCents ?: budget.incomeCents
-            LedgerBalance(income - budget.realizedSpendingCents, income, budget.realizedSpendingCents)
+            LedgerBalance(budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents)
         }
         item {
             OutlinedTextField(
@@ -334,7 +329,7 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
     val accent = if (spare < 0) colors.error else colors.primary
-    val scale = maxOf(income, expenses, 1L).toFloat()
+    val scale = maxOf(income, expenses)
     ArcanumPanel(accent) {
         Text("Saldo do mês", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         Text(formatMoney(spare), style = AlfaTokens.Title,
@@ -349,13 +344,13 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long) {
 }
 
 @Composable
-private fun LedgerMetric(label: String, amount: Long, scale: Float, tint: Color, modifier: Modifier) {
+private fun LedgerMetric(label: String, amount: Long, scale: Long, tint: Color, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall, color = tint)
         LinearProgressIndicator(
-            progress = { amount / scale },
+            progress = { limitUsageRatio(amount, scale).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(4.dp).clip(AlfaTokens.Pill),
             color = tint, trackColor = colors.outlineVariant,
         )

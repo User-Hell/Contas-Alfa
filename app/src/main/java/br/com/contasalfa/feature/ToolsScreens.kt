@@ -92,15 +92,21 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, close: () -> U
 }
 
 @Composable
-internal fun PlanNotice(overrun: Long, onClick: () -> Unit, compact: Boolean = false, showAction: Boolean = true) {
+internal fun PlanNotice(
+    overrun: Long,
+    onClick: (() -> Unit)? = null,
+    compact: Boolean = false,
+    distribution: MonthlyBudget? = null,
+) {
     if (overrun <= 0 && compact) return
     SectionCard {
         if (!compact) SectionHeading("Plano do mês", Icons.Outlined.Info)
+        if (distribution != null) PlanDistribution(distribution)
         if (overrun > 0) {
             Text(planWarning(overrun), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.titleSmall)
             Text("Gojo · $PLAN_MASCOT", style = MaterialTheme.typography.bodySmall)
-            if (showAction) TextButton(onClick = onClick) { Text("Alertas do plano") }
+            if (onClick != null) TextButton(onClick = onClick) { Text("Alertas do plano") }
         } else Text("O plano cabe na renda prevista.")
     }
 }
@@ -161,7 +167,7 @@ internal fun ToolDetail(
                 }
             }
             ToolPage.PLAN -> {
-                if (budget != null) PlanNotice(budget.planOverrunCents, { }, compact = false, showAction = false)
+                if (budget != null) PlanNotice(budget.planOverrunCents)
                 Text("A notificação é enviada quando o plano passa da renda prevista, no máximo uma vez por dia.")
             }
             ToolPage.PROJECTION -> {

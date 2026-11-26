@@ -24,6 +24,11 @@ import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
+import br.com.contasalfa.finance.CardTimelineInput
+import br.com.contasalfa.finance.installmentOverview
+import br.com.contasalfa.finance.monthlyInvoiceTotal
+import br.com.contasalfa.finance.overdueInvoices
+import br.com.contasalfa.finance.timeline
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -35,13 +40,13 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CardHomeTile(cards: CardSnapshot, month: YearMonth, open: () -> Unit) {
     val today = LocalDate.now()
-    val invoiceMonth = cards.cards.map { cards.invoice(it, month) }
+    val total = remember(cards, month) { cards.monthlyInvoiceTotal(month) }
     val upcoming = maxOf(month, YearMonth.from(today)).minusMonths(1)
     val next = cards.cards.flatMap { card -> (0..7).map { cards.invoice(card, upcoming.plusMonths(it.toLong())) } }
         .filter { it.total > 0L && !it.paid && it.due >= today }.minByOrNull { it.due }
     FinanceCard {
         SectionHeading("Cartões", Icons.Outlined.DateRange, "Abrir", open)
-        Text(formatMoney(invoiceMonth.sumOf { it.total }), style = MaterialTheme.typography.headlineSmall)
+        Text(formatMoney(total), style = MaterialTheme.typography.headlineSmall)
         Text(next?.let { "Próximo vencimento · ${it.due.format(transactionDateFormat)}" } ?: "Sem vencimento futuro registrado",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -60,6 +65,7 @@ internal fun CardsScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var fixing by rememberSaveable { mutableStateOf(false) }
+    var paying by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val feedback = remember { SnackbarHostState() }
@@ -67,6 +73,7 @@ internal fun CardsScreen(
     val card = data.cards.firstOrNull { it.id == selected } ?: data.cards.firstOrNull()
     val invoice = card?.let { data.invoice(it, month) }
     val today = LocalDate.now()
+    val overdue = remember(data, today) { data.overdueInvoices(today) }
 
     fun write(action: suspend () -> Unit) {
         if (busy) return
@@ -93,6 +100,18 @@ internal fun CardsScreen(
                 TextButton(onClick = { form = "" }) { Text("+ Novo") }
             }
             MonthPill(month, changeMonth)
+            if (overdue.isNotEmpty()) {
+                FinanceCard {
+                    Text("Faturas em atraso", style = MaterialTheme.typography.titleMedium)
+                    overdue.forEach { past ->
+                        TextButton(onClick = {
+                            selected = past.card.id
+                            changeMonth(past.month)
+                            tab = 0
+                        }) { Text("${past.card.name} · ${monthLabel(past.month)} · ${formatMoney(past.remainingCents)}") }
+                    }
+                }
+            }
             if (card == null || invoice == null) {
                 FinanceCard {
                     Text("Cadastre um cartão para acompanhar as faturas.")
@@ -104,7 +123,7 @@ internal fun CardsScreen(
                 }
                 AlfaSegments(listOf("Fatura", "Parcelas", "Linha do tempo"), tab) { tab = it }
                 when (tab) {
-                    0 -> InvoiceDetail(invoice, { fixing = true }, { form = card.id }, busy) {
+                    0 -> InvoiceDetail(invoice, { fixing = true }, { form = card.id }, busy, { paying = true }) {
                         write { repository.setPaid(card, month, !invoice.paid) }
                     }
                     1 -> InstallmentList(data, card, month) { item, status ->
@@ -133,6 +152,21 @@ internal fun CardsScreen(
             CardForm(data.cards.firstOrNull { it.id == id }, busy, error, { if (!busy) form = null }) { name, color, close, due, limit ->
                 write { repository.saveCard(name, color, close, due, limit, id.ifBlank { null }); form = null }
             }
+        }
+    }
+    if (paying && invoice != null) {
+        key(invoice.card.id, invoice.month.toString()) {
+            ObligationPaymentSheet(
+                "Pagamento · ${invoice.card.name}", invoice.month, invoice.paidCents, invoice.remainingCents,
+                invoice.plannedCents, invoice.paid, busy, error, { paying = false },
+                onPayment = { amount, settled, date ->
+                    write { repository.recordPayment(invoice.card, invoice.month, amount, settled, date); paying = false }
+                },
+                payments = invoice.payments,
+                onReverse = { date ->
+                    write { repository.revertPayment(invoice.card, invoice.month, date); paying = false }
+                },
+            )
         }
     }
     if (fixing && invoice != null) {
@@ -181,12 +215,21 @@ private fun InvoiceTile(invoice: CardInvoice, selected: Boolean, today: LocalDat
 }
 
 @Composable
-private fun InvoiceDetail(invoice: CardInvoice, correct: () -> Unit, edit: () -> Unit, busy: Boolean, pay: () -> Unit) {
+private fun InvoiceDetail(invoice: CardInvoice, correct: () -> Unit, edit: () -> Unit, busy: Boolean,
+    managePayment: () -> Unit, pay: () -> Unit) {
     var expanded by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
     FinanceCard {
         Text("Total da fatura", style = MaterialTheme.typography.labelLarge)
         Text(formatMoney(invoice.total), style = MaterialTheme.typography.headlineMedium)
-        Text(if (invoice.paid) "Paga" else "Pendente")
+        Text(when {
+            invoice.paid -> "Paga"
+            invoice.due < LocalDate.now() -> "Atrasada"
+            else -> "Pendente"
+        })
+        if (invoice.paidCents > 0L) {
+            OverviewLine("Pago", "", formatMoney(invoice.paidCents))
+            OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))
+        }
         TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Ver compras e parcelas") }
         if (expanded) {
             invoice.parts.forEach { part ->
@@ -203,6 +246,9 @@ private fun InvoiceDetail(invoice: CardInvoice, correct: () -> Unit, edit: () ->
         Button(onClick = pay, enabled = !busy && (invoice.total > 0L || invoice.paid), modifier = Modifier.fillMaxWidth()) {
             Text(if (invoice.paid) "Reabrir fatura" else "Marcar como paga")
         }
+        if (invoice.total > 0L || invoice.paidCents > 0L) {
+            TextButton(onClick = managePayment, enabled = !busy) { Text("Detalhes do pagamento") }
+        }
         TextButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
         TextButton(onClick = edit, enabled = !busy) { Text("Editar cartão") }
     }
@@ -215,22 +261,20 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
     if (purchases.isEmpty()) FinanceCard { Text("Nenhum parcelamento neste cartão.") }
     purchases.forEach { purchase ->
         key(purchase.id) {
-            val parts = data.parts(purchase)
-            val remaining = parts.filter { it.month > month }
-            val cleared = parts.count { it.month <= month }
+            val overview = data.installmentOverview(purchase, month)
+            val cleared = overview.elapsed
             val status = purchase.stoppedAs ?: if (purchase.end <= month) "Finalizado" else "Ativo"
-            val current = parts.lastOrNull { it.month <= month } ?: parts.firstOrNull()
+            val current = overview.current
             val row: @Composable () -> Unit = {
                 FinanceCard {
                     Text(purchase.name, style = MaterialTheme.typography.titleMedium)
                     Text("$cleared/${purchase.count} · $status")
                     current?.let { Text("Parcela de ${formatMoney(it.cents)}") }
-                    val value = remaining.firstOrNull()?.cents
-                    val remainderLabel = if (value != null && remaining.all { it.cents == value }) {
-                        "${remaining.size} × ${formatMoney(value)}"
-                    } else "${remaining.size} restantes"
-                    Text("$remainderLabel · ${formatMoney(remaining.sumOf { it.cents })}")
-                    parts.lastOrNull()?.let { Text("Término · ${monthLabel(it.month)}") }
+                    val value = overview.remainingUniformAmount
+                    val remainderLabel = if (value != null) "${overview.remainingCount} × ${formatMoney(value)}"
+                        else "${overview.remainingCount} restantes"
+                    Text("$remainderLabel · ${formatMoney(overview.remainingAmount)}")
+                    overview.end?.let { Text("Término · ${monthLabel(it)}") }
                     LinearProgressIndicator(progress = { cleared.toFloat() / purchase.count }, modifier = Modifier.fillMaxWidth())
                     if (status == "Ativo") TextButton(onClick = { stop(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
                 }
@@ -258,8 +302,6 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
     }
 }
 
-private data class TimelineMonth(val month: YearMonth, val fixed: List<FixedCommitment>, val recurring: Long)
-
 @Composable
 private fun CardTimeline(
     data: CardSnapshot, card: BankCard, month: YearMonth,
@@ -269,32 +311,25 @@ private fun CardTimeline(
         combine((0L..5L).map { index ->
             val period = month.plusMonths(index)
             combine(fixed(period), summary(period)) { items, state ->
-                TimelineMonth(period, items.filter { !it.income && it.installment == null },
+                CardTimelineInput(period, items.filter { it.competence == period && !it.income && it.installment == null },
                     if (state.recurringStatement) calculateMonthlyBudget(state, LocalDate.now()).statementCents else 0)
             }
         }) { it.toList() }
     }
     val entries by flow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val totals = entries.map { entry ->
-        Triple(data.invoice(card, entry.month).detailed, entry.fixed.sumOf { it.cents },
-            entry.recurring + data.invoice(card, entry.month).remainder)
-    }
-    val scale = totals.maxOfOrNull { it.first + it.second + it.third }?.coerceAtLeast(1L) ?: 1L
+    val months = remember(data, card, entries) { data.timeline(card, entries) }
+    val scale = months.maxOfOrNull { it.totalCents }?.coerceAtLeast(1L) ?: 1L
     var opened by rememberSaveable(card.id, month.toString()) { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
     FinanceCard {
         Text("Próximos 6 meses", style = MaterialTheme.typography.titleMedium)
         Text("Parcelas · Fixos · Faturas não detalhadas e recorrentes", style = MaterialTheme.typography.bodySmall)
-        entries.forEachIndexed { index, entry ->
-            val (parts, fixedAmount, recurring) = totals[index]
-            val total = parts + fixedAmount + recurring
-            val ends = data.invoice(card, entry.month).parts.filter { part ->
-                part.purchase.count > 1 && data.parts(part.purchase).lastOrNull()?.month == entry.month
-            }
-            val followingFixed = entries.getOrNull(index + 1)?.fixed
-            val fixedEnding = if (followingFixed == null) 0L
-                else entry.fixed.filter { old -> followingFixed.none { it.id == old.id } }.sumOf { it.cents }
-            val freed = ends.sumOf { it.cents } + fixedEnding
+        months.forEach { entry ->
+            val parts = entry.bill.detailed
+            val fixedAmount = entry.fixedCents
+            val recurring = entry.recurringCents
+            val total = entry.totalCents
+            val freed = entry.freedCents
             TextButton(onClick = { opened = entry.month.toString() }) {
                 Text("${monthLabel(entry.month)} · ${formatMoney(total)}")
             }
@@ -308,13 +343,13 @@ private fun CardTimeline(
                 style = MaterialTheme.typography.labelMedium, color = colors.primary)
         }
     }
-    entries.firstOrNull { it.month.toString() == opened }?.let { entry ->
-        val bill = data.invoice(card, entry.month)
+    months.firstOrNull { it.month.toString() == opened }?.let { entry ->
+        val bill = entry.bill
         ArcanumSheet(onDismissRequest = { opened = null }, title = { Text(monthLabel(entry.month)) }, text = {
             bill.parts.forEach { Text("${it.purchase.name} · ${it.index}/${it.purchase.count} · ${formatMoney(it.cents)}") }
             entry.fixed.forEach { Text("${it.name} · ${formatMoney(it.cents)}") }
-            if (bill.remainder + entry.recurring > 0) Text("Faturas previstas · ${formatMoney(bill.remainder + entry.recurring)}")
-            if (bill.total == 0L && entry.fixed.isEmpty() && entry.recurring == 0L) Text("Sem compromissos registrados.")
+            if (entry.recurringCents > 0) Text("Faturas previstas · ${formatMoney(entry.recurringCents)}")
+            if (bill.total == 0L && entry.fixed.isEmpty() && entry.recurringCents == 0L) Text("Sem compromissos registrados.")
         })
     }
 }
