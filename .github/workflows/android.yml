@@ -174,7 +174,7 @@ jobs:
             run_phase restore
             version_name() {
               "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$1" |
-                awk -F"'" '/^package:/ {print $8}'
+                sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p"
             }
             old_version=$(version_name baseline/app-debug-upgrade.apk)
             new_version=$(version_name app-debug-upgrade.apk)
