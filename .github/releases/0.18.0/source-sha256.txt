@@ -1,0 +1,2 @@
+07113a13c4017bff1b1c47ab826390a2acc43b643dd73f7ccd04ac6b16c7424d  input/app-release.apk
+030b80c523160fb3bfa29e48d4c1d897557505460f63aabcf5f3b139ff69b3fa  input/app-debug-androidTest.apk
