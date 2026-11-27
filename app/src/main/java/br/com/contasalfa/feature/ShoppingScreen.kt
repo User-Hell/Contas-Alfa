@@ -11,8 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
@@ -25,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -44,25 +43,28 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?) {
+internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
+    projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null) {
     val records by repository.items.collectAsStateWithLifecycle(initialValue = emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var kind by rememberSaveable { mutableStateOf(ListKind.SHOPPING) }
+    var priorityFilter by rememberSaveable { mutableStateOf<ListPriority?>(null) }
     var filter by rememberSaveable { mutableStateOf<ListStatus?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(ShoppingSort.RECENT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var shareUnavailable by remember { mutableStateOf(false) }
-    val list = remember(records, kind) { records.filter { it.kind == kind } }
+    val list = records
     val categories = remember(list) { list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     val activeCategory = category?.takeIf { it in categories }
-    val visible = remember(list, filter, activeCategory, query, sort) {
+    val visible = remember(list, filter, priorityFilter, activeCategory, query, sort) {
         filterShoppingItems(list, filter, activeCategory, query, sort)
+            .filter { priorityFilter == null || it.priority == priorityFilter }
     }
     val cart = remember(records) { records.filter { it.status == ListStatus.CART } }
     val total = remember(cart) { cart.sumOf { it.price ?: 0L } }
@@ -86,7 +88,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("shopping-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
             top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
@@ -95,16 +97,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Compras", Modifier.weight(1f), style = AlfaTokens.Title)
+                onTools?.let { ToolsButton(it) }
+                Text("Listas", Modifier.weight(1f), style = AlfaTokens.Title)
                 Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
-            }
-        }
-        item {
-            AlfaSegments(ListKind.entries.map { it.label }, kind.ordinal) {
-                kind = ListKind.entries[it]
-                filter = null
-                category = null
-                query = ""
             }
         }
         item {
@@ -119,6 +114,22 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     style = MaterialTheme.typography.bodySmall)
             }
         }
+        item {
+            val statuses = listOf<ListStatus?>(null) + ListStatus.entries
+            AlfaSegments(statuses.map { it?.label ?: "Todos" }, statuses.indexOf(filter)) {
+                filter = statuses[it]
+            }
+            if (list.isNotEmpty()) Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(priorityFilter == null, { priorityFilter = null }, { Text("Toda prioridade") })
+                ListPriority.entries.forEach { priority ->
+                    FilterChip(priorityFilter == priority,
+                        { priorityFilter = priority.takeUnless { it == priorityFilter } }, { Text(priority.label) })
+                }
+            }
+        }
         if (list.isNotEmpty()) item {
             ShoppingListControls(
                 query = query,
@@ -129,7 +140,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 onShare = {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, shoppingShareText(kind, visible))
+                        putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
                     }
                     try {
                         context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
@@ -138,14 +149,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     }
                 },
             )
-        }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(filter == null, { filter = null }, { Text("Todos") })
-                ListStatus.entries.forEach { status ->
-                    FilterChip(filter == status, { filter = status }, { Text(status.label) })
-                }
-            }
         }
         if (categories.size >= 2) item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -160,13 +163,14 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     fontWeight = FontWeight.SemiBold)
                 if (list.isEmpty()) Text("Use + Novo item para adicionar o primeiro.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else TextButton(onClick = { query = ""; filter = null; category = null }) {
+                else TextButton(onClick = { query = ""; filter = null; priorityFilter = null; category = null }) {
                     Text("Limpar busca e filtros")
                 }
             }
         }
         items(visible, key = { it.id }) { entry ->
-            ShoppingRow(entry, enabled = !busy, onEdit = { editorId = entry.id }) { status ->
+            ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id },
+                onSimulate = { simulationItemId = entry.id }) { status ->
                 if (status == ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
                     purchaseId = entry.id
                 } else {
@@ -177,32 +181,39 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }
     }
 
-    if (shareUnavailable) AlertDialog(
+    if (shareUnavailable) ArcanumSheet(
         onDismissRequest = { shareUnavailable = false },
         title = { Text("Compartilhamento indisponível") },
         text = { Text("O Android não encontrou um aplicativo para receber a lista.") },
-        confirmButton = { TextButton(onClick = { shareUnavailable = false }) { Text("Fechar") } },
+        confirmButton = { SheetButton(onClick = { shareUnavailable = false }) { Text("Fechar") } },
     )
+
+    records.firstOrNull { it.id == simulationItemId }?.let { entry ->
+        PurchaseSimulatorSheet(repository, entry, projection) { simulationItemId = null }
+    }
 
     val editing = records.firstOrNull { it.id == editorId }
     if (editorId == 0L || editing != null) {
-        ModalBottomSheet(onDismissRequest = { if (!busy) editorId = null },
-            shape = AlfaTokens.Sheet, containerColor = MaterialTheme.colorScheme.surface,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            ShoppingEditor(editing, kind, busy, error, onSave = { entry ->
-                update(onSuccess = { editorId = null }) { repository.save(entry) }
+        key(editorId) {
+            ShoppingEditor(editing, busy, error, onCancel = { if (!busy) editorId = null }, onSave = { entry ->
+                update(onSuccess = {
+                    editorId = null
+                    if (entry.status == ListStatus.BOUGHT && editing?.status != ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
+                        purchaseId = entry.id
+                    }
+                }) { repository.save(entry, updateStatus = true) }
             }, onDelete = editing?.let { entry ->
                 { update(onSuccess = { editorId = null }) { repository.delete(entry) } }
             })
         }
     }
     records.firstOrNull { it.id == purchaseId }?.let { entry ->
-        AlertDialog(
+        ArcanumSheet(
             onDismissRequest = { if (!busy) purchaseId = null },
             title = { Text("Registrar essa compra?") },
             text = { Text("Ao lançar o gasto, ${formatMoney(entry.price ?: 0)} entra nas saídas de hoje.") },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                SheetButton(enabled = !busy, onClick = {
                     update({ purchaseId = null }) { repository.status(entry, ListStatus.BOUGHT, true) }
                 }) { Text("Lançar gasto") }
             },
@@ -274,8 +285,12 @@ private fun ShoppingListControls(
 }
 
 @Composable
-private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Unit, onStatus: (ListStatus) -> Unit) {
+private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
+    projection: br.com.contasalfa.finance.ShoppingProjection?, onEdit: () -> Unit, onSimulate: () -> Unit,
+    onStatus: (ListStatus) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val estimate = projection.takeUnless { entry.status == ListStatus.BOUGHT }
+    val price = entry.price
     FinanceCard {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onEdit).padding(vertical = 6.dp),
@@ -294,50 +309,80 @@ private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean, onEdit: () -> Uni
             Box {
                 FilterChip(entry.status == ListStatus.BOUGHT, { menu = true }, { Text(entry.status.label) },
                     enabled = enabled)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    ListStatus.entries.forEach { value ->
-                        DropdownMenuItem(text = { Text(value.label) }, onClick = { menu = false; onStatus(value) })
-                    }
-                }
+                if (menu) ArcanumSheet(
+                    onDismissRequest = { menu = false },
+                    title = { Text("Status da compra") },
+                    text = {
+                        ListStatus.entries.forEach { value ->
+                            val selected = value == entry.status
+                            Surface(
+                                onClick = { menu = false; if (!selected) onStatus(value) },
+                                modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(value.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                    if (selected) Text("Atual", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    },
+                )
             }
             CategoryTag("Prioridade ${entry.priority.label.lowercase()}")
             if (entry.category.isNotBlank()) Box(Modifier.weight(1f)) { CategoryTag(entry.category) }
         }
+        if (estimate != null && price != null) {
+            androidx.compose.material3.AssistChip(
+                onClick = onSimulate,
+                label = { Text(estimate.label(price)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        TextButton(onClick = onSimulate, enabled = enabled) { Text("Simular compra") }
     }
 }
 
 @Composable
-private fun ShoppingEditor(item: ShoppingItem?, initialKind: ListKind, busy: Boolean, error: String?,
-    onSave: (ShoppingItem) -> Unit, onDelete: (() -> Unit)?) {
+private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
+    onCancel: () -> Unit, onSave: (ShoppingItem) -> Unit, onDelete: (() -> Unit)?) {
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
     var priceText by rememberSaveable { mutableStateOf(item?.price?.let(::moneyInput).orEmpty()) }
-    var kind by rememberSaveable { mutableStateOf(item?.kind ?: initialKind) }
+    var status by rememberSaveable { mutableStateOf(item?.status ?: ListStatus.OPEN) }
     var priority by rememberSaveable { mutableStateOf(item?.priority ?: ListPriority.MEDIUM) }
     var category by rememberSaveable { mutableStateOf(item?.category.orEmpty()) }
     var platform by rememberSaveable { mutableStateOf(item?.platform.orEmpty()) }
     var link by rememberSaveable { mutableStateOf(item?.link.orEmpty()) }
     var notes by rememberSaveable { mutableStateOf(item?.notes.orEmpty()) }
-    var details by rememberSaveable { mutableStateOf(item != null) }
+    var details by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val price = parseMoney(priceText)
     val webLink = link.trim().takeIf { Uri.parse(it).scheme in listOf("http", "https") }
-    Column(
-        Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = AlfaTokens.ScreenPadding, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(if (item == null) "Novo item" else "Editar item", style = AlfaTokens.Title)
-        AlfaSegments(ListKind.entries.map { it.label }, kind.ordinal, !busy) { kind = ListKind.entries[it] }
+    if (confirmDelete && onDelete != null) {
+        ArcanumSheet(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Excluir este item da lista?") },
+            confirmButton = { SheetButton(onClick = { confirmDelete = false; onDelete() }, destructive = true) { Text("Excluir") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        )
+        return
+    }
+    ArcanumSheet(
+        onDismissRequest = onCancel,
+        title = { Text(if (item == null) "Novo item" else "Editar item") },
+        text = {
         AlfaField(name, { name = it }, label = { Text("Nome") }, singleLine = true,
             enabled = !busy, modifier = Modifier.fillMaxWidth())
-        AlfaField(priceText, { priceText = it }, label = { Text("Preço em reais · opcional") },
-            singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+        SheetMoneyField(priceText, { priceText = it }, "Preço · opcional", !busy)
         Text("Prioridade", style = MaterialTheme.typography.labelLarge)
         AlfaSegments(ListPriority.entries.map { it.label }, priority.ordinal, !busy) { priority = ListPriority.entries[it] }
-        TextButton(onClick = { details = !details }) { Text(if (details) "Ocultar detalhes" else "Categoria, loja e link") }
+        if (item != null) {
+            Text("Status", style = MaterialTheme.typography.labelLarge)
+            AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, !busy) { status = ListStatus.entries[it] }
+        }
+        TextButton(onClick = { details = !details }) { Text(if (details) "Ocultar detalhes" else "Mais detalhes") }
         if (details) {
             AlfaField(category, { category = it }, label = { Text("Categoria") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -350,18 +395,15 @@ private fun ShoppingEditor(item: ShoppingItem?, initialKind: ListKind, busy: Boo
             }) { Text("Abrir link") }
             AlfaField(notes, { notes = it }, label = { Text("Observação") }, modifier = Modifier.fillMaxWidth())
         }
-        Button(onClick = {
-            onSave(ShoppingItem(name.trim(), kind, price, category.trim(), priority,
-                platform.trim(), link.trim(), notes.trim(), id = item?.id ?: 0L))
-        }, enabled = !busy && name.isNotBlank() && (priceText.isBlank() || price != null),
-            modifier = Modifier.fillMaxWidth()) { Text("Salvar item") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (onDelete != null) TextButton(enabled = !busy, onClick = { confirmDelete = true }) { Text("Excluir item") }
-    }
-    if (confirmDelete && onDelete != null) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("Excluir este item da lista?") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Excluir") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        },
+        confirmButton = {
+            SheetButton(onClick = {
+                onSave(ShoppingItem(name.trim(), item?.kind ?: ListKind.SHOPPING, price, category.trim(), priority,
+                    platform.trim(), link.trim(), notes.trim(), status, item?.expenseId, item?.id ?: 0L))
+            }, enabled = !busy && name.isNotBlank() && (priceText.isBlank() || price != null)) { Text("Salvar item") }
+        },
+        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
     )
 }

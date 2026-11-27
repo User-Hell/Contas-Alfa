@@ -1,0 +1,66 @@
+package br.com.contasalfa.finance
+
+import br.com.contasalfa.data.BankCard
+import br.com.contasalfa.data.CardInvoice
+import br.com.contasalfa.data.CardPart
+import br.com.contasalfa.data.CardPurchase
+import br.com.contasalfa.data.CardSnapshot
+import br.com.contasalfa.data.FixedCommitment
+import java.time.LocalDate
+import java.time.YearMonth
+
+internal fun CardSnapshot.invoicesFor(month: YearMonth) = cards.map { invoice(it, month) }
+
+internal fun CardSnapshot.monthlyInvoiceTotal(month: YearMonth) = invoicesFor(month).sumOf { it.total }
+
+internal fun CardSnapshot.overdueInvoices(today: LocalDate): List<CardInvoice> =
+    allInvoices().filter { !it.paid && it.remainingCents > 0L && it.due < today }.sortedBy { it.due }
+
+internal data class CardInstallmentOverview(
+    val elapsed: Int,
+    val current: CardPart?,
+    val remainingCount: Int,
+    val remainingUniformAmount: Long?,
+    val remainingAmount: Long,
+    val end: YearMonth?,
+)
+
+internal fun CardSnapshot.installmentOverview(purchase: CardPurchase, month: YearMonth): CardInstallmentOverview {
+    val parts = parts(purchase)
+    val future = parts.filter { it.month > month }
+    val uniform = future.firstOrNull()?.cents?.takeIf { cents -> future.all { it.cents == cents } }
+    return CardInstallmentOverview(
+        elapsed = parts.count { it.month <= month },
+        current = parts.lastOrNull { it.month <= month } ?: parts.firstOrNull(),
+        remainingCount = future.size,
+        remainingUniformAmount = uniform,
+        remainingAmount = future.sumOf { it.cents },
+        end = parts.lastOrNull()?.month,
+    )
+}
+
+internal data class CardTimelineInput(val month: YearMonth, val fixed: List<FixedCommitment>, val recurring: Long)
+
+internal data class CardTimelineMonth(
+    val month: YearMonth,
+    val fixed: List<FixedCommitment>,
+    val bill: CardInvoice,
+    val fixedCents: Long,
+    val recurringCents: Long,
+    val freedCents: Long,
+) {
+    val totalCents = bill.detailed + fixedCents + recurringCents
+}
+
+internal fun CardSnapshot.timeline(card: BankCard, entries: List<CardTimelineInput>): List<CardTimelineMonth> =
+    entries.mapIndexed { index, entry ->
+        val bill = invoice(card, entry.month)
+        val nextFixedIds = entries.getOrNull(index + 1)?.fixed?.mapTo(hashSetOf()) { it.id }
+        val endingFixed = if (nextFixedIds == null) 0L
+            else entry.fixed.filter { it.id !in nextFixedIds }.sumOf { it.cents }
+        val endingInstallments = bill.parts.filter { part ->
+            part.purchase.count > 1 && parts(part.purchase).lastOrNull()?.month == entry.month
+        }.sumOf { it.cents }
+        CardTimelineMonth(entry.month, entry.fixed, bill, entry.fixed.sumOf { it.cents }, entry.recurring + bill.remainder,
+            endingFixed + endingInstallments)
+    }

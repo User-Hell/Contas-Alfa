@@ -37,6 +37,10 @@ import br.com.contasalfa.finance.CategorySpending
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.WeeklyFlow
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.comparePaidSpending
+import br.com.contasalfa.finance.limitUsageRatio
+import java.time.LocalDate
 import br.com.contasalfa.finance.monthlyInsights
 import java.time.YearMonth
 
@@ -51,30 +55,39 @@ internal fun InsightsScreen(
     onOpenTransactions: (category: String?) -> Unit,
 ) {
     val month = summary.month
+    val today = LocalDate.now()
+    val budget = calculateMonthlyBudget(summary, today)
     val insights = remember(summary, transactions, previous) { monthlyInsights(summary, transactions, previous) }
     var view by rememberSaveable { mutableIntStateOf(0) }
 
     FinanceScreen(title = "Análises") {
         InsightMonthPicker(month, maxMonth, onMonthChange)
         FinanceCard {
-            InsightHeading("Saldo disponível")
+            InsightHeading("Saldo previsto")
             Text(
-                formatMoney(summary.availableCents),
+                formatMoney(budget.plannedBalanceCents),
                 style = MaterialTheme.typography.headlineLarge,
-                color = if (summary.availableCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                color = if (budget.plannedBalanceCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             HorizontalDivider()
-            InsightAmount("Entradas", summary.incomeCents)
-            InsightAmount("Saídas", summary.spentCents)
-            if (summary.savedCents > 0L) InsightAmount("Guardado", summary.savedCents)
+            InsightAmount("Saldo real", budget.realBalanceCents)
+            InsightAmount("Entradas recebidas", budget.receivedIncomeCents)
+            if (budget.futureIncomeCents > 0L) InsightAmount("Entradas a receber", budget.futureIncomeCents)
+            InsightAmount("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
+            InsightAmount("Saídas realizadas", budget.cashExpenseCents)
+            InsightAmount("Dia a dia", budget.everydayCents)
+            InsightAmount("Disponível agora", budget.availability.nowCents)
+            if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
             TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
         }
         FinanceCard {
             InsightHeading("Comparação mensal")
             val previousMonth = insights.previousMonth
             if (previousMonth != null) {
-                InsightAmount("Saídas em ${monthLabel(previousMonth.month).lowercase(brazil)}", previousMonth.spentCents)
-                val change = summary.spentCents - previousMonth.spentCents
+                val comparison = comparePaidSpending(budget, previousMonth, today)
+                InsightAmount("Saídas pagas em ${monthLabel(previousMonth.month).lowercase(brazil)}",
+                    comparison.previousCents)
+                val change = comparison.differenceCents
                 val description = when {
                     change > 0L -> "${formatMoney(change)} a mais neste mês"
                     change < 0L -> "${formatMoney(-change)} a menos neste mês"
@@ -105,7 +118,7 @@ internal fun InsightsScreen(
                 }
                 if (insights.unitemizedCreditCents > 0L) {
                     HorizontalDivider()
-                    InsightAmount("Fatura sem detalhamento", insights.unitemizedCreditCents)
+                    InsightAmount("Previsão da fatura sem detalhamento", insights.unitemizedCreditCents)
                 }
             }
         } else {
@@ -120,10 +133,6 @@ internal fun InsightsScreen(
                         if (index > 0) HorizontalDivider()
                         InsightWeekRow(week, scale)
                     }
-                }
-                if (insights.unitemizedCreditCents > 0L) {
-                    Text("A parte sem detalhamento da fatura aparece apenas no total do mês.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -191,7 +200,7 @@ private fun InsightBar(
     scale: Long,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
 ) {
-    val fraction = (value.toDouble() / scale.coerceAtLeast(1L)).coerceIn(0.0, 1.0).toFloat()
+    val fraction = limitUsageRatio(value, scale).coerceIn(0f, 1f)
     LinearProgressIndicator(progress = { fraction }, color = color,
         modifier = Modifier.fillMaxWidth().height(5.dp).clearAndSetSemantics {})
 }

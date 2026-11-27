@@ -30,9 +30,10 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.LimitIcon
-import br.com.contasalfa.data.isUncategorized
-import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.MonthlyBudget
+import br.com.contasalfa.finance.SpendingAvailability
+import br.com.contasalfa.finance.limitUsageRatio
 import br.com.contasalfa.finance.formatMoney
 import java.time.YearMonth
 
@@ -93,23 +94,16 @@ internal fun OverviewLine(label: String, subtitle: String, amount: String, total
     }
 }
 
-internal fun categoryExpenses(transactions: List<TransactionEntity>, name: String) =
-    transactions.filter { entry ->
-        val categoryMatches = if (isUncategorized(name)) isUncategorized(entry.category)
-            else entry.category.equals(name, ignoreCase = true)
-        entry.type == TransactionType.EXPENSE && entry.creditGroup == null && categoryMatches
-    }
-
 @Composable
 internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List<TransactionEntity> = emptyList(),
     onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true, icon: LimitIcon = LimitIcon.GENERAL,
     onConfigure: (() -> Unit)? = null) {
     var open by rememberSaveable(name) { mutableStateOf(false) }
-    val ratio = limit?.let { (used.toDouble() / it.coerceAtLeast(1)).toFloat() } ?: 0f
+    val ratio = limitUsageRatio(used, limit)
     val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(320), label = name)
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(180), label = "Detalhes")
     val tint = if (ratio > 1f && expandable) MaterialTheme.colorScheme.error
-        else if (expandable) AlfaTokens.Accent else AlfaTokens.Income
+        else if (expandable) MaterialTheme.colorScheme.primary else AlfaTokens.Income
     Column {
         Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card)
             .clickable(enabled = expandable || onConfigure != null) {
@@ -186,9 +180,11 @@ internal fun LimitGlyph(icon: LimitIcon) {
 }
 
 @Composable
-internal fun StatementCard(summary: MonthlySummary, transactions: List<TransactionEntity>,
-    onEdit: (Long) -> Unit, onPayment: (Boolean) -> Unit, onHistory: () -> Unit) {
-    val total = maxOf(summary.creditCents, summary.expectedCreditCents)
+internal fun StatementCard(summary: MonthlySummary, budget: MonthlyBudget, details: List<TransactionEntity>,
+    onEdit: (Long) -> Unit, onPayment: (Boolean) -> Unit, onHistory: () -> Unit,
+    onManagePayment: (() -> Unit)? = null,
+) {
+    val total = budget.statementCents
     var expanded by rememberSaveable(summary.month.toString()) { mutableStateOf(false) }
     SectionCard {
         SectionHeading("Cartão do mês", Icons.Default.List, if (expanded) "Fechar" else "Detalhar") {
@@ -205,15 +201,85 @@ internal fun StatementCard(summary: MonthlySummary, transactions: List<Transacti
         AnimatedVisibility(expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OverviewLine("Compras lançadas", "", formatMoney(summary.creditCents))
-                OverviewLine("Não detalhado", "", formatMoney(total - summary.creditCents))
-                TransactionList(transactions.filter { it.creditGroup != null }, onEdit)
+                OverviewLine("Não detalhado", "", formatMoney(budget.statementRemainderCents))
+                OverviewLine("Pago", "", formatMoney(budget.statementPaidCents))
+                OverviewLine("Em aberto", "", formatMoney(budget.statementOutstandingCents))
+                TransactionList(details, onEdit)
                 Row {
                     if (total > 0) TextButton(onClick = { onPayment(!summary.creditPaid) }) {
                         Text(if (summary.creditPaid) "Reabrir fatura" else "Marcar como paga")
                     }
                     TextButton(onClick = onHistory) { Text("Editar previsão") }
                 }
+                if (total > 0 && onManagePayment != null) {
+                    TextButton(onClick = onManagePayment) { Text("Gerenciar pagamento") }
+                }
             }
         }
     }
+}
+
+@Composable
+internal fun PlanDistribution(budget: MonthlyBudget) {
+    OverviewLine("Renda total planejada", "Recebido · ${formatMoney(budget.receivedIncomeCents)}",
+        formatMoney(budget.plannedIncomeCents))
+    OverviewLine("Fixos", "Pago neste mês · ${formatMoney(budget.realizedFixedCents)}",
+        formatMoney(budget.plannedFixedCents))
+    OverviewLine("Parcelas e demais obrigações", "Pago neste mês · ${formatMoney(budget.realizedOtherObligationsCents)}",
+        formatMoney(budget.plannedOtherObligationsCents))
+    OverviewLine("Meta de economia", "Reservado neste mês · ${formatMoney(budget.reservedCents)}",
+        formatMoney(budget.plannedSavingsCents))
+    OverviewLine("Limites do dia a dia", "Gastos avulsos pagos · ${formatMoney(budget.everydayCents)}",
+        budget.plannedEverydayLimitCents?.let(::formatMoney) ?: "Sem limite")
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    OverviewLine("Margem livre", "Renda após as destinações do plano", formatMoney(budget.freeMarginCents), total = true)
+}
+
+@Composable
+internal fun SpendingAvailabilitySheet(availability: SpendingAvailability, onClose: () -> Unit) {
+    ArcanumSheet(
+        onDismissRequest = onClose,
+        title = { Text("Disponibilidade para gastos") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                OverviewLine("Disponível agora", "Com o dinheiro que já entrou",
+                    formatMoney(availability.nowCents), total = true)
+                if (availability.daysLeft > 0) {
+                    SpendingRhythm(availability.dailyCents, availability.weeklyCents)
+                }
+                if (availability.deficitCents > 0) {
+                    SpendingDeficit("Déficit com o dinheiro já recebido", availability.deficitCents)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                OverviewLine("Disponibilidade projetada", "Se as entradas previstas forem recebidas",
+                    formatMoney(availability.projectedCents))
+                if (availability.daysLeft > 0) {
+                    SpendingRhythm(availability.projectedDailyCents, availability.projectedWeeklyCents)
+                }
+                if (availability.projectedDeficitCents > 0) {
+                    SpendingDeficit("Déficit projetado", availability.projectedDeficitCents)
+                }
+                Text(
+                    if (availability.daysLeft > 0) {
+                        "Estimativa para o restante do mês. Considere os limites das categorias ao decidir cada gasto."
+                    } else "Este mês já terminou.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { SheetButton(onClick = onClose) { Text("Fechar") } },
+    )
+}
+
+@Composable
+private fun SpendingRhythm(daily: Long, weekly: Long) {
+    Text("${formatMoney(daily)} por dia · ${formatMoney(weekly)} por semana",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun SpendingDeficit(label: String, cents: Long) {
+    Text("$label · ${formatMoney(cents)}",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 }

@@ -18,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,25 +30,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
-import br.com.contasalfa.data.TransactionEntity
-import br.com.contasalfa.finance.CalendarDay
+import br.com.contasalfa.finance.CalendarEventSource
+import br.com.contasalfa.finance.CalendarEventType
+import br.com.contasalfa.finance.FinancialCalendar
+import br.com.contasalfa.finance.FinancialCalendarDay
+import br.com.contasalfa.finance.FinancialCalendarEvent
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.ledgerCalendar
 import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
 internal fun CalendarScreen(
     month: YearMonth,
-    transactions: List<TransactionEntity>,
+    calendar: FinancialCalendar,
     onMonthChange: (YearMonth) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
+    onOpenEvent: (CalendarEventSource) -> Unit,
 ) {
     val today = LocalDate.now()
     var selectedDay by rememberSaveable(month.toString()) {
         mutableIntStateOf(if (YearMonth.from(today) == month) today.dayOfMonth else 1)
     }
-    val weeks = remember(month, transactions) { ledgerCalendar(month, transactions) }
+    val weeks = calendar.weeks
     val day = weeks.asSequence().flatten().filterNotNull().first { it.date.dayOfMonth == selectedDay }
     FinanceScreen(title = "Calendário financeiro") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -80,37 +82,94 @@ internal fun CalendarScreen(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CalendarLegend("Entradas", AlfaTokens.Income)
-                CalendarLegend("Saídas", MaterialTheme.colorScheme.primary)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    CalendarLegend("Entradas recebidas", AlfaTokens.Income)
+                    CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary)
+                    CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
+                }
             }
         }
         SectionCard {
             val label = day.date.format(transactionDateFormat)
             Text("Dia $label", Modifier.testTag("calendar-selected-date"),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OverviewLine("Entradas", "", formatMoney(day.incomeCents))
-            OverviewLine("Saídas", "", formatMoney(day.expenseCents))
-            if (day.entries.isEmpty()) {
-                Text("Nenhum lançamento neste dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OverviewLine("Entradas recebidas", "", formatMoney(day.ledger.incomeCents))
+            OverviewLine("Pagamentos realizados", "", formatMoney(day.ledger.expenseCents))
+            if (day.events.isEmpty()) {
+                Text("Nenhum evento financeiro neste dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                TransactionList(day.entries.take(3), showDate = false)
+                day.events.forEach { CalendarEventRow(it, onOpenEvent) }
             }
             TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
+        }
+        if (calendar.undated.isNotEmpty()) {
+            SectionCard {
+                Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
+                calendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
+            }
         }
     }
 }
 
 @Composable
-private fun CalendarCell(day: CalendarDay, isSelected: Boolean, today: Boolean, onClick: () -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
+private fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (CalendarEventSource) -> Unit) {
+    val type = when (event.type) {
+        CalendarEventType.EXPECTED_INCOME -> "Entrada prevista"
+        CalendarEventType.INCOME_RECEIVED -> "Entrada recebida"
+        CalendarEventType.FIXED_DUE -> "Fixo"
+        CalendarEventType.INSTALLMENT_DUE -> "Parcela"
+        CalendarEventType.INVOICE_DUE -> "Fatura"
+        CalendarEventType.PAYMENT -> "Pagamento realizado"
+    }
+    val detail = buildList {
+        add(type)
+        event.installment?.let(::add)
+        when {
+            event.includedInInvoice -> add("Incluída na fatura")
+            event.overdue -> add("Em atraso")
+            event.remainingCents == 0L -> add("Quitada")
+        }
+        event.remainingCents?.takeIf { it in 1 until event.amountCents }?.let {
+            add("Em aberto ${formatMoney(it)}")
+        }
+    }.joinToString(" · ")
+    val action = when (val source = event.source) {
+        is CalendarEventSource.LedgerEntry -> "Abrir lançamento"
+        is CalendarEventSource.CardBill -> "Abrir fatura"
+        is CalendarEventSource.Statement -> "Detalhes e pagamentos"
+        is CalendarEventSource.Commitment -> when {
+            event.includedInInvoice && source.item.transactionId != null -> "Detalhes da parcela"
+            else -> "Detalhes e pagamentos"
+        }
+    }
+    OverviewLine(event.title, detail, formatMoney(event.amountCents))
+    TextButton(
+        onClick = { onOpenEvent(event.source) },
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$action · ${event.title}" },
+    ) { Text(action) }
+}
+
+@Composable
+private fun CalendarCell(day: FinancialCalendarDay, isSelected: Boolean, today: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val markers = buildList {
+        if (day.ledger.incomeCents > 0) add(AlfaTokens.Income)
+        if (day.ledger.expenseCents > 0) add(colors.primary)
+        val scheduled = day.events.filter { it.type != CalendarEventType.PAYMENT && it.type != CalendarEventType.INCOME_RECEIVED }
+        if (scheduled.any { it.overdue }) add(colors.error)
+        if (scheduled.any { !it.overdue }) add(colors.tertiary)
+    }
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .testTag("calendar-day-${day.date.dayOfMonth}")
             .semantics {
                 selected = isSelected
-                contentDescription = "${day.date.format(transactionDateFormat)}. ${day.entries.size} lançamentos."
+                contentDescription = "${day.date.format(transactionDateFormat)}. ${day.events.size} eventos financeiros."
             },
         shape = MaterialTheme.shapes.small,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -121,10 +180,11 @@ private fun CalendarCell(day: CalendarDay, isSelected: Boolean, today: Boolean, 
         ) {
             Text(day.date.dayOfMonth.toString(),
                 fontWeight = if (today || isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (today) primary else MaterialTheme.colorScheme.onSurface)
-            Row(Modifier.width(14.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (day.incomeCents > 0) Box(Modifier.size(5.dp).background(AlfaTokens.Income, CircleShape))
-                if (day.expenseCents > 0) Box(Modifier.size(5.dp).background(primary, CircleShape))
+                color = if (today) colors.primary else colors.onSurface)
+            Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
+                markers.forEach { color ->
+                    Box(Modifier.padding(horizontal = 1.dp).size(3.dp).background(color, CircleShape))
+                }
             }
         }
     }

@@ -5,15 +5,23 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+internal const val DATABASE_SCHEMA = 12
+
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
-        CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class],
-    version = 5,
+        CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
+        BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
+        MonthlyClosingPlan::class, FixedAmountRevision::class],
+    views = [LedgerTransaction::class],
+    version = DATABASE_SCHEMA,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
+    abstract fun cardsDao(): CardsDao
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingDao(): ShoppingDao
+    abstract fun purchaseSimulationDao(): PurchaseSimulationDao
+    abstract fun monthlyClosingPlanDao(): MonthlyClosingPlanDao
     abstract fun planningDao(): PlanningDao
 }
 
@@ -49,5 +57,85 @@ internal val migrateFinance4To5 = object : Migration(4, 5) {
         db.execSQL("CREATE TABLE IF NOT EXISTS fixed_items (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, cents INTEGER NOT NULL, income INTEGER NOT NULL, starts TEXT NOT NULL, endsBefore TEXT)")
         db.execSQL("CREATE TABLE IF NOT EXISTS monthly_payments (month TEXT NOT NULL, id TEXT NOT NULL, paid INTEGER NOT NULL, PRIMARY KEY(month, id))")
         db.execSQL("CREATE TABLE IF NOT EXISTS recurring_statements (month TEXT NOT NULL PRIMARY KEY, cents INTEGER NOT NULL)")
+    }
+}
+
+internal val migrateFinance5To6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE monthly_payments ADD COLUMN paidEpochDay INTEGER")
+        db.execSQL("CREATE VIEW `ledger_transactions` AS $ledgerTransactionsQuery")
+    }
+}
+
+internal val migrateFinance6To7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE shopping_items SET status = 'OPEN' WHERE status = 'WANTED'")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN dueDay INTEGER")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN card TEXT")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN method TEXT")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN firstInstallment INTEGER")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN totalInstallments INTEGER")
+    }
+}
+
+internal val migrateFinance7To8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS bank_cards (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, color INTEGER NOT NULL, closeDay INTEGER NOT NULL, dueDay INTEGER NOT NULL, limitCents INTEGER)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS card_purchases (id TEXT NOT NULL PRIMARY KEY, cardId TEXT NOT NULL, totalCents INTEGER NOT NULL, count INTEGER NOT NULL, dateEpochDay INTEGER NOT NULL, firstInvoice TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL, stopMonth TEXT, stoppedAs TEXT)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_card_purchases_cardId ON card_purchases(cardId)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS card_invoices (cardId TEXT NOT NULL, month TEXT NOT NULL, expectedCents INTEGER, actualCents INTEGER, paidEpochDay INTEGER, PRIMARY KEY(cardId, month))")
+    }
+}
+
+internal val migrateFinance8To9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE monthly_payments ADD COLUMN overrideCents INTEGER")
+        db.execSQL("ALTER TABLE monthly_payments ADD COLUMN originalCents INTEGER")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS obligation_payments (
+                month TEXT NOT NULL, id TEXT NOT NULL, paidEpochDay INTEGER NOT NULL,
+                cents INTEGER NOT NULL, settled INTEGER NOT NULL, plannedCents INTEGER NOT NULL,
+                PRIMARY KEY(month, id, paidEpochDay)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_obligation_payments_paidEpochDay ON obligation_payments(paidEpochDay)")
+    }
+}
+
+internal val migrateFinance9To10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN category TEXT")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS purchase_simulations (
+                itemId INTEGER NOT NULL, productName TEXT NOT NULL, label TEXT NOT NULL,
+                description TEXT NOT NULL, category TEXT NOT NULL, cashPriceCents INTEGER NOT NULL,
+                firstMonth TEXT NOT NULL, terms TEXT NOT NULL, initialMonth TEXT, initialCents INTEGER,
+                convertedEpochDay INTEGER, convertedExpenseId INTEGER, obligationIds TEXT,
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_simulations_itemId ON purchase_simulations(itemId)")
+    }
+}
+
+internal val migrateFinance10To11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS monthly_closing_plans (
+                month TEXT NOT NULL PRIMARY KEY, incomeCents INTEGER NOT NULL,
+                expenseCents INTEGER NOT NULL, savingsCents INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+}
+
+internal val migrateFinance11To12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS fixed_amount_revisions (
+                id TEXT NOT NULL, month TEXT NOT NULL, cents INTEGER NOT NULL,
+                PRIMARY KEY(id, month)
+            )
+        """.trimIndent())
     }
 }

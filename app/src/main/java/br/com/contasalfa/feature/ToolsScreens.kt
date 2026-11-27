@@ -1,0 +1,208 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import br.com.contasalfa.R
+import br.com.contasalfa.app.CARDS_ROUTE
+import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.finance.*
+import br.com.contasalfa.mascot.MascotAvatar
+import br.com.contasalfa.mascot.MascotPresentation
+import br.com.contasalfa.tools.ToolSetting
+import br.com.contasalfa.tools.ToolSettings
+
+internal enum class ToolPage(val route: String, val title: String, val subtitle: String, val icon: ImageVector) {
+    CARDS(CARDS_ROUTE, "Cartões e parcelas", "Faturas e compras no crédito", Icons.Outlined.List),
+    DUE("tool-due", "Vencimentos e lembretes", "Contas e faturas a pagar", Icons.Outlined.DateRange),
+    PLAN("tool-plan", "Alertas do plano", "Limites, compromissos e renda", Icons.Outlined.Info),
+    PROJECTION("tool-projection", "Projeção de compras", "Quando seu orçamento comporta a compra", Icons.Outlined.ShoppingCart),
+    FREQUENT("tool-frequent", "Frequentes e sugestões", "Atalhos com base no seu histórico", Icons.Outlined.Star),
+}
+
+@Composable
+internal fun ToolsButton(open: () -> Unit) {
+    IconButton(onClick = open, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Outlined.Menu, contentDescription = "Abrir menu Ferramentas")
+    }
+}
+
+@Composable
+internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, close: () -> Unit, select: (ToolPage) -> Unit) {
+    ModalDrawerSheet(
+        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                mascot?.let { MascotAvatar(it, Modifier.size(48.dp)) }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                    mascot?.let { Text(it.message, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall) }
+                }
+                IconButton(onClick = close, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Fechar menu Ferramentas")
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            Text("Ferramentas", Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
+            ToolPage.entries.forEach { page ->
+                NavigationDrawerItem(
+                    modifier = Modifier.heightIn(min = 56.dp),
+                    selected = false,
+                    onClick = { select(page) },
+                    icon = { Icon(page.icon, contentDescription = null) },
+                    badge = if (page == ToolPage.DUE && count > 0) ({ Badge { Text("$count", Modifier.padding(horizontal = 4.dp)) } }) else null,
+                    label = {
+                        Column {
+                            Text(page.title, style = MaterialTheme.typography.titleSmall)
+                            Text(page.subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PlanNotice(
+    overrun: Long,
+    onClick: (() -> Unit)? = null,
+    compact: Boolean = false,
+    distribution: MonthlyBudget? = null,
+) {
+    if (overrun <= 0 && compact) return
+    SectionCard {
+        if (!compact) SectionHeading("Plano do mês", Icons.Outlined.Info)
+        if (distribution != null) PlanDistribution(distribution)
+        if (overrun > 0) {
+            Text(planWarning(overrun), color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.titleSmall)
+            Text("Gojo · $PLAN_MASCOT", style = MaterialTheme.typography.bodySmall)
+            if (onClick != null) TextButton(onClick = onClick) { Text("Alertas do plano") }
+        } else Text("O plano cabe na renda prevista.")
+    }
+}
+
+@Composable
+internal fun UpcomingPaymentsCard(payments: List<UpcomingPayment>, open: () -> Unit) {
+    SectionCard {
+        SectionHeading("Próximos vencimentos", Icons.Outlined.DateRange, "Ver todos", open)
+        if (payments.isEmpty()) Text("Nenhum vencimento próximo.", style = MaterialTheme.typography.bodySmall)
+        payments.take(3).forEach { PaymentLine(it) }
+    }
+}
+
+@Composable
+private fun PaymentLine(payment: UpcomingPayment) {
+    OverviewLine(payment.title, payment.due.format(toolDateFormat), formatMoney(payment.cents))
+}
+
+@Composable
+internal fun ToolDetail(
+    page: ToolPage, config: ToolSettings, budget: MonthlyBudget?, due: List<UpcomingPayment>,
+    projection: ShoppingProjection?, frequent: List<TransactionEntity>,
+    back: () -> Unit, toggle: (ToolSetting, Boolean) -> Unit, setLead: (String?, Int?) -> Unit,
+) {
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    FinanceScreen(null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
+            }
+            Text(page.title, style = MaterialTheme.typography.headlineSmall)
+        }
+        val setting = when (page) {
+            ToolPage.DUE -> ToolSetting.DUE
+            ToolPage.PLAN -> ToolSetting.PLAN
+            ToolPage.PROJECTION -> ToolSetting.PROJECTION
+            ToolPage.FREQUENT -> ToolSetting.FREQUENT
+            ToolPage.CARDS -> return@FinanceScreen
+        }
+        SectionCard {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(setting.title, Modifier.weight(1f))
+                Switch(checked = setting in config.enabled, onCheckedChange = { toggle(setting, it) },
+                    modifier = Modifier.semantics { contentDescription = setting.title })
+            }
+            if (page == ToolPage.DUE) TextButton(onClick = { editing = "" }) {
+                Text("Antecedência padrão · ${config.leadDays} dias")
+            }
+        }
+        when (page) {
+            ToolPage.DUE -> SectionCard {
+                if (due.isEmpty()) Text("Nenhum vencimento próximo.")
+                due.forEach { payment ->
+                    PaymentLine(payment)
+                    TextButton(onClick = { editing = payment.preferenceKey }) {
+                        Text("Mais detalhes · lembrar ${config.lead(payment.preferenceKey)} dias antes")
+                    }
+                }
+            }
+            ToolPage.PLAN -> {
+                if (budget != null) PlanNotice(budget.planOverrunCents)
+                Text("A notificação é enviada quando o plano passa da renda prevista, no máximo uma vez por dia.")
+            }
+            ToolPage.PROJECTION -> projection?.let { FinancialProjectionCard(it) }
+            ToolPage.FREQUENT -> SectionCard {
+                Text("Os atalhos aparecem no Novo lançamento depois que você repete uma combinação de descrição, valor e categoria.")
+                frequent.forEach { OverviewLine(it.description, it.category, formatMoney(it.amountCents)) }
+            }
+            ToolPage.CARDS -> Unit
+        }
+    }
+    editing?.let { key ->
+        val payment = due.firstOrNull { it.preferenceKey == key }
+        LeadDaysSheet(payment?.title ?: "Antecedência padrão", config.overrides[key] ?: config.leadDays,
+            allowDefault = key.isNotEmpty(), close = { editing = null }) { days ->
+            setLead(key.ifEmpty { null }, days)
+            editing = null
+        }
+    }
+}
+
+@Composable
+private fun LeadDaysSheet(title: String, initial: Int, allowDefault: Boolean, close: () -> Unit, save: (Int?) -> Unit) {
+    var value by rememberSaveable { mutableStateOf(initial.toString()) }
+    val days = value.toIntOrNull()
+    ArcanumSheet(onDismissRequest = close, title = { Text(title) }, text = {
+        LeadDaysField(value, { value = it }, "Dias de antecedência")
+        if (allowDefault) TextButton(onClick = { save(null) }) { Text("Usar antecedência padrão") }
+    }, confirmButton = {
+        SheetButton(enabled = days != null && days in 0..30,
+            onClick = { save(days) }) { Text("Salvar lembrete") }
+    })
+}
+
+@Composable
+internal fun LeadDaysField(value: String, change: (String) -> Unit, label: String) {
+    AlfaField(value, { change(it.filter(Char::isDigit).take(2)) }, label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="contas-alfa.db"/>
+        <include domain="database" path="contas-alfa.db-wal"/>
+        <include domain="file" path="datastore/contas_alfa_settings.preferences_pb"/>
+        <include domain="file" path="gojo_confiante.image"/>
+        <include domain="file" path="gojo_serio.image"/>
+        <include domain="file" path="gojo_seis_olhos.image"/>
+        <include domain="file" path="gojo_decepcionado.image"/>
+        <include domain="file" path="gojo_machucado.image"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="contas-alfa.db"/>
+        <include domain="database" path="contas-alfa.db-wal"/>
+        <include domain="file" path="datastore/contas_alfa_settings.preferences_pb"/>
+        <include domain="file" path="gojo_confiante.image"/>
+        <include domain="file" path="gojo_serio.image"/>
+        <include domain="file" path="gojo_seis_olhos.image"/>
+        <include domain="file" path="gojo_decepcionado.image"/>
+        <include domain="file" path="gojo_machucado.image"/>
+    </device-transfer>
+</data-extraction-rules>

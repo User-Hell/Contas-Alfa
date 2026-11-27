@@ -1,0 +1,190 @@
+package br.com.contasalfa.tools
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import br.com.contasalfa.ContasAlfaApplication
+import br.com.contasalfa.MainActivity
+import br.com.contasalfa.R
+import br.com.contasalfa.finance.UpcomingPayment
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.planWarning
+import br.com.contasalfa.finance.shouldNotifyPlan
+import br.com.contasalfa.finance.toolDateFormat
+import br.com.contasalfa.finance.upcomingPayments
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal enum class ToolSetting(val title: String, val initial: Boolean) {
+    PLAN("Notificar quando o plano estourar", false),
+    DUE("Notificar antes do vencimento", false),
+    PROJECTION("Mostrar projeção nos itens da lista", true),
+    FREQUENT("Mostrar frequentes e sugestões", true),
+}
+
+internal data class ToolSettings(
+    val enabled: Set<ToolSetting> = ToolSetting.entries.filter { it.initial }.toSet(),
+    val leadDays: Int = 3,
+    val overrides: Map<String, Int> = emptyMap(),
+) {
+    fun lead(key: String): Int = overrides[key] ?: leadDays
+}
+
+internal class FinanceTools(private val app: ContasAlfaApplication) {
+    private val prefs = app.getSharedPreferences("finance_tools", Context.MODE_PRIVATE)
+    private val notificationLock = Mutex()
+    val settings = MutableStateFlow(readSettings())
+
+    private fun readSettings() = ToolSettings(
+        ToolSetting.entries.filterTo(mutableSetOf()) { prefs.getBoolean(it.name, it.initial) },
+        prefs.getInt("leadDays", 3),
+        prefs.all.mapNotNull { (key, value) ->
+            if (key.startsWith("lead:") && value is Int) key.removePrefix("lead:") to value else null
+        }.toMap(),
+    )
+
+    fun setEnabled(setting: ToolSetting, enabled: Boolean) {
+        prefs.edit().putBoolean(setting.name, enabled).apply()
+        settings.value = readSettings()
+        if (setting == ToolSetting.PLAN || setting == ToolSetting.DUE) schedule()
+    }
+
+    fun setLead(key: String?, days: Int?) {
+        require(days == null || days in 0..30)
+        val name = key?.let { "lead:$it" } ?: "leadDays"
+        val edit = prefs.edit()
+        if (days == null) edit.remove(name) else edit.putInt(name, days)
+        edit.apply()
+        settings.value = readSettings()
+    }
+
+    fun observePayments(today: LocalDate) = YearMonth.from(today).let { now ->
+        val periods = (-1L..2).map(now::plusMonths)
+        val fixed = periods.drop(1).map { month ->
+            app.planningRepository.commitments(month).map { month to it }
+        }
+        combine(combine(fixed) { it.toList() }, app.cardRepository.state) { commitments, cards ->
+            upcomingPayments(today, commitments, cards, periods)
+        }
+    }
+
+    fun refreshAfterRestore() {
+        settings.value = readSettings()
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications.filter { it.tag == "plan" || it.tag == "payments" }.forEach {
+            manager.cancel(it.tag, it.id)
+        }
+        schedule()
+        val work = WorkManager.getInstance(app)
+        val name = "arcanum-restored-reminders"
+        if (settings.value.enabled.any { it == ToolSetting.PLAN || it == ToolSetting.DUE }) {
+            work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<FinanceToolsWorker>().build())
+        } else {
+            work.cancelUniqueWork(name)
+        }
+    }
+
+    fun schedule() {
+        val manager = WorkManager.getInstance(app)
+        if (settings.value.enabled.any { it == ToolSetting.PLAN || it == ToolSetting.DUE }) {
+            val request = PeriodicWorkRequestBuilder<FinanceToolsWorker>(1, TimeUnit.HOURS).build()
+            manager.enqueueUniquePeriodicWork("arcanum-finance-tools", ExistingPeriodicWorkPolicy.KEEP, request)
+        } else manager.cancelUniqueWork("arcanum-finance-tools")
+    }
+
+    suspend fun checkPlan(today: LocalDate, overrun: Long) = notificationLock.withLock {
+        val key = "plan:${YearMonth.from(today)}"
+        val wasOver = prefs.getBoolean(key, false)
+        val isOver = overrun > 0
+        val day = today.toString()
+        val edit = prefs.edit().putBoolean(key, isOver)
+        if (ToolSetting.PLAN in settings.value.enabled && app.canNotify() &&
+            shouldNotifyPlan(overrun, wasOver, prefs.getString("plan:last", null) == day)) {
+            post("plan", 1, "Alerta do plano", planWarning(overrun))
+            edit.putString("plan:last", day)
+        }
+        edit.apply()
+    }
+
+    suspend fun checkPayments(today: LocalDate, payments: List<UpcomingPayment>) = notificationLock.withLock {
+        val config = settings.value
+        if (ToolSetting.DUE !in config.enabled || !app.canNotify()) return@withLock
+        val edit = prefs.edit()
+        prefs.all.forEach { (key, date) ->
+            if (key.startsWith("sent:") && date is String && date < today.minusDays(35).toString()) edit.remove(key)
+        }
+        payments.forEach { payment ->
+            val remaining = ChronoUnit.DAYS.between(today, payment.due)
+            val key = "sent:${payment.occurrence}:${payment.due}"
+            if (remaining in 0L..config.lead(payment.preferenceKey).toLong() && !prefs.contains(key)) {
+                post("payments", payment.occurrence.hashCode(), payment.title,
+                    "${formatMoney(payment.cents)} · vence em ${payment.due.format(toolDateFormat)}")
+                edit.putString(key, today.toString())
+            }
+        }
+        edit.apply()
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun post(channel: String, id: Int, title: String, message: String) {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(channel,
+            if (channel == "plan") "Alertas do plano" else "Vencimentos e lembretes",
+            NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        manager.notify(channel, id, NotificationCompat.Builder(app, channel)
+            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(open).setAutoCancel(true).build())
+    }
+}
+
+internal fun Context.canNotify(): Boolean =
+    (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(this).areNotificationsEnabled()
+
+class FinanceToolsWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as ContasAlfaApplication
+        val tools = app.financeTools
+        val today = LocalDate.now()
+        return try {
+            if (ToolSetting.PLAN in tools.settings.value.enabled) {
+                val summary = app.financeRepository.observeSummary(YearMonth.from(today)).first()
+                tools.checkPlan(today, calculateMonthlyBudget(summary, today).planOverrunCents)
+            }
+            if (ToolSetting.DUE in tools.settings.value.enabled) tools.checkPayments(today, tools.observePayments(today).first())
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
+    }
+}

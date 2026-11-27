@@ -8,10 +8,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,9 +25,16 @@ jobs:
           gradle-version: '8.13'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;35.0.0 platform-tools emulator system-images;android-35;google_apis;x86_64'
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Make an isolated test certificate
+        run: |
+          key="$RUNNER_TEMP/arcanum-ci.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only \
+            -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
+          echo "ARCANUM_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only" >> "$GITHUB_ENV"
       - name: Test and build
-        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: gradle -Parcanum.ciTestSigning=true :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
       - name: Check APK size and offline model
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
@@ -35,6 +44,17 @@ jobs:
           test "$bytes" -le 2000000000
           unzip -l "$apk" > apk-contents.txt
           grep -F 'assets/Latin.traineddata' apk-contents.txt
+      - name: Prepare local APKs for Android tests
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk .
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk .
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 25
+        with:
+          name: Arcanum-debug
+          path: baseline
+          run-id: 45550259338
+          github-token: ${{ github.token }}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -44,43 +64,61 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export ANDROID_USER_HOME="$RUNNER_TEMP/sobra-android"
-          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
-          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force --name sobra --path "$ANDROID_AVD_HOME/sobra.avd" --package "system-images;android-35;google_apis;x86_64"
-          printf 'avd.ini.encoding=UTF-8\npath=%s/sobra.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sobra.ini"
-          adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd sobra -port 5554 -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 2048 -cores 2 -camera-back none > emulator.log 2>&1 &
-          emulator_pid=$!
-          trap 'tail -n 12 emulator.log' EXIT
-          for check in $(seq 1 65); do
-            kill -0 "$emulator_pid" || exit 1
-            if [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" == "1" ]]; then break; fi
-            sleep 2
-          done
-          test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
-          adb shell settings put global device_provisioned 1
-          adb shell settings put secure user_setup_complete 1
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell svc wifi disable
-          adb shell svc data disable
-          adb install app/build/outputs/apk/debug/app-debug.apk
-          adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          source .github/scripts/start-offline-emulator.sh
+          adb install app-debug.apk
+          adb install app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
+          if [[ -f baseline/app-debug.apk ]]; then
+            key="$RUNNER_TEMP/upgrade-ci.p12"
+            keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only \
+              -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum upgrade test only'
+            signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            for input in baseline/app-debug.apk app-debug.apk app-debug-androidTest.apk; do
+              "$signer" sign --ks "$key" --ks-key-alias arcanum --ks-pass pass:arcanum-ci-only \
+                --out "${input%.apk}-upgrade.apk" "$input"
+            done
+            adb uninstall br.com.contasalfa.test
+            adb uninstall br.com.contasalfa
+            adb install baseline/app-debug-upgrade.apk
+            adb install app-debug-androidTest-upgrade.apk
+            runner=br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner
+            scenario=br.com.contasalfa.data.BackupDeviceScenario
+            run_phase() {
+              adb shell am instrument -w -e class "$scenario" -e arcanum_restore_phase "$1" "$runner" | tee "$1.txt"
+              grep -F 'OK (1 test)' "$1.txt"
+            }
+            run_phase seed
+            python3 tools/Migrar-Arcanum.py --output bridge.zip
+            unzip -t bridge.zip
+            adb install -r app-debug-upgrade.apk
+            run_phase export
+            adb exec-out run-as br.com.contasalfa cat files/arcanum-ci.zip > arcanum-ci.zip
+            adb shell pm clear br.com.contasalfa | grep -F Success
+            adb shell "run-as br.com.contasalfa sh -c 'mkdir -p files && cat > files/arcanum-ci.zip'" < arcanum-ci.zip
+            run_phase restore
+            version_name() {
+              "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$1" |
+                sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p"
+            }
+            old_version=$(version_name baseline/app-debug-upgrade.apk)
+            new_version=$(version_name app-debug-upgrade.apk)
+            test -n "$old_version" && test -n "$new_version"
+            echo "Upgrade $old_version → $new_version with matching certificates and data preserved: PASS"
+            echo 'Export → actual pm clear → import → verified transaction and preference: PASS'
+          fi
+
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: Arcanum-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Arcanum-CI-release-for-offline-signing
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 1
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
           name: Arcanum-instrumentation
-          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          path: app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 1

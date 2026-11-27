@@ -1,6 +1,7 @@
 package br.com.contasalfa.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 enum class LimitIcon(val label: String) {
@@ -21,10 +22,34 @@ internal data class FixedItem(
     val income: Boolean,
     val starts: String,
     val endsBefore: String? = null,
+    val dueDay: Int? = null,
+    val card: String? = null,
+    val method: String? = null,
+    val firstInstallment: Int? = null,
+    val totalInstallments: Int? = null,
+    val category: String? = null,
 )
 
 @Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])
-internal data class MonthlyPayment(val month: String, val id: String, val paid: Boolean)
+internal data class MonthlyPayment(
+    val month: String,
+    val id: String,
+    val paid: Boolean,
+    val paidEpochDay: Long? = null,
+    val overrideCents: Long? = null,
+    val originalCents: Long? = null,
+)
+
+@Entity(tableName = "obligation_payments", primaryKeys = ["month", "id", "paidEpochDay"],
+    indices = [Index("paidEpochDay")])
+internal data class ObligationPaymentRow(
+    val month: String,
+    val id: String,
+    val paidEpochDay: Long,
+    val cents: Long,
+    val settled: Boolean,
+    val plannedCents: Long,
+)
 
 @Entity(tableName = "recurring_statements")
 internal data class RecurringStatement(@PrimaryKey val month: String, val cents: Long)
@@ -41,3 +66,6 @@ internal fun defaultLimitIcon(name: String): LimitIcon = when {
     name.contains("saúde", true) -> LimitIcon.HEALTH
     else -> LimitIcon.GENERAL
 }
+
+@Entity(tableName = "fixed_amount_revisions", primaryKeys = ["id", "month"])
+internal data class FixedAmountRevision(val id: String, val month: String, val cents: Long)

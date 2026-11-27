@@ -1,0 +1,254 @@
+package br.com.contasalfa.feature
+
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import br.com.contasalfa.ContasAlfaApplication
+import br.com.contasalfa.MainActivity
+import br.com.contasalfa.app.ContasAlfaTheme
+import br.com.contasalfa.data.CategoryLimitChange
+import br.com.contasalfa.data.FixedDraft
+import br.com.contasalfa.data.LimitIcon
+import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.TransactionType
+import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.formatMoney
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
+import org.junit.Rule
+import org.junit.Test
+
+class FinancialScreensTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun pendingFixedChangesForecastWithoutMovingHomeDial() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val today = LocalDate.now()
+        val month = YearMonth.from(today)
+        val previousMascot = runBlocking {
+            app.preferencesRepository.mascotEnabled.first().also { app.preferencesRepository.setMascotEnabled(true) }
+        }
+        val transactions = runBlocking {
+            listOf(
+                app.financeRepository.saveTransaction(entry(300_000L, TransactionType.INCOME, today), null, 1),
+                app.financeRepository.saveTransaction(entry(60_000L, TransactionType.EXPENSE, today), null, 1),
+            )
+        }
+        val fixedName = "Aluguel da regressão"
+        var fixedId: String? = null
+        try {
+            val firstDial = waitForDial(80)
+            val portrait = compose.onNode(
+                hasContentDescription("Gojo") and hasAnyAncestor(hasStateDescription("80% da sobra disponível")),
+                useUnmergedTree = true,
+            )
+            val portraitBounds = portrait.fetchSemanticsNode().boundsInRoot
+            val dialBounds = firstDial.fetchSemanticsNode().boundsInRoot
+            awaitAmount(240_000L)
+
+            val id = runBlocking {
+                app.planningRepository.addFixed(month, fixedDraft(fixedName, 80_000L))
+            }
+            fixedId = id
+            awaitText("Valor comprometido")
+            awaitAmount(80_000L)
+            awaitAmount(160_000L)
+
+            val pendingDial = waitForDial(80)
+            assertEquals(dialBounds, pendingDial.fetchSemanticsNode().boundsInRoot)
+            assertEquals(portraitBounds, portrait.fetchSemanticsNode().boundsInRoot)
+            awaitAmount(240_000L)
+
+            compose.onNodeWithText("Detalhes").performScrollTo().performClick()
+            awaitText("Previsto originalmente")
+            compose.onNode(hasText("Valor efetivo") and hasSetTextAction()).performScrollTo()
+                .performTextReplacement("300,00")
+            compose.onNodeWithText("Parcial").performScrollTo().performClick()
+            compose.onNodeWithText("Registrar parcial").performScrollTo().performClick()
+            waitForDial(70).performScrollTo().assertIsDisplayed()
+            awaitAmount(50_000L)
+            awaitAmount(160_000L)
+
+            compose.onNodeWithContentDescription("Marcar como pago: $fixedName").performScrollTo().performClick()
+            waitForDial(53).performScrollTo().assertIsDisplayed()
+            awaitAmount(160_000L)
+            compose.onNodeWithText("Saldo previsto").performScrollTo().assertIsDisplayed()
+
+            compose.onNodeWithContentDescription("Reabrir pagamento: $fixedName").performScrollTo().performClick()
+            waitForDial(80).performScrollTo().assertIsDisplayed()
+            awaitAmount(240_000L)
+            awaitAmount(160_000L)
+        } finally {
+            runBlocking {
+                fixedId?.let {
+                    app.planningRepository.revertPayment(month, it, today)
+                    app.planningRepository.endFixed(month, it)
+                }
+                transactions.forEach { app.financeRepository.deleteTransaction(it) }
+                app.preferencesRepository.setMascotEnabled(previousMascot)
+            }
+        }
+    }
+
+    @Test
+    fun homeDistinguishesCashAndForecastAndPlanningShowsTheShortfall() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val today = LocalDate.now()
+        val month = YearMonth.from(today)
+        val income = runBlocking {
+            app.financeRepository.saveTransaction(entry(100_000L, TransactionType.INCOME, today), null, 1)
+        }
+        val plan = app.planningRepository
+        val fixedIds = runBlocking {
+            listOf(
+                plan.addFixed(month, fixedDraft("Despesa do plano de teste", 120_000L)),
+                plan.addFixed(month, fixedDraft("Renda futura de teste", 90_000L, income = true)),
+            )
+        }
+        val limit = CategoryLimitChange(
+            previous = null,
+            name = "Limite da regressão",
+            cents = 60_000L,
+            icon = LimitIcon.GENERAL,
+        )
+        try {
+            runBlocking {
+                app.financeRepository.setSavings(month, target = 20_000L, saved = 0L)
+                plan.saveLimits(month, listOf(limit))
+            }
+            awaitAmount(120_000L)
+            compose.onNodeWithText("Quanto posso gastar?").performScrollTo().performClick()
+            awaitText("Disponibilidade para gastos")
+            compose.onNodeWithText("Disponível agora").performScrollTo().assertIsDisplayed()
+            awaitText("Com o dinheiro que já entrou")
+            awaitAmount(0L)
+            awaitText("Déficit com o dinheiro já recebido · ${formatMoney(40_000L)}")
+            compose.onNodeWithText("Disponibilidade projetada").performScrollTo().assertIsDisplayed()
+            awaitText("Se as entradas previstas forem recebidas")
+            awaitAmount(50_000L)
+            awaitText("por semana", substring = true)
+            compose.onNodeWithText("Fechar").performScrollTo().performClick()
+
+            compose.onNodeWithTag("tab-planning").performClick()
+            awaitText("Plano do mês")
+            listOf(
+                "Renda total planejada",
+                "Parcelas e demais obrigações",
+                "Meta de economia",
+                "Limites do dia a dia",
+                "Margem livre",
+            ).forEach { label -> awaitText(label) }
+            compose.onNodeWithText("Seu plano passa ${formatMoney(10_000L)} da renda prevista")
+                .performScrollTo().assertIsDisplayed()
+            compose.onNode(
+                hasText("Alertas do plano") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+            ).performScrollTo().assertIsDisplayed()
+        } finally {
+            runBlocking {
+                plan.saveLimits(month, listOf(limit.copy(previous = limit.name, cents = null)))
+                app.financeRepository.setSavings(month, target = null, saved = 0L)
+                fixedIds.forEach { plan.endFixed(month, it) }
+                app.financeRepository.deleteTransaction(income)
+            }
+        }
+    }
+
+    private fun waitForDial(percent: Int) = hasStateDescription("$percent% da sobra disponível").let { description ->
+        compose.waitUntil(10_000L) {
+            compose.onAllNodes(description, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+        }
+        compose.onNode(description, useUnmergedTree = true)
+    }
+
+    private fun awaitText(label: String, substring: Boolean = false) {
+        compose.waitUntil(10_000L) {
+            compose.onAllNodesWithText(label, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun awaitAmount(cents: Long) = awaitText(formatMoney(cents))
+
+    private fun entry(cents: Long, type: TransactionType, date: LocalDate) =
+        TransactionEntity(cents, "Lançamento da regressão", type, date.toEpochDay(), "Categoria da regressão")
+
+    private fun fixedDraft(name: String, cents: Long, income: Boolean = false) =
+        FixedDraft(
+            name = name,
+            cents = cents,
+            income = income,
+            dueDay = 28,
+            card = "",
+            method = null,
+            firstInstallment = null,
+            totalInstallments = null,
+        )
+}
+
+class BudgetDialRenderingTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun pendingFixedLeavesArcAndPortraitPixelsUnchanged() {
+        val month = YearMonth.of(2026, 11)
+        val today = month.atDay(25)
+        val base = MonthlySummary(month, 60_000, 300_000, null)
+        val summary = mutableStateOf(base)
+        compose.runOnIdle {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    // Keep the backdrop fixed. The real panel's decorative gradient
+                    // follows its height as the comment and obligation count change.
+                    Box(Modifier.fillMaxWidth().background(Color.Black)) {
+                        val status = calculateMonthlyBudget(summary.value, today)
+                        BudgetDial(status, status.mascot)
+                    }
+                }
+            }
+        }
+
+        val dial = compose.onNode(hasStateDescription("80% da sobra disponível"), useUnmergedTree = true)
+        val before = dial.captureToImage()
+        compose.runOnIdle {
+            summary.value = base.copy(pendingFixedCents = 80_000, plannedFixedCents = 80_000, pendingFixedCount = 1)
+        }
+        val after = dial.captureToImage()
+
+        assertEquals(before.width, after.width)
+        assertEquals(before.height, after.height)
+        assertArrayEquals(pixels(before), pixels(after))
+    }
+
+    private fun pixels(image: ImageBitmap): IntArray =
+        IntArray(image.width * image.height).also { image.readPixels(it) }
+}

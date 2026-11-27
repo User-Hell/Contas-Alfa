@@ -19,11 +19,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.ShoppingProjection
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.categorySpending
+import java.time.LocalDate
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 import java.time.YearMonth
@@ -43,13 +48,21 @@ internal fun PlanningScreen(
     onSaveSavings: (Long?, Long) -> Unit,
     onFixedPaid: (String, Boolean) -> Unit,
     onEndFixed: (String) -> Unit,
-    onCreateFixed: (String, Long, Boolean) -> Unit,
+    onCreateFixed: (FixedDraft) -> Unit,
+    onCards: () -> Unit = {},
     saving: Boolean,
     error: String?,
+    onTools: (() -> Unit)? = null,
+    onPlanTool: (() -> Unit)? = null,
     previousMonthLimits: List<CategoryLimit> = emptyList(),
     onCopyLimits: (Set<String>, (Int) -> Unit) -> Unit = { _, _ -> },
+    onManageFixed: ((FixedCommitment) -> Unit)? = null,
+    onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
+    onManageStatement: (() -> Unit)? = null,
+    projection: ShoppingProjection? = null,
 ) {
     val month = summary.month
+    val budget = calculateMonthlyBudget(summary, LocalDate.now())
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val limitsPosition = remember { BringIntoViewRequester() }
     LaunchedEffect(showLimits) {
@@ -68,17 +81,26 @@ internal fun PlanningScreen(
         .mapTo(hashSetOf()) { limitCategoryKey(it.name) }
     val copyCandidates = templates.distinctBy { limitCategoryKey(it.name) }
         .filter { limitCategoryKey(it.name) !in existingKeys }
-    FinanceScreen(title = "Planejar") {
+    FinanceScreen(title = if (onTools == null) "Planejar" else null) {
+        onTools?.let { open ->
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                ToolsButton(open)
+                Text("Planejar", style = br.com.contasalfa.app.AlfaTokens.Title)
+            }
+        }
         MonthPill(month, onMonth)
+        PlanNotice(budget.planOverrunCents, onPlanTool, distribution = budget)
+        OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
-            maxOf(summary.creditCents, summary.expectedCreditCents), summary.creditPaid, onStatementPaid, saving)
-        if (fixed.isNotEmpty()) Text("Fixos entram na projeção. A marcação de pago acompanha o compromisso no mês.",
+            budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,
+            onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
+        if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SectionCard {
             Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
                 SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
             }
-            OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(limits.sumOf { it.cents }), total = true)
+            OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(summary.limitCents ?: 0L), total = true)
             summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
                 Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")
             }
@@ -106,17 +128,18 @@ internal fun PlanningScreen(
             }
             limits.forEach { limit ->
                 key(limit.name) {
-                    val entries = categoryExpenses(transactions, limit.name)
-                    LimitRow(limit.name, entries.sumOf { it.amountCents }, limit.cents, entries, icon = limit.symbol)
+                    val spending = categorySpending(transactions, limit.name)
+                    LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
                     TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
                 }
             }
         }
         SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
+        projection?.let { FinancialProjectionCard(it) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-    if (creatingFixed) FixedDialog({ creatingFixed = false }) { name, cents, income ->
-        onCreateFixed(name, cents, income)
+    if (creatingFixed) FixedDialog({ creatingFixed = false }) { draft ->
+        onCreateFixed(draft)
         creatingFixed = false
     }
     if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit)
@@ -158,7 +181,7 @@ private fun CopyLimitsDialog(
         mutableStateOf(ArrayList(candidates.map { it.name }))
     }
     val selectedNames = candidates.map { it.name }.filter { it in selected }.toSet()
-    AlertDialog(
+    ArcanumSheet(
         onDismissRequest = { if (!saving) onClose() },
         title = { Text("Reaproveitar limites") },
         text = {
@@ -188,7 +211,7 @@ private fun CopyLimitsDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            SheetButton(
                 onClick = { onCopy(selectedNames) },
                 enabled = selectedNames.isNotEmpty() && !saving,
             ) { Text(if (saving) "Copiando…" else "Copiar (${selectedNames.size})") }

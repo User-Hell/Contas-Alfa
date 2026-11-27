@@ -1,0 +1,284 @@
+package br.com.contasalfa.backup
+
+import android.content.ContentValues
+import android.database.Cursor
+import androidx.sqlite.db.SupportSQLiteDatabase
+import br.com.contasalfa.data.DATABASE_SCHEMA
+import br.com.contasalfa.data.parsePurchaseTerms
+import br.com.contasalfa.data.parseSimulationObligationIds
+import br.com.contasalfa.finance.PurchasePayment
+import br.com.contasalfa.finance.quotePurchase
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.time.YearMonth
+import org.json.JSONArray
+import org.json.JSONObject
+
+private data class BackupTable(val name: String, val since: Int, val key: List<String>)
+
+private val tables = listOf(
+    BackupTable("transactions", 1, listOf("id")),
+    BackupTable("monthly_budgets", 1, listOf("month")),
+    BackupTable("credit_statements", 2, listOf("month")),
+    BackupTable("shopping_items", 3, listOf("id")),
+    BackupTable("monthly_savings", 4, listOf("month")),
+    BackupTable("category_limits", 5, listOf("month", "name")),
+    BackupTable("fixed_items", 5, listOf("id")),
+    BackupTable("monthly_payments", 5, listOf("month", "id")),
+    BackupTable("recurring_statements", 5, listOf("month")),
+    BackupTable("bank_cards", 8, listOf("id")),
+    BackupTable("card_purchases", 8, listOf("id")),
+    BackupTable("card_invoices", 8, listOf("cardId", "month")),
+    BackupTable("obligation_payments", 9, listOf("month", "id", "paidEpochDay")),
+    BackupTable("purchase_simulations", 10, listOf("id")),
+    BackupTable("monthly_closing_plans", 11, listOf("month")),
+    BackupTable("fixed_amount_revisions", 12, listOf("id", "month")),
+)
+
+internal const val MANIFEST_ENTRY = "arcanum.json"
+internal const val BACKUP_FORMAT = 2
+
+internal data class BackupSummary(
+    val transactions: Int,
+    val fixed: Int,
+    val cards: Int,
+    val shopping: Int,
+    val images: Int,
+    val schema: Int,
+)
+
+internal data class ValidatedBackup(
+    val rows: Map<String, List<ContentValues>>,
+    val preferences: Map<String, Any>,
+    val media: Map<String, ByteArray>,
+    val summary: BackupSummary,
+    val toolPreferences: Map<String, Any>? = null,
+)
+
+internal fun SupportSQLiteDatabase.backupManifest(
+    preferences: Map<String, Any>,
+    media: Map<String, ByteArray> = emptyMap(),
+    toolPreferences: Map<String, Any>? = null,
+): JSONObject {
+    val data = JSONObject()
+    tables.forEach { table ->
+        val rows = JSONArray()
+        query("SELECT * FROM ${table.name}").use { cursor ->
+            while (cursor.moveToNext()) rows.put(JSONObject().apply {
+                cursor.columnNames.forEachIndexed { index, name ->
+                    put(name, when (cursor.getType(index)) {
+                        Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
+                        Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+                        Cursor.FIELD_TYPE_STRING -> cursor.getString(index)
+                        else -> error("Tipo de coluna não suportado")
+                    })
+                }
+            })
+        }
+        data.put(table.name, rows)
+    }
+    return JSONObject().put("format", BACKUP_FORMAT).put("schema", DATABASE_SCHEMA)
+        .put("tables", data).put("preferences", JSONObject(preferences))
+        .put("media", JSONObject(media.mapValues { (_, bytes) -> mediaDigest(bytes) }))
+        .apply { toolPreferences?.let { put("toolPreferences", JSONObject(it)) } }
+}
+
+private data class Column(val name: String, val integer: Boolean, val required: Boolean)
+
+internal fun validateManifest(
+    db: SupportSQLiteDatabase,
+    manifest: JSONObject,
+    media: Map<String, ByteArray>,
+): ValidatedBackup {
+    val format = manifest.get("format") as? Int ?: error("Formato inválido")
+    require(format in 1..BACKUP_FORMAT)
+    if (format >= 2) {
+        val inventory = manifest.getJSONObject("media")
+        require(inventory.keys().asSequence().toSet() == media.keys) { "Mídia ausente ou não declarada." }
+        media.forEach { (name, bytes) ->
+            require(inventory.getString(name) == mediaDigest(bytes)) { "Mídia alterada: $name" }
+        }
+    }
+    val schema = manifest.get("schema") as? Int ?: error("Esquema inválido")
+    require(schema in 1..DATABASE_SCHEMA)
+    val data = manifest.getJSONObject("tables")
+    require(data.keys().asSequence().all { name -> tables.any { it.name == name } })
+    val rows = tables.associate { table ->
+        val columns = db.query("PRAGMA table_info(${table.name})").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(Column(cursor.getString(1), cursor.getString(2) == "INTEGER", cursor.getInt(3) == 1))
+                }
+            }
+        }
+        val array = if (data.has(table.name)) data.getJSONArray(table.name) else {
+            require(schema < table.since) { "Tabela ausente: ${table.name}" }
+            JSONArray()
+        }
+        val keys = HashSet<List<String>>()
+        table.name to List(array.length()) { index ->
+            val row = array.getJSONObject(index)
+            require(row.keys().asSequence().all { key -> columns.any { it.name == key } })
+            val values = ContentValues()
+            columns.forEach { column ->
+                val value = row.opt(column.name)
+                when {
+                    value == null || value == JSONObject.NULL -> {
+                        require(!column.required)
+                        values.putNull(column.name)
+                    }
+                    column.integer -> {
+                        require(value is Int || value is Long)
+                        values.put(column.name, (value as Number).toLong())
+                    }
+                    else -> {
+                        require(value is String && value.length <= 262_144)
+                        values.put(column.name, value)
+                    }
+                }
+            }
+            if (schema < 7 && table.name == "shopping_items" && values.getAsString("status") == "WANTED") {
+                values.put("status", "OPEN")
+            }
+            require(keys.add(table.key.map { checkNotNull(values.getAsString(it)) }))
+            validateRow(table.name, values)
+            values
+        }
+    }
+    val preferences = manifest.optJSONObject("preferences") ?: JSONObject()
+    val restored = preferences.keys().asSequence().associateWith { key ->
+        val value = preferences.get(key)
+        require(when (key) {
+            "light_theme", "mascot_enabled", "private_home" -> value is Boolean
+            "accent_seed" -> value is Int
+            else -> false
+        })
+        value
+    }
+    val fixed = rows.getValue("fixed_items")
+    val fixedById = fixed.associateBy { it.getAsString("id") }
+    rows.getValue("fixed_amount_revisions").forEach { revision ->
+        val item = requireNotNull(fixedById[revision.getAsString("id")])
+        require(item.getAsInteger("firstInstallment") == null)
+        require(revision.getAsString("month") >= item.getAsString("starts"))
+        require(revision.getAsLong("cents") > 0)
+    }
+    val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
+        rows.getValue("bank_cards").size + fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
+        rows.getValue("shopping_items").size, media.size, schema)
+    val tools = if (manifest.has("toolPreferences")) {
+        val saved = manifest.getJSONObject("toolPreferences")
+        saved.keys().asSequence().associateWith { key ->
+            saved.get(key).also { require(isBackupToolSetting(key, it)) }
+        }
+    } else null
+    return ValidatedBackup(rows, restored, media, summary, tools)
+}
+
+private fun validateRow(table: String, row: ContentValues) {
+    listOf("month", "starts", "endsBefore", "firstInvoice", "stopMonth").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
+    listOf("paidEpochDay", "dateEpochDay", "purchaseDay").forEach { field -> row.getAsLong(field)?.let { LocalDate.ofEpochDay(it) } }
+    listOf("paid", "income", "settled").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
+    listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents", "plannedCents", "overrideCents", "originalCents").forEach {
+        field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
+    }
+    when (table) {
+        "monthly_closing_plans" -> {
+            require(row.getAsLong("incomeCents") >= 0L)
+            require(row.getAsLong("expenseCents") >= 0L)
+            require(row.getAsLong("savingsCents") >= 0L)
+        }
+        "obligation_payments" -> require(row.getAsLong("cents") > 0L || row.getAsLong("settled") == 1L)
+        "purchase_simulations" -> {
+            require(row.getAsLong("id") > 0 && row.getAsLong("itemId") > 0)
+            val firstMonth = YearMonth.parse(row.getAsString("firstMonth"))
+            val initialMonth = row.getAsString("initialMonth")?.let(YearMonth::parse)
+            val initialCents = row.getAsLong("initialCents")
+            require((initialMonth == null) == (initialCents == null))
+            require(firstMonth.year in 1..9994 && (initialMonth == null || initialMonth.year in 1..9994))
+            val initial = initialMonth?.let { PurchasePayment(it, checkNotNull(initialCents)) }
+            quotePurchase(row.getAsLong("cashPriceCents"), firstMonth, parsePurchaseTerms(row.getAsString("terms")), initial)
+            val convertedOn = row.getAsLong("convertedEpochDay")?.let(LocalDate::ofEpochDay)
+            val obligationIds = parseSimulationObligationIds(row.getAsString("obligationIds"))
+            require(obligationIds.size <= 61)
+            require(convertedOn != null || obligationIds.isEmpty() && row.getAsLong("convertedExpenseId") == null)
+        }
+        "bank_cards" -> require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
+        "card_purchases" -> require(row.getAsInteger("count") in 1..24 && row.getAsLong("totalCents") >= row.getAsInteger("count").toLong())
+        "transactions" -> {
+            require(row.getAsLong("id") > 0)
+            require(row.getAsString("type") in setOf("INCOME", "EXPENSE"))
+        }
+        "shopping_items" -> {
+            require(row.getAsLong("id") > 0)
+            require(row.getAsString("kind") in setOf("SHOPPING", "WISH"))
+            require(row.getAsString("priority") in setOf("LOW", "MEDIUM", "HIGH"))
+            require(row.getAsString("status") in setOf("OPEN", "CART", "BOUGHT"))
+        }
+    }
+}
+
+internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
+    if (replace) {
+        tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
+    }
+    val transactionIds = HashMap<Long, Long>()
+    val shoppingIds = HashMap<Long, Long>()
+    val incomingFixedIds = backup.rows.getValue("fixed_items").map { it.getAsString("id") }.toSet()
+    tables.forEach { table ->
+        if (table.name in setOf("transactions", "shopping_items", "purchase_simulations")) {
+            val used = HashSet<Long>()
+            backup.rows.getValue(table.name).forEach row@{ input ->
+                val row = ContentValues(input)
+                if (table.name == "shopping_items") {
+                    row.getAsLong("expenseId")?.let { old ->
+                        transactionIds[old]?.let { row.put("expenseId", it) } ?: row.putNull("expenseId")
+                    }
+                }
+                if (table.name == "purchase_simulations") {
+                    val itemId = shoppingIds[row.getAsLong("itemId")] ?: return@row
+                    row.put("itemId", itemId)
+                    row.getAsLong("convertedExpenseId")?.let { old ->
+                        transactionIds[old]?.let { row.put("convertedExpenseId", it) } ?: row.putNull("convertedExpenseId")
+                    }
+                    row.getAsString("obligationIds")?.let { ids ->
+                        val survivingIds = parseSimulationObligationIds(ids).filter { it in incomingFixedIds }
+                        row.put("obligationIds", JSONArray(survivingIds).toString())
+                    }
+                }
+                val oldId = row.getAsLong("id")
+                val found = if (replace) null else findMatchingRow(db, table.name, row, used)
+                val id = found ?: run {
+                    if (!replace && db.query("SELECT 1 FROM ${table.name} WHERE id = ?", arrayOf<Any>(oldId))
+                            .use { it.moveToFirst() }) row.remove("id")
+                    db.insert(table.name, android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT, row)
+                }
+                used.add(id)
+                if (table.name == "transactions") transactionIds[oldId] = id
+                if (table.name == "shopping_items") shoppingIds[oldId] = id
+            }
+        } else {
+            val strategy = if (replace) android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT
+                else android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
+            backup.rows.getValue(table.name).forEach { db.insert(table.name, strategy, it) }
+        }
+    }
+}
+
+private fun findMatchingRow(db: SupportSQLiteDatabase, table: String, row: ContentValues, used: Set<Long>): Long? {
+    val id = row.getAsLong("id")
+    val entries = row.keySet().filterNot { it == "id" }
+    val where = entries.joinToString(" AND ") { "$it IS ?" }
+    db.query("SELECT id FROM $table WHERE $where ORDER BY id = ? DESC, id",
+        (entries.map { row.get(it) } + id).toTypedArray()).use { cursor ->
+        while (cursor.moveToNext()) {
+            val candidate = cursor.getLong(0)
+            if (candidate !in used) return candidate
+        }
+    }
+    return null
+}
+
+
+private fun mediaDigest(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

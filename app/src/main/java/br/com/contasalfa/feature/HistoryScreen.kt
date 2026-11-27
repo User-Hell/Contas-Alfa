@@ -37,14 +37,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
-import br.com.contasalfa.data.TransactionType
+import br.com.contasalfa.finance.MonthlyClosing
+import br.com.contasalfa.finance.MonthlyPlan
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.formatBalance
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.realizedExpenseCategories
+import br.com.contasalfa.finance.limitUsageRatio
+import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun HistoryScreen(
+internal fun HistoryScreen(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     summary: MonthlySummary,
@@ -56,7 +60,14 @@ fun HistoryScreen(
     onStatementPaid: (Boolean) -> Unit,
     statementSaving: Boolean,
     statementError: String?,
+    onManageStatement: (() -> Unit)? = null,
+    closing: MonthlyClosing? = null,
+    closingSaving: Boolean = false,
+    closingError: String? = null,
+    onCapturePlan: () -> Unit = {},
 ) {
+    val today = LocalDate.now()
+    val budget = calculateMonthlyBudget(summary, today)
     val latestMonth = maxOf(YearMonth.now(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = "Histórico", modifier = modifier) {
         Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
@@ -79,20 +90,29 @@ fun HistoryScreen(
         }
         }
         FinanceCard {
-            Text("Saldo do mês", style = MaterialTheme.typography.labelLarge)
-            Text(formatBalance(summary.incomeCents - summary.spentCents),
-                style = AlfaTokens.Number)
-            val scale = maxOf(summary.spentCents, summary.incomeCents)
-            StatRow("Entradas", summary.incomeCents)
-            SpendingBar(summary.incomeCents, scale)
-            StatRow("Saídas", summary.spentCents)
-            SpendingBar(summary.spentCents, scale)
+            Text("Saldo previsto", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(budget.plannedBalanceCents), style = AlfaTokens.Number,
+                color = if (budget.plannedBalanceCents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            val scale = maxOf(budget.spendingCents, budget.plannedIncomeCents)
+            StatRow("Saldo real", budget.realBalanceCents)
+            StatRow("Entradas recebidas", budget.receivedIncomeCents)
+            if (budget.futureIncomeCents > 0L) StatRow("Entradas a receber", budget.futureIncomeCents)
+            SpendingBar(budget.plannedIncomeCents, scale)
+            StatRow("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
+            StatRow("Saídas realizadas", budget.cashExpenseCents)
+            StatRow("Dia a dia", budget.everydayCents)
+            if (budget.reservedCents > 0L) StatRow("Guardado", budget.reservedCents)
+            StatRow("Saídas realizadas e previstas", budget.spendingCents)
+            SpendingBar(budget.spendingCents, scale)
+            StatRow("Disponível agora", budget.availability.nowCents)
         }
-        val creditTotal = maxOf(summary.creditCents, summary.expectedCreditCents)
+        closing?.let { MonthlyClosingCard(it, closingSaving, closingError, onCapturePlan) }
+        val creditTotal = budget.statementCents
         HistoryDetails("Fatura · " + formatMoney(creditTotal)) {
             StatRow("Compras lançadas", summary.creditCents)
-            StatRow("Não detalhado", creditTotal - summary.creditCents)
-            StatRow("A pagar", if (summary.creditPaid) 0 else creditTotal)
+            StatRow("Não detalhado", budget.statementRemainderCents)
+            StatRow("Pago", budget.statementPaidCents)
+            StatRow("A pagar", budget.statementOutstandingCents)
             var expected by rememberSaveable(month.toString(), summary.expectedCreditCents) {
                 mutableStateOf(summary.expectedCreditCents.takeIf { it > 0 }?.let(::moneyInput).orEmpty())
             }
@@ -115,21 +135,20 @@ fun HistoryScreen(
                     onClick = { onStatementPaid(!summary.creditPaid) },
                     enabled = !statementSaving,
                 ) { Text(if (summary.creditPaid) "Reabrir pagamento" else "Marcar como paga") }
+                onManageStatement?.let { manage ->
+                    TextButton(onClick = manage, enabled = !statementSaving) { Text("Gerenciar pagamento") }
+                }
             }
             statementError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        val categories = transactions
-            .filter { it.type == TransactionType.EXPENSE }
-            .groupingBy { it.category }
-            .fold(0L) { total, transaction -> total + transaction.amountCents }
-            .entries.sortedByDescending { it.value }
+        val categories = realizedExpenseCategories(transactions)
         if (categories.isNotEmpty()) {
             FinanceCard {
                 Text("Categorias", style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     categories.forEachIndexed { index, item ->
-                        Box(Modifier.weight(item.value.toFloat()).height(8.dp)
-                            .background(AlfaTokens.Accent.copy(alpha = 1f - (index % 4) * .18f), AlfaTokens.Pill))
+                        Box(Modifier.weight(item.cents.toFloat()).height(8.dp)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 1f - (index % 4) * .18f), AlfaTokens.Pill))
                     }
                 }
                 categories.forEach { (category, amount) ->
@@ -137,22 +156,22 @@ fun HistoryScreen(
                         CategoryTag(category)
                         Text(formatMoney(amount))
                     }
-                    SpendingBar(amount, summary.spentCents)
+                    SpendingBar(amount, budget.cashExpenseCents)
                 }
             }
         }
         if (recentMonths.isNotEmpty()) {
             FinanceCard {
-                Text("Gastos nos últimos 6 meses", style = MaterialTheme.typography.titleMedium)
+                Text("Saídas previstas e realizadas em 6 meses", style = MaterialTheme.typography.titleMedium)
                 val summaries = recentMonths.associateBy { it.month }
                 val chartEnd = maxOf(YearMonth.now(), month)
                 val amounts = (5 downTo 0).map { offset ->
                     val sampleMonth = chartEnd.minusMonths(offset.toLong())
-                    sampleMonth to if (sampleMonth == month) summary.spentCents
-                        else (summaries[sampleMonth]?.spentCents ?: 0L)
+                    sampleMonth to if (sampleMonth == month) budget.spendingCents
+                        else (summaries[sampleMonth]?.let { calculateMonthlyBudget(it, today).spendingCents } ?: 0L)
                 }
                 val max = amounts.maxOf { it.second }
-                StatRow(monthLabel(month), summary.spentCents)
+                StatRow(monthLabel(month), budget.spendingCents)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     amounts.forEach { (sampleMonth, amount) ->
                         val selected = sampleMonth == month
@@ -168,10 +187,10 @@ fun HistoryScreen(
                         ) {
                         Column(Modifier.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.height(88.dp), contentAlignment = Alignment.BottomCenter) {
-                                val fraction = amount.toFloat() / max.coerceAtLeast(1)
+                                val fraction = limitUsageRatio(amount, max).coerceIn(0f, 1f)
                                 Box(Modifier.width(16.dp).height((fraction * 84).coerceAtLeast(3f).dp)
                                     .background(if (amount == 0L) MaterialTheme.colorScheme.outlineVariant
-                                    else AlfaTokens.Accent.copy(alpha = if (selected) 1f else .55f), AlfaTokens.Pill))
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = if (selected) 1f else .55f), AlfaTokens.Pill))
                             }
                             Text(sampleMonth.month.getDisplayName(java.time.format.TextStyle.SHORT, brazil)
                                 .trimEnd('.'), style = MaterialTheme.typography.labelSmall)
@@ -204,6 +223,45 @@ private fun HistoryDetails(title: String, content: @Composable ColumnScope.() ->
 }
 
 @Composable
+private fun MonthlyClosingCard(
+    closing: MonthlyClosing,
+    saving: Boolean,
+    error: String?,
+    onCapturePlan: () -> Unit,
+) {
+    FinanceCard {
+        Text("Fechamento mensal", style = MaterialTheme.typography.titleMedium)
+        if (closing.original == null) {
+            Text("O planejamento original deste mês ainda não foi registrado.")
+            TextButton(onClick = onCapturePlan, enabled = !saving) {
+                Text("Registrar plano atual como original")
+            }
+        } else {
+            ClosingPlanRows("Planejamento original", closing.original)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        ClosingPlanRows("Planejamento atualizado", closing.updated)
+        ClosingPlanRows("Realizado", closing.realized)
+        StatRow("Obrigações em aberto", closing.openCents)
+        StatRow("Em atraso", closing.overdueCents)
+        StatRow("Saldo final", closing.finalBalanceCents)
+        closing.previousFinalBalanceCents?.let { StatRow("Saldo do mês anterior", it) }
+        if (closing.categoryOverruns.isNotEmpty()) {
+            Text("Categorias acima do limite", style = MaterialTheme.typography.labelLarge)
+            closing.categoryOverruns.forEach { StatRow(it.name, it.excessCents) }
+        }
+    }
+}
+
+@Composable
+private fun ClosingPlanRows(title: String, plan: MonthlyPlan) {
+    Text(title, style = MaterialTheme.typography.labelLarge)
+    StatRow("Entradas", plan.incomeCents)
+    StatRow("Despesas", plan.expenseCents)
+    StatRow("Economia", plan.savingsCents)
+}
+
+@Composable
 private fun StatRow(label: String, amount: Long) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -216,7 +274,7 @@ private fun StatRow(label: String, amount: Long) {
 
 @Composable
 private fun SpendingBar(amount: Long, total: Long) {
-    val progress = (amount.toDouble() / total.coerceAtLeast(1).toDouble()).toFloat().coerceIn(0f, 1f)
+    val progress = limitUsageRatio(amount, total).coerceIn(0f, 1f)
     LinearProgressIndicator(
         progress = { progress },
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
