@@ -49,3 +49,9 @@ Use [MANUTENCAO.md](MANUTENCAO.md) para reproduzir bugs e desfazer mudanças. O 
 4. Realizar a revisão geral em leitura, registrando achados e evidências. Tratar alterações visuais ou no Extrato em etapas autorizadas.
 
 Em toda etapa futura, atualizar este registro com o commit técnico e evidências de teste. Atualizar também arquitetura, inventário visual e matriz quando a mudança afetar seus conteúdos.
+
+## Guias de instalação e custódia
+
+- [Chave de assinatura](CHAVE_DE_ASSINATURA.md) documenta custódia, cópia, Secrets e recuperação. Alias e certificado reconferidos contra a 0.18.0.
+- [Atualizar no celular](ATUALIZAR_NO_CELULAR.md) reúne backup, instalação e retorno planejado à 0.18.0.
+- [Primeiros 30 minutos](PRIMEIROS_30_MINUTOS.md) orienta o primeiro teste e registra a proposta de separar a chave de debug da assinatura oficial. A proposta segue sem implementação.
