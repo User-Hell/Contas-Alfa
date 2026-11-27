@@ -59,3 +59,7 @@ Em toda etapa futura, atualizar este registro com o commit técnico e evidência
 ## Retenção de artefatos
 
 A regressão Android usa os APKs no próprio runner. Os APKs de apoio são enviados somente por disparo manual. Esses arquivos e o APK verificado que passa entre os jobs da publicação têm retenção de um dia no Actions. A retenção dos assets em Releases é independente.
+
+## Limpeza
+
+O [inventário de limpeza](LIMPEZA.md) registra quais cópias temporárias são descartáveis e por que os arquivos de código, migração e publicação são preservados.
