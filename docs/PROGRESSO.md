@@ -63,3 +63,9 @@ A regressão Android usa os APKs no próprio runner. Os APKs de apoio são envia
 ## Limpeza
 
 O [inventário de limpeza](LIMPEZA.md) registra quais cópias temporárias são descartáveis e por que os arquivos de código, migração e publicação são preservados.
+
+## Publicação sem armazenamento intermediário
+
+O mantenedor informou que cadastrou os dois Secrets e confirmou localmente senha, alias e certificado. O workflow manual **Verificar assinatura** na main confere os valores no Actions sem publicar. O workflow oficial executa build assinado, validação da atualização sobre a 0.18.0, publicação e conferência do asset no mesmo job. Esse fluxo dispensa upload intermediário de APK. A execução dos dois workflows aguarda solicitação explícita.
+
+Na execução 46056598216, o AVD foi criado e o emulador encerrou antes de completar o boot. O log só mostrou o fim do arquivo e não identificou a causa. Primeiro passo proposto: registrar `emulator -accel-check`, acesso ao `/dev/kvm`, memória, imagem instalada e log completo em caso de saída antecipada. Só ajustar GPU ou memória se os diagnósticos indicarem essa causa.
