@@ -143,7 +143,7 @@ class PurchaseSimulationStorageTest {
                 sqlite.version = 9
             }
             val db = Room.databaseBuilder(instrumentation.targetContext, ContasAlfaDatabase::class.java, path.absolutePath)
-                .addMigrations(migrateFinance9To10).build()
+                .addMigrations(migrateFinance9To10, migrateFinance10To11).build()
             try {
                 assertEquals("Mercado", db.financeDao().findTransaction(1)?.category)
                 val legacy = db.planningDao().allFixed().single()

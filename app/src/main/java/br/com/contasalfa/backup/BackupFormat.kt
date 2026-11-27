@@ -30,6 +30,7 @@ private val tables = listOf(
     BackupTable("card_invoices", 8, listOf("cardId", "month")),
     BackupTable("obligation_payments", 9, listOf("month", "id", "paidEpochDay")),
     BackupTable("purchase_simulations", 10, listOf("id")),
+    BackupTable("monthly_closing_plans", 11, listOf("month")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -152,6 +153,11 @@ private fun validateRow(table: String, row: ContentValues) {
         field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
     }
     when (table) {
+        "monthly_closing_plans" -> {
+            require(row.getAsLong("incomeCents") >= 0L)
+            require(row.getAsLong("expenseCents") >= 0L)
+            require(row.getAsLong("savingsCents") >= 0L)
+        }
         "obligation_payments" -> require(row.getAsLong("cents") > 0L || row.getAsLong("settled") == 1L)
         "purchase_simulations" -> {
             require(row.getAsLong("id") > 0 && row.getAsLong("itemId") > 0)

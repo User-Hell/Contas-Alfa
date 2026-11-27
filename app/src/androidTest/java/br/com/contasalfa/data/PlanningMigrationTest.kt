@@ -60,7 +60,7 @@ class PlanningMigrationTest {
             }
 
             val db = Room.databaseBuilder(context, ContasAlfaDatabase::class.java, legacy.absolutePath)
-                .addMigrations(migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8, migrateFinance8To9, migrateFinance9To10).build()
+                .addMigrations(migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8, migrateFinance8To9, migrateFinance9To10, migrateFinance10To11).build()
             try {
                 val legacyItem = ShoppingRepository(db).items.first().single()
                 assertEquals("Fone", legacyItem.name)

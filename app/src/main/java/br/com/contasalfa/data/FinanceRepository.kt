@@ -3,6 +3,9 @@ package br.com.contasalfa.data
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.creditSchedule
 import br.com.contasalfa.finance.categorySpending
+import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.closeMonth
+import br.com.contasalfa.finance.planForClosing
 import br.com.contasalfa.finance.financialCalendar
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
@@ -34,10 +37,31 @@ class FinanceRepository internal constructor(
         observeLedger(month).map { it.transactions }
 
     private val overviewTables = (obligationTables + cardTables +
-        arrayOf("category_limits", "monthly_budgets", "monthly_savings")).distinct().toTypedArray()
+        arrayOf("category_limits", "monthly_budgets", "monthly_savings", "monthly_closing_plans")).distinct().toTypedArray()
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
         observeFinancialState { state -> state.ledger(dao.monthTotals(month.toString())) }
+
+    internal fun observeMonthlyClosing(month: YearMonth) = observeFinancialState { state ->
+        val original = database.monthlyClosingPlanDao().find(month.toString())?.asPlan()
+        val budget = state.budget(dao.monthTotals(month.toString()))
+        val previous = state.budget(dao.monthTotals(month.minusMonths(1).toString()))
+        closeMonth(original, budget, previous)
+    }
+
+    internal suspend fun captureOriginalPlan(month: YearMonth): Boolean {
+        preparePlanning()
+        return database.withTransaction {
+            val obligations = database.obligations()
+            val state = FinanceRead(dao, database.planningDao(), obligations,
+                database.cardSnapshot(obligations.history), LocalDate.now())
+            val period = month.toString()
+            val plan = state.budget(dao.monthTotals(period)).planForClosing()
+            database.monthlyClosingPlanDao().capture(
+                MonthlyClosingPlan(period, plan.incomeCents, plan.expenseCents, plan.savingsCents),
+            ) != -1L
+        }
+    }
 
     internal fun observeCalendar(month: YearMonth) =
         observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString())) }
@@ -218,6 +242,8 @@ private class FinanceRead(
     private val statementLedger by lazy {
         obligations.relevantStatementMonths().flatMap { obligations.statement(it).ledger() }
     }
+
+    suspend fun budget(totals: BudgetTotals) = calculateMonthlyBudget(ledger(totals).summary, today)
 
     suspend fun calendar(totals: BudgetTotals) =
         financialCalendar(YearMonth.parse(totals.month), ledger(totals).transactions, obligations, cards, today)

@@ -5,12 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 10
+internal const val DATABASE_SCHEMA = 11
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
-        BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class],
+        BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
+        MonthlyClosingPlan::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -20,6 +21,7 @@ internal abstract class ContasAlfaDatabase : RoomDatabase() {
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingDao(): ShoppingDao
     abstract fun purchaseSimulationDao(): PurchaseSimulationDao
+    abstract fun monthlyClosingPlanDao(): MonthlyClosingPlanDao
     abstract fun planningDao(): PlanningDao
 }
 
@@ -113,5 +115,16 @@ internal val migrateFinance9To10 = object : Migration(9, 10) {
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_simulations_itemId ON purchase_simulations(itemId)")
+    }
+}
+
+internal val migrateFinance10To11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS monthly_closing_plans (
+                month TEXT NOT NULL PRIMARY KEY, incomeCents INTEGER NOT NULL,
+                expenseCents INTEGER NOT NULL, savingsCents INTEGER NOT NULL
+            )
+        """.trimIndent())
     }
 }
