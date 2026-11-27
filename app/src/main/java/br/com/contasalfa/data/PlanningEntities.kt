@@ -66,3 +66,6 @@ internal fun defaultLimitIcon(name: String): LimitIcon = when {
     name.contains("saúde", true) -> LimitIcon.HEALTH
     else -> LimitIcon.GENERAL
 }
+
+@Entity(tableName = "fixed_amount_revisions", primaryKeys = ["id", "month"])
+internal data class FixedAmountRevision(val id: String, val month: String, val cents: Long)

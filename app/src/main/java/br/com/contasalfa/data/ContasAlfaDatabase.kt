@@ -5,13 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 11
+internal const val DATABASE_SCHEMA = 12
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -124,6 +124,17 @@ internal val migrateFinance10To11 = object : Migration(10, 11) {
             CREATE TABLE IF NOT EXISTS monthly_closing_plans (
                 month TEXT NOT NULL PRIMARY KEY, incomeCents INTEGER NOT NULL,
                 expenseCents INTEGER NOT NULL, savingsCents INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+}
+
+internal val migrateFinance11To12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS fixed_amount_revisions (
+                id TEXT NOT NULL, month TEXT NOT NULL, cents INTEGER NOT NULL,
+                PRIMARY KEY(id, month)
             )
         """.trimIndent())
     }

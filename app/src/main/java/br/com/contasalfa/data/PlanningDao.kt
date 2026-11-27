@@ -94,6 +94,12 @@ internal interface PlanningDao {
     @Query("SELECT * FROM fixed_items WHERE id = :id")
     suspend fun findFixed(id: String): FixedItem?
 
+    @Query("SELECT * FROM fixed_amount_revisions ORDER BY month DESC")
+    suspend fun allFixedAmountRevisions(): List<FixedAmountRevision>
+
+    @Upsert
+    suspend fun saveFixedAmountRevision(revision: FixedAmountRevision)
+
     @Query("UPDATE fixed_items SET endsBefore = :previous WHERE id = :id AND endsBefore = :month")
     suspend fun restoreFixed(id: String, month: String, previous: String?)
 

@@ -7,7 +7,7 @@ import java.time.temporal.ChronoUnit
 
 internal val obligationTables = arrayOf(
     "transactions", "fixed_items", "monthly_payments", "credit_statements", "recurring_statements",
-    "obligation_payments",
+    "obligation_payments", "fixed_amount_revisions",
 )
 
 internal data class FixedOccurrence(
@@ -35,7 +35,8 @@ internal data class FixedOccurrence(
         return FixedCommitment(item.id, item.name, amount, item.income, starts, settlement.settled,
             details = details, dueDay = dueDay, competence = key.month, remainingCents = remaining,
             paidCents = settlement.paidCents, due = due, overdue = remaining > 0 && dueOrEnd < today,
-            paymentDate = settlement.latest?.date, plannedCents = original, payments = settlement.payments())
+            paymentDate = settlement.latest?.date, plannedCents = original, payments = settlement.payments(),
+            recurring = item.firstInstallment == null && item.endsBefore == null)
     }
 }
 
@@ -118,9 +119,11 @@ internal class ObligationSnapshot(
     entries: List<TransactionEntity>,
     statements: List<CreditStatement>,
     private val recurring: List<RecurringStatement>,
+    revisions: List<FixedAmountRevision> = emptyList(),
 ) {
     private val statements = statements.associateBy(CreditStatement::month)
     private val fixedById = fixed.associateBy(FixedItem::id)
+    private val revisionsById = revisions.groupBy(FixedAmountRevision::id)
 
     val parts: List<ManualPart> = entries.groupBy(TransactionEntity::creditGroup).values.flatMap { group ->
         group.mapIndexed { index, entry ->
@@ -135,13 +138,32 @@ internal class ObligationSnapshot(
     fun fixedAt(key: ObligationKey): FixedOccurrence? {
         val item = fixedById[key.id]?.takeIf { it.starts <= key.period } ?: return null
         val marker = history.marker(key)
-        val amount = marker?.overrideCents ?: item.cents
+        val modelAmount = revisionsById[item.id].orEmpty().firstOrNull { it.month <= key.period }?.cents
+            ?: item.cents
+        val recordedPlan = history.rows(key).firstOrNull()?.data?.plannedCents ?: marker?.originalCents
+        val amount = marker?.overrideCents ?: recordedPlan ?: modelAmount
         val legacyId = -(history.markerId(key) ?: 1L)
         val settlement = history.snapshot(key, amount, legacyId = legacyId)
         if ((item.endsBefore?.let { it <= key.period } == true || amount == 0L) &&
             settlement.movements.isEmpty()) return null
-        val original = settlement.originalCents ?: item.cents
+        val original = settlement.originalCents ?: modelAmount
         return FixedOccurrence(item, key, amount, original, settlement)
+    }
+
+    fun fixedRateHistory(id: String, today: LocalDate): FixedRateHistory? {
+        val item = fixedById[id]?.takeIf { it.firstInstallment == null && !it.income } ?: return null
+        val month = YearMonth.from(today)
+        val rates = listOf(YearMonth.parse(item.starts) to item.cents) +
+            revisionsById[id].orEmpty().asReversed().map { YearMonth.parse(it.month) to it.cents }
+        val realized = history.months(id).sumOf { period ->
+            fixedAt(ObligationKey(period, id))?.settlement?.movements.orEmpty()
+                .filter { it.date.year == today.year && it.date <= today }.sumOf { it.cents }
+        }
+        val future = (month.monthValue..12).mapNotNull { number ->
+            fixedAt(ObligationKey(YearMonth.of(month.year, number), id))
+        }
+        return FixedRateHistory(rates, today.year, realized,
+            future.takeIf { it.isNotEmpty() }?.sumOf { it.remaining })
     }
 
     fun fixedAt(month: YearMonth) = fixed.mapNotNull { fixedAt(ObligationKey(month, it.id)) }
@@ -192,4 +214,5 @@ internal class ObligationSnapshot(
 internal suspend fun ContasAlfaDatabase.obligations() = ObligationSnapshot(
     planningDao().allFixed(), planningDao().paymentHistory(), financeDao().allCreditTransactions(),
     financeDao().allStatements(), planningDao().allRecurringStatements(),
+    planningDao().allFixedAmountRevisions(),
 )

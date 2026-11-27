@@ -31,6 +31,7 @@ private val tables = listOf(
     BackupTable("obligation_payments", 9, listOf("month", "id", "paidEpochDay")),
     BackupTable("purchase_simulations", 10, listOf("id")),
     BackupTable("monthly_closing_plans", 11, listOf("month")),
+    BackupTable("fixed_amount_revisions", 12, listOf("id", "month")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -139,6 +140,13 @@ internal fun validateManifest(
         value
     }
     val fixed = rows.getValue("fixed_items")
+    val fixedById = fixed.associateBy { it.getAsString("id") }
+    rows.getValue("fixed_amount_revisions").forEach { revision ->
+        val item = requireNotNull(fixedById[revision.getAsString("id")])
+        require(item.getAsInteger("firstInstallment") == null)
+        require(revision.getAsString("month") >= item.getAsString("starts"))
+        require(revision.getAsLong("cents") > 0)
+    }
     val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
         rows.getValue("bank_cards").size + fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
         rows.getValue("shopping_items").size, media.size, schema)

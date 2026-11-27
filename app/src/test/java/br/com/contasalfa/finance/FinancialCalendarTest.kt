@@ -3,6 +3,7 @@ package br.com.contasalfa.finance
 import br.com.contasalfa.data.BankCard
 import br.com.contasalfa.data.CardPurchase
 import br.com.contasalfa.data.CardSnapshot
+import br.com.contasalfa.data.FixedAmountRevision
 import br.com.contasalfa.data.FixedItem
 import br.com.contasalfa.data.ObligationPaymentRow
 import br.com.contasalfa.data.ObligationSnapshot
@@ -22,6 +23,20 @@ import org.junit.Test
 class FinancialCalendarTest {
     private val december = YearMonth.of(2026, 12)
     private val january = december.plusMonths(1)
+
+    @Test
+    fun futureFixedRevisionPreservesEarlierMonthsAndAnOccurrenceWithAnExistingPartialPayment() {
+        val rent = FixedItem("rent", "Aluguel", 50_000L, false, december.toString())
+        val paid = record(january, rent.id, december.atDay(30), 15_000L, false, rent.cents)
+        val snapshot = ObligationSnapshot(
+            listOf(rent), history(paid), emptyList(), emptyList(), emptyList(),
+            listOf(FixedAmountRevision(rent.id, january.toString(), 60_000L)),
+        )
+
+        assertEquals(50_000L, snapshot.fixedAt(december).single().amount)
+        assertEquals(35_000L, snapshot.fixedAt(january).single().remaining)
+        assertEquals(60_000L, snapshot.fixedAt(january.plusMonths(1)).single().original)
+    }
 
     @Test
     fun scheduledAndReceivedIncomeUseDistinctDatesAndOnlyReceiptAffectsTotals() {

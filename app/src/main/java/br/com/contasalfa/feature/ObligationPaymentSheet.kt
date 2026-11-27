@@ -32,10 +32,13 @@ internal fun ObligationPaymentSheet(
     payments: List<ObligationPayment> = emptyList(),
     onReverse: ((LocalDate) -> Unit)? = null,
     onEditAmount: ((Long) -> Unit)? = null,
+    onReviseAmount: ((Long) -> Unit)? = null,
+    rateHistory: br.com.contasalfa.data.FixedRateHistory? = null,
     onCancelOccurrence: (() -> Unit)? = null,
     onEditEntry: (() -> Unit)? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
+    var futureChange by rememberSaveable { mutableStateOf(false) }
     var editingPayment by rememberSaveable { mutableStateOf(false) }
     var cancelOccurrence by rememberSaveable { mutableStateOf(false) }
     var closeObligation by rememberSaveable { mutableStateOf(true) }
@@ -69,10 +72,25 @@ internal fun ObligationPaymentSheet(
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (!editing && !editingPayment && !cancelOccurrence) onEditAmount?.let {
-            TextButton(onClick = { editing = true }, enabled = !busy) { Text("Editar valor") }
+            TextButton(onClick = { futureChange = false; editing = true }, enabled = !busy) { Text("Editar valor deste mês") }
+        }
+        if (!editing && !editingPayment && !cancelOccurrence && onReviseAmount != null) {
+            TextButton(onClick = { futureChange = true; editing = true }, enabled = !busy) {
+                Text("Reajustar a partir do próximo mês")
+            }
         }
         if (!editing && !editingPayment && !cancelOccurrence) {
             onEditEntry?.let { TextButton(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
+            rateHistory?.let { history ->
+                Text("Histórico de valores", style = MaterialTheme.typography.labelLarge)
+                history.rates.asReversed().forEach { (month, cents) ->
+                    OverviewLine(monthLabel(month), "", formatMoney(cents))
+                }
+                OverviewLine("Pago em ${history.year}", "", formatMoney(history.realizedCents))
+                history.futureOpenCents?.let { future ->
+                    OverviewLine("Previsto em aberto até dezembro", "", formatMoney(future))
+                }
+            }
             payments.sortedByDescending { it.date }.forEach { payment ->
                 val label = payment.date.format(transactionDateFormat)
                 OverviewLine(label, if (payment.settled) "Quitação" else "Parcial", formatMoney(payment.cents))
@@ -99,7 +117,7 @@ internal fun ObligationPaymentSheet(
         ) { Text("Confirmar remoção") }
         else if (editing) SheetButton(
             enabled = !busy && adjustedPlan != null,
-            onClick = { adjustedPlan?.let { onEditAmount?.invoke(it) } },
+            onClick = { adjustedPlan?.let { if (futureChange) onReviseAmount?.invoke(it) else onEditAmount?.invoke(it) } },
         ) { Text("Salvar valor") }
         else if (!settled || editingPayment) SheetButton(
             enabled = !busy && amount != null && date != null && date <= today,

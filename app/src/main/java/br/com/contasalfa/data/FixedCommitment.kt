@@ -24,6 +24,14 @@ data class FixedCommitment(
     val plannedCents: Long = cents,
     val payments: List<ObligationPayment> = emptyList(),
     val transactionId: Long? = null,
+    val recurring: Boolean = false,
+)
+
+internal data class FixedRateHistory(
+    val rates: List<Pair<YearMonth, Long>>,
+    val year: Int,
+    val realizedCents: Long,
+    val futureOpenCents: Long?,
 )
 
 data class FixedDraft(

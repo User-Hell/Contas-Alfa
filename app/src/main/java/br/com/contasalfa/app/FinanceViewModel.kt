@@ -97,6 +97,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             planning.editAmount(month, id, cents)
         }
 
+    internal fun fixedRateHistory(id: String) = today.flatMapLatest { planning.fixedRateHistory(id) }
+
+    internal fun reviseFixed(month: YearMonth, id: String, cents: Long, done: () -> Unit) =
+        write(_settingsState, "Não foi possível reajustar o fixo.", done) {
+            planning.reviseFutureAmount(month, id, cents)
+        }
+
     internal fun cancelFixed(month: YearMonth, id: String, done: () -> Unit) =
         write(_settingsState, "Não foi possível remover a obrigação.", done) {
             planning.cancelOccurrence(month, id)

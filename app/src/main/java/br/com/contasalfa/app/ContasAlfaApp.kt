@@ -494,13 +494,21 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         val state by model.settingsState.collectAsStateWithLifecycle()
         val month = item.competence
         val close = { selectedFixed = null }
+        val rateHistory = key(item.id) {
+            remember(model, item.id) { model.fixedRateHistory(item.id) }
+                .collectAsStateWithLifecycle(initialValue = null).value
+        }
         ObligationPaymentSheet(
             item.name, month, item.paidCents, item.remainingCents, item.plannedCents,
             item.settled, state.saving, state.error, close,
             onPayment = { amount, settled, date -> model.recordFixed(month, item.id, amount, settled, date, close) },
             payments = item.payments,
+            rateHistory = rateHistory,
             onReverse = { date -> model.reverseFixed(month, item.id, date, close) },
             onEditAmount = if (item.transactionId == null) ({ amount -> model.editFixed(month, item.id, amount, close) }) else null,
+            onReviseAmount = if (item.recurring && month == currentMonth) {
+                { amount -> model.reviseFixed(month.plusMonths(1), item.id, amount, close) }
+            } else null,
             onCancelOccurrence = if (item.transactionId == null) ({ model.cancelFixed(month, item.id, close) }) else null,
             onEditEntry = item.transactionId?.let { id -> { close(); openEditor(id) } },
         )

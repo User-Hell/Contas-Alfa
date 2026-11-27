@@ -161,6 +161,25 @@ internal class PlanningRepository(
         }
     }
 
+    fun fixedRateHistory(id: String) = flow {
+        importOnce()
+        emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
+            database.withTransaction { database.obligations().fixedRateHistory(id, LocalDate.now()) }
+        })
+    }
+
+    suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long) {
+        require(cents in 1..MAX_AMOUNT_CENTS && month > YearMonth.now())
+        importOnce()
+        database.withTransaction {
+            val item = dao.findFixed(id) ?: error("Fixo indisponível.")
+            val period = month.toString()
+            require(item.firstInstallment == null && item.starts <= period &&
+                (item.endsBefore == null || period < item.endsBefore))
+            dao.saveFixedAmountRevision(FixedAmountRevision(id, period, cents))
+        }
+    }
+
     suspend fun cancelOccurrence(month: YearMonth, id: String) {
         importOnce()
         database.withTransaction {
