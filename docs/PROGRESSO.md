@@ -73,3 +73,7 @@ Na execução 46056598216, o AVD foi criado e o emulador encerrou antes de compl
 ## Diagnóstico de inicialização do emulador
 
 O mantenedor informou que **Verificar assinatura** imprimiu OK. O launcher compartilhado pelo CI Android e pela verificação da release passa a encerrar os daemons Gradle e Kotlin e registrar memória e imagem instalada antes do boot. Se o emulador encerrar, mostra o código de saída, o log completo, a aceleração, as permissões de KVM e os registros disponíveis de OOM. A configuração inicial mantém 2048 MiB e só tenta 1536 MiB se houver indício de pressão de memória. A causa do encerramento da execução anterior continua indeterminada. Sintaxe Bash conferida localmente. Ainda falta rodar a regressão com o diagnóstico novo antes do disparo da release.
+
+## Próxima revisão visual
+
+O [roteiro em INTERFACE.md](INTERFACE.md#roteiro-para-uma-revisão-visual) mapeia os pontos de edição e as verificações em dispositivo. Nesta etapa, a interface foi apenas documentada.

@@ -35,3 +35,11 @@ Inventário por leitura da branch `wip/parte-3` em `b000176`. Os caminhos Kotlin
 - Há dimensões locais além dos tokens, como os raios próprios da barra inferior e do botão de adicionar. A combinação pode ser deliberada. A coerência entre raios, espaçamentos e hierarquia precisa de conferência em aparelho.
 - O filtro do Extrato tem comportamento incorreto já registrado. A nota descreve uma pendência funcional, mesmo que os controles estejam visíveis.
 - A fidelidade às imagens de referência, a preservação pixel a pixel da Home e do arco, a leitura por TalkBack, escalas de fonte e a redução de movimento em todos os fluxos continuam sem validação visual completa para a 0.19.0. A inspeção de código comprova a estrutura dos componentes, com alcance diferente de uma comparação renderizada.
+
+
+## Roteiro para uma revisão visual
+
+1. Escolha uma tela e registre capturas de antes da mudança. Na Home, use o mesmo mês e os mesmos valores para comparar saldo positivo, negativo e sem renda. Inclua tema claro e escuro.
+2. Para alterar o estilo do app inteiro, comece em `app/ContasAlfaTheme.kt` e confira `feature/FinanceUi.kt`, `ArcanumPanel.kt` e `ArcanumSheet.kt`. Para uma única tela, ajuste o componente mapeado acima e evite mudar tokens globais.
+3. Para Home e Gojo, comece em `feature/HomeScreen.kt`, `feature/OverviewCards.kt` e `mascot/MascotCard.kt`. Preserve os dados e estados fornecidos pela camada financeira. Para a barra inferior, use `app/AppNavigation.kt`.
+4. Confira contraste, fontes ampliadas, áreas de toque, navegação de volta, movimento reduzido e folhas com teclado aberto. Use `ThemeContrastTest`, `AppNavigationTest` e `FinancialScreensTest` como pontos de partida. Compare capturas no mesmo tamanho de tela.
