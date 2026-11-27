@@ -36,3 +36,8 @@ Para mudanças locais, use a vista **Git → Local Changes** do Android Studio p
 ## Pedido pronto para outra IA
 
 > Leia PROGRESSO, INTERFACE, REQUISITOS e ARQUITETURA na branch informada. Comece em leitura. Para os passos abaixo, localize a tela, a função e o teste. Explique a regra esperada e mostre evidência no código. Diga a menor correção e como testar. Separe o que você executou do que inferiu e espere autorização antes de editar ou publicar.
+
+## Mapa e tutoriais por tarefa
+
+- [Mapa do projeto](MAPA.md) liga sintomas a telas, funções e testes.
+- [Tutoriais](TUTORIAIS.md) detalha diagnóstico de CI, migrações, backup, lembretes e assinatura.

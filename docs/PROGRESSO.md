@@ -39,7 +39,7 @@ O certificado da chave persistente disponível foi comparado com o APK oficial 0
 
 ## Guia de manutenção
 
-Use [MANUTENCAO.md](MANUTENCAO.md) para reproduzir bugs, localizar a regra, rodar testes e desfazer mudanças em uma branch própria.
+Use [MANUTENCAO.md](MANUTENCAO.md) para reproduzir bugs e desfazer mudanças. O [Mapa](MAPA.md) liga sintomas ao código e aos testes. Os [Tutoriais](TUTORIAIS.md) detalham CI, migração, backup, lembretes e assinatura.
 
 ## Próximas etapas
 
