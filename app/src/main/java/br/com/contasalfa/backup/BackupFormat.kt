@@ -52,11 +52,13 @@ internal data class ValidatedBackup(
     val preferences: Map<String, Any>,
     val media: Map<String, ByteArray>,
     val summary: BackupSummary,
+    val toolPreferences: Map<String, Any>? = null,
 )
 
 internal fun SupportSQLiteDatabase.backupManifest(
     preferences: Map<String, Any>,
     media: Map<String, ByteArray> = emptyMap(),
+    toolPreferences: Map<String, Any>? = null,
 ): JSONObject {
     val data = JSONObject()
     tables.forEach { table ->
@@ -78,6 +80,7 @@ internal fun SupportSQLiteDatabase.backupManifest(
     return JSONObject().put("format", BACKUP_FORMAT).put("schema", DATABASE_SCHEMA)
         .put("tables", data).put("preferences", JSONObject(preferences))
         .put("media", JSONObject(media.mapValues { (_, bytes) -> mediaDigest(bytes) }))
+        .apply { toolPreferences?.let { put("toolPreferences", JSONObject(it)) } }
 }
 
 private data class Column(val name: String, val integer: Boolean, val required: Boolean)
@@ -163,7 +166,13 @@ internal fun validateManifest(
     val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
         rows.getValue("bank_cards").size + fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
         rows.getValue("shopping_items").size, media.size, schema)
-    return ValidatedBackup(rows, restored, media, summary)
+    val tools = if (manifest.has("toolPreferences")) {
+        val saved = manifest.getJSONObject("toolPreferences")
+        saved.keys().asSequence().associateWith { key ->
+            saved.get(key).also { require(isBackupToolSetting(key, it)) }
+        }
+    } else null
+    return ValidatedBackup(rows, restored, media, summary, tools)
 }
 
 private fun validateRow(table: String, row: ContentValues) {

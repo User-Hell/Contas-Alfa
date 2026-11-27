@@ -30,6 +30,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun interruptedRestoreRollsBackExternalStateBeforeOpeningTheApp() = runBlocking {
+        usingBackup { backups, db, settings, files ->
+            seed(db)
+            val recovery = File(files, "restore-recovery.zip")
+            ZipOutputStream(recovery.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                zip.write("""{"preferences":{"light_theme":true},"tools":{}}""".toByteArray())
+                zip.closeEntry()
+            }
+            settings.setLightTheme(false)
+            backups.recoverInterruptedRestore()
+            assertEquals(true, settings.backupPreferences()["light_theme"])
+            assertFalse(recovery.exists())
+            assertEquals(1, db.openHelper.readableDatabase.query("SELECT id FROM transactions").use { it.count })
+        }
+    }
+
     @Test fun damagedArchiveLeavesExistingDataUntouched() = runBlocking {
         usingBackup { backups, db, settings, _ ->
             seed(db)

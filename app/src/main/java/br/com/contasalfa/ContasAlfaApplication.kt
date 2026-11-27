@@ -1,6 +1,7 @@
 package br.com.contasalfa
 
 import android.app.Application
+import kotlinx.coroutines.runBlocking
 import androidx.room.Room
 import br.com.contasalfa.backup.BackupRepository
 import br.com.contasalfa.data.ContasAlfaDatabase
@@ -22,6 +23,13 @@ import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.data.PreferencesRepository
 
 class ContasAlfaApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        if (backups.hasInterruptedRestore()) {
+            runBlocking { backups.recoverInterruptedRestore() }
+        }
+    }
+
     private val database by lazy {
         Room.databaseBuilder(this, ContasAlfaDatabase::class.java, "contas-alfa.db")
             .addMigrations(migrateFinance1To2, migrateFinance2To3, migrateFinance3To4,

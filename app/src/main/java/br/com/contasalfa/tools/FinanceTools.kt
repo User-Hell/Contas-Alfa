@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -88,6 +90,22 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         }
         combine(combine(fixed) { it.toList() }, app.cardRepository.state) { commitments, cards ->
             upcomingPayments(today, commitments, cards, periods)
+        }
+    }
+
+    fun refreshAfterRestore() {
+        settings.value = readSettings()
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications.filter { it.tag == "plan" || it.tag == "payments" }.forEach {
+            manager.cancel(it.tag, it.id)
+        }
+        schedule()
+        val work = WorkManager.getInstance(app)
+        val name = "arcanum-restored-reminders"
+        if (settings.value.enabled.any { it == ToolSetting.PLAN || it == ToolSetting.DUE }) {
+            work.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<FinanceToolsWorker>().build())
+        } else {
+            work.cancelUniqueWork(name)
         }
     }
 

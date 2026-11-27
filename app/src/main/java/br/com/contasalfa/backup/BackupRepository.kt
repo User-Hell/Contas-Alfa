@@ -2,6 +2,9 @@ package br.com.contasalfa.backup
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
+import java.nio.ByteBuffer
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.room.withTransaction
@@ -38,6 +41,63 @@ internal class BackupRepository(
     private val preparePlanning: suspend () -> Unit,
 ) {
     private val mutex = Mutex()
+    private val toolSettings = BackupToolSettings(context)
+    private val recoveryFile = AtomicFile(File(context.filesDir, "restore-recovery.zip"))
+
+    internal fun hasInterruptedRestore() = recoveryFile.baseFile.exists()
+
+    internal suspend fun recoverInterruptedRestore() = withContext(Dispatchers.IO) {
+        mutex.withLock { recoverRestore() }
+    }
+
+    private suspend fun recoverRestore() {
+        if (!hasInterruptedRestore()) return
+        val db = database.openHelper.writableDatabase
+        db.execSQL("CREATE TABLE IF NOT EXISTS restore_commit_marker (id INTEGER PRIMARY KEY)")
+        val committed = db.query("SELECT id FROM restore_commit_marker WHERE id = 1").use { it.moveToFirst() }
+        if (!committed) {
+            ZipFile(recoveryFile.baseFile).use { zip ->
+                val metadata = JSONObject(zip.checkedEntry(checkNotNull(zip.getEntry(MANIFEST_ENTRY)), MAX_MANIFEST)
+                    .toString(Charsets.UTF_8))
+                fun values(name: String): Map<String, Any> {
+                    val data = metadata.getJSONObject(name)
+                    return data.keys().asSequence().associateWith(data::get)
+                }
+                settings.restorePreferences(values("preferences"), replace = true)
+                toolSettings.restore(values("tools"), replace = true)
+                files.forEach { (key, file) ->
+                    writeImage(file, zip.getEntry(key)?.let { zip.checkedEntry(it, MAX_IMAGE) })
+                }
+            }
+        }
+        toolSettings.refresh()
+        recoveryFile.delete()
+    }
+
+    private fun saveRecovery(preferences: Map<String, Any>, tools: Map<String, Any>) {
+        val output = recoveryFile.startWrite()
+        try {
+            ZipOutputStream(object : java.io.FilterOutputStream(output) {
+                override fun close() = flush()
+            }).use { zip ->
+                with(zip) {
+                    putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                    write(JSONObject().put("preferences", JSONObject(preferences))
+                        .put("tools", JSONObject(tools)).toString().toByteArray(Charsets.UTF_8))
+                    closeEntry()
+                    files.filterValues(File::isFile).forEach { (key, file) ->
+                        putNextEntry(ZipEntry(key))
+                        write(AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) })
+                        closeEntry()
+                    }
+                }
+            }
+            recoveryFile.finishWrite(output)
+        } catch (error: Exception) {
+            recoveryFile.failWrite(output)
+            throw error
+        }
+    }
     private val preferences = context.getSharedPreferences("backup_schedule", Context.MODE_PRIVATE)
     private val files = MascotExpression.entries.associate { expression ->
         val file = mascotMedia(context, expression)
@@ -66,7 +126,7 @@ internal class BackupRepository(
                 AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) }
             }
             val manifest = database.withTransaction {
-                database.openHelper.readableDatabase.backupManifest(settings.backupPreferences(), media)
+                database.openHelper.readableDatabase.backupManifest(settings.backupPreferences(), media, toolSettings.snapshot())
             }.put("createdAt", Instant.now().toString())
             val json = manifest.toString().toByteArray(Charsets.UTF_8)
             require(json.size <= MAX_MANIFEST) { "Arquivo de dados muito grande." }
@@ -101,6 +161,14 @@ internal class BackupRepository(
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                     require(bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096)
+                    if (bounds.outMimeType == "image/gif") validateGifBlocks(bytes)
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, _, _ ->
+                            decoder.setOnPartialImageListener { false }
+                        }
+                    } else {
+                        requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)).recycle()
+                    }
                     entry.name to bytes
                 }
                 val json = zip.checkedEntry(checkNotNull(zip.getEntry(MANIFEST_ENTRY)), MAX_MANIFEST)
@@ -116,28 +184,28 @@ internal class BackupRepository(
         mutex.withLock {
             withContext(NonCancellable) {
                 preparePlanning()
-                val previousPreferences = settings.backupPreferences()
-                val previousMedia = files.mapValues { (_, file) ->
-                    if (file.exists()) AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) } else null
-                }
+                recoverRestore()
+                val db = database.openHelper.writableDatabase
+                db.execSQL("CREATE TABLE IF NOT EXISTS restore_commit_marker (id INTEGER PRIMARY KEY)")
+                db.execSQL("DELETE FROM restore_commit_marker")
+                saveRecovery(settings.backupPreferences(), toolSettings.snapshot())
                 try {
                     database.withTransaction {
-                        restoreTables(database.openHelper.writableDatabase, backup, replace)
+                        restoreTables(db, backup, replace)
                         settings.restorePreferences(backup.preferences, replace)
+                        backup.toolPreferences?.let { toolSettings.restore(it, replace) }
                         files.forEach { (key, file) ->
                             val incoming = backup.media[key]
                             if (replace || incoming != null && !file.exists()) writeImage(file, incoming)
                         }
+                        db.execSQL("INSERT INTO restore_commit_marker VALUES (1)")
                     }
                 } catch (error: Exception) {
-                    try { settings.restorePreferences(previousPreferences, replace = true) }
+                    try { recoverRestore() }
                     catch (failure: Exception) { error.addSuppressed(failure) }
-                    files.forEach { (key, file) ->
-                        try { writeImage(file, previousMedia[key]) }
-                        catch (failure: Exception) { error.addSuppressed(failure) }
-                    }
                     throw error
                 }
+                recoverRestore()
             }
         }
     }
