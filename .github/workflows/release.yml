@@ -9,24 +9,28 @@ on:
         type: string
       previous_tag:
         description: 'Tag oficial que servirá de base para testar a atualização'
-        default: 'v0.17.0'
+        default: 'v0.18.0'
         required: true
         type: string
 
 permissions:
-  contents: read
+  contents: none
 
 concurrency:
   group: arcanum-release-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
-  verify:
+  release:
+    permissions:
+      contents: write
     if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/wip/parte-3' && inputs.tag == 'v0.19.0' && inputs.previous_tag == 'v0.18.0')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -74,23 +78,6 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$TAG"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verified-official-apk
-          path: Arcanum.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
-  publish:
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: verified-official-apk
       - name: Publish and verify the Release asset
         env:
           GH_TOKEN: ${{ github.token }}
