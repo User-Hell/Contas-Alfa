@@ -23,7 +23,7 @@ jobs:
           gradle-version: '8.13'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;35.0.0'
+          packages: 'platforms;android-36 build-tools;35.0.0 platform-tools emulator system-images;android-35;google_apis;x86_64'
       - name: Test and build
         run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Check APK size and offline model
@@ -35,31 +35,6 @@ jobs:
           test "$bytes" -le 2000000000
           unzip -l "$apk" > apk-contents.txt
           grep -F 'assets/Latin.traineddata' apk-contents.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Arcanum-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Arcanum-instrumentation
-          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          if-no-files-found: error
-
-  android-tests:
-    runs-on: ubuntu-latest
-    needs: build
-    timeout-minutes: 14
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Arcanum-debug
-      - uses: actions/download-artifact@v4
-        with:
-          name: Arcanum-instrumentation
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools emulator system-images;android-35;google_apis;x86_64'
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -91,7 +66,21 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell svc wifi disable
           adb shell svc data disable
-          adb install app-debug.apk
-          adb install app-debug-androidTest.apk
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Arcanum-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Arcanum-instrumentation
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 1
