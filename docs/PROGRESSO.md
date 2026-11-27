@@ -55,3 +55,7 @@ Em toda etapa futura, atualizar este registro com o commit técnico e evidência
 - [Chave de assinatura](CHAVE_DE_ASSINATURA.md) documenta custódia, cópia, Secrets e recuperação. Alias e certificado reconferidos contra a 0.18.0.
 - [Atualizar no celular](ATUALIZAR_NO_CELULAR.md) reúne backup, instalação e retorno planejado à 0.18.0.
 - [Primeiros 30 minutos](PRIMEIROS_30_MINUTOS.md) orienta o primeiro teste e registra a proposta de separar a chave de debug da assinatura oficial. A proposta segue sem implementação.
+
+## Retenção de artefatos
+
+A regressão Android usa os APKs no próprio runner. Os APKs de apoio são enviados somente por disparo manual. Esses arquivos e o APK verificado que passa entre os jobs da publicação têm retenção de um dia no Actions. A retenção dos assets em Releases é independente.
