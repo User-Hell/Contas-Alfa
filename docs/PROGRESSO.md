@@ -37,6 +37,10 @@ A 0.19.0 está sem release e sem APK oficial publicado. A branch padrão contém
 
 O certificado da chave persistente disponível foi comparado com o APK oficial 0.18.0 com `keytool` e `apksigner`. SHA-256 do certificado: `ebd9917f49d9dec5780d09c083c852f34680fe58034b4e7620942c836970be91`. A atualização oficial 0.18.0 → 0.19.0 e o SHA-256 do asset final permanecem pendentes. O APK anterior deve ser preservado.
 
+## Guia de manutenção
+
+Use [MANUTENCAO.md](MANUTENCAO.md) para reproduzir bugs, localizar a regra, rodar testes e desfazer mudanças em uma branch própria.
+
 ## Próximas etapas
 
 1. Investigar a saída do emulador no novo runner e concluir a regressão no commit candidato.
