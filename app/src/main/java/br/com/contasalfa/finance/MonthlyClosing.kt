@@ -6,6 +6,8 @@ internal data class MonthlyPlan(
     val savingsCents: Long,
 )
 
+internal data class CategoryOverrun(val name: String, val excessCents: Long)
+
 internal data class MonthlyClosing(
     val original: MonthlyPlan?,
     val updated: MonthlyPlan,
@@ -14,6 +16,7 @@ internal data class MonthlyClosing(
     val overdueCents: Long,
     val finalBalanceCents: Long,
     val previousFinalBalanceCents: Long?,
+    val categoryOverruns: List<CategoryOverrun>,
 )
 
 internal fun MonthlyBudget.planForClosing() = MonthlyPlan(
@@ -26,6 +29,7 @@ internal fun closeMonth(
     original: MonthlyPlan?,
     budget: MonthlyBudget,
     previous: MonthlyBudget? = null,
+    categoryOverruns: List<CategoryOverrun> = emptyList(),
 ) = MonthlyClosing(
     original = original,
     updated = budget.planForClosing(),
@@ -34,4 +38,5 @@ internal fun closeMonth(
     overdueCents = budget.overdueObligationsCents,
     finalBalanceCents = budget.realBalanceCents,
     previousFinalBalanceCents = previous?.realBalanceCents,
+    categoryOverruns = categoryOverruns,
 )

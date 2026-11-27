@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.finance.MonthlyClosing
+import br.com.contasalfa.finance.MonthlyPlan
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.calculateMonthlyBudget
@@ -46,7 +48,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun HistoryScreen(
+internal fun HistoryScreen(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     summary: MonthlySummary,
@@ -59,6 +61,10 @@ fun HistoryScreen(
     statementSaving: Boolean,
     statementError: String?,
     onManageStatement: (() -> Unit)? = null,
+    closing: MonthlyClosing? = null,
+    closingSaving: Boolean = false,
+    closingError: String? = null,
+    onCapturePlan: () -> Unit = {},
 ) {
     val today = LocalDate.now()
     val budget = calculateMonthlyBudget(summary, today)
@@ -100,6 +106,7 @@ fun HistoryScreen(
             SpendingBar(budget.spendingCents, scale)
             StatRow("Disponível agora", budget.availability.nowCents)
         }
+        closing?.let { MonthlyClosingCard(it, closingSaving, closingError, onCapturePlan) }
         val creditTotal = budget.statementCents
         HistoryDetails("Fatura · " + formatMoney(creditTotal)) {
             StatRow("Compras lançadas", summary.creditCents)
@@ -213,6 +220,45 @@ private fun HistoryDetails(title: String, content: @Composable ColumnScope.() ->
             )
         }
     }
+}
+
+@Composable
+private fun MonthlyClosingCard(
+    closing: MonthlyClosing,
+    saving: Boolean,
+    error: String?,
+    onCapturePlan: () -> Unit,
+) {
+    FinanceCard {
+        Text("Fechamento mensal", style = MaterialTheme.typography.titleMedium)
+        if (closing.original == null) {
+            Text("O planejamento original deste mês ainda não foi registrado.")
+            TextButton(onClick = onCapturePlan, enabled = !saving) {
+                Text("Registrar plano atual como original")
+            }
+        } else {
+            ClosingPlanRows("Planejamento original", closing.original)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        ClosingPlanRows("Planejamento atualizado", closing.updated)
+        ClosingPlanRows("Realizado", closing.realized)
+        StatRow("Obrigações em aberto", closing.openCents)
+        StatRow("Em atraso", closing.overdueCents)
+        StatRow("Saldo final", closing.finalBalanceCents)
+        closing.previousFinalBalanceCents?.let { StatRow("Saldo do mês anterior", it) }
+        if (closing.categoryOverruns.isNotEmpty()) {
+            Text("Categorias acima do limite", style = MaterialTheme.typography.labelLarge)
+            closing.categoryOverruns.forEach { StatRow(it.name, it.excessCents) }
+        }
+    }
+}
+
+@Composable
+private fun ClosingPlanRows(title: String, plan: MonthlyPlan) {
+    Text(title, style = MaterialTheme.typography.labelLarge)
+    StatRow("Entradas", plan.incomeCents)
+    StatRow("Despesas", plan.expenseCents)
+    StatRow("Economia", plan.savingsCents)
 }
 
 @Composable

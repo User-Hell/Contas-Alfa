@@ -123,6 +123,17 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }) { restore = planning.endFixed(month, id) }
     }
 
+    private val _closingState = MutableStateFlow(SaveState())
+    internal val closingState: StateFlow<SaveState> = _closingState
+
+    internal fun monthlyClosing(month: YearMonth) = today.flatMapLatest { finance.observeMonthlyClosing(month) }
+
+    internal fun captureOriginalPlan(month: YearMonth) {
+        write(_closingState, "Não foi possível registrar o planejamento original.") {
+            finance.captureOriginalPlan(month)
+        }
+    }
+
     fun monthSummary(month: YearMonth) = today.flatMapLatest { finance.observeSummary(month) }
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
     internal fun monthLedger(month: YearMonth) = today.flatMapLatest { finance.observeLedger(month) }

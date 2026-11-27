@@ -2,6 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.creditSchedule
+import br.com.contasalfa.finance.CategoryOverrun
 import br.com.contasalfa.finance.categorySpending
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.closeMonth
@@ -25,6 +26,7 @@ internal data class MonthlyLedger(
     val summary: MonthlySummary,
     val statementDetails: List<TransactionEntity> = emptyList(),
     val projectionEvidence: ProjectionEvidence? = null,
+    val categoryOverruns: List<CategoryOverrun> = emptyList(),
 )
 
 class FinanceRepository internal constructor(
@@ -44,9 +46,10 @@ class FinanceRepository internal constructor(
 
     internal fun observeMonthlyClosing(month: YearMonth) = observeFinancialState { state ->
         val original = database.monthlyClosingPlanDao().find(month.toString())?.asPlan()
-        val budget = state.budget(dao.monthTotals(month.toString()))
-        val previous = state.budget(dao.monthTotals(month.minusMonths(1).toString()))
-        closeMonth(original, budget, previous)
+        val ledger = state.ledger(dao.monthTotals(month.toString()))
+        val budget = state.budget(ledger.summary)
+        val previous = state.budget(state.ledger(dao.monthTotals(month.minusMonths(1).toString())).summary)
+        closeMonth(original, budget, previous, ledger.categoryOverruns)
     }
 
     internal suspend fun captureOriginalPlan(month: YearMonth): Boolean {
@@ -56,7 +59,7 @@ class FinanceRepository internal constructor(
             val state = FinanceRead(dao, database.planningDao(), obligations,
                 database.cardSnapshot(obligations.history), LocalDate.now())
             val period = month.toString()
-            val plan = state.budget(dao.monthTotals(period)).planForClosing()
+            val plan = state.budget(state.ledger(dao.monthTotals(period)).summary).planForClosing()
             database.monthlyClosingPlanDao().capture(
                 MonthlyClosingPlan(period, plan.incomeCents, plan.expenseCents, plan.savingsCents),
             ) != -1L
@@ -243,7 +246,7 @@ private class FinanceRead(
         obligations.relevantStatementMonths().flatMap { obligations.statement(it).ledger() }
     }
 
-    suspend fun budget(totals: BudgetTotals) = calculateMonthlyBudget(ledger(totals).summary, today)
+    fun budget(summary: MonthlySummary) = calculateMonthlyBudget(summary, today)
 
     suspend fun calendar(totals: BudgetTotals) =
         financialCalendar(YearMonth.parse(totals.month), ledger(totals).transactions, obligations, cards, today)
@@ -371,6 +374,9 @@ private class FinanceRead(
                 },
             )
         } else null
-        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection)
+        val overruns = limits.zip(remainingByCategory).mapNotNull { (limit, remaining) ->
+            if (remaining < 0) CategoryOverrun(limit.name, -remaining) else null
+        }
+        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns)
     }
 }

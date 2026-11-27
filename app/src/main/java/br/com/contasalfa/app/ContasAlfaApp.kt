@@ -377,6 +377,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         } else {
                             val recent by model.recentMonths.collectAsStateWithLifecycle()
                             val statementState by model.settingsState.collectAsStateWithLifecycle()
+                            val closingState by model.closingState.collectAsStateWithLifecycle()
+                            val closing = key(month) {
+                                remember(model, month) { model.monthlyClosing(month) }
+                                    .collectAsStateWithLifecycle(initialValue = null).value
+                            }
                             HistoryScreen(
                                 month, { reportMonth = it.toString() }, data.summary, data.transactions,
                                 recentMonths = recent, onViewTransactions = { openExtract(month, fromReport = true) },
@@ -384,6 +389,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onStatementPaid = { model.setStatementPaid(month, it) },
                                 onManageStatement = { manageStatement(month) },
                                 statementSaving = statementState.saving, statementError = statementState.error,
+                                closing = closing, closingSaving = closingState.saving, closingError = closingState.error,
+                                onCapturePlan = { model.captureOriginalPlan(month) },
                             )
                         }
                     }
