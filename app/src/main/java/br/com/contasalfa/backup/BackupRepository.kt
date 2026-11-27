@@ -62,8 +62,11 @@ internal class BackupRepository(
     internal suspend fun writeBackup(output: OutputStream) = withContext(Dispatchers.IO) {
         mutex.withLock {
             preparePlanning()
+            val media = files.filterValues(File::isFile).mapValues { (_, file) ->
+                AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) }
+            }
             val manifest = database.withTransaction {
-                database.openHelper.readableDatabase.backupManifest(settings.backupPreferences())
+                database.openHelper.readableDatabase.backupManifest(settings.backupPreferences(), media)
             }.put("createdAt", Instant.now().toString())
             val json = manifest.toString().toByteArray(Charsets.UTF_8)
             require(json.size <= MAX_MANIFEST) { "Arquivo de dados muito grande." }
@@ -71,13 +74,10 @@ internal class BackupRepository(
                 zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
                 zip.write(json)
                 zip.closeEntry()
-                files.forEach { (name, file) ->
-                    if (file.isFile) {
-                        val image = AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) }
-                        zip.putNextEntry(ZipEntry(name))
-                        zip.write(image)
-                        zip.closeEntry()
-                    }
+                media.forEach { (name, bytes) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
                 }
             }
         }

@@ -47,7 +47,7 @@ class BackupRegressionTest {
         usingBackup { backups, db, _, _ ->
             seed(db)
             val manifest = db.withTransaction { db.openHelper.readableDatabase.backupManifest(emptyMap()) }
-                .put("schema", 6)
+                .put("schema", 6).put("format", 1).also { it.remove("media") }
             val tables = manifest.getJSONObject("tables")
             tables.remove("purchase_simulations")
             tables.getJSONArray("shopping_items").getJSONObject(0).put("status", "WANTED")
@@ -68,6 +68,25 @@ class BackupRegressionTest {
             assertTrue(after.getJSONArray("fixed_items").getJSONObject(0).isNull("card"))
             assertTrue(after.getJSONArray("fixed_items").getJSONObject(0).isNull("category"))
             assertEquals(0, after.getJSONArray("purchase_simulations").length())
+        }
+    }
+
+    @Test fun manifestRejectsArchiveWithDeclaredImageMissing() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val manifest = db.withTransaction {
+                db.openHelper.readableDatabase.backupManifest(
+                    emptyMap(),
+                    mapOf("mascot/gojo_confiante.image" to byteArrayOf(1, 2, 3)),
+                )
+            }
+            val archive = ByteArrayOutputStream().also { bytes ->
+                ZipOutputStream(bytes).use { zip ->
+                    zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                    zip.write(manifest.toString().toByteArray())
+                    zip.closeEntry()
+                }
+            }
+            assertTrue(runCatching { backups.readBackup(archive.toByteArray().inputStream()) }.isFailure)
         }
     }
 

@@ -8,6 +8,7 @@ import br.com.contasalfa.data.parsePurchaseTerms
 import br.com.contasalfa.data.parseSimulationObligationIds
 import br.com.contasalfa.finance.PurchasePayment
 import br.com.contasalfa.finance.quotePurchase
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.YearMonth
 import org.json.JSONArray
@@ -35,7 +36,7 @@ private val tables = listOf(
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
-internal const val BACKUP_FORMAT = 1
+internal const val BACKUP_FORMAT = 2
 
 internal data class BackupSummary(
     val transactions: Int,
@@ -53,7 +54,10 @@ internal data class ValidatedBackup(
     val summary: BackupSummary,
 )
 
-internal fun SupportSQLiteDatabase.backupManifest(preferences: Map<String, Any>): JSONObject {
+internal fun SupportSQLiteDatabase.backupManifest(
+    preferences: Map<String, Any>,
+    media: Map<String, ByteArray> = emptyMap(),
+): JSONObject {
     val data = JSONObject()
     tables.forEach { table ->
         val rows = JSONArray()
@@ -73,6 +77,7 @@ internal fun SupportSQLiteDatabase.backupManifest(preferences: Map<String, Any>)
     }
     return JSONObject().put("format", BACKUP_FORMAT).put("schema", DATABASE_SCHEMA)
         .put("tables", data).put("preferences", JSONObject(preferences))
+        .put("media", JSONObject(media.mapValues { (_, bytes) -> mediaDigest(bytes) }))
 }
 
 private data class Column(val name: String, val integer: Boolean, val required: Boolean)
@@ -82,7 +87,15 @@ internal fun validateManifest(
     manifest: JSONObject,
     media: Map<String, ByteArray>,
 ): ValidatedBackup {
-    require(manifest.get("format") == BACKUP_FORMAT)
+    val format = manifest.get("format") as? Int ?: error("Formato inválido")
+    require(format in 1..BACKUP_FORMAT)
+    if (format >= 2) {
+        val inventory = manifest.getJSONObject("media")
+        require(inventory.keys().asSequence().toSet() == media.keys) { "Mídia ausente ou não declarada." }
+        media.forEach { (name, bytes) ->
+            require(inventory.getString(name) == mediaDigest(bytes)) { "Mídia alterada: $name" }
+        }
+    }
     val schema = manifest.get("schema") as? Int ?: error("Esquema inválido")
     require(schema in 1..DATABASE_SCHEMA)
     val data = manifest.getJSONObject("tables")
@@ -256,3 +269,7 @@ private fun findMatchingRow(db: SupportSQLiteDatabase, table: String, row: Conte
     }
     return null
 }
+
+
+private fun mediaDigest(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
