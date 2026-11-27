@@ -48,8 +48,8 @@ android {
         applicationId = "br.com.contasalfa"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 30
-        versionName = providers.gradleProperty("arcanum.versionName").orNull ?: "0.18.0"
+        versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 31
+        versionName = providers.gradleProperty("arcanum.versionName").orNull ?: "0.19.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
