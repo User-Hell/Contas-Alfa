@@ -19,7 +19,8 @@ class MonthlyClosingStorageTest {
     @Test
     fun revisedSavingsDoNotReplaceTheFirstCapturedPlan() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build().use { db ->
+        val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
+        try {
             val finance = FinanceRepository(db)
             val month = YearMonth.of(2025, 12)
             finance.setSavings(month, target = 20_000, saved = 0)
@@ -33,6 +34,8 @@ class MonthlyClosingStorageTest {
             assertEquals(MonthlyPlan(0, 0, 20_000), closing.original)
             assertEquals(MonthlyPlan(0, 0, 25_000), closing.updated)
             assertEquals(MonthlyPlan(0, 0, 17_000), closing.realized)
+        } finally {
+            db.close()
         }
     }
 }
