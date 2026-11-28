@@ -20,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -32,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextButton
@@ -54,7 +52,6 @@ import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.MascotPresentation
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -82,6 +79,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.LedgerExpenseSource
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.TransactionType
@@ -90,6 +88,17 @@ import br.com.contasalfa.finance.summaryFromRealizedLedger
 import br.com.contasalfa.finance.limitUsageRatio
 import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
+
+private enum class LedgerFilterType(val label: String, val source: LedgerExpenseSource? = null) {
+    ALL("Todos"),
+    INCOME("Entradas"),
+    EXPENSE("Saídas"),
+    FIXED("Fixos", LedgerExpenseSource.FIXED),
+    CARD("Cartão", LedgerExpenseSource.CARD),
+    INSTALLMENT("Parcelas", LedgerExpenseSource.INSTALLMENT),
+    EVERYDAY("Gastos avulsos", LedgerExpenseSource.EVERYDAY),
+    SHOPPING("Compras", LedgerExpenseSource.SHOPPING),
+}
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -109,24 +118,38 @@ fun TransactionsScreen(
     initialDay: LocalDate? = null,
     onDelete: ((Long) -> Unit)? = null,
     onTools: (() -> Unit)? = null,
+    expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
 ) {
     var type by rememberSaveable {
-        mutableStateOf(if (initialExpensesOnly) TransactionType.EXPENSE else null)
+        mutableStateOf(if (initialExpensesOnly) LedgerFilterType.EXPENSE else LedgerFilterType.ALL)
     }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
-    var dateFilter by rememberSaveable { mutableStateOf(initialDay?.toString()) }
-    val byType = remember(transactions, type) { transactions.filter { type == null || it.type == type } }
-    val categories = remember(byType) { byType.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted() }
+    var firstDay by rememberSaveable { mutableStateOf(initialDay?.takeIf { YearMonth.from(it) == month }?.dayOfMonth) }
+    var lastDay by rememberSaveable { mutableStateOf(initialDay?.takeIf { YearMonth.from(it) == month }?.dayOfMonth) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val byType = remember(transactions, type, expenseSources) {
+        transactions.filter { entry ->
+            when (type) {
+                LedgerFilterType.ALL -> true
+                LedgerFilterType.INCOME -> entry.type == TransactionType.INCOME
+                LedgerFilterType.EXPENSE -> entry.type == TransactionType.EXPENSE
+                else -> expenseSources[entry.id] == type.source
+            }
+        }
+    }
+    val categories = remember(transactions) { transactions.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted() }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
     val today = LocalDate.now()
-    val filteredDate = dateFilter?.let(LocalDate::parse)?.takeIf { YearMonth.from(it) == month }
+    val firstDate = firstDay?.let(month::atDay)
+    val lastDate = lastDay?.let(month::atDay)
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
-    val groups = remember(byType, activeCategory, filteredDate, query, exactAmount) {
+    val groups = remember(byType, activeCategory, firstDate, lastDate, query, exactAmount) {
         byType.asSequence()
-            .filter { filteredDate == null || it.dateEpochDay == filteredDate.toEpochDay() }
+            .filter { (firstDate == null || it.dateEpochDay >= firstDate.toEpochDay()) &&
+                (lastDate == null || it.dateEpochDay <= lastDate.toEpochDay()) }
             .filter { activeCategory == null || it.category == activeCategory }
             .filter { it.matchesSearch(query, exactAmount) }
             .groupBy { it.dateEpochDay }
@@ -136,21 +159,24 @@ fun TransactionsScreen(
         calculateMonthlyBudget(summaryFromRealizedLedger(month, visible), today)
     }
     val scope = listOfNotNull(
-        when (type) {
-            TransactionType.INCOME -> "Entradas"
-            TransactionType.EXPENSE -> "Saídas"
-            null -> null
-        },
+        type.label.takeUnless { type == LedgerFilterType.ALL },
         activeCategory,
-        filteredDate?.format(transactionDateFormat),
+        when {
+            firstDate != null && firstDate == lastDate -> firstDate.format(transactionDateFormat)
+            firstDate != null && lastDate != null -> "${firstDate.format(transactionDateFormat)} a ${lastDate.format(transactionDateFormat)}"
+            firstDate != null -> "Desde ${firstDate.format(transactionDateFormat)}"
+            lastDate != null -> "Até ${lastDate.format(transactionDateFormat)}"
+            else -> null
+        },
         search.trim().takeIf { query.isNotEmpty() }?.let { "Busca: $it" },
     )
     val filtering = scope.isNotEmpty()
     val clearFilters = {
         search = ""
         category = null
-        dateFilter = null
-        type = null
+        firstDay = null
+        lastDay = null
+        type = LedgerFilterType.ALL
     }
 
     val resolver = LocalContext.current.contentResolver
@@ -192,9 +218,9 @@ fun TransactionsScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 onTools?.let { ToolsButton(it) }
-                Text("Lançamentos", Modifier.weight(1f), style = AlfaTokens.Title)
+                Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
                 AssistChip(
-                    onClick = { export.launch("arcanum-extrato-${filteredDate ?: month}.csv") },
+                    onClick = { export.launch("arcanum-extrato-$month.csv") },
                     enabled = visible.isNotEmpty() && !exporting,
                     label = { Text("Exportar") },
                     leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
@@ -203,9 +229,12 @@ fun TransactionsScreen(
         }
         if (onMonthChange != null || onViewOverview != null || onViewHistory != null || onViewCalendar != null) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (onMonthChange != null) MonthPill(month) {
-                    dateFilter = null
-                    onMonthChange(it)
+                if (onMonthChange != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    MonthPill(month) {
+                        firstDay = null
+                        lastDay = null
+                        onMonthChange(it)
+                    }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onViewOverview != null) AssistChip(onClick = onViewOverview, label = { Text("Análises do mês") })
@@ -214,12 +243,6 @@ fun TransactionsScreen(
                 }
             }
         }
-        if (filteredDate != null) item {
-            FilterChip(
-                selected = true, onClick = { dateFilter = null },
-                label = { Text("Dia ${filteredDate.format(transactionDateFormat)} ×") },
-            )
-        }
         if (loading) {
             item {
                 Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
@@ -227,13 +250,6 @@ fun TransactionsScreen(
                 }
             }
             return@LazyColumn
-        }
-        item {
-            LedgerBalance(
-                budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
-                scope = scope.joinToString(" · "),
-            )
-            if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
         }
         item {
             OutlinedTextField(
@@ -255,26 +271,13 @@ fun TransactionsScreen(
             )
         }
         item {
-        val filters = listOf(null, TransactionType.INCOME, TransactionType.EXPENSE)
-        AlfaSegments(listOf("Todos", "Entradas", "Saídas"), filters.indexOf(type)) {
-            type = filters[it]
-            category = null
-        }
-        }
-        if (categories.isNotEmpty() || activeCategory != null) item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (activeCategory != null) {
-                    FilterChip(selected = true, onClick = { category = null },
-                        label = { Text("$activeCategory ×") })
-                }
-                categories.filterNot { it == activeCategory }.forEach { name ->
-                    CategoryTag(name, name == activeCategory) {
-                        category = if (name == activeCategory) null else name
-                    }
-                }
+            LedgerBalance(
+                budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
+                scope = scope.joinToString(" · "),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { showFilters = true }, label = { Text("Filtros") })
+                if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
             }
         }
         groups.forEach { (day, entries) ->
@@ -293,7 +296,7 @@ fun TransactionsScreen(
                     Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
-                        if (entries.size == 1) "1 lançamento" else "${entries.size} lançamentos",
+                        formatMoney(calculateMonthlyBudget(summaryFromRealizedLedger(month, entries), today).realBalanceCents),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -325,6 +328,19 @@ fun TransactionsScreen(
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
         .padding(bottom = LocalBottomBarClearance.current))
     }
+    if (showFilters) {
+        LedgerFilterSheet(
+            month, type, activeCategory, categories, firstDay, lastDay,
+            onDismiss = { showFilters = false },
+            onApply = { selectedType, selectedCategory, start, end ->
+                type = selectedType
+                category = selectedCategory
+                firstDay = start
+                lastDay = end
+                showFilters = false
+            },
+        )
+    }
     deleting?.let { id ->
         ArcanumSheet(
             onDismissRequest = { deleting = null },
@@ -336,38 +352,108 @@ fun TransactionsScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LedgerFilterSheet(
+    month: YearMonth,
+    type: LedgerFilterType,
+    category: String?,
+    categories: List<String>,
+    firstDay: Int?,
+    lastDay: Int?,
+    onDismiss: () -> Unit,
+    onApply: (LedgerFilterType, String?, Int?, Int?) -> Unit,
+) {
+    var selectedType by rememberSaveable { mutableStateOf(type) }
+    var selectedCategory by rememberSaveable { mutableStateOf(category) }
+    var start by rememberSaveable { mutableStateOf(firstDay?.toString().orEmpty()) }
+    var end by rememberSaveable { mutableStateOf(lastDay?.toString().orEmpty()) }
+    val monthDays = 1..month.lengthOfMonth()
+    val startDay = start.toIntOrNull()
+    val endDay = end.toIntOrNull()
+    val valid = (start.isEmpty() || startDay != null && startDay in monthDays) && (end.isEmpty() || endDay != null && endDay in monthDays) &&
+        (startDay == null || endDay == null || startDay <= endDay)
+
+    ArcanumSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Filtros do extrato") },
+        text = {
+            Text("Tipo")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LedgerFilterType.entries.forEach { filter ->
+                    FilterChip(selected = selectedType == filter, onClick = { selectedType = filter },
+                        label = { Text(filter.label) })
+                }
+            }
+            Text("Intervalo no mês · dias 1 a ${monthDays.last}")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
+                    label = { Text("Dia inicial") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                OutlinedTextField(end, { end = it }, Modifier.weight(1f), singleLine = true,
+                    label = { Text("Dia final") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            }
+            if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
+            if (categories.isNotEmpty() || selectedCategory != null) {
+                Text("Categoria")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (categories + listOfNotNull(category)).distinct().forEach { name ->
+                        FilterChip(selected = selectedCategory == name,
+                            onClick = { selectedCategory = name.takeUnless { it == selectedCategory } },
+                            label = { Text(name) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            SheetButton(enabled = valid, onClick = { onApply(selectedType, selectedCategory, startDay, endDay) }) {
+                Text("Aplicar filtros")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
 @Composable
 private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: String) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
     val accent = if (spare < 0) colors.error else colors.primary
-    val scale = maxOf(income, expenses)
+    val spentShare = limitUsageRatio(expenses, income).coerceIn(0f, 1f)
     ArcanumPanel(accent) {
         Text("Resultado das movimentações", style = MaterialTheme.typography.labelLarge,
             color = colors.onSurfaceVariant)
-        Text(formatMoney(spare), style = AlfaTokens.Title,
+        Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.Title,
             color = if (spare < 0) colors.error else colors.onSurface)
         Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
+        when {
+            income == 0L -> Text("Sem entradas neste recorte", style = MaterialTheme.typography.labelSmall)
+            else -> {
+                Row(Modifier.fillMaxWidth().height(6.dp).clip(AlfaTokens.Pill).background(positive)) {
+                    Spacer(Modifier.height(6.dp).fillMaxWidth(spentShare).background(colors.error))
+                }
+                Text(if (spare < 0) "Saídas acima das entradas" else "Saldo restante e saídas sobre as entradas",
+                    style = MaterialTheme.typography.labelSmall)
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LedgerMetric("Entradas recebidas", income, scale, positive, Modifier.weight(1f))
-            LedgerMetric("Saídas realizadas", expenses, scale, colors.error, Modifier.weight(1f))
+            LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))
+            LedgerMetric("Saídas realizadas", expenses, colors.error, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun LedgerMetric(label: String, amount: Long, scale: Long, tint: Color, modifier: Modifier) {
+private fun LedgerMetric(label: String, amount: Long, tint: Color, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall, color = tint)
-        LinearProgressIndicator(
-            progress = { limitUsageRatio(amount, scale).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(4.dp).clip(AlfaTokens.Pill),
-            color = tint, trackColor = colors.outlineVariant,
-        )
     }
 }
 

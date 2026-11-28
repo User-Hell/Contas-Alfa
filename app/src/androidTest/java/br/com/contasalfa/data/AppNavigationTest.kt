@@ -25,7 +25,7 @@ class AppNavigationTest {
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Ver extrato do mês").performClick()
-        compose.onNodeWithText("Lançamentos").assertIsDisplayed()
+        compose.onNodeWithText("Extrato").assertIsDisplayed()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Análises").assertIsDisplayed()

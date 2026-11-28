@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -32,6 +33,7 @@ import br.com.contasalfa.app.ContasAlfaTheme
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.LimitIcon
+import br.com.contasalfa.data.LedgerExpenseSource
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
@@ -61,23 +63,35 @@ class FinancialScreensTest {
         compose.runOnUiThread {
             compose.activity.setContent {
                 ContasAlfaTheme {
-                    TransactionsScreen(entries, {}, month = YearMonth.from(date))
+                    TransactionsScreen(entries, {}, month = YearMonth.from(date),
+                        expenseSources = mapOf(2L to LedgerExpenseSource.EVERYDAY, 3L to LedgerExpenseSource.SHOPPING))
                 }
             }
         }
 
         val monthScope = compose.onNodeWithText("Todas as movimentações do mês")
         monthScope.assertIsDisplayed()
-        compose.onNodeWithText(formatMoney(65_000)).assertIsDisplayed()
+        compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000))
 
         compose.onNodeWithTag("ledger-search").performScrollTo().performTextReplacement("cafe")
         compose.onNodeWithText("Filtros ativos: Busca: cafe").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(formatMoney(-5_000)).assertIsDisplayed()
+        compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(-5_000))
         compose.onNodeWithText("Mercado").assertDoesNotExist()
 
         compose.onNodeWithText("Limpar filtros").performScrollTo().performClick()
         monthScope.performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(formatMoney(65_000)).assertIsDisplayed()
+        compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000))
+
+        compose.onNodeWithText("Filtros").performScrollTo().performClick()
+        compose.onNodeWithText("Compras").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+        monthScope.performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Filtros").performScrollTo().performClick()
+        compose.onNodeWithText("Compras").performScrollTo().performClick()
+        compose.onNodeWithText("Aplicar filtros").performScrollTo().performClick()
+        compose.onNodeWithText("Filtros ativos: Compras").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(-5_000))
     }
 
     @Test

@@ -27,6 +27,7 @@ internal data class MonthlyLedger(
     val statementDetails: List<TransactionEntity> = emptyList(),
     val projectionEvidence: ProjectionEvidence? = null,
     val categoryOverruns: List<CategoryOverrun> = emptyList(),
+    val expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
 )
 
 class FinanceRepository internal constructor(
@@ -39,10 +40,13 @@ class FinanceRepository internal constructor(
         observeLedger(month).map { it.transactions }
 
     private val overviewTables = (obligationTables + cardTables +
-        arrayOf("category_limits", "monthly_budgets", "monthly_savings", "monthly_closing_plans")).distinct().toTypedArray()
+        arrayOf("category_limits", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
-        observeFinancialState { state -> state.ledger(dao.monthTotals(month.toString())) }
+        observeFinancialState { state ->
+            state.ledger(dao.monthTotals(month.toString()),
+                linkedShoppingExpenses = database.shoppingDao().linkedExpenses().toSet())
+        }
 
     internal fun observeMonthlyClosing(month: YearMonth) = observeFinancialState { state ->
         val original = database.monthlyClosingPlanDao().find(month.toString())?.asPlan()
@@ -243,7 +247,7 @@ private class FinanceRead(
     private val invoicesByMonth = allInvoices.groupBy(CardInvoice::month)
     private val paidFixeds by lazy { obligations.fixedWithMovements() }
     private val statementLedger by lazy {
-        obligations.relevantStatementMonths().flatMap { obligations.statement(it).ledger() }
+        obligations.relevantStatementMonths().flatMap { obligations.statement(it).sourcedLedger() }
     }
 
     fun budget(summary: MonthlySummary) = calculateMonthlyBudget(summary, today)
@@ -251,7 +255,11 @@ private class FinanceRead(
     suspend fun calendar(totals: BudgetTotals) =
         financialCalendar(YearMonth.parse(totals.month), ledger(totals).transactions, obligations, cards, today)
 
-    suspend fun ledger(totals: BudgetTotals, includeProjectionEvidence: Boolean = false): MonthlyLedger {
+    suspend fun ledger(
+        totals: BudgetTotals,
+        includeProjectionEvidence: Boolean = false,
+        linkedShoppingExpenses: Set<Long>? = null,
+    ): MonthlyLedger {
         val month = YearMonth.parse(totals.month)
         val first = month.atDay(1).toEpochDay()
         val last = month.plusMonths(1).atDay(1).toEpochDay()
@@ -264,7 +272,8 @@ private class FinanceRead(
             }
         }
         val cardCash = cards.paidForLedger(month)
-        val otherCash = statementLedger.filter { it.dateEpochDay in first until last } + cardCash
+        val statements = statementLedger.filter { it.transaction.dateEpochDay in first until last }
+        val otherCash = statements.map(StatementLedgerEntry::transaction) + cardCash
         val entries = (posted + fixedCash.map { it.second } + otherCash)
             .sortedWith(compareByDescending<TransactionEntity> { it.dateEpochDay }.thenByDescending { it.id })
         val expenses = entries.filter { it.type == TransactionType.EXPENSE }
@@ -377,6 +386,17 @@ private class FinanceRead(
         val overruns = limits.zip(remainingByCategory).mapNotNull { (limit, remaining) ->
             if (remaining < 0) CategoryOverrun(limit.name, -remaining) else null
         }
-        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns)
+        val sources = if (linkedShoppingExpenses == null) emptyMap() else buildMap {
+            posted.filter { it.type == TransactionType.EXPENSE }.forEach {
+                put(it.id, if (it.id in linkedShoppingExpenses) LedgerExpenseSource.SHOPPING else LedgerExpenseSource.EVERYDAY)
+            }
+            fixedCash.filter { !it.first.item.income }.forEach { (occurrence, entry) ->
+                put(entry.id, if (occurrence.item.firstInstallment == null) LedgerExpenseSource.FIXED
+                    else LedgerExpenseSource.INSTALLMENT)
+            }
+            statements.forEach { put(it.transaction.id, it.source) }
+            cardCash.forEach { put(it.id, LedgerExpenseSource.CARD) }
+        }
+        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns, sources)
     }
 }

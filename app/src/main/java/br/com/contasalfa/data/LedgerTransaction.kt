@@ -24,3 +24,7 @@ internal data class LedgerTransaction(
 internal const val STATEMENT_LEDGER_ID = Long.MIN_VALUE
 
 internal val TransactionEntity.isManagedPayment: Boolean get() = id < 0
+
+enum class LedgerExpenseSource { FIXED, CARD, INSTALLMENT, EVERYDAY, SHOPPING }
+
+internal data class StatementLedgerEntry(val transaction: TransactionEntity, val source: LedgerExpenseSource)

@@ -39,6 +39,9 @@ internal interface ShoppingDao {
     """)
     fun observe(): kotlinx.coroutines.flow.Flow<List<ShoppingItem>>
 
+    @Query("SELECT DISTINCT expenseId FROM shopping_items WHERE expenseId IS NOT NULL")
+    suspend fun linkedExpenses(): List<Long>
+
     @Query("SELECT * FROM shopping_items WHERE id = :id")
     suspend fun find(id: Long): ShoppingItem?
 

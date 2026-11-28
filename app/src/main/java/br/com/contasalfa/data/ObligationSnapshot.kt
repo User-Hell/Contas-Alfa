@@ -90,26 +90,30 @@ internal class GeneralStatement(
     fun display() = StatementObligation(total, planned, remaining,
         settlement.paidCents + parts.sumOf { it.settlement.paidCents }, settled, settlement.payments())
 
-    fun ledger(): List<TransactionEntity> {
+    fun ledger(): List<TransactionEntity> = sourcedLedger().map(StatementLedgerEntry::transaction)
+
+    fun sourcedLedger(): List<StatementLedgerEntry> {
         val childPayments = parts.flatMap { part ->
             part.settlement.movements.filter { it.cents > 0 }.map { movement ->
-                paymentEntry(movement, part.name, false, "Parcelas")
+                StatementLedgerEntry(paymentEntry(movement, part.name, false, "Parcelas"), LedgerExpenseSource.INSTALLMENT)
             }
         }
         val entry = settlement.movements.singleOrNull()
         if (entry != null && entry.settled && entry.cents == total && childPayments.isEmpty()) {
             return parts.map { part ->
-                paymentEntry(entry.copy(cents = part.amount, ledgerId = Long.MIN_VALUE / 4 + part.entry.id),
-                    part.name, false, "Parcelas")
+                StatementLedgerEntry(
+                    paymentEntry(entry.copy(cents = part.amount, ledgerId = Long.MIN_VALUE / 4 + part.entry.id),
+                        part.name, false, "Parcelas"), LedgerExpenseSource.INSTALLMENT,
+                )
             } + creditRemainder(total, detailed).takeIf { it > 0 }?.let {
                 val id = if (YearMonth.from(entry.date) == key.month) STATEMENT_LEDGER_ID else entry.ledgerId
-                listOf(paymentEntry(entry.copy(cents = it, ledgerId = id),
+                listOf(StatementLedgerEntry(paymentEntry(entry.copy(cents = it, ledgerId = id),
                     if (detailed == 0L) "Fatura do cartão" else "Fatura do cartão · parte não detalhada",
-                    false, "Fatura"))
+                    false, "Fatura"), LedgerExpenseSource.CARD))
             }.orEmpty()
         }
         return childPayments + settlement.movements.filter { it.cents > 0 }.map {
-            paymentEntry(it, "Fatura do cartão", false, "Fatura")
+            StatementLedgerEntry(paymentEntry(it, "Fatura do cartão", false, "Fatura"), LedgerExpenseSource.CARD)
         }
     }
 }
