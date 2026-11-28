@@ -10,6 +10,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CardExposureTest {
+    @Test fun historyIsScopedToTheCardAndYearAndPreservesZeroInvoices() {
+        val card = BankCard("a", "A", 0, 20, 25, null)
+        val other = card.copy(id = "b")
+        val snapshot = CardSnapshot(listOf(card, other), invoices = listOf(
+            SavedCardInvoice("a", "2025-12", 100, null, null),
+            SavedCardInvoice("a", "2026-01", 0, null, null),
+            SavedCardInvoice("b", "2026-02", 200, null, null),
+        ))
+        val january = YearMonth.of(2026, 1)
+        val history = snapshot.invoiceHistory(card, 2026)
+        assertEquals(setOf(january), history.keys)
+        assertEquals(0L, history.getValue(january).total)
+    }
+
     @Test fun exposureUsesOpenInvoicesAcrossMonthsWithoutCountingTheirPartsTwice() {
         val month = YearMonth.of(2026, 11)
         val card = BankCard("card", "Cartão", 0, 20, 25, 150_000)

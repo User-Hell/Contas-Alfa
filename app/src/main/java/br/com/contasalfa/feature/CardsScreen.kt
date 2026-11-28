@@ -27,6 +27,7 @@ import br.com.contasalfa.finance.parseMoney
 import br.com.contasalfa.finance.CardTimelineInput
 import br.com.contasalfa.finance.CardCreditExposure
 import br.com.contasalfa.finance.creditExposure
+import br.com.contasalfa.finance.invoiceHistory
 import br.com.contasalfa.finance.installmentOverview
 import br.com.contasalfa.finance.monthlyInvoiceTotal
 import br.com.contasalfa.finance.overdueInvoices
@@ -125,7 +126,7 @@ internal fun CardsScreen(
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     data.cards.forEach { item -> InvoiceTile(data.invoice(item, month), item.id == card.id, today) { selected = item.id } }
                 }
-                AlfaSegments(listOf("Fatura", "Parcelas", "Linha do tempo"), tab) { tab = it }
+                AlfaSegments(listOf("Fatura", "Parcelas", "Linha do tempo", "Histórico"), tab) { tab = it }
                 when (tab) {
                     0 -> InvoiceDetail(invoice, exposure, { fixing = true }, { form = card.id }, busy, { paying = true }) {
                         write { repository.setPaid(card, month, !invoice.paid) }
@@ -144,7 +145,11 @@ internal fun CardsScreen(
                             }
                         }
                     }
-                    else -> CardTimeline(data, card, month, commitments, summary)
+                    2 -> CardTimeline(data, card, month, commitments, summary)
+                    else -> AnnualInvoiceHistory(data, card, month) {
+                        changeMonth(it)
+                        tab = 0
+                    }
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -181,6 +186,33 @@ internal fun CardsScreen(
                     repository.correct(invoice.card, invoice.month, expected, actual)
                     setReminder(key, lead)
                     fixing = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: YearMonth, open: (YearMonth) -> Unit) {
+    var year by rememberSaveable(card.id, selected.year) { mutableIntStateOf(selected.year) }
+    val history = remember(data, card, year) { data.invoiceHistory(card, year) }
+    FinanceCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { year-- }) { Text("Ano anterior") }
+            Text(year.toString(), style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { year++ }) { Text("Próximo ano") }
+        }
+        for (number in 12 downTo 1) {
+            val month = YearMonth.of(year, number)
+            val invoice = history[month]
+            if (invoice == null) {
+                OverviewLine(monthLabel(month), "Sem fatura registrada", "—")
+            } else {
+                TextButton(onClick = { open(month) }, modifier = Modifier.fillMaxWidth()) {
+                    OverviewLine(monthLabel(month),
+                        if (invoice.paid) "Quitada" else "Em aberto: ${formatMoney(invoice.remainingCents)}",
+                        formatMoney(invoice.total))
                 }
             }
         }

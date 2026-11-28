@@ -65,3 +65,7 @@ Home e Planejar consultam o mês seguinte ao abrir o editor recorrente. A prévi
 Redesign §28 e Integração §19. O cadastro aceita periodicidade mensal, bimestral, trimestral, semestral ou anual, para receitas e despesas. A competência inicial ancora a programação e o valor integral aparece apenas no mês da ocorrência. Pagamentos registrados são preservados na leitura histórica. O esquema 14 adiciona uma coluna opcional; fixos existentes e backups sem a coluna continuam mensais.
 
 A suíte instrumentada inclui valor anual integral, mês intermediário, virada de ano e quitação no Extrato. Execução Android, migração, restauração e aceite visual seguem pendentes. Ainda faltam recorrências semanal e quinzenal, classificação de assinaturas, edição da periodicidade e composição final do cadastro. Alertas por limiar de categoria continuam pendentes.
+
+### Cartões · histórico anual
+
+O histórico consulta o mesmo snapshot de faturas e pagamentos da carteira, por cartão e ano. Mês sem registro fica distinto de fatura de valor zero. Uma fatura registrada abre seu detalhe existente. Teste unitário cobre filtro de cartão, virada anual e zero. Execução em Android, navegação e aceite visual do histórico seguem pendentes.

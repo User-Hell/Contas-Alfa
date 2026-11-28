@@ -28,6 +28,9 @@ internal data class CardCreditExposure(
 internal fun CardSnapshot.creditExposure(card: BankCard): CardCreditExposure =
     CardCreditExposure(invoicesForCard(card).sumOf(CardInvoice::remainingCents), card.limitCents)
 
+internal fun CardSnapshot.invoiceHistory(card: BankCard, year: Int): Map<YearMonth, CardInvoice> =
+    invoicesForCard(card).filter { it.month.year == year }.associateBy(CardInvoice::month)
+
 internal data class CardInstallmentOverview(
     val elapsed: Int,
     val current: CardPart?,
