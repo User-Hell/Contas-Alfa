@@ -1,0 +1,42 @@
+name: Validação do redesign
+on:
+  push:
+    branches: [redesign/arcanum]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Run unit tests and compile Android tests
+        run: |
+          key="$RUNNER_TEMP/arcanum-ci.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
+          ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only gradle -Parcanum.ciTestSigning=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run instrumented tests
+        run: |
+          set -euo pipefail
+          source .github/scripts/start-offline-emulator.sh
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
+          grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
