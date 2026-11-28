@@ -3,6 +3,7 @@ package br.com.contasalfa.feature
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.SwipeToDismissBox
@@ -342,11 +344,30 @@ fun TransactionsScreen(
         )
     }
     deleting?.let { id ->
-        ArcanumSheet(
+        val entry = transactions.firstOrNull { it.id == id && !it.isManagedPayment }
+        AlertDialog(
             onDismissRequest = { deleting = null },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Excluir lançamento?") },
-            text = { Text("Se for parcelado, todas as parcelas serão removidas.") },
-            confirmButton = { SheetButton(onClick = { deleting = null; onDelete?.invoke(id) }, destructive = true) { Text("Excluir") } },
+            text = {
+                if (entry == null) {
+                    Text("Este lançamento não está mais disponível.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${entry.description.ifBlank { "Lançamento" }} · ${formatMoney(entry.amountCents)}")
+                        if (entry.creditGroup != null) Text("Todas as parcelas serão removidas.")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = entry != null,
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    onClick = { deleting = null; onDelete?.invoke(id) },
+                ) { Text("Excluir") }
+            },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
         )
     }

@@ -49,3 +49,9 @@ Pendentes: execução instrumentada do teste de vigência, migração e restaura
 Planejar mostra limite efetivo, base planejada, gasto elegível das categorias com limite e soma do restante positivo por categoria. O excesso em uma categoria não consome a folga de outra. A margem planejada usa a base, e a disponibilidade continua limitada pelo caixa após reservas. A Home identifica a base no resumo do plano e usa o limite efetivo nos indicadores por categoria. O editor mostra uma estimativa do próximo limite supondo que a regra continue e os gastos atuais permaneçam como registrados.
 
 Pendências: validar a prévia e a reconciliação em Android, executar os testes instrumentados, verificar migração e restauração de backup e implementar alertas por limiar. A estimativa do editor ainda não consulta regras futuras já programadas.
+
+### Categorias independentes e confirmação do Extrato
+
+O cenário instrumentado cobre uma categoria excedida e outra com saldo acumulado. Confere o alerta visual de ritmo, o restante por categoria, o teto pelo caixa e a ausência de transferência de saldo. Alertas por limiar continuam pendentes.
+
+A exclusão no Extrato passa por diálogo compacto com descrição, valor e aviso específico para parcelas. Pagamentos gerenciados continuam fora desse comando. A execução instrumentada e o aceite visual do Extrato, a migração, a restauração de backup e a consulta de regras futuras na estimativa permanecem pendentes.

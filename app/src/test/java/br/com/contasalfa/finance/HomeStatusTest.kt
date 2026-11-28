@@ -14,6 +14,21 @@ class HomeStatusTest {
     private val base = MonthlySummary(month, 60_000, 300_000, null)
     private val exampleA = base.copy(pendingFixedCents = 80_000, plannedFixedCents = 80_000, pendingFixedCount = 1)
 
+    @Test fun categoryOverrunRaisesTheHomeAlertWhileCashCapsTheOtherCategorysHeadroom() {
+        val summary = MonthlySummary(month, 14_000, 22_000, 25_000,
+            categoryLimitBaseCents = 20_000,
+            categoryLimitUsedCents = 14_000,
+            categoryLimitRemainingCents = 13_000,
+        )
+        val budget = calculateMonthlyBudget(summary.copy(overdrawnCategoryCount = 1), today)
+        assertFalse(calculateMonthlyBudget(summary, today).alert)
+        assertTrue(budget.alert)
+        assertEquals(13_000L, checkNotNull(budget.limitRemainingCents))
+        assertEquals(8_000L, budget.realBalanceCents)
+        assertEquals(8_000L, budget.availability.nowCents)
+        assertEquals(0L, budget.planOverrunCents)
+    }
+
     @Test fun carryoverReconcilesCategoryHeadroomWithoutChangingCashOrPlannedMargin() {
         val summary = MonthlySummary(month, 10_000, 30_000, 35_000,
             categoryLimitBaseCents = 20_000,

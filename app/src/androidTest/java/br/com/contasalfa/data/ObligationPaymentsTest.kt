@@ -21,6 +21,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun anExceededCategoryDoesNotConsumeAnotherCategorysCarryover() = runBlocking {
+        useRepositories { planning, finance, _ ->
+            val month = YearMonth.of(2025, 11)
+            val prior = month.minusMonths(1)
+            planning.saveLimits(prior, listOf("Mercado", "Transporte").map { name ->
+                CategoryLimitChange(null, name, 10_000, LimitIcon.GENERAL, recurring = true, carry = true)
+            })
+            suspend fun post(cents: Long, type: TransactionType, date: LocalDate, category: String) {
+                finance.saveTransaction(TransactionEntity(cents, category, type, date.toEpochDay(), category), null, 1)
+            }
+            post(10_000, TransactionType.EXPENSE, prior.atDay(1), "Mercado")
+            post(5_000, TransactionType.EXPENSE, prior.atDay(1), "Transporte")
+            post(22_000, TransactionType.INCOME, month.atDay(1), "Salário")
+            post(12_000, TransactionType.EXPENSE, month.atDay(1), "Mercado")
+            post(2_000, TransactionType.EXPENSE, month.atDay(1), "Transporte")
+
+            val ledger = finance.observeLedger(month).first()
+            val summary = ledger.summary
+            val budget = calculateMonthlyBudget(summary, month.atDay(2))
+            assertEquals(25_000L, checkNotNull(summary.limitCents))
+            assertEquals(14_000L, checkNotNull(summary.categoryLimitUsedCents))
+            assertEquals(13_000L, checkNotNull(budget.limitRemainingCents))
+            assertEquals(1, summary.overdrawnCategoryCount)
+            assertTrue(budget.alert)
+            assertEquals(8_000L, budget.realBalanceCents)
+            assertEquals(8_000L, budget.availability.nowCents)
+            assertEquals(3, ledger.transactions.size)
+
+            val next = planning.limits(month.plusMonths(1)).first().associate { it.name to it.cents }
+            assertEquals(mapOf("Mercado" to 10_000L, "Transporte" to 23_000L), next)
+        }
+    }
+
     @Test fun effectiveCategoryLimitReconcilesWithActualSpendingAndAvailableCash() = runBlocking {
         useRepositories { planning, finance, _ ->
             val month = YearMonth.of(2025, 11)
