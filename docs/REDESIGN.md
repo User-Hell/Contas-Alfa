@@ -69,3 +69,8 @@ A suíte instrumentada inclui valor anual integral, mês intermediário, virada 
 ### Cartões · histórico anual
 
 O histórico consulta o mesmo snapshot de faturas e pagamentos da carteira, por cartão e ano. Mês sem registro fica distinto de fatura de valor zero. Uma fatura registrada abre seu detalhe existente. Teste unitário cobre filtro de cartão, virada anual e zero. Execução em Android, navegação e aceite visual do histórico seguem pendentes.
+
+### Metas e Reserva · regras de domínio
+
+- D05, Redesign §23 e Integração §14. A sugestão automática divide em centavos por igualdade, aporte mensal ou pesos 3/2/1. Respeita caixa livre e capacidade de cada meta, redistribui excedentes, exclui estados inelegíveis e resolve empates pelo ID. A sobra permanece livre. Os testes cobrem as três estratégias, capacidade, saldo insuficiente, estados inelegíveis e pesos zero. Persistência em lote, confirmação, edição manual e interface ainda pendentes.
+- D06. Recomposição preserva a referência anterior à primeira retirada durante um déficit. A data final do aporte temporário restaura o habitual sem liquidar o déficit. Os testes cobrem retiradas sucessivas, recomposição efetiva e vigência. Persistência, cálculo de autonomia atual, integração ao planejamento e aceite visual ainda pendentes.
