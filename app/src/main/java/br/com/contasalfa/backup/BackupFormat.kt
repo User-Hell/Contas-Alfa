@@ -34,6 +34,8 @@ private val tables = listOf(
     BackupTable("monthly_closing_plans", 11, listOf("month")),
     BackupTable("fixed_amount_revisions", 12, listOf("id", "month")),
     BackupTable("category_limit_rules", 13, listOf("month", "name")),
+    BackupTable("reserve_accounts", 15, listOf("id")),
+    BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -164,6 +166,13 @@ internal fun validateManifest(
         require(revision.getAsString("month") >= item.getAsString("starts"))
         require(revision.getAsLong("cents") > 0)
     }
+    val reserveAccounts = rows.getValue("reserve_accounts").mapTo(hashSetOf()) { it.getAsString("id") }
+    val reserveMovements = rows.getValue("reserve_movements")
+    require(reserveMovements.all { it.getAsString("accountId") in reserveAccounts })
+    reserveMovements.groupBy { it.getAsString("operationId") }.values.forEach { movements ->
+        require(movements.map { it.getAsLong("epochDay") }.distinct().size == 1)
+        require(movements.size == 1 || movements.all { it.getAsLong("cents") > 0L })
+    }
     val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
         rows.getValue("bank_cards").size + fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
         rows.getValue("shopping_items").size, media.size, schema)
@@ -180,13 +189,27 @@ private fun validateRow(table: String, row: ContentValues) {
     listOf("month", "starts", "endsBefore", "firstInvoice", "stopMonth").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
     listOf("paidEpochDay", "dateEpochDay", "purchaseDay").forEach { field -> row.getAsLong(field)?.let { LocalDate.ofEpochDay(it) } }
     listOf("paid", "income", "settled", "carry").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
-    listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents", "plannedCents", "overrideCents", "originalCents").forEach {
+    listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "plannedCents", "overrideCents", "originalCents").forEach {
         field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
     }
+    if (table != "reserve_movements") row.getAsLong("cents")?.let { require(it in 0L..99_999_999_999L) }
     when (table) {
         "fixed_items" -> row.getAsLong("intervalMonths")?.let {
             require(it in br.com.contasalfa.finance.fixedMonthlyIntervals.map(Int::toLong))
             require(row.getAsInteger("firstInstallment") == null || it == 1L)
+        }
+        "reserve_accounts" -> {
+            require(row.getAsString("id").isNotBlank() && row.getAsString("name").isNotBlank())
+            require(row.getAsLong("targetCents") in 1L..99_999_999_999L)
+            require(row.getAsLong("monthlyCents") in 0L..99_999_999_999L)
+            require(row.getAsString("priority") in setOf("LOW", "MEDIUM", "HIGH"))
+            require(row.getAsString("status") in setOf("ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"))
+            row.getAsLong("referenceCents")?.let { require(it in 0L..99_999_999_999L) }
+        }
+        "reserve_movements" -> {
+            require(row.getAsString("operationId").isNotBlank())
+            LocalDate.ofEpochDay(row.getAsLong("epochDay"))
+            require(row.getAsLong("cents") in -99_999_999_999L..99_999_999_999L && row.getAsLong("cents") != 0L)
         }
         "monthly_closing_plans" -> {
             require(row.getAsLong("incomeCents") >= 0L)
@@ -226,6 +249,17 @@ private fun validateRow(table: String, row: ContentValues) {
 internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
     if (replace) {
         tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
+    }
+    if (!replace) {
+        backup.rows.getValue("reserve_movements").groupBy { it.getAsString("operationId") }.forEach { (id, incoming) ->
+            val expected = incoming.associate { it.getAsString("accountId") to (it.getAsLong("epochDay") to it.getAsLong("cents")) }
+            db.query("SELECT accountId, epochDay, cents FROM reserve_movements WHERE operationId = ?", arrayOf(id)).use { cursor ->
+                val existing = buildMap {
+                    while (cursor.moveToNext()) put(cursor.getString(0), cursor.getLong(1) to cursor.getLong(2))
+                }
+                require(existing.isEmpty() || existing == expected) { "Conflito em uma movimentação de reserva." }
+            }
+        }
     }
     val transactionIds = HashMap<Long, Long>()
     val shoppingIds = HashMap<Long, Long>()
@@ -268,6 +302,13 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
             backup.rows.getValue(table.name).forEach { db.insert(table.name, strategy, it) }
         }
     }
+    db.query("""
+        SELECT a.id FROM reserve_accounts a
+        LEFT JOIN reserve_movements m ON m.accountId = a.id
+        GROUP BY a.id HAVING COALESCE(SUM(m.cents), 0) NOT BETWEEN 0 AND 99999999999
+            OR (a.status = 'ARCHIVED' AND COALESCE(SUM(m.cents), 0) <> 0)
+    """.trimIndent()).use { require(!it.moveToFirst()) { "Saldo de reserva incompatível com a restauração." } }
+
 }
 
 private fun findMatchingRow(db: SupportSQLiteDatabase, table: String, row: ContentValues, used: Set<Long>): Long? {

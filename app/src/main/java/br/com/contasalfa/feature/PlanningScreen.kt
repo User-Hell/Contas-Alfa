@@ -63,6 +63,7 @@ internal fun PlanningScreen(
     onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
     onManageStatement: (() -> Unit)? = null,
     projection: ShoppingProjection? = null,
+    reserveLedger: br.com.contasalfa.data.ReserveLedgerRepository? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
@@ -93,6 +94,7 @@ internal fun PlanningScreen(
         }
         MonthPill(month, onMonth)
         PlanNotice(budget.planOverrunCents, onPlanTool, distribution = budget)
+        reserveLedger?.let { ReserveLedgerPanel(it, budget, month == YearMonth.now()) }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,

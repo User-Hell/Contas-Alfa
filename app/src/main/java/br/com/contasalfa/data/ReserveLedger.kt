@@ -1,0 +1,138 @@
+package br.com.contasalfa.data
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Upsert
+import androidx.room.withTransaction
+import br.com.contasalfa.finance.GoalPriority
+import br.com.contasalfa.finance.GoalStatus
+import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import br.com.contasalfa.finance.MonthlyBudget
+import br.com.contasalfa.finance.reserveReferenceAfterWithdrawal
+import br.com.contasalfa.finance.ReserveReplenishment
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.flow.map
+
+internal const val EMERGENCY_RESERVE_ID = "emergency-reserve"
+
+@Entity(tableName = "reserve_accounts")
+internal data class ReserveAccount(
+    @PrimaryKey val id: String,
+    val name: String,
+    val targetCents: Long,
+    val monthlyCents: Long,
+    val priority: String,
+    val status: String,
+    val referenceCents: Long?,
+)
+
+@Entity(
+    tableName = "reserve_movements",
+    primaryKeys = ["operationId", "accountId"],
+    foreignKeys = [ForeignKey(entity = ReserveAccount::class, parentColumns = ["id"], childColumns = ["accountId"])],
+    indices = [Index("accountId"), Index("epochDay")],
+)
+internal data class ReserveMovement(val operationId: String, val accountId: String, val epochDay: Long, val cents: Long)
+
+internal data class StoredReserveBalance(val accountId: String, val savedCents: Long)
+
+internal data class ReserveAccountBalance(val account: ReserveAccount, val savedCents: Long)
+
+@Dao
+internal interface ReserveLedgerDao {
+    @Query("SELECT * FROM reserve_accounts ORDER BY name, id")
+    suspend fun accounts(): List<ReserveAccount>
+
+    @Query("SELECT * FROM reserve_movements ORDER BY epochDay DESC, operationId, accountId")
+    fun movements(): kotlinx.coroutines.flow.Flow<List<ReserveMovement>>
+
+    @Query("SELECT accountId, SUM(cents) AS savedCents FROM reserve_movements GROUP BY accountId")
+    suspend fun balances(): List<StoredReserveBalance>
+
+    @Query("SELECT * FROM reserve_accounts WHERE id = :id")
+    suspend fun account(id: String): ReserveAccount?
+
+    @Query("SELECT COALESCE(SUM(cents), 0) FROM reserve_movements WHERE accountId = :id")
+    suspend fun balance(id: String): Long
+
+    @Query("SELECT COALESCE(SUM(cents), 0) FROM reserve_movements WHERE epochDay >= :start AND epochDay < :end")
+    suspend fun netMovement(start: Long, end: Long): Long
+
+    @Query("SELECT * FROM reserve_movements WHERE operationId = :id ORDER BY accountId")
+    suspend fun operation(id: String): List<ReserveMovement>
+
+    @Upsert
+    suspend fun save(account: ReserveAccount)
+
+    @Insert
+    suspend fun insert(movements: List<ReserveMovement>)
+}
+
+internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase, private val finance: FinanceRepository) {
+    private val dao = database.reserveLedgerDao()
+    val state = database.invalidationTracker.createFlow("reserve_accounts", "reserve_movements").map {
+        database.withTransaction {
+            val balances = dao.balances().associate { it.accountId to it.savedCents }
+            dao.accounts().map { ReserveAccountBalance(it, balances[it.id] ?: 0L) }
+        }
+    }
+    val history = dao.movements()
+
+    suspend fun save(account: ReserveAccount) = database.withTransaction {
+        require(account.id.isNotBlank() && account.name.isNotBlank())
+        require(account.targetCents in 1..MAX_AMOUNT_CENTS && account.monthlyCents in 0..MAX_AMOUNT_CENTS)
+        GoalPriority.valueOf(account.priority)
+        val status = GoalStatus.valueOf(account.status)
+        val saved = dao.balance(account.id)
+        require(status != GoalStatus.ARCHIVED || saved == 0L) { "Retire o saldo antes de arquivar." }
+        require(status != GoalStatus.COMPLETED || saved >= account.targetCents)
+        require(account.id != EMERGENCY_RESERVE_ID || status == GoalStatus.ACTIVE)
+        dao.save(account.copy(referenceCents = dao.account(account.id)?.referenceCents))
+    }
+
+    suspend fun move(operationId: String, date: LocalDate, amounts: Map<String, Long>) = database.withTransaction {
+        require(operationId.isNotBlank() && amounts.isNotEmpty())
+        require(amounts.values.all { it in -MAX_AMOUNT_CENTS..MAX_AMOUNT_CENTS && it != 0L })
+        require(amounts.values.all { it > 0 } || amounts.size == 1) { "Uma retirada deve ter uma única origem." }
+        val requested = amounts.toSortedMap().map { (id, cents) -> ReserveMovement(operationId, id, date.toEpochDay(), cents) }
+        val existing = dao.operation(operationId)
+        if (existing.isNotEmpty()) {
+            require(existing == requested) { "Esta operação já foi registrada com outros valores." }
+            return@withTransaction
+        }
+
+        require(date == LocalDate.now()) { "Só é possível registrar o movimento na data atual." }
+        val total = amounts.values.fold(0L, Math::addExact)
+        if (total > 0) require(total <= freeReserveCash(finance.budgetForReserveMovement(YearMonth.from(date), date))) {
+            "Saldo livre insuficiente para este aporte."
+        }
+        for ((id, cents) in amounts) {
+            val account = requireNotNull(dao.account(id)) { "Objetivo indisponível." }
+            require(account.status != GoalStatus.ARCHIVED.name) { "Objetivo arquivado." }
+            val before = dao.balance(id)
+            val after = Math.addExact(before, cents)
+            require(after in 0..MAX_AMOUNT_CENTS) { "Valor acima do saldo ou do limite permitido." }
+            if (cents > 0 && id != EMERGENCY_RESERVE_ID) {
+                require(after <= account.targetCents && account.status != GoalStatus.COMPLETED.name) {
+                    "O aporte ultrapassa o valor restante da meta."
+                }
+            }
+            if (id == EMERGENCY_RESERVE_ID) {
+                val previous = account.referenceCents?.let(::ReserveReplenishment)
+                val reference = if (cents < 0) reserveReferenceAfterWithdrawal(before, previous) else previous
+                dao.save(account.copy(referenceCents = reference?.takeIf { it.deficitCents(after) > 0 }?.referenceCents))
+            }
+        }
+        dao.insert(requested)
+    }
+}
+
+internal fun freeReserveCash(budget: MonthlyBudget): Long =
+    (budget.realBalanceCents - budget.committedCents - budget.reservedCents - budget.netReserveMovementCents)
+        .coerceAtLeast(0)

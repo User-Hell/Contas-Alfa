@@ -14,6 +14,19 @@ class HomeStatusTest {
     private val base = MonthlySummary(month, 60_000, 300_000, null)
     private val exampleA = base.copy(pendingFixedCents = 80_000, plannedFixedCents = 80_000, pendingFixedCount = 1)
 
+    @Test fun internalReserveMovementChangesAvailabilityWithoutChangingTheCashLedger() {
+        val summary = MonthlySummary(month, 20_000, 80_000, null,
+            cashExpenseCents = 20_000, netReserveMovementCents = 15_000)
+        val funded = calculateMonthlyBudget(summary, today)
+        val released = calculateMonthlyBudget(summary.copy(netReserveMovementCents = -5_000), today)
+        assertEquals(60_000L, funded.realBalanceCents)
+        assertEquals(funded.realBalanceCents, released.realBalanceCents)
+        assertEquals(funded.cashExpenseCents, released.cashExpenseCents)
+        assertEquals(funded.plannedBalanceCents, released.plannedBalanceCents)
+        assertEquals(45_000L, funded.availability.nowCents)
+        assertEquals(65_000L, released.availability.nowCents)
+    }
+
     @Test fun categoryOverrunRaisesTheHomeAlertWhileCashCapsTheOtherCategorysHeadroom() {
         val summary = MonthlySummary(month, 14_000, 22_000, 25_000,
             categoryLimitBaseCents = 20_000,

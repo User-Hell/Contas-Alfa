@@ -5,18 +5,19 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 14
+internal const val DATABASE_SCHEMA = 15
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
+    abstract fun reserveLedgerDao(): ReserveLedgerDao
     abstract fun cardsDao(): CardsDao
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingDao(): ShoppingDao
@@ -149,5 +150,25 @@ internal val migrateFinance12To13 = object : Migration(12, 13) {
 internal val migrateFinance13To14 = object : Migration(13, 14) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN intervalMonths INTEGER")
+    }
+}
+
+internal val migrateFinance14To15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS reserve_accounts (
+                id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, targetCents INTEGER NOT NULL,
+                monthlyCents INTEGER NOT NULL, priority TEXT NOT NULL, status TEXT NOT NULL, referenceCents INTEGER
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS reserve_movements (
+                operationId TEXT NOT NULL, accountId TEXT NOT NULL, epochDay INTEGER NOT NULL, cents INTEGER NOT NULL,
+                PRIMARY KEY(operationId, accountId),
+                FOREIGN KEY(accountId) REFERENCES reserve_accounts(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_reserve_movements_accountId ON reserve_movements(accountId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_reserve_movements_epochDay ON reserve_movements(epochDay)")
     }
 }

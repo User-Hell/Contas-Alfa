@@ -23,3 +23,7 @@ Executar a validação disponível de Room 15, lote atômico, repetição sem du
 - O commit `2842229` registra G1 e o checkpoint na branch dedicada. A comparação por hash identificou 18 arquivos locais do bloco Room 15 que ainda divergem da branch.
 - SQLite em memória executou o SQL de migração 14→15. As novas tabelas conferiram com as colunas, chaves estrangeiras e índices exportados pelo Room. As entidades anteriores são idênticas nos esquemas exportados 14 e 15. Essa checagem não substitui a migração instrumentada no Android.
 - O build Gradle offline parou na resolução do Android Gradle Plugin 8.13.2, antes da compilação ou execução dos testes. A tentativa com resolução online é o próximo ponto de verificação. Testes de lote, recomposição e restauração do trabalho local ainda precisam de execução no Android. O SDK local não contém um emulador instalado.
+
+## Checkpoint WIP do Room 15
+
+Os 18 arquivos locais de Metas e Reserva foram preservados neste commit WIP. A revisão incluiu comparação com o HEAD e triagem de credenciais e artefatos. Na criação deste checkpoint, o Room 15 ainda não foi compilado nem validado integralmente. A próxima ação é compilar e executar os unitários e instrumentados com as dependências existentes, sem publicar APKs ou releases.

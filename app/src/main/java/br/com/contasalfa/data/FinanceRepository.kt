@@ -40,7 +40,7 @@ class FinanceRepository internal constructor(
         observeLedger(month).map { it.transactions }
 
     private val overviewTables = (obligationTables + cardTables +
-        arrayOf("category_limits", "category_limit_rules", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
+        arrayOf("category_limits", "category_limit_rules", "reserve_movements", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
         observeFinancialState { state ->
@@ -61,13 +61,20 @@ class FinanceRepository internal constructor(
         return database.withTransaction {
             val obligations = database.obligations()
             val state = FinanceRead(dao, database.planningDao(), obligations,
-                database.cardSnapshot(obligations.history), LocalDate.now())
+                database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao())
             val period = month.toString()
             val plan = state.budget(state.ledger(dao.monthTotals(period)).summary).planForClosing()
             database.monthlyClosingPlanDao().capture(
                 MonthlyClosingPlan(period, plan.incomeCents, plan.expenseCents, plan.savingsCents),
             ) != -1L
         }
+    }
+
+    internal suspend fun budgetForReserveMovement(month: YearMonth, today: LocalDate): br.com.contasalfa.finance.MonthlyBudget {
+        val obligations = database.obligations()
+        val state = FinanceRead(dao, database.planningDao(), obligations,
+            database.cardSnapshot(obligations.history), today, database.reserveLedgerDao())
+        return state.budget(state.ledger(dao.monthTotals(month.toString())).summary)
     }
 
     internal fun observeCalendar(month: YearMonth) =
@@ -78,7 +85,7 @@ class FinanceRepository internal constructor(
             database.withTransaction {
                 val obligations = database.obligations()
                 read(FinanceRead(dao, database.planningDao(), obligations,
-                    database.cardSnapshot(obligations.history), LocalDate.now()))
+                    database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao()))
             }
         }.onStart { preparePlanning() }
 
@@ -242,6 +249,7 @@ private class FinanceRead(
     val obligations: ObligationSnapshot,
     private val cards: CardSnapshot,
     private val today: LocalDate,
+    private val reserves: ReserveLedgerDao,
 ) {
     private val allInvoices = cards.allInvoices()
     private val invoicesByMonth = allInvoices.groupBy(CardInvoice::month)
@@ -328,6 +336,7 @@ private class FinanceRead(
             creditPaid = statement.settled,
             savingsTargetCents = totals.savingsTargetCents,
             savedCents = totals.savedCents,
+            netReserveMovementCents = reserves.netMovement(first, last),
             recurringStatement = totals.recurringStatement,
             fixedSpentCents = fixedPaidCents,
             pendingFixedCents = fixedOut.sumOf(FixedOccurrence::remaining),

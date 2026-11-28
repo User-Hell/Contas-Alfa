@@ -142,6 +142,23 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun backupRestoresReserveMovementsWithoutDuplicatingAnOperationOnMerge() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            val day = LocalDate.of(2026, 11, 12).toEpochDay()
+            dao.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 50_000, 0, "HIGH", "ACTIVE", 20_000))
+            dao.insert(listOf(ReserveMovement("deposit", EMERGENCY_RESERVE_ID, day, 20_000),
+                ReserveMovement("withdrawal", EMERGENCY_RESERVE_ID, day, -5_000)))
+            val parsed = backups.readBackup(export(backups).inputStream())
+            backups.restore(parsed, replace = true)
+            backups.restore(parsed, replace = false)
+            assertEquals(15_000L, dao.balance(EMERGENCY_RESERVE_ID))
+            assertEquals(20_000L, checkNotNull(dao.account(EMERGENCY_RESERVE_ID)?.referenceCents))
+            assertEquals(1, dao.operation("deposit").size)
+            assertEquals(1, dao.operation("withdrawal").size)
+        }
+    }
+
     @Test fun mergeRemapsCollidingExpenseIdAndDoesNotDuplicateOnRetry() = runBlocking {
         usingBackup { backups, db, _, _ ->
             seed(db)

@@ -41,6 +41,7 @@ internal data class MonthlyBudget(
     val amountCents: Long,
     val label: String,
     val mascot: MascotPresentation,
+    val netReserveMovementCents: Long = 0,
 ) {
     val incomeCents: Long get() = plannedIncomeCents
     val plannedCommitmentsCents: Long get() = plannedFixedCents + plannedOtherObligationsCents
@@ -98,7 +99,7 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
         else -> summary.month.lengthOfMonth() - today.dayOfMonth + 1
     }
     val availability = spendingAvailability(
-        realBalance - committed - summary.savedCents - remainingSavings,
+        realBalance - committed - summary.savedCents - remainingSavings - summary.netReserveMovementCents,
         summary.pendingIncomeCents, limitRemaining, daysLeft, summary.month == currentMonth,
     )
 
@@ -150,6 +151,7 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
         freeMarginCents = freeMargin,
         planOverrunCents = planOverrun,
         reservedCents = summary.savedCents,
+        netReserveMovementCents = summary.netReserveMovementCents,
         remainingSavingsCents = remainingSavings,
         statementCents = statement,
         statementRemainderCents = statementRemainder,

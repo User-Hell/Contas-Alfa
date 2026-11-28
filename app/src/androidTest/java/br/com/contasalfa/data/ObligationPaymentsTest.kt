@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.creditExposure
+import br.com.contasalfa.finance.GoalStatus
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
@@ -21,8 +22,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun reserveBatchIsAtomicAndIdempotentAndDoesNotCreateExpenses() = runBlocking {
+        useRepositories { _, finance, _, reserves ->
+            val date = LocalDate.now()
+            val month = YearMonth.from(date)
+            finance.saveTransaction(TransactionEntity(80_000, "Salário", TransactionType.INCOME,
+                date.toEpochDay(), "Salário"), null, 1)
+            reserves.save(ReserveAccount("a", "Meta A", 30_000, 0, "HIGH", "ACTIVE", null))
+            reserves.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 50_000, 0, "HIGH", "ACTIVE", null))
+            assertTrue(runCatching { reserves.move("bad", date, mapOf("a" to 5_000L, "missing" to 500L)) }.isFailure)
+            assertTrue(reserves.history.first().isEmpty())
+
+            val distribution = mapOf("a" to 20_000L, EMERGENCY_RESERVE_ID to 10_000L)
+            repeat(2) { reserves.move("deposit", date, distribution) }
+            assertEquals(2, reserves.history.first().size)
+            assertTrue(runCatching { reserves.move("deposit", date, mapOf("a" to 1L)) }.isFailure)
+            assertTrue(runCatching { reserves.save(ReserveAccount("a", "Meta A", 30_000, 0,
+                "HIGH", GoalStatus.ARCHIVED.name, null)) }.isFailure)
+            val budget = calculateMonthlyBudget(finance.observeSummary(month).first(), date)
+            assertEquals(80_000L, budget.realBalanceCents)
+            assertEquals(50_000L, budget.availability.nowCents)
+            assertEquals(0L, budget.cashExpenseCents)
+
+            reserves.move("first-withdrawal", date, mapOf(EMERGENCY_RESERVE_ID to -2_000L))
+            reserves.move("second-withdrawal", date, mapOf(EMERGENCY_RESERVE_ID to -3_000L))
+            val emergency = reserves.state.first().single { it.account.id == EMERGENCY_RESERVE_ID }
+            assertEquals(5_000L, emergency.savedCents)
+            assertEquals(10_000L, checkNotNull(emergency.account.referenceCents))
+            assertEquals(55_000L, calculateMonthlyBudget(finance.observeSummary(month).first(), date).availability.nowCents)
+            assertEquals(1, finance.observeTransactions(month).first().size)
+        }
+    }
+
     @Test fun annualFixedExpenseCommitsTheFullAmountOnlyInItsScheduledMonth() = runBlocking {
-        useRepositories { planning, finance, _ ->
+        useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)
             val id = planning.addFixed(month, FixedDraft("Serviço anual", 12_001, false,
                 30, "", null, null, null, intervalMonths = 12))
@@ -36,7 +69,7 @@ class ObligationPaymentsTest {
     }
 
     @Test fun anExceededCategoryDoesNotConsumeAnotherCategorysCarryover() = runBlocking {
-        useRepositories { planning, finance, _ ->
+        useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)
             val prior = month.minusMonths(1)
             planning.saveLimits(prior, listOf("Mercado", "Transporte").map { name ->
@@ -69,7 +102,7 @@ class ObligationPaymentsTest {
     }
 
     @Test fun effectiveCategoryLimitReconcilesWithActualSpendingAndAvailableCash() = runBlocking {
-        useRepositories { planning, finance, _ ->
+        useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)
             val prior = month.minusMonths(1)
             planning.saveLimits(prior, listOf(
@@ -96,7 +129,7 @@ class ObligationPaymentsTest {
     }
 
     @Test fun partialPaymentRepeatedThenDiscountSettlementAcrossMonths() = runBlocking {
-        useRepositories { planning, finance, _ ->
+        useRepositories { planning, finance, _, _ ->
             val today = LocalDate.now()
             val current = YearMonth.from(today)
             val dueMonth = current.minusMonths(1)
@@ -128,7 +161,7 @@ class ObligationPaymentsTest {
     }
 
     @Test fun editsAndCancellationPreserveOriginalPlanAndOtherOccurrences() = runBlocking {
-        useRepositories { planning, finance, _ ->
+        useRepositories { planning, finance, _, _ ->
             val today = LocalDate.now()
             val month = YearMonth.from(today)
             val id = planning.addFixed(month, FixedDraft("Serviço", 80_000, false, null, "", null, null, null))
@@ -154,7 +187,7 @@ class ObligationPaymentsTest {
     }
 
     @Test fun cardInstallmentsRemainCoveredBySingleInvoiceAndPaymentsAreActualCash() = runBlocking {
-        useRepositories { _, finance, cards ->
+        useRepositories { _, finance, cards, _ ->
             val today = LocalDate.now()
             val month = YearMonth.from(today)
             cards.saveCard("Cartão", 0L, 31, 15, null)
@@ -183,7 +216,7 @@ class ObligationPaymentsTest {
         }
     }
 
-    private suspend fun useRepositories(block: suspend (PlanningRepository, FinanceRepository, CardRepository) -> Unit) {
+    private suspend fun useRepositories(block: suspend (PlanningRepository, FinanceRepository, CardRepository, ReserveLedgerRepository) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -192,7 +225,8 @@ class ObligationPaymentsTest {
         })
         try {
             val planning = PlanningRepository(db, prefs)
-            block(planning, FinanceRepository(db, planning::importOnce), CardRepository(db))
+            val finance = FinanceRepository(db, planning::importOnce)
+            block(planning, finance, CardRepository(db), ReserveLedgerRepository(db, finance))
         } finally {
             db.close()
             scope.cancel()

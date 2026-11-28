@@ -1,0 +1,259 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.contasalfa.data.EMERGENCY_RESERVE_ID
+import br.com.contasalfa.data.ReserveAccount
+import br.com.contasalfa.data.ReserveAccountBalance
+import br.com.contasalfa.data.ReserveLedgerRepository
+import br.com.contasalfa.data.freeReserveCash
+import br.com.contasalfa.finance.*
+import java.time.LocalDate
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, currentMonth: Boolean) {
+    val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
+    var editorId by rememberSaveable { mutableStateOf<String?>(null) }
+    var movementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var distribute by rememberSaveable { mutableStateOf(false) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun write(close: () -> Unit, action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                action()
+                close()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: IllegalArgumentException) {
+                error = failure.message ?: "Confira os valores informados."
+            } catch (_: Exception) {
+                error = "Não foi possível salvar a operação."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    SectionCard {
+        Text("Metas e reserva de emergência", style = MaterialTheme.typography.titleMedium)
+        if (accounts.isEmpty()) Text("Crie uma meta ou configure sua reserva.")
+        accounts.filter { showArchived || it.account.status != GoalStatus.ARCHIVED.name }.forEach { balance ->
+            val account = balance.account
+            val status = when (GoalStatus.valueOf(account.status)) {
+                GoalStatus.ACTIVE -> if (account.id == EMERGENCY_RESERVE_ID) "Reserva de emergência" else "Ativa"
+                GoalStatus.PAUSED -> "Pausada"
+                GoalStatus.COMPLETED -> "Concluída"
+                GoalStatus.ARCHIVED -> "Arquivada"
+            }
+            OverviewLine(account.name, "$status · Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+            account.referenceCents?.let {
+                Text("Falta recompor ${formatMoney(ReserveReplenishment(it).deficitCents(balance.savedCents))}")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
+                TextButton(enabled = currentMonth && account.status != GoalStatus.ARCHIVED.name, onClick = { error = null; movementId = account.id }) {
+                    Text("Aportar ou retirar")
+                }
+            }
+        }
+        TextButton(onClick = { error = null; editorId = UUID.randomUUID().toString() }) { Text("Nova meta") }
+        if (accounts.none { it.account.id == EMERGENCY_RESERVE_ID }) {
+            TextButton(onClick = { error = null; editorId = EMERGENCY_RESERVE_ID }) { Text("Configurar reserva") }
+        }
+        if (accounts.any { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }) {
+            TextButton(enabled = currentMonth, onClick = { error = null; distribute = true }) { Text("Distribuir dinheiro") }
+        }
+        if (accounts.any { it.account.status == GoalStatus.ARCHIVED.name }) {
+            TextButton(onClick = { showArchived = !showArchived }) {
+                Text(if (showArchived) "Ocultar arquivadas" else "Mostrar arquivadas")
+            }
+        }
+        TextButton(onClick = { showHistory = true }) { Text("Histórico de movimentos") }
+    }
+
+    editorId?.let { id ->
+        key(id) {
+            val current = accounts.firstOrNull { it.account.id == id }
+            ReserveAccountEditor(id, current, busy, error, { if (!busy) editorId = null }) { account ->
+                write({ editorId = null }) { repository.save(account) }
+            }
+        }
+    }
+    movementId?.let { id ->
+        accounts.firstOrNull { it.account.id == id }?.let { balance ->
+            key(id) {
+                ReserveMovementEditor(balance, busy, error, { if (!busy) movementId = null }) { operation, signed ->
+                    write({ movementId = null }) { repository.move(operation, LocalDate.now(), mapOf(id to signed)) }
+                }
+            }
+        }
+    }
+    if (distribute) {
+        GoalDistributionEditor(accounts, freeReserveCash(budget), busy, error, { if (!busy) distribute = false }) { operation, amounts ->
+            write({ distribute = false }) { repository.move(operation, LocalDate.now(), amounts) }
+        }
+    }
+    if (showHistory) {
+        val movements by repository.history.collectAsStateWithLifecycle(emptyList())
+        ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text("Histórico de movimentos") }, text = {
+            if (movements.isEmpty()) Text("Nenhum movimento registrado.")
+            movements.forEach { movement ->
+                val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()
+                OverviewLine(name, "${LocalDate.ofEpochDay(movement.epochDay)} · ${if (movement.cents > 0) "Aporte" else "Retirada"}",
+                    formatMoney(kotlin.math.abs(movement.cents)))
+            }
+        })
+    }
+}
+
+@Composable
+private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, busy: Boolean, error: String?,
+    close: () -> Unit, save: (ReserveAccount) -> Unit) {
+    val emergency = id == EMERGENCY_RESERVE_ID
+    var name by rememberSaveable { mutableStateOf(current?.account?.name ?: if (emergency) "Reserva de emergência" else "") }
+    var target by rememberSaveable { mutableStateOf(current?.account?.targetCents?.let(::moneyInput).orEmpty()) }
+    var monthly by rememberSaveable { mutableStateOf(current?.account?.monthlyCents?.let(::moneyInput).orEmpty()) }
+    var priority by rememberSaveable { mutableStateOf(current?.account?.priority ?: GoalPriority.MEDIUM.name) }
+    var status by rememberSaveable { mutableStateOf(current?.account?.status ?: GoalStatus.ACTIVE.name) }
+    val targetCents = parseMoney(target)
+    val monthlyCents = if (monthly.isBlank()) 0L else parseMoney(monthly)
+    ArcanumSheet(onDismissRequest = close, title = { Text(if (emergency) "Reserva de emergência" else "Meta") }, text = {
+        AlfaField(name, { name = it }, { Text("Nome") }, enabled = !busy, singleLine = true)
+        SheetMoneyField(target, { target = it }, "Objetivo", !busy)
+        SheetMoneyField(monthly, { monthly = it }, "Aporte mensal planejado", !busy)
+        if (!emergency) {
+            AlfaSegments(listOf("Baixa", "Média", "Alta"), GoalPriority.valueOf(priority).ordinal) {
+                priority = GoalPriority.entries[it].name
+            }
+            if (current != null) {
+                AlfaSegments(listOf("Ativa", "Pausada", "Concluída", "Arquivada"), GoalStatus.valueOf(status).ordinal) {
+                    status = GoalStatus.entries[it].name
+                }
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }, confirmButton = {
+        SheetButton(enabled = !busy && name.isNotBlank() && targetCents != null && targetCents > 0 && monthlyCents != null,
+            onClick = { save(ReserveAccount(id, name.trim(), checkNotNull(targetCents), checkNotNull(monthlyCents), priority, status, null)) }) {
+            Text("Salvar")
+        }
+    })
+}
+
+@Composable
+private fun ReserveMovementEditor(balance: ReserveAccountBalance, busy: Boolean, error: String?, close: () -> Unit,
+    confirm: (String, Long) -> Unit) {
+    val operation = rememberSaveable { UUID.randomUUID().toString() }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var direction by rememberSaveable { mutableIntStateOf(0) }
+    val cents = parseMoney(amount)
+    ArcanumSheet(onDismissRequest = close, title = { Text(balance.account.name) }, text = {
+        Text("Movimento de hoje · guardado: ${formatMoney(balance.savedCents)}")
+        AlfaSegments(listOf("Aporte", "Retirada"), direction) { direction = it }
+        SheetMoneyField(amount, { amount = it }, "Valor", !busy)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }, confirmButton = {
+        SheetButton(enabled = !busy && cents != null && cents > 0,
+            onClick = { confirm(operation, checkNotNull(cents) * if (direction == 0) 1 else -1) }) { Text("Confirmar") }
+    })
+}
+
+@Composable
+private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: Long, busy: Boolean, error: String?,
+    close: () -> Unit, confirm: (String, Map<String, Long>) -> Unit) {
+    val operation = rememberSaveable { UUID.randomUUID().toString() }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    val requested = parseMoney(amount) ?: 0L
+    val targets = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }.map {
+        val account = it.account
+        GoalDistributionTarget(account.id, account.targetCents, it.savedCents, account.monthlyCents,
+            GoalPriority.valueOf(account.priority), GoalStatus.valueOf(account.status))
+    }
+    var manual by rememberSaveable { mutableStateOf(false) }
+    var beganManual by rememberSaveable { mutableStateOf(false) }
+    var excluded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var draft by rememberSaveable(stateSaver = listSaver<Map<String, String>, String>(
+        save = { it.flatMap { (id, value) -> listOf(id, value) } },
+        restore = { it.chunked(2).associate { pair -> pair[0] to pair[1] } },
+    )) { mutableStateOf(emptyMap()) }
+    val distribution = remember(requested, free, targets, mode, excluded) {
+        suggestGoalDistribution(requested, free, targets.filterNot { it.id in excluded }, GoalDistributionMode.entries[mode])
+    }
+    val eligible = targets.filter {
+        it.id !in excluded && it.capacityCents > 0 &&
+            (it.status == GoalStatus.ACTIVE || manual && it.status == GoalStatus.PAUSED)
+    }
+    val amounts = if (manual) eligible.mapNotNull { goal ->
+        parseMoney(draft[goal.id].orEmpty())?.takeIf { it > 0 }?.let { goal.id to it }
+    }.toMap() else distribution.amounts
+    val distributed = amounts.values.sum()
+    val invalid = distributed > requested || distributed > free || eligible.any { goal ->
+        val raw = draft[goal.id].orEmpty()
+        manual && raw.isNotBlank() && (parseMoney(raw) == null || (amounts[goal.id] ?: 0L) > goal.capacityCents)
+    }
+    ArcanumSheet(onDismissRequest = close, title = { Text("Distribuir dinheiro") }, text = {
+        Text("Saldo livre: ${formatMoney(free)}")
+        SheetMoneyField(amount, { amount = it }, "Valor para distribuir", !busy)
+        AlfaSegments(listOf("Automático", "Manual"), if (manual) 1 else 0) {
+            if (it == 1 && !beganManual) {
+                draft = distribution.amounts.mapValues { entry -> moneyInput(entry.value) }
+                excluded = ArrayList((excluded + targets.filter { goal -> goal.status == GoalStatus.PAUSED }.map { goal -> goal.id }).distinct())
+                beganManual = true
+            }
+            manual = it == 1
+        }
+        if (!manual) AlfaSegments(listOf("Igualmente", "Planejamento", "Prioridade"), mode) { mode = it }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            accounts.forEach { balance ->
+                val id = balance.account.id
+                val goal = targets.firstOrNull { it.id == id }
+                if (goal != null && goal.capacityCents > 0 &&
+                    (goal.status == GoalStatus.ACTIVE || manual && goal.status == GoalStatus.PAUSED)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Checkbox(checked = id !in excluded, enabled = !busy, onCheckedChange = { included ->
+                            excluded = ArrayList(if (included) excluded - id else excluded + id)
+                        })
+                        Text(balance.account.name)
+                    }
+                    if (id !in excluded) {
+                        if (manual) {
+                            SheetMoneyField(draft[id].orEmpty(), { draft = draft + (id to it) }, "Aporte", !busy)
+                        } else {
+                            OverviewLine("Aporte sugerido", "Guardado: ${formatMoney(balance.savedCents)}",
+                                formatMoney(amounts[id] ?: 0L))
+                        }
+                    }
+                }
+            }
+        }
+        Text("Distribuído: ${formatMoney(distributed)}")
+        Text("Não distribuído: ${formatMoney((requested - distributed).coerceAtLeast(0))}")
+        Text("Saldo livre após distribuição: ${formatMoney((free - distributed).coerceAtLeast(0))}")
+        if (invalid) Text("Revise os aportes e o saldo disponível.", color = MaterialTheme.colorScheme.error)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }, confirmButton = {
+        SheetButton(enabled = !busy && !invalid && amounts.isNotEmpty(),
+            onClick = { confirm(operation, amounts) }) { Text("Confirmar distribuição") }
+    })
+}

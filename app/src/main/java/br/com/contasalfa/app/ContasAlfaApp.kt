@@ -458,6 +458,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
                                 scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
                                 previousMonthLimits = previousLimits,
+                                reserveLedger = model.reserveLedger,
                                 onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
                                 showLimits = planningLimits,
                                 onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
