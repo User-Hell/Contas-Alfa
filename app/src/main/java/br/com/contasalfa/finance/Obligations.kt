@@ -15,6 +15,14 @@ internal fun obligationStatus(settled: Boolean, due: LocalDate?, today: LocalDat
     else -> ObligationStatus.PENDING
 }
 
+internal val fixedMonthlyIntervals = listOf(1, 2, 3, 6, 12)
+
+internal fun isScheduledFixedMonth(start: YearMonth, month: YearMonth, intervalMonths: Int): Boolean {
+    require(intervalMonths in fixedMonthlyIntervals)
+    val offset = java.time.temporal.ChronoUnit.MONTHS.between(start, month)
+    return offset >= 0 && offset % intervalMonths == 0L
+}
+
 internal fun obligationDueDate(competence: YearMonth, dueDay: Int?): LocalDate? =
     dueDay?.let { competence.atDay(it.coerceIn(1, competence.lengthOfMonth())) }
 

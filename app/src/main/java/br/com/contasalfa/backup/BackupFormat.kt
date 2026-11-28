@@ -184,6 +184,10 @@ private fun validateRow(table: String, row: ContentValues) {
         field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
     }
     when (table) {
+        "fixed_items" -> row.getAsLong("intervalMonths")?.let {
+            require(it in br.com.contasalfa.finance.fixedMonthlyIntervals.map(Int::toLong))
+            require(row.getAsInteger("firstInstallment") == null || it == 1L)
+        }
         "monthly_closing_plans" -> {
             require(row.getAsLong("incomeCents") >= 0L)
             require(row.getAsLong("expenseCents") >= 0L)

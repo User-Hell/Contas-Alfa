@@ -21,6 +21,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun annualFixedExpenseCommitsTheFullAmountOnlyInItsScheduledMonth() = runBlocking {
+        useRepositories { planning, finance, _ ->
+            val month = YearMonth.of(2025, 11)
+            val id = planning.addFixed(month, FixedDraft("Serviço anual", 12_001, false,
+                30, "", null, null, null, intervalMonths = 12))
+            assertEquals(12_001L, finance.observeSummary(month).first().pendingFixedCents)
+            assertEquals(0L, finance.observeSummary(month.plusMonths(1)).first().pendingFixedCents)
+            assertEquals(12_001L, finance.observeSummary(month.plusYears(1)).first().pendingFixedCents)
+            planning.recordPayment(month, id, 12_001, true, month.atDay(30))
+            assertEquals(12_001L, finance.observeTransactions(month).first().single().amountCents)
+            assertEquals(0L, finance.observeSummary(month).first().pendingFixedCents)
+        }
+    }
+
     @Test fun anExceededCategoryDoesNotConsumeAnotherCategorysCarryover() = runBlocking {
         useRepositories { planning, finance, _ ->
             val month = YearMonth.of(2025, 11)

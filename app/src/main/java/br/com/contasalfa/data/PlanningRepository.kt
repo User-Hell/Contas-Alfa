@@ -122,6 +122,8 @@ internal class PlanningRepository(
         importOnce()
         require(draft.name.isNotBlank() && draft.cents in 1..MAX_AMOUNT_CENTS)
         require(draft.dueDay == null || draft.dueDay in 1..31)
+        require(draft.intervalMonths in br.com.contasalfa.finance.fixedMonthlyIntervals)
+        require(draft.firstInstallment == null || draft.intervalMonths == 1)
         val first = draft.firstInstallment
         val total = draft.totalInstallments
         require((first == null && total == null) || (first != null && total != null && first in 1..total && total <= 120))
@@ -129,7 +131,7 @@ internal class PlanningRepository(
         val id = UUID.randomUUID().toString()
         dao.addFixed(FixedItem(id, draft.name.trim(), draft.cents, draft.income,
             month.toString(), end?.toString(), draft.dueDay, draft.card.trim().ifEmpty { null },
-            draft.method, first, total))
+            draft.method, first, total, intervalMonths = draft.intervalMonths.takeUnless { it == 1 }))
         return id
     }
 

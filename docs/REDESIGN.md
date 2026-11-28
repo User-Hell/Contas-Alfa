@@ -59,3 +59,9 @@ A exclusão no Extrato passa por diálogo compacto com descrição, valor e avis
 ### Prévia do próximo limite com vigência programada
 
 Home e Planejar consultam o mês seguinte ao abrir o editor recorrente. A prévia considera alterações de base, opção de acúmulo, limite mensal explícito e encerramento já programados. Um limite mensal explícito prevalece e não recebe sobra. O cálculo permanece estimativo porque depende dos gastos registrados no mês atual. O teste unitário cobre continuidade, mudança com e sem acúmulo, limite mensal explícito e encerramento. Aceite visual e execução em Android continuam pendentes, assim como alertas por limiar, migração e restauração.
+
+### Fixos · periodicidade em meses
+
+Redesign §28 e Integração §19. O cadastro aceita periodicidade mensal, bimestral, trimestral, semestral ou anual, para receitas e despesas. A competência inicial ancora a programação e o valor integral aparece apenas no mês da ocorrência. Pagamentos registrados são preservados na leitura histórica. O esquema 14 adiciona uma coluna opcional; fixos existentes e backups sem a coluna continuam mensais.
+
+A suíte instrumentada inclui valor anual integral, mês intermediário, virada de ano e quitação no Extrato. Execução Android, migração, restauração e aceite visual seguem pendentes. Ainda faltam recorrências semanal e quinzenal, classificação de assinaturas, edição da periodicidade e composição final do cadastro. Alertas por limiar de categoria continuam pendentes.

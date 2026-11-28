@@ -1,6 +1,7 @@
 package br.com.contasalfa.data
 
 import br.com.contasalfa.finance.creditRemainder
+import br.com.contasalfa.finance.isScheduledFixedMonth
 import br.com.contasalfa.finance.obligationDueDate
 import java.time.LocalDate
 import java.time.YearMonth
@@ -151,6 +152,8 @@ internal class ObligationSnapshot(
         val settlement = history.snapshot(key, amount, legacyId = legacyId)
         if ((item.endsBefore?.let { it <= key.period } == true || amount == 0L) &&
             settlement.movements.isEmpty()) return null
+        if (settlement.movements.isEmpty() &&
+            !isScheduledFixedMonth(YearMonth.parse(item.starts), key.month, item.intervalMonths ?: 1)) return null
         val original = settlement.originalCents ?: modelAmount
         return FixedOccurrence(item, key, amount, original, settlement)
     }

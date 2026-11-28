@@ -44,4 +44,5 @@ data class FixedDraft(
     val firstInstallment: Int?,
     val totalInstallments: Int?,
     val reminderDays: Int? = null,
+    val intervalMonths: Int = 1,
 )

@@ -144,6 +144,7 @@ internal fun FixedPaymentRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -151,6 +152,7 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
     var income by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var installment by rememberSaveable { mutableStateOf(false) }
+    var intervalIndex by rememberSaveable { mutableStateOf(0) }
     var first by rememberSaveable { mutableStateOf("1") }
     var total by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf("") }
@@ -174,11 +176,21 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
             TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Mais detalhes") }
             if (expanded) {
                 Text("Tipo", style = MaterialTheme.typography.labelLarge)
-                AlfaSegments(listOf("Fixo mensal", "Parcelado"), if (installment) 1 else 0) { installment = it == 1 }
+                AlfaSegments(listOf("Recorrente", "Parcelado"), if (installment) 1 else 0) { installment = it == 1 }
                 if (installment) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FixedNumberField(first, { first = it }, "Parcela atual", Modifier.weight(1f))
                         FixedNumberField(total, { total = it }, "Total de parcelas", Modifier.weight(1f))
+                    }
+                }
+                if (!installment) {
+                    Text("Periodicidade", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Mensal", "Bimestral", "Trimestral", "Semestral", "Anual")
+                            .forEachIndexed { index, label ->
+                                FilterChip(selected = intervalIndex == index, onClick = { intervalIndex = index },
+                                    label = { Text(label) })
+                            }
                     }
                 }
                 FixedNumberField(day, { day = it }, "Dia do mês · opcional")
@@ -200,7 +212,8 @@ internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
                     onSave(FixedDraft(name.trim(), checkNotNull(value), income, dueDay,
                         if (payment == null) "" else card, payment,
                         firstNumber.takeIf { installment }, totalNumber.takeIf { installment },
-                        reminder.toIntOrNull().takeIf { !income && dueDay != null }))
+                        reminder.toIntOrNull().takeIf { !income && dueDay != null },
+                        intervalMonths = if (installment) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex]))
                 },
                 enabled = name.isNotBlank() && value != null && scheduleValid &&
                     (income || dueDay == null || reminder.isBlank() || reminder.toIntOrNull()?.let { it in 0..30 } == true) && (day.isBlank() || dueDay != null && dueDay in 1..31),

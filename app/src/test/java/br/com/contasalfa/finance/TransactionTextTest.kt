@@ -16,6 +16,16 @@ class TransactionTextTest {
         date.toEpochDay(), "Alimentação")
 
     @Test
+    fun annualRecurrenceReturnsInItsOriginalMonthAndNeverRunsBeforeItsStart() {
+        val start = YearMonth.of(2025, 11)
+        assertTrue(isScheduledFixedMonth(start, start, 12))
+        assertFalse(isScheduledFixedMonth(start, start.minusYears(1), 12))
+        assertFalse(isScheduledFixedMonth(start, start.plusMonths(1), 12))
+        assertTrue(isScheduledFixedMonth(start, start.plusYears(1), 12))
+        assertTrue(isScheduledFixedMonth(start, start.plusMonths(3), 3))
+    }
+
+    @Test
     fun ledgerSummaryReconcilesMonthlyAndFilteredEntriesWithoutChangingSource() {
         val entries = listOf(
             expense.copy(amountCents = 100_000, description = "Salário", type = TransactionType.INCOME),
