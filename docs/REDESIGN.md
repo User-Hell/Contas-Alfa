@@ -33,3 +33,7 @@ Executar `FinancialScreensTest`, `AppNavigationTest` e `ArcanumFeaturesTest` em 
 Redesign §§16–17 e Integração §6. Home, Planejar e prévia do editor usam a mesma utilização da categoria. O cálculo mantém a diferença em centavos e o percentual acima de 100%; apenas o preenchimento visual para no máximo. A prévia na criação, na edição e nas sugestões usa os gastos existentes, sem alterar dados antes de salvar. Zero não habilita o salvamento. O teste unitário cobre ausência de gasto, limite atingido, gasto fracionário e excesso.
 
 Pendências deste módulo: composição final V2, campo monetário sem caixa, vigência recorrente, política e persistência de carryover, alertas por limiar e aceite instrumentado e visual. A prévia atual usa o componente existente da lista de limites.
+
+### Acúmulo de limites · contrato puro D04
+
+A cadeia calcula limite-base, sobra anterior e limite efetivo por categoria e competência. Só há acúmulo entre meses consecutivos com a opção ativa. A folga positiva do limite efetivo pode seguir para o mês seguinte. Excesso, mês ausente e opção desativada interrompem a transferência. Uma correção histórica recalcula a cadeia a partir dos insumos, sem gravar receita, despesa ou alerta. Este incremento valida o contrato puro; vigência persistida, integração com consultas de gastos e configuração no editor ainda não estão disponíveis.
