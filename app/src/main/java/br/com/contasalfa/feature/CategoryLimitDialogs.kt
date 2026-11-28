@@ -105,8 +105,11 @@ internal fun LimitEditor(
     transactions: List<TransactionEntity>,
 ) {
     var name by rememberSaveable { mutableStateOf(current?.name ?: suggestedName) }
-    var amount by rememberSaveable { mutableStateOf((current?.cents ?: suggestedCents)?.let(::moneyInput).orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf((current?.baseCents ?: suggestedCents)?.let(::moneyInput).orEmpty()) }
     var iconName by rememberSaveable { mutableStateOf((current?.symbol ?: suggestedIcon).name) }
+    var confirmingRemoval by rememberSaveable { mutableStateOf(false) }
+    var recurring by rememberSaveable { mutableStateOf(current?.recurring == true) }
+    var carry by rememberSaveable { mutableStateOf(current?.carry == true) }
     val icon = LimitIcon.valueOf(iconName)
     val value = parseMoney(amount)?.takeIf { it > 0 }
     val spending = remember(transactions, name, current?.name) {
@@ -121,7 +124,7 @@ internal fun LimitEditor(
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AlfaField(name, { name = it }, label = { Text("Categoria") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy && current?.recurring != true)
                 if (current == null && categories.isNotEmpty()) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         categories.filterNot(::isUncategorized).take(8).forEach { category ->
@@ -143,19 +146,50 @@ internal fun LimitEditor(
                             label = { Text(option.label) }, leadingIcon = { LimitGlyph(option) }, enabled = !busy)
                     }
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Neste mês e nos próximos", Modifier.weight(1f))
+                    Switch(recurring, { recurring = it }, enabled = !busy && current?.recurring != true)
+                }
+                if (recurring) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Acumular sobra do limite", Modifier.weight(1f))
+                    Switch(carry, { carry = it }, enabled = !busy)
+                }
+                if (current != null && current.cents > current.baseCents) {
+                    Text("Base ${formatMoney(current.baseCents)} · acumulado ${formatMoney(current.cents - current.baseCents)}")
+                }
                 if (duplicate) Text("Já existe um limite com esse nome no mês.", color = MaterialTheme.colorScheme.error)
                 else error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (current != null) TextButton(enabled = !busy, onClick = {
-                    onSave(CategoryLimitChange(current.name, current.name, null, icon), onClose)
+                    confirmingRemoval = true
                 }) { Text("Remover limite") }
                 if (onDiscard != null) TextButton(onClick = onDiscard, enabled = !busy) { Text("Descartar sugestão") }
             }
         },
         confirmButton = {
             SheetButton(enabled = !busy && value != null && !isUncategorized(name.trim()) && !duplicate, onClick = {
-                onSave(CategoryLimitChange(current?.name, name, checkNotNull(value), icon), onClose)
+                onSave(CategoryLimitChange(current?.name, name, checkNotNull(value), icon, recurring, recurring && carry), onClose)
             }) { Text(if (suggestedCents == null) "Salvar" else "Usar limite") }
         },
         dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text("Cancelar") } },
     )
+    if (confirmingRemoval && current != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmingRemoval = false },
+            title = { Text("Remover limite?") },
+            text = {
+                Text(if (current.recurring) "A regra será encerrada neste mês. Os meses anteriores serão preservados."
+                    else "O limite deste mês será removido. Seus lançamentos serão preservados.")
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    confirmingRemoval = false
+                    onSave(CategoryLimitChange(current.name, current.name, null, icon, current.recurring), onClose)
+                }) { Text("Remover") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingRemoval = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
 }

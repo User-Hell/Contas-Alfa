@@ -10,12 +10,14 @@ internal data class CategoryLimitSpending(
     val entries: List<TransactionEntity>,
 )
 
+internal fun TransactionEntity.isCategorySpending(): Boolean =
+    type == TransactionType.EXPENSE && !isManagedPayment && creditGroup == null
+
 internal fun categorySpending(transactions: List<TransactionEntity>, name: String): CategoryLimitSpending {
     val entries = transactions.filter { entry ->
         val categoryMatches = if (isUncategorized(name)) isUncategorized(entry.category)
             else entry.category.equals(name, ignoreCase = true)
-        entry.type == TransactionType.EXPENSE && !entry.isManagedPayment &&
-            entry.creditGroup == null && categoryMatches
+        entry.isCategorySpending() && categoryMatches
     }
     return CategoryLimitSpending(entries.sumOf { it.amountCents }, entries)
 }

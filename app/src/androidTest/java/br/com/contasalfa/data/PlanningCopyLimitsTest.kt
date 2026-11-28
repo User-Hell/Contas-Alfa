@@ -24,6 +24,25 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlanningCopyLimitsTest {
     @Test
+    fun recurringLimitCanBeStoppedWithoutChangingPreviousMonths() = runBlocking {
+        withPlanning { planning ->
+            val december = YearMonth.of(2025, 12)
+            val january = december.plusMonths(1)
+            planning.saveLimits(december, listOf(
+                CategoryLimitChange(null, "Mercado", 20_000, LimitIcon.GROCERIES, recurring = true, carry = true),
+            ))
+            val carried = planning.limits(january).first().single()
+            assertEquals(20_000L, carried.baseCents)
+            assertEquals(40_000L, carried.cents)
+            planning.saveLimits(january, listOf(
+                CategoryLimitChange("Mercado", "Mercado", null, LimitIcon.GROCERIES, recurring = true),
+            ))
+            assertTrue(planning.limits(january).first().isEmpty())
+            assertEquals(20_000L, planning.limits(december).first().single().cents)
+        }
+    }
+
+    @Test
     fun copiesSelectedLimitsAcrossYearsKeepingExistingValuesAndIcons() = runBlocking {
         withPlanning { planning ->
             val december = YearMonth.of(2025, 12)

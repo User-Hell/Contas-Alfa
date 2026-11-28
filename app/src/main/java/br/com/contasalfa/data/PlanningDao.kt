@@ -52,8 +52,17 @@ internal interface PlanningDao {
     @Query("SELECT * FROM recurring_statements ORDER BY month")
     suspend fun allRecurringStatements(): List<RecurringStatement>
 
-    @Query(monthlyLimitsQuery)
-    fun limits(month: String): Flow<List<CategoryLimit>>
+    @Query("SELECT * FROM category_limit_rules WHERE month <= :month ORDER BY month")
+    suspend fun limitRulesThrough(month: String): List<CategoryLimitRule>
+
+    @Query("SELECT * FROM category_limits WHERE month BETWEEN :start AND :end")
+    suspend fun limitOverrides(start: String, end: String): List<CategoryLimit>
+
+    @Upsert
+    suspend fun saveLimitRule(rule: CategoryLimitRule)
+
+    @Query("DELETE FROM category_limit_rules WHERE month = :month AND name = :name COLLATE NOCASE")
+    suspend fun deleteLimitRule(month: String, name: String)
 
     @Query(monthlyLimitsQuery)
     suspend fun monthLimits(month: String): List<CategoryLimit>

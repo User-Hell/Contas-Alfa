@@ -5,11 +5,11 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 12
+internal const val DATABASE_SCHEMA = 13
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
-        CategoryLimit::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
+        CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
         MonthlyClosingPlan::class, FixedAmountRevision::class],
     views = [LedgerTransaction::class],
@@ -137,5 +137,11 @@ internal val migrateFinance11To12 = object : Migration(11, 12) {
                 PRIMARY KEY(id, month)
             )
         """.trimIndent())
+    }
+}
+
+internal val migrateFinance12To13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS category_limit_rules (month TEXT NOT NULL, name TEXT NOT NULL, cents INTEGER, icon TEXT NOT NULL, carry INTEGER NOT NULL, PRIMARY KEY(month, name))")
     }
 }

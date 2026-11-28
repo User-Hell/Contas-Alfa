@@ -11,8 +11,23 @@ enum class LimitIcon(val label: String) {
 
 @Entity(tableName = "category_limits", primaryKeys = ["month", "name"])
 data class CategoryLimit(val month: String, val name: String, val cents: Long, val icon: String) {
+    @androidx.room.Ignore var baseCents: Long = cents
+        internal set
+    @androidx.room.Ignore var recurring: Boolean = false
+        internal set
+    @androidx.room.Ignore var carry: Boolean = false
+        internal set
     val symbol: LimitIcon get() = LimitIcon.entries.firstOrNull { it.name == icon } ?: LimitIcon.GENERAL
 }
+
+@Entity(tableName = "category_limit_rules", primaryKeys = ["month", "name"])
+internal data class CategoryLimitRule(
+    val month: String,
+    val name: String,
+    val cents: Long?,
+    val icon: String,
+    val carry: Boolean,
+)
 
 @Entity(tableName = "fixed_items")
 internal data class FixedItem(
@@ -54,7 +69,8 @@ internal data class ObligationPaymentRow(
 @Entity(tableName = "recurring_statements")
 internal data class RecurringStatement(@PrimaryKey val month: String, val cents: Long)
 
-data class CategoryLimitChange(val previous: String?, val name: String, val cents: Long?, val icon: LimitIcon)
+data class CategoryLimitChange(val previous: String?, val name: String, val cents: Long?, val icon: LimitIcon,
+    val recurring: Boolean = false, val carry: Boolean = false)
 
 internal fun isUncategorized(name: String) = name.isBlank() || name.equals("Sem categoria", ignoreCase = true)
 

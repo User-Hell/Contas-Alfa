@@ -37,3 +37,9 @@ Pendências deste módulo: composição final V2, campo monetário sem caixa, vi
 ### Acúmulo de limites · contrato puro D04
 
 A cadeia calcula limite-base, sobra anterior e limite efetivo por categoria e competência. Só há acúmulo entre meses consecutivos com a opção ativa. A folga positiva do limite efetivo pode seguir para o mês seguinte. Excesso, mês ausente e opção desativada interrompem a transferência. Uma correção histórica recalcula a cadeia a partir dos insumos, sem gravar receita, despesa ou alerta. Este incremento valida o contrato puro; vigência persistida, integração com consultas de gastos e configuração no editor ainda não estão disponíveis.
+
+### Vigência recorrente e integração D04
+
+O esquema 13 adiciona regras por categoria e mês efetivo, preservando limites mensais anteriores. Os limites mensais explícitos têm prioridade e interrompem o transporte naquele mês. Remover um limite recorrente encerra a regra da competência escolhida em diante. Home e Planejar exibem o limite efetivo, e o editor identifica base e saldo acumulado. O teto agregado do orçamento considera as bases. O cálculo usa apenas gastos elegíveis e recalcula a partir dos lançamentos persistidos. O backup versionado inclui as regras e aceita arquivos anteriores sem a tabela.
+
+Pendentes: execução instrumentada do teste de vigência, migração e restauração em Android, prévia do próximo limite, histórico visual e alertas por limiar.

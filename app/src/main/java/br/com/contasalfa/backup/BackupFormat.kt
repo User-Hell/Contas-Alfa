@@ -33,6 +33,7 @@ private val tables = listOf(
     BackupTable("purchase_simulations", 10, listOf("id")),
     BackupTable("monthly_closing_plans", 11, listOf("month")),
     BackupTable("fixed_amount_revisions", 12, listOf("id", "month")),
+    BackupTable("category_limit_rules", 13, listOf("month", "name")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -178,7 +179,7 @@ internal fun validateManifest(
 private fun validateRow(table: String, row: ContentValues) {
     listOf("month", "starts", "endsBefore", "firstInvoice", "stopMonth").forEach { field -> row.getAsString(field)?.let { YearMonth.parse(it) } }
     listOf("paidEpochDay", "dateEpochDay", "purchaseDay").forEach { field -> row.getAsLong(field)?.let { LocalDate.ofEpochDay(it) } }
-    listOf("paid", "income", "settled").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
+    listOf("paid", "income", "settled", "carry").forEach { field -> row.getAsLong(field)?.let { require(it in 0..1) } }
     listOf("amountCents", "price", "expectedCents", "limitCents", "targetCents", "savedCents", "cents", "plannedCents", "overrideCents", "originalCents").forEach {
         field -> row.getAsLong(field)?.let { require(it in 0..99_999_999_999L) }
     }

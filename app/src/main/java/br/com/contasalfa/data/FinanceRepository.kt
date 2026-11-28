@@ -40,7 +40,7 @@ class FinanceRepository internal constructor(
         observeLedger(month).map { it.transactions }
 
     private val overviewTables = (obligationTables + cardTables +
-        arrayOf("category_limits", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
+        arrayOf("category_limits", "category_limit_rules", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
 
     internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
         observeFinancialState { state ->
@@ -308,7 +308,7 @@ private class FinanceRead(
                         if (st.due in today..end && st.remaining > parts.sumOf { it.second }) 1 else 0
                 }
         } else 0
-        val limits = planning.monthLimits(totals.month)
+        val limits = resolvedCategoryLimits(planning, finance, month)
         val remainingByCategory = limits.map { it.cents - categorySpending(posted, it.name).cents }
         val nominalFixed = fixedOut.filter { it.item.firstInstallment == null }
         val nominalInstallments = fixedOut.filter { it.item.firstInstallment != null }
@@ -319,7 +319,7 @@ private class FinanceRead(
             month = month,
             spentCents = expenseCents,
             incomeCents = entries.filter { it.type == TransactionType.INCOME }.sumOf(TransactionEntity::amountCents),
-            limitCents = totals.limitCents,
+            limitCents = limits.takeIf { it.isNotEmpty() }?.sumOf { it.baseCents } ?: totals.limitCents,
             creditCents = statement.detailed,
             expectedCreditCents = totals.expectedCents,
             creditPaid = statement.settled,

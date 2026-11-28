@@ -32,7 +32,12 @@ internal class PlanningRepository(
         imported = true
     }
 
-    fun limits(month: YearMonth) = flow { importOnce(); emitAll(dao.limits(month.toString())) }
+    fun limits(month: YearMonth) = flow {
+        importOnce()
+        emitAll(database.invalidationTracker.createFlow("category_limits", "category_limit_rules", "transactions").map {
+            database.withTransaction { resolvedCategoryLimits(dao, database.financeDao(), month) }
+        })
+    }
 
     suspend fun copyLimitsFromPreviousMonth(month: YearMonth, categories: Set<String>): Int {
         if (categories.isEmpty()) return 0
@@ -40,7 +45,7 @@ internal class PlanningRepository(
         val destination = month.toString()
         val selected = categories.mapTo(hashSetOf(), ::limitCategoryKey)
         return database.withTransaction {
-            val occupied = dao.monthLimits(destination).mapTo(hashSetOf()) { limitCategoryKey(it.name) }
+            val occupied = resolvedCategoryLimits(dao, database.financeDao(), month).mapTo(hashSetOf()) { limitCategoryKey(it.name) }
             val copies = dao.monthLimits(month.minusMonths(1).toString()).mapNotNull { limit ->
                 val key = limitCategoryKey(limit.name)
                 if (key in selected && occupied.add(key)) limit.copy(month = destination) else null
@@ -71,7 +76,14 @@ internal class PlanningRepository(
                 require(!isUncategorized(name))
                 val previous = change.previous
                 val cents = change.cents
-                if (cents == null) {
+                if (change.recurring) {
+                    require(previous == null || previous.equals(name, ignoreCase = true))
+                    require(cents == null || cents in 1..MAX_AMOUNT_CENTS)
+                    dao.deleteLimit(period, previous ?: name)
+                    dao.deleteLimitRule(period, name)
+                    dao.saveLimitRule(CategoryLimitRule(period, name, cents, change.icon.name,
+                        change.carry && cents != null))
+                } else if (cents == null) {
                     dao.deleteLimit(period, checkNotNull(previous))
                 } else {
                     require(cents in 1..MAX_AMOUNT_CENTS)
