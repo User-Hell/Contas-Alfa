@@ -9,10 +9,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.contasalfa.data.limitCategoryKey
+import br.com.contasalfa.finance.nextCategoryLimit
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
+import br.com.contasalfa.finance.ScheduledCategoryLimit
+import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.LimitIcon
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.defaultLimitIcon
@@ -40,6 +45,7 @@ internal fun LimitSuggestions(
     onClose: () -> Unit,
     onSave: (CategoryLimitChange, () -> Unit) -> Unit,
     transactions: List<TransactionEntity>,
+    scheduledLimits: Flow<Map<String, ScheduledCategoryLimit>>? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var hidden by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -47,7 +53,7 @@ internal fun LimitSuggestions(
     if (template != null) {
         LimitEditor(
             limits = limits, busy = busy, error = error, onClose = { editing = null },
-            transactions = transactions,
+            transactions = transactions, scheduledLimits = scheduledLimits,
             suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon,
             onDiscard = {
                 hidden = ArrayList(hidden + template.name)
@@ -104,6 +110,7 @@ internal fun LimitEditor(
     suggestedIcon: LimitIcon = LimitIcon.GENERAL,
     onDiscard: (() -> Unit)? = null,
     transactions: List<TransactionEntity>,
+    scheduledLimits: Flow<Map<String, ScheduledCategoryLimit>>? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(current?.name ?: suggestedName) }
     var amount by rememberSaveable { mutableStateOf((current?.baseCents ?: suggestedCents)?.let(::moneyInput).orEmpty()) }
@@ -115,6 +122,7 @@ internal fun LimitEditor(
     val value = parseMoney(amount)?.takeIf { it > 0 }
     val inherited = if (recurring && carry && current?.carry == true) current.cents - current.baseCents else 0L
     val allocation = value?.let { CategoryLimitAllocation(it, inherited) }
+    val scheduled = scheduledLimits?.collectAsStateWithLifecycle(initialValue = null)?.value
     val spending = remember(transactions, name, current?.name) {
         val category = current?.name ?: name.trim()
         categorySpending(transactions, category).cents
@@ -160,12 +168,19 @@ internal fun LimitEditor(
                 if (current != null && current.cents > current.baseCents) {
                     Text("Base ${formatMoney(current.baseCents)} · acumulado ${formatMoney(current.cents - current.baseCents)}")
                 }
-                if (recurring && carry && allocation != null) {
-                    val next = CategoryLimitAllocation(allocation.baseCents, allocation.unusedCents(spending))
-                    Text("Estimativa para o próximo mês: ${formatMoney(next.effectiveCents)}",
-                        style = MaterialTheme.typography.labelMedium)
-                    Text("Considera os gastos registrados até agora e a continuidade desta regra.",
-                        style = MaterialTheme.typography.labelSmall)
+                if (recurring && allocation != null && (scheduledLimits == null || scheduled != null)) {
+                    val future = scheduled?.get(limitCategoryKey(name))
+                    val next = nextCategoryLimit(allocation, spending, carry, future)
+                    Text(
+                        if (next == null) "Limite do próximo mês: regra encerrada"
+                        else "Estimativa para o próximo mês: ${formatMoney(next.effectiveCents)}",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Text(
+                        if (future == null) "Considera os gastos registrados e a continuidade desta regra."
+                        else "Considera os gastos registrados e a configuração do próximo mês.",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
                 if (duplicate) Text("Já existe um limite com esse nome no mês.", color = MaterialTheme.colorScheme.error)
                 else error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

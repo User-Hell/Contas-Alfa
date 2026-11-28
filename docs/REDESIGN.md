@@ -55,3 +55,7 @@ Pendências: validar a prévia e a reconciliação em Android, executar os teste
 O cenário instrumentado cobre uma categoria excedida e outra com saldo acumulado. Confere o alerta visual de ritmo, o restante por categoria, o teto pelo caixa e a ausência de transferência de saldo. Alertas por limiar continuam pendentes.
 
 A exclusão no Extrato passa por diálogo compacto com descrição, valor e aviso específico para parcelas. Pagamentos gerenciados continuam fora desse comando. A execução instrumentada e o aceite visual do Extrato, a migração, a restauração de backup e a consulta de regras futuras na estimativa permanecem pendentes.
+
+### Prévia do próximo limite com vigência programada
+
+Home e Planejar consultam o mês seguinte ao abrir o editor recorrente. A prévia considera alterações de base, opção de acúmulo, limite mensal explícito e encerramento já programados. Um limite mensal explícito prevalece e não recebe sobra. O cálculo permanece estimativo porque depende dos gastos registrados no mês atual. O teste unitário cobre continuidade, mudança com e sem acúmulo, limite mensal explícito e encerramento. Aceite visual e execução em Android continuam pendentes, assim como alertas por limiar, migração e restauração.

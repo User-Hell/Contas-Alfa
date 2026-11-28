@@ -19,6 +19,19 @@ internal data class CategoryLimitAllocation(val baseCents: Long, val carriedCent
     fun unusedCents(usedCents: Long): Long = (effectiveCents - usedCents).coerceAtLeast(0L)
 }
 
+internal data class ScheduledCategoryLimit(val baseCents: Long?, val carriesUnused: Boolean)
+
+internal fun nextCategoryLimit(
+    current: CategoryLimitAllocation,
+    usedCents: Long,
+    carriesUnused: Boolean,
+    scheduled: ScheduledCategoryLimit?,
+): CategoryLimitAllocation? {
+    val base = if (scheduled == null) current.baseCents else scheduled.baseCents ?: return null
+    val carried = if (carriesUnused && scheduled?.carriesUnused != false) current.unusedCents(usedCents) else 0L
+    return CategoryLimitAllocation(base, carried)
+}
+
 /**
  * Derives each month's effective limit from its inputs. Recompute the chain after historical
  * changes; no transaction, notification or accumulated value is written by this operation.

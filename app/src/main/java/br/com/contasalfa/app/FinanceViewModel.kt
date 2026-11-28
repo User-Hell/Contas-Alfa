@@ -146,6 +146,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun monthLedger(month: YearMonth) = today.flatMapLatest { finance.observeLedger(month) }
     internal fun monthCalendar(month: YearMonth) = today.flatMapLatest { finance.observeCalendar(month) }
 
+    internal fun scheduledCategoryLimits(month: YearMonth) = planning.scheduledLimits(month)
+
     fun categoryLimits(month: YearMonth) = planning.limits(month)
 
     internal val plannedCategories = planning.categoryNames().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

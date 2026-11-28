@@ -55,6 +55,9 @@ internal interface PlanningDao {
     @Query("SELECT * FROM category_limit_rules WHERE month <= :month ORDER BY month")
     suspend fun limitRulesThrough(month: String): List<CategoryLimitRule>
 
+    @Query("SELECT * FROM category_limit_rules WHERE month = :month")
+    suspend fun limitRulesAt(month: String): List<CategoryLimitRule>
+
     @Query("SELECT * FROM category_limits WHERE month BETWEEN :start AND :end")
     suspend fun limitOverrides(start: String, end: String): List<CategoryLimit>
 

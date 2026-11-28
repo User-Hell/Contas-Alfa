@@ -39,6 +39,21 @@ internal class PlanningRepository(
         })
     }
 
+    internal fun scheduledLimits(month: YearMonth) =
+        database.invalidationTracker.createFlow("category_limits", "category_limit_rules").map {
+            database.withTransaction {
+                val period = month.plusMonths(1).toString()
+                buildMap {
+                    dao.limitRulesAt(period).forEach { rule ->
+                        put(limitCategoryKey(rule.name), br.com.contasalfa.finance.ScheduledCategoryLimit(rule.cents, rule.carry))
+                    }
+                    dao.monthLimits(period).forEach { limit ->
+                        put(limitCategoryKey(limit.name), br.com.contasalfa.finance.ScheduledCategoryLimit(limit.cents, false))
+                    }
+                }
+            }
+        }
+
     suspend fun copyLimitsFromPreviousMonth(month: YearMonth, categories: Set<String>): Int {
         if (categories.isEmpty()) return 0
         importOnce()

@@ -269,6 +269,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onBudget = { openPlanning(limits = false) },
                                 onAdjustLimits = { openPlanning(limits = true) },
                                 onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
+                                scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
                                 planningBusy = planningState.saving,
                                 planningError = planningState.error,
                                 onSettings = { openDetail(SETTINGS_ROUTE) },
@@ -455,6 +456,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             PlanningScreen(
                                 data.summary, data.limits, data.transactions, data.commitments, categories, changeMonth,
                                 onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
+                                scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
                                 previousMonthLimits = previousLimits,
                                 onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
                                 showLimits = planningLimits,

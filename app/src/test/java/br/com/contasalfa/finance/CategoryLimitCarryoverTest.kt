@@ -2,12 +2,25 @@ package br.com.contasalfa.finance
 
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CategoryLimitCarryoverTest {
     private val december = YearMonth.of(2026, 12)
     private val january = december.plusMonths(1)
     private val february = january.plusMonths(1)
+
+    @Test fun nextMonthPreviewRespectsScheduledChangesAndOverrides() {
+        val current = CategoryLimitAllocation(baseCents = 20_000, carriedCents = 5_000)
+        assertEquals(35_000L, nextCategoryLimit(current, 10_000, true, null)?.effectiveCents)
+        assertEquals(45_000L, nextCategoryLimit(current, 10_000, true,
+            ScheduledCategoryLimit(30_000, true))?.effectiveCents)
+        assertEquals(30_000L, nextCategoryLimit(current, 10_000, true,
+            ScheduledCategoryLimit(30_000, false))?.effectiveCents)
+        assertNull(nextCategoryLimit(current, 10_000, true, ScheduledCategoryLimit(null, false)))
+        assertEquals(30_000L, nextCategoryLimit(current, 10_000, false,
+            ScheduledCategoryLimit(30_000, true))?.effectiveCents)
+    }
 
     @Test fun recomputesTheChainAcrossYearsAfterAHistoricalCorrection() {
         val periods = listOf(

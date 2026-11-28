@@ -12,6 +12,8 @@ import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
+import br.com.contasalfa.finance.ScheduledCategoryLimit
+import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.LimitIcon
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -84,7 +86,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 
 @Composable
-fun HomeScreen(
+internal fun HomeScreen(
     summary: MonthlySummary,
     month: YearMonth,
     onBudget: () -> Unit,
@@ -101,6 +103,7 @@ fun HomeScreen(
     limits: List<CategoryLimit>,
     onAdjustLimits: () -> Unit,
     onSaveLimit: (CategoryLimitChange, () -> Unit) -> Unit,
+    scheduledLimits: Flow<Map<String, ScheduledCategoryLimit>>? = null,
     planningBusy: Boolean,
     planningError: String?,
     fixed: List<FixedCommitment>,
@@ -314,11 +317,11 @@ fun HomeScreen(
     }
     if (privateHome) return
     if (showSpending) SpendingAvailabilitySheet(status.availability) { showSpending = false }
-    if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit, recent)
+    if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit, recent, scheduledLimits)
     limitTemplates.firstOrNull { it.name == configuringLimit }?.let { template ->
         LimitEditor(limits, planningBusy, planningError, { configuringLimit = null }, onSaveLimit,
             suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon,
-            transactions = recent)
+            transactions = recent, scheduledLimits = scheduledLimits)
     }
     if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { draft ->
         creatingFixed = false

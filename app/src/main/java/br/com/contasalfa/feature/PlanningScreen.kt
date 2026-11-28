@@ -22,6 +22,8 @@ import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
+import br.com.contasalfa.finance.ScheduledCategoryLimit
+import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
@@ -43,6 +45,7 @@ internal fun PlanningScreen(
     categories: List<String>,
     onMonth: (YearMonth) -> Unit,
     onSaveLimit: (CategoryLimitChange, () -> Unit) -> Unit,
+    scheduledLimits: Flow<Map<String, ScheduledCategoryLimit>>? = null,
     showLimits: Boolean,
     onStatementPaid: (Boolean) -> Unit,
     onSaveSavings: (Long?, Long) -> Unit,
@@ -149,7 +152,7 @@ internal fun PlanningScreen(
         onCreateFixed(draft)
         creatingFixed = false
     }
-    if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit, transactions)
+    if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit, transactions, scheduledLimits)
     if (copyPreview) {
         CopyLimitsDialog(
             source = previousMonth,
@@ -170,7 +173,7 @@ internal fun PlanningScreen(
             LimitEditor(
                 limits, saving, error, { editing = null }, onSaveLimit,
                 current = limits.firstOrNull { it.name == initial }, categories = categories,
-                transactions = transactions,
+                transactions = transactions, scheduledLimits = scheduledLimits,
             )
         }
     }
