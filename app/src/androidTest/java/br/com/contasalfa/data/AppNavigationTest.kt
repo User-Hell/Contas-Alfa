@@ -29,7 +29,8 @@ class AppNavigationTest {
         compose.onNodeWithTag("ledger-search").assertIsDisplayed()
         compose.waitForIdle()
         Log.i("ArcanumNavigationTest", "Extrato de detalhe pronto; voltando para Análises")
-        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        val backDispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnIdle { backDispatcher.onBackPressed() }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Análises").assertIsDisplayed()
         compose.waitForIdle()
