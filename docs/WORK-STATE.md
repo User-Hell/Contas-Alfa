@@ -17,3 +17,9 @@ Executar a validação disponível de Room 15, lote atômico, repetição sem du
 ## Fontes
 
 [Autorização G1](G1-AUTHORIZATION.md), [pacote Arcanum-Entrega-Work-93](https://chatgpt.com/library?file_id=libfile_bb1b5425dd288191b25acb2ff982e07a&account_id=personal), [G0 diagnóstico](https://chatgpt.com/library?file_id=libfile_14d2f126257881919f1e0a5af46ce45c&account_id=personal), [G0 matriz](https://chatgpt.com/library?file_id=libfile_85d209a422bc819196498a581ec35374&account_id=personal), [G0 visual](https://chatgpt.com/library?file_id=libfile_24771d650e708191bd9b8045caaee99d&account_id=personal) e [G0 decisões e plano](https://chatgpt.com/library?file_id=libfile_8766ce3bbcd48191b4f9bceb363a16e9&account_id=personal).
+
+## Validação da retomada
+
+- O commit `2842229` registra G1 e o checkpoint na branch dedicada. A comparação por hash identificou 18 arquivos locais do bloco Room 15 que ainda divergem da branch.
+- SQLite em memória executou o SQL de migração 14→15. As novas tabelas conferiram com as colunas, chaves estrangeiras e índices exportados pelo Room. As entidades anteriores são idênticas nos esquemas exportados 14 e 15. Essa checagem não substitui a migração instrumentada no Android.
+- O build Gradle offline parou na resolução do Android Gradle Plugin 8.13.2, antes da compilação ou execução dos testes. A tentativa com resolução online é o próximo ponto de verificação. Testes de lote, recomposição e restauração do trabalho local ainda precisam de execução no Android. O SDK local não contém um emulador instalado.
