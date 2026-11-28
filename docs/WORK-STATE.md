@@ -27,3 +27,7 @@ Executar a validação disponível de Room 15, lote atômico, repetição sem du
 ## Checkpoint WIP do Room 15
 
 Os 18 arquivos locais de Metas e Reserva foram preservados neste commit WIP. A revisão incluiu comparação com o HEAD e triagem de credenciais e artefatos. Na criação deste checkpoint, o Room 15 ainda não foi compilado nem validado integralmente. A próxima ação é compilar e executar os unitários e instrumentados com as dependências existentes, sem publicar APKs ou releases.
+
+## Validação no GitHub Actions
+
+O WIP `634f598` preservou os 18 arquivos. [Execução 46202274518](https://github.com/User-Hell/Contas-Alfa/actions/runs/46202274518) no commit `1121112`: unitários aprovados e APKs de teste compilados sem alterar dependências. Instrumentação executou 51 testes, com 49 aprovados e duas falhas nas verificações de navegação do Extrato. Os cenários existentes de lote, conservação patrimonial e backup de Metas/Reserva passaram nessa execução. Ajustados os testes de navegação para identificar o campo de busca e o rótulo atual de filtro do dia. Nova execução necessária para confirmar. Validação D05/D06 integral segue pendente, incluindo critérios de aceite e os contratos ainda abertos em REDESIGN.md.

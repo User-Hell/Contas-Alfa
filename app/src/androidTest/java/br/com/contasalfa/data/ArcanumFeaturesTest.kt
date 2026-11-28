@@ -49,7 +49,7 @@ class ArcanumFeaturesTest {
         val day = YearMonth.now().atDay(2).format(transactionDateFormat)
         compose.onNodeWithText("Dia $day").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ver extrato do dia").performScrollTo().performClick()
-        await("Dia $day ×")
+        await("Filtros ativos: $day")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         await("Calendário financeiro")
     }
