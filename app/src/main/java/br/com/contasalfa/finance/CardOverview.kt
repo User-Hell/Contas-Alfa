@@ -16,6 +16,18 @@ internal fun CardSnapshot.monthlyInvoiceTotal(month: YearMonth) = invoicesFor(mo
 internal fun CardSnapshot.overdueInvoices(today: LocalDate): List<CardInvoice> =
     allInvoices().filter { !it.paid && it.remainingCents > 0L && it.due < today }.sortedBy { it.due }
 
+internal data class CardCreditExposure(
+    val usedCents: Long,
+    val limitCents: Long?,
+) {
+    val availableCents: Long? get() = limitCents?.let { (it - usedCents).coerceAtLeast(0) }
+    val excessCents: Long? get() = limitCents?.let { (usedCents - it).coerceAtLeast(0) }
+    val utilization: Float? get() = limitCents?.let { limitUsageRatio(usedCents, it) }
+}
+
+internal fun CardSnapshot.creditExposure(card: BankCard): CardCreditExposure =
+    CardCreditExposure(invoicesForCard(card).sumOf(CardInvoice::remainingCents), card.limitCents)
+
 internal data class CardInstallmentOverview(
     val elapsed: Int,
     val current: CardPart?,

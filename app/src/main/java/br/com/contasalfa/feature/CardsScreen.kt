@@ -25,6 +25,8 @@ import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 import br.com.contasalfa.finance.CardTimelineInput
+import br.com.contasalfa.finance.CardCreditExposure
+import br.com.contasalfa.finance.creditExposure
 import br.com.contasalfa.finance.installmentOverview
 import br.com.contasalfa.finance.monthlyInvoiceTotal
 import br.com.contasalfa.finance.overdueInvoices
@@ -74,6 +76,7 @@ internal fun CardsScreen(
     val card = data.cards.firstOrNull { it.id == selected } ?: data.cards.firstOrNull()
     val invoice = card?.let { data.invoice(it, month) }
     val today = LocalDate.now()
+    val exposure = remember(data, card) { card?.let(data::creditExposure) }
     val overdue = remember(data, today) { data.overdueInvoices(today) }
 
     fun write(action: suspend () -> Unit) {
@@ -113,7 +116,7 @@ internal fun CardsScreen(
                     }
                 }
             }
-            if (card == null || invoice == null) {
+            if (card == null || invoice == null || exposure == null) {
                 FinanceCard {
                     Text("Cadastre um cartão para acompanhar as faturas.")
                     Button(onClick = { form = "" }) { Text("Adicionar cartão") }
@@ -124,7 +127,7 @@ internal fun CardsScreen(
                 }
                 AlfaSegments(listOf("Fatura", "Parcelas", "Linha do tempo"), tab) { tab = it }
                 when (tab) {
-                    0 -> InvoiceDetail(invoice, { fixing = true }, { form = card.id }, busy, { paying = true }) {
+                    0 -> InvoiceDetail(invoice, exposure, { fixing = true }, { form = card.id }, busy, { paying = true }) {
                         write { repository.setPaid(card, month, !invoice.paid) }
                     }
                     1 -> InstallmentList(data, card, month) { item, status ->
@@ -204,19 +207,13 @@ private fun InvoiceTile(invoice: CardInvoice, selected: Boolean, today: LocalDat
             Text(formatMoney(invoice.total), style = MaterialTheme.typography.headlineSmall)
             Text(whenDue, style = MaterialTheme.typography.bodySmall)
             Text("Fecha dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodySmall)
-            invoice.card.limitCents?.let { limit ->
-                val fraction = invoice.total.toFloat() / limit
-                LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(),
-                    color = if (fraction > 1) palette.error else palette.primary)
-                Text("Fatura de ${formatMoney(invoice.total)} · limite ${formatMoney(limit)}",
-                    style = MaterialTheme.typography.labelSmall)
-            }
+            invoice.card.limitCents?.let { Text("Limite total: ${formatMoney(it)}", style = MaterialTheme.typography.labelSmall) }
         }
     }
 }
 
 @Composable
-private fun InvoiceDetail(invoice: CardInvoice, correct: () -> Unit, edit: () -> Unit, busy: Boolean,
+private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, correct: () -> Unit, edit: () -> Unit, busy: Boolean,
     managePayment: () -> Unit, pay: () -> Unit) {
     var expanded by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
     FinanceCard {
@@ -231,6 +228,10 @@ private fun InvoiceDetail(invoice: CardInvoice, correct: () -> Unit, edit: () ->
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))
         }
+        Text("Fechamento dia ${invoice.card.closeDay} · Vencimento ${invoice.due.dayOfMonth}",
+            style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
+        CreditExposure(exposure)
         TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Ver compras e parcelas") }
         if (expanded) {
             invoice.parts.forEach { part ->
@@ -252,6 +253,34 @@ private fun InvoiceDetail(invoice: CardInvoice, correct: () -> Unit, edit: () ->
         }
         TextButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
         TextButton(onClick = edit, enabled = !busy) { Text("Editar cartão") }
+    }
+}
+
+@Composable
+private fun CreditExposure(exposure: CardCreditExposure) {
+    val fraction = exposure.utilization
+    val excess = exposure.excessCents
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (fraction != null) {
+            CircularProgressIndicator(
+                progress = { fraction.coerceIn(0f, 1f) },
+                modifier = Modifier.size(64.dp).semantics { contentDescription = "Utilização do limite de crédito" },
+                color = if (excess != null && excess > 0) colors.error else colors.primary,
+                trackColor = colors.surfaceVariant,
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Crédito comprometido agora", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(exposure.usedCents), style = MaterialTheme.typography.titleMedium)
+            val available = exposure.availableCents
+            Text(if (available == null) "Limite não informado" else "Disponível: ${formatMoney(available)}",
+                style = MaterialTheme.typography.bodySmall)
+            if (excess != null && excess > 0) {
+                Text("Acima do limite: ${formatMoney(excess)}", color = colors.error,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

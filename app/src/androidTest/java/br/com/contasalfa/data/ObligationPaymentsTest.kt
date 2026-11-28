@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.creditExposure
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
@@ -87,18 +88,22 @@ class ObligationPaymentsTest {
             cards.purchase(card.id, 80_001L, 2, month.atDay(1), "Compra", "")
             val invoice = cards.state.first().invoice(card, month)
             assertEquals(40_001L, invoice.total)
+            assertEquals(80_001L, cards.state.first().creditExposure(card).usedCents)
             assertEquals(40_001L, finance.observeSummary(month).first().openOtherObligationsCents)
             assertTrue(finance.observeTransactions(month).first().isEmpty())
             repeat(2) { cards.recordPayment(card, month, 10_000L, false, today) }
             val partial = cards.state.first().invoice(card, month)
             assertFalse(partial.paid)
             assertEquals(30_001L, partial.remainingCents)
+            assertEquals(70_001L, cards.state.first().creditExposure(card).usedCents)
             assertEquals(10_000L, finance.observeTransactions(month).first().single().amountCents)
             cards.setPaid(card, month, true, today)
             cards.setPaid(card, month, true, today)
             assertEquals(40_001L, finance.observeTransactions(month).first().single().amountCents)
             assertEquals(0L, finance.observeSummary(month).first().openOtherObligationsCents)
+            assertEquals(40_000L, cards.state.first().creditExposure(card).usedCents)
             cards.revertPayment(card, month, today)
+            assertEquals(80_001L, cards.state.first().creditExposure(card).usedCents)
             assertTrue(finance.observeTransactions(month).first().isEmpty())
             assertEquals(40_001L, finance.observeSummary(month).first().openOtherObligationsCents)
         }

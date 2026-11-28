@@ -16,3 +16,14 @@ O painel único de filtros, os recortes personalizados de mês e as demais mudan
 Redesign §7 e Integração §3. O botão de filtros fica logo abaixo do resultado. O painel permite escolher tipo, categoria e intervalo dentro do mês exibido. A aplicação é explícita; cancelar conserva a consulta anterior. O card, os subtotais por dia e o CSV usam as mesmas movimentações visíveis. A barra representa saídas e saldo remanescente sobre as entradas e sinaliza déficit ou ausência de entradas.
 
 As origens vêm da montagem do extrato, dos identificadores dos pagamentos e do vínculo persistente de compra. O filtro não depende do nome da categoria exibida. A classificação representa a origem do pagamento existente, portanto um pagamento agregado de fatura permanece no tipo Cartão. Os novos vínculos de aquisição dependem do checkout combinado. A instrumentação de `FinancialScreensTest` cobre aplicação e cancelamento, além da busca e restauração do total mensal.
+
+## Cartões · crédito comprometido
+
+Redesign §11 e Integração §4. A utilização do limite soma o saldo em aberto de todas as faturas do cartão selecionado, incluindo parcelas futuras e faturas em atraso. Faturas e parcelas usam o mesmo cálculo de saldo, sem contar a mesma parcela duas vezes. O mês da tela seleciona a fatura apresentada; o crédito comprometido reflete o estado atual. Limite ausente deixa a disponibilidade indefinida e excesso aparece separado. A compra continua sem bloqueio por essa indicação.
+
+- Teste unitário `CardExposureTest`: saldo em aberto distribuído por competências, parte não detalhada, cartão sem limite, quitação e excesso.
+- Instrumentação pendente em Android: `ObligationPaymentsTest` para pagamento parcial, quitação e estorno com efeito no crédito e no caixa. A validação visual do anel, carrossel e composição completa de Cartões continua pendente.
+
+## Critérios do Extrato ainda pendentes
+
+Executar `FinancialScreensTest`, `AppNavigationTest` e `ArcanumFeaturesTest` em Android. Validar também composição do Extrato e do painel, teclado, fonte ampliada, estados vazio e negativo, datas-limite, combinações de filtros e edição/exclusão vinculada. A confirmação de exclusão compacta e o aceite visual integral seguem pendentes.

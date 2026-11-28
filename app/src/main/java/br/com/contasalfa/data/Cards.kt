@@ -131,9 +131,9 @@ internal data class CardSnapshot(
             invoices.filter { it.cardId == card.id }.map { YearMonth.parse(it.month) } +
             paymentHistory.months("card:${card.id}")).toSet()
 
-    fun allInvoices(): List<CardInvoice> = cards.flatMap { card ->
-        invoiceMonths(card).map { invoice(card, it) }
-    }
+    fun invoicesForCard(card: BankCard): List<CardInvoice> = invoiceMonths(card).map { invoice(card, it) }
+
+    fun allInvoices(): List<CardInvoice> = cards.flatMap(::invoicesForCard)
 
     fun paidForLedger(month: YearMonth): List<TransactionEntity> = allInvoices().flatMap { invoice ->
         invoice.settlement.movements.filter { it.cents > 0 && YearMonth.from(it.date) == month }.map { movement ->
