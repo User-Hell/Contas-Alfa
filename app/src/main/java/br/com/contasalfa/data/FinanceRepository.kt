@@ -309,7 +309,8 @@ private class FinanceRead(
                 }
         } else 0
         val limits = resolvedCategoryLimits(planning, finance, month)
-        val remainingByCategory = limits.map { it.cents - categorySpending(posted, it.name).cents }
+        val usedByCategory = limits.map { categorySpending(posted, it.name).cents }
+        val remainingByCategory = limits.zip(usedByCategory) { limit, used -> limit.cents - used }
         val nominalFixed = fixedOut.filter { it.item.firstInstallment == null }
         val nominalInstallments = fixedOut.filter { it.item.firstInstallment != null }
         val statementDisplay = statement.display()
@@ -319,7 +320,9 @@ private class FinanceRead(
             month = month,
             spentCents = expenseCents,
             incomeCents = entries.filter { it.type == TransactionType.INCOME }.sumOf(TransactionEntity::amountCents),
-            limitCents = limits.takeIf { it.isNotEmpty() }?.sumOf { it.baseCents } ?: totals.limitCents,
+            limitCents = limits.takeIf { it.isNotEmpty() }?.sumOf { it.cents } ?: totals.limitCents,
+            categoryLimitBaseCents = limits.takeIf { it.isNotEmpty() }?.sumOf { it.baseCents },
+            categoryLimitUsedCents = usedByCategory.takeIf { it.isNotEmpty() }?.sum(),
             creditCents = statement.detailed,
             expectedCreditCents = totals.expectedCents,
             creditPaid = statement.settled,

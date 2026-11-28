@@ -86,7 +86,8 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
     val plannedOther = summary.plannedOtherObligationsCents ?: (statement + cardInvoices)
     val plannedSavings = summary.savingsTargetCents ?: 0L
     val remainingSavings = (plannedSavings - summary.savedCents).coerceAtLeast(0)
-    val freeMargin = plannedIncome - plannedFixed - plannedOther - plannedSavings - (summary.limitCents ?: 0L)
+    val plannedLimit = summary.categoryLimitBaseCents ?: summary.limitCents
+    val freeMargin = plannedIncome - plannedFixed - plannedOther - plannedSavings - (plannedLimit ?: 0L)
     val planOverrun = (-freeMargin).coerceAtLeast(0)
     val realBalance = received - cashExpense
     val plannedBalance = realBalance + summary.pendingIncomeCents - periodOpen
@@ -109,7 +110,8 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
         else -> today.dayOfMonth.toDouble() / summary.month.lengthOfMonth()
     }
     val paceCapacity = minOf(received - paidFixed - realizedOther, summary.limitCents ?: Long.MAX_VALUE)
-    val pace = if (paceCapacity > 0) everyday.toDouble() / paceCapacity else 0.0
+    val paceSpending = summary.categoryLimitUsedCents ?: everyday
+    val pace = if (paceCapacity > 0) paceSpending.toDouble() / paceCapacity else 0.0
     val paceThreshold = maxOf(elapsed + .10, if (summary.limitCents == null) 0.0 else .30)
     val realDeficit = (-realBalance).coerceAtLeast(0)
     val expression = when {
@@ -143,7 +145,7 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
         plannedFixedCents = plannedFixed,
         plannedOtherObligationsCents = plannedOther,
         plannedSavingsCents = plannedSavings,
-        plannedEverydayLimitCents = summary.limitCents,
+        plannedEverydayLimitCents = plannedLimit,
         plannedBalanceCents = plannedBalance,
         freeMarginCents = freeMargin,
         planOverrunCents = planOverrun,

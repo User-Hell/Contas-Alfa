@@ -21,6 +21,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun effectiveCategoryLimitReconcilesWithActualSpendingAndAvailableCash() = runBlocking {
+        useRepositories { planning, finance, _ ->
+            val month = YearMonth.of(2025, 11)
+            val prior = month.minusMonths(1)
+            planning.saveLimits(prior, listOf(
+                CategoryLimitChange(null, "Mercado", 20_000, LimitIcon.GROCERIES, recurring = true, carry = true),
+            ))
+            suspend fun post(cents: Long, type: TransactionType, date: LocalDate, category: String) {
+                finance.saveTransaction(TransactionEntity(cents, category, type, date.toEpochDay(), category), null, 1)
+            }
+            post(5_000, TransactionType.EXPENSE, prior.atDay(1), "Mercado")
+            post(30_000, TransactionType.INCOME, month.atDay(1), "Salário")
+            post(10_000, TransactionType.EXPENSE, month.atDay(1), "Mercado")
+
+            val summary = finance.observeSummary(month).first()
+            val limit = planning.limits(month).first().single()
+            val budget = calculateMonthlyBudget(summary, month.atDay(2))
+            assertEquals(35_000L, limit.cents)
+            assertEquals(limit.cents, checkNotNull(summary.limitCents))
+            assertEquals(20_000L, checkNotNull(summary.categoryLimitBaseCents))
+            assertEquals(10_000L, checkNotNull(summary.categoryLimitUsedCents))
+            assertEquals(25_000L, checkNotNull(budget.limitRemainingCents))
+            assertEquals(20_000L, budget.availability.nowCents)
+            assertEquals(10_000L, budget.freeMarginCents)
+        }
+    }
+
     @Test fun partialPaymentRepeatedThenDiscountSettlementAcrossMonths() = runBlocking {
         useRepositories { planning, finance, _ ->
             val today = LocalDate.now()

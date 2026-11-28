@@ -16,6 +16,7 @@ internal data class CategoryLimitPeriod(
 
 internal data class CategoryLimitAllocation(val baseCents: Long, val carriedCents: Long) {
     val effectiveCents: Long get() = Math.addExact(baseCents, carriedCents)
+    fun unusedCents(usedCents: Long): Long = (effectiveCents - usedCents).coerceAtLeast(0L)
 }
 
 /**
@@ -34,7 +35,7 @@ internal fun categoryLimitAllocations(periods: List<CategoryLimitPeriod>): Map<Y
             val allocation = CategoryLimitAllocation(period.baseCents, carried)
             put(period.month, allocation)
             previousUnused = if (period.carriesUnused)
-                (allocation.effectiveCents - period.usedCents).coerceAtLeast(0L) else 0L
+                allocation.unusedCents(period.usedCents) else 0L
             previousMonth = period.month
         }
     }

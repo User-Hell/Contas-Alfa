@@ -19,6 +19,7 @@ import br.com.contasalfa.data.defaultLimitIcon
 import br.com.contasalfa.data.isUncategorized
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.categorySpending
+import br.com.contasalfa.finance.CategoryLimitAllocation
 import br.com.contasalfa.finance.parseMoney
 
 internal data class LimitTemplate(val name: String, val cents: Long, val icon: LimitIcon)
@@ -112,6 +113,8 @@ internal fun LimitEditor(
     var carry by rememberSaveable { mutableStateOf(current?.carry == true) }
     val icon = LimitIcon.valueOf(iconName)
     val value = parseMoney(amount)?.takeIf { it > 0 }
+    val inherited = if (recurring && carry && current?.carry == true) current.cents - current.baseCents else 0L
+    val allocation = value?.let { CategoryLimitAllocation(it, inherited) }
     val spending = remember(transactions, name, current?.name) {
         val category = current?.name ?: name.trim()
         categorySpending(transactions, category).cents
@@ -134,9 +137,9 @@ internal fun LimitEditor(
                     }
                 }
                 SheetMoneyField(amount, { amount = it }, "Limite mensal", !busy)
-                if (!isUncategorized(name.trim()) && value != null) {
+                if (!isUncategorized(name.trim()) && allocation != null) {
                     ArcanumPanel(MaterialTheme.colorScheme.primary) {
-                        LimitRow(name.trim(), spending, value, expandable = false, icon = icon)
+                        LimitRow(name.trim(), spending, allocation.effectiveCents, expandable = false, icon = icon)
                     }
                 }
                 Text("Ícone", style = MaterialTheme.typography.labelLarge)
@@ -156,6 +159,13 @@ internal fun LimitEditor(
                 }
                 if (current != null && current.cents > current.baseCents) {
                     Text("Base ${formatMoney(current.baseCents)} · acumulado ${formatMoney(current.cents - current.baseCents)}")
+                }
+                if (recurring && carry && allocation != null) {
+                    val next = CategoryLimitAllocation(allocation.baseCents, allocation.unusedCents(spending))
+                    Text("Estimativa para o próximo mês: ${formatMoney(next.effectiveCents)}",
+                        style = MaterialTheme.typography.labelMedium)
+                    Text("Considera os gastos registrados até agora e a continuidade desta regra.",
+                        style = MaterialTheme.typography.labelSmall)
                 }
                 if (duplicate) Text("Já existe um limite com esse nome no mês.", color = MaterialTheme.colorScheme.error)
                 else error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

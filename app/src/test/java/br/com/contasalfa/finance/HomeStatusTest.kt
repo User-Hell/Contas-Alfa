@@ -14,6 +14,24 @@ class HomeStatusTest {
     private val base = MonthlySummary(month, 60_000, 300_000, null)
     private val exampleA = base.copy(pendingFixedCents = 80_000, plannedFixedCents = 80_000, pendingFixedCount = 1)
 
+    @Test fun carryoverReconcilesCategoryHeadroomWithoutChangingCashOrPlannedMargin() {
+        val summary = MonthlySummary(month, 10_000, 30_000, 35_000,
+            categoryLimitBaseCents = 20_000,
+            categoryLimitUsedCents = 10_000,
+            categoryLimitRemainingCents = 25_000,
+        )
+        val withCarry = calculateMonthlyBudget(summary, today)
+        val withoutCarry = calculateMonthlyBudget(summary.copy(limitCents = 20_000,
+            categoryLimitRemainingCents = 10_000), today)
+
+        assertEquals(summary.limitCents, summary.categoryLimitUsedCents!! + withCarry.limitRemainingCents!!)
+        assertEquals(20_000L, withCarry.plannedEverydayLimitCents!!)
+        assertEquals(withoutCarry.freeMarginCents, withCarry.freeMarginCents)
+        assertEquals(withoutCarry.realBalanceCents, withCarry.realBalanceCents)
+        assertEquals(20_000L, withCarry.availability.nowCents)
+        assertEquals(10_000L, withoutCarry.availability.nowCents)
+    }
+
     @Test fun exampleAKeepsForecastOnPaymentAndReversal() {
         val initial = calculateMonthlyBudget(exampleA, today)
         val paid = calculateMonthlyBudget(payFixed(exampleA, 80_000), today)

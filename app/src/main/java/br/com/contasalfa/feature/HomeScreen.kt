@@ -123,7 +123,7 @@ fun HomeScreen(
     val today = LocalDate.now()
     val status = calculateMonthlyBudget(summary, today)
     val mascot = status.mascot.takeIf { showMascot }
-    val allowance = summary.limitCents
+    val allowance = status.plannedEverydayLimitCents
     val projectedBalance = status.plannedBalanceCents
     val obligations = status.paymentCount
     val paid = status.paymentsSettled
@@ -249,7 +249,7 @@ fun HomeScreen(
                     trackColor = colors.surfaceContainer,
                 )
             }
-            OverviewLine("Dia a dia", if (allowance != null) "Limite de ${formatMoney(allowance)}" else "Gastos avulsos",
+            OverviewLine("Dia a dia", if (allowance != null) "Limite planejado de ${formatMoney(allowance)}" else "Gastos avulsos",
                 "−" + formatMoney(status.everydayCents))
             if (status.reservedCents > 0) OverviewLine("Guardado", "Separado neste mês", formatMoney(status.reservedCents))
             val projectionColor = if (projectedBalance < 0) colors.error else incomeAccent()

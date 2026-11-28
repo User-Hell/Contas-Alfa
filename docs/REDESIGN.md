@@ -43,3 +43,9 @@ A cadeia calcula limite-base, sobra anterior e limite efetivo por categoria e co
 O esquema 13 adiciona regras por categoria e mês efetivo, preservando limites mensais anteriores. Os limites mensais explícitos têm prioridade e interrompem o transporte naquele mês. Remover um limite recorrente encerra a regra da competência escolhida em diante. Home e Planejar exibem o limite efetivo, e o editor identifica base e saldo acumulado. O teto agregado do orçamento considera as bases. O cálculo usa apenas gastos elegíveis e recalcula a partir dos lançamentos persistidos. O backup versionado inclui as regras e aceita arquivos anteriores sem a tabela.
 
 Pendentes: execução instrumentada do teste de vigência, migração e restauração em Android, prévia do próximo limite, histórico visual e alertas por limiar.
+
+### Reconciliação dos limites com acúmulo
+
+Planejar mostra limite efetivo, base planejada, gasto elegível das categorias com limite e soma do restante positivo por categoria. O excesso em uma categoria não consome a folga de outra. A margem planejada usa a base, e a disponibilidade continua limitada pelo caixa após reservas. A Home identifica a base no resumo do plano e usa o limite efetivo nos indicadores por categoria. O editor mostra uma estimativa do próximo limite supondo que a regra continue e os gastos atuais permaneçam como registrados.
+
+Pendências: validar a prévia e a reconciliação em Android, executar os testes instrumentados, verificar migração e restauração de backup e implementar alertas por limiar. A estimativa do editor ainda não consulta regras futuras já programadas.

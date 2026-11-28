@@ -100,7 +100,14 @@ internal fun PlanningScreen(
             Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
                 SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
             }
-            OverviewLine("Limite do mês", "Soma dos limites por categoria", formatMoney(summary.limitCents ?: 0L), total = true)
+            val base = summary.categoryLimitBaseCents
+            OverviewLine("Limite do mês", if (base != null) "Limite efetivo das categorias" else "",
+                formatMoney(summary.limitCents ?: 0L), total = true)
+            if (base != null) {
+                OverviewLine("Limite-base", "Valor reservado no plano", formatMoney(base))
+                OverviewLine("Gasto nas categorias com limite", "", formatMoney(summary.categoryLimitUsedCents ?: 0L))
+                OverviewLine("Restante por categoria", "Soma dos saldos positivos", formatMoney(summary.categoryLimitRemainingCents ?: 0L))
+            }
             summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
                 Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")
             }
