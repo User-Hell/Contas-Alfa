@@ -27,3 +27,9 @@ Redesign §11 e Integração §4. A utilização do limite soma o saldo em abert
 ## Critérios do Extrato ainda pendentes
 
 Executar `FinancialScreensTest`, `AppNavigationTest` e `ArcanumFeaturesTest` em Android. Validar também composição do Extrato e do painel, teclado, fonte ampliada, estados vazio e negativo, datas-limite, combinações de filtros e edição/exclusão vinculada. A confirmação de exclusão compacta e o aceite visual integral seguem pendentes.
+
+## Limites · utilização e prévia
+
+Redesign §§16–17 e Integração §6. Home, Planejar e prévia do editor usam a mesma utilização da categoria. O cálculo mantém a diferença em centavos e o percentual acima de 100%; apenas o preenchimento visual para no máximo. A prévia na criação, na edição e nas sugestões usa os gastos existentes, sem alterar dados antes de salvar. Zero não habilita o salvamento. O teste unitário cobre ausência de gasto, limite atingido, gasto fracionário e excesso.
+
+Pendências deste módulo: composição final V2, campo monetário sem caixa, vigência recorrente, política e persistência de carryover, alertas por limiar e aceite instrumentado e visual. A prévia atual usa o componente existente da lista de limites.

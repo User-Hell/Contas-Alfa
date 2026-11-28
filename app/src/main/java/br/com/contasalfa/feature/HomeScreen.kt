@@ -314,10 +314,11 @@ fun HomeScreen(
     }
     if (privateHome) return
     if (showSpending) SpendingAvailabilitySheet(status.availability) { showSpending = false }
-    if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit)
+    if (suggesting) LimitSuggestions(limits, planningBusy, planningError, { suggesting = false }, onSaveLimit, recent)
     limitTemplates.firstOrNull { it.name == configuringLimit }?.let { template ->
         LimitEditor(limits, planningBusy, planningError, { configuringLimit = null }, onSaveLimit,
-            suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon)
+            suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon,
+            transactions = recent)
     }
     if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { draft ->
         creatingFixed = false

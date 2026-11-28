@@ -142,7 +142,7 @@ internal fun PlanningScreen(
         onCreateFixed(draft)
         creatingFixed = false
     }
-    if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit)
+    if (suggesting) LimitSuggestions(limits, saving, error, { suggesting = false }, onSaveLimit, transactions)
     if (copyPreview) {
         CopyLimitsDialog(
             source = previousMonth,
@@ -163,6 +163,7 @@ internal fun PlanningScreen(
             LimitEditor(
                 limits, saving, error, { editing = null }, onSaveLimit,
                 current = limits.firstOrNull { it.name == initial }, categories = categories,
+                transactions = transactions,
             )
         }
     }

@@ -33,7 +33,7 @@ import br.com.contasalfa.data.LimitIcon
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.MonthlyBudget
 import br.com.contasalfa.finance.SpendingAvailability
-import br.com.contasalfa.finance.limitUsageRatio
+import br.com.contasalfa.finance.categoryLimitUsage
 import br.com.contasalfa.finance.formatMoney
 import java.time.YearMonth
 
@@ -99,10 +99,10 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
     onEdit: ((Long) -> Unit)? = null, expandable: Boolean = true, icon: LimitIcon = LimitIcon.GENERAL,
     onConfigure: (() -> Unit)? = null) {
     var open by rememberSaveable(name) { mutableStateOf(false) }
-    val ratio = limitUsageRatio(used, limit)
-    val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(320), label = name)
+    val usage = limit?.let { categoryLimitUsage(used, it) }
+    val progress by animateFloatAsState(usage?.progress ?: 0f, tween(320), label = name)
     val turn by animateFloatAsState(if (open) 180f else 0f, tween(180), label = "Detalhes")
-    val tint = if (ratio > 1f && expandable) MaterialTheme.colorScheme.error
+    val tint = if ((usage?.balanceCents ?: 0) < 0) MaterialTheme.colorScheme.error
         else if (expandable) MaterialTheme.colorScheme.primary else AlfaTokens.Income
     Column {
         Row(Modifier.fillMaxWidth().clip(AlfaTokens.Card)
@@ -134,6 +134,11 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
                     }
                     if (limit != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp),
                         color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeCap = StrokeCap.Round)
+                    if (usage != null) {
+                        val status = if (usage.balanceCents < 0) "Excedido" else "Restante"
+                        Text("${usage.percent}% utilizado · $status ${formatMoney(kotlin.math.abs(usage.balanceCents))}",
+                            style = MaterialTheme.typography.labelSmall, color = tint)
+                    }
                 }
             }
             if (onConfigure != null) {
