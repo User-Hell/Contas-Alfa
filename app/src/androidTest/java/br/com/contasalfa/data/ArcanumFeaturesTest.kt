@@ -87,7 +87,7 @@ class ArcanumFeaturesTest {
     @Test
     fun clearsTheSearchInTheLedger() {
         compose.onNodeWithTag("tab-transactions").performClick()
-        await("Saldo do mês")
+        await("Resultado das movimentações")
         val search = compose.onNodeWithTag("ledger-search")
         search.performScrollTo().performTextInput("consulta teste")
         val clearSearch = compose.onNodeWithContentDescription("Limpar busca")
@@ -109,7 +109,7 @@ class ArcanumFeaturesTest {
         }
         try {
             compose.onNodeWithTag("tab-transactions").performClick()
-            await("Saldo do mês")
+            await("Resultado das movimentações")
             compose.onNodeWithText(name).assertDoesNotExist()
             compose.onNodeWithTag("tab-planning").performClick()
             await("Fixos e salário")
@@ -119,7 +119,7 @@ class ArcanumFeaturesTest {
                 compose.onAllNodesWithContentDescription(pay).fetchSemanticsNodes().isEmpty()
             }
             compose.onNodeWithTag("tab-transactions").performClick()
-            await("Saldo do mês")
+            await("Resultado das movimentações")
             val list = compose.onNodeWithTag("ledger-list")
             list.performScrollToNode(hasText(name))
             compose.onNodeWithText(name).assertIsDisplayed()

@@ -51,6 +51,36 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun ledgerSummaryUsesTheVisibleEntriesAndRecoversTheMonthlyResult() {
+        val date = LocalDate.of(2026, 11, 12)
+        val entries = listOf(
+            TransactionEntity(100_000, "Salário", TransactionType.INCOME, date.toEpochDay(), "Outros", id = 1),
+            TransactionEntity(30_000, "Mercado", TransactionType.EXPENSE, date.toEpochDay(), "Outros", id = 2),
+            TransactionEntity(5_000, "Café", TransactionType.EXPENSE, date.toEpochDay(), "Outros", id = 3),
+        )
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    TransactionsScreen(entries, {}, month = YearMonth.from(date))
+                }
+            }
+        }
+
+        val monthScope = compose.onNodeWithText("Todas as movimentações do mês")
+        monthScope.assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(65_000)).assertIsDisplayed()
+
+        compose.onNodeWithTag("ledger-search").performScrollTo().performTextReplacement("cafe")
+        compose.onNodeWithText("Filtros ativos: Busca: cafe").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(-5_000)).assertIsDisplayed()
+        compose.onNodeWithText("Mercado").assertDoesNotExist()
+
+        compose.onNodeWithText("Limpar filtros").performScrollTo().performClick()
+        monthScope.performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(65_000)).assertIsDisplayed()
+    }
+
+    @Test
     fun pendingFixedChangesForecastWithoutMovingHomeDial() {
         val app = compose.activity.application as ContasAlfaApplication
         val today = LocalDate.now()

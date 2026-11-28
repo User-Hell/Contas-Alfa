@@ -571,7 +571,7 @@ private fun ExtractRoute(
     key(filterRequest) {
         TransactionsScreen(
             data?.transactions.orEmpty(), onEdit, showMascot = enabled,
-            summary = data?.summary, month = month, loading = data == null,
+            month = month, loading = data == null,
             onMonthChange = onMonthChange, onViewOverview = onViewOverview,
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,

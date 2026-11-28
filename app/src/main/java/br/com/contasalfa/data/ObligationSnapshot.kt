@@ -1,6 +1,7 @@
 package br.com.contasalfa.data
 
 import br.com.contasalfa.finance.creditRemainder
+import br.com.contasalfa.finance.obligationDueDate
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -17,8 +18,8 @@ internal data class FixedOccurrence(
     val original: Long,
     val settlement: RecordedSettlement,
 ) {
-    val dueDay = item.dueDay?.coerceAtMost(key.month.lengthOfMonth())
-    val due = dueDay?.let(key.month::atDay)
+    val due = obligationDueDate(key.month, item.dueDay)
+    val dueDay = due?.dayOfMonth
     val remaining = settlement.balance(amount)
     val dueOrEnd = due ?: key.month.atEndOfMonth()
 

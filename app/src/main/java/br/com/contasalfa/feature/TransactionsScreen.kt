@@ -85,7 +85,6 @@ import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.TransactionType
-import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.summaryFromRealizedLedger
 import br.com.contasalfa.finance.limitUsageRatio
@@ -99,8 +98,7 @@ fun TransactionsScreen(
     onEdit: (Long) -> Unit,
     modifier: Modifier = Modifier,
     showMascot: Boolean = true,
-    summary: MonthlySummary? = null,
-    month: YearMonth = summary?.month ?: YearMonth.now(),
+    month: YearMonth = YearMonth.now(),
     loading: Boolean = false,
     onMonthChange: ((YearMonth) -> Unit)? = null,
     onViewOverview: (() -> Unit)? = null,
@@ -123,9 +121,6 @@ fun TransactionsScreen(
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
     val today = LocalDate.now()
-    val budget = remember(summary, transactions, month, today) {
-        calculateMonthlyBudget(summary ?: summaryFromRealizedLedger(month, transactions), today)
-    }
     val filteredDate = dateFilter?.let(LocalDate::parse)?.takeIf { YearMonth.from(it) == month }
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
@@ -137,6 +132,26 @@ fun TransactionsScreen(
             .groupBy { it.dateEpochDay }
     }
     val visible = remember(groups) { groups.values.flatten() }
+    val budget = remember(visible, month, today) {
+        calculateMonthlyBudget(summaryFromRealizedLedger(month, visible), today)
+    }
+    val scope = listOfNotNull(
+        when (type) {
+            TransactionType.INCOME -> "Entradas"
+            TransactionType.EXPENSE -> "Saídas"
+            null -> null
+        },
+        activeCategory,
+        filteredDate?.format(transactionDateFormat),
+        search.trim().takeIf { query.isNotEmpty() }?.let { "Busca: $it" },
+    )
+    val filtering = scope.isNotEmpty()
+    val clearFilters = {
+        search = ""
+        category = null
+        dateFilter = null
+        type = null
+    }
 
     val resolver = LocalContext.current.contentResolver
     val exportScope = rememberCoroutineScope()
@@ -214,7 +229,11 @@ fun TransactionsScreen(
             return@LazyColumn
         }
         item {
-            LedgerBalance(budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents)
+            LedgerBalance(
+                budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
+                scope = scope.joinToString(" · "),
+            )
+            if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
         }
         item {
             OutlinedTextField(
@@ -294,19 +313,12 @@ fun TransactionsScreen(
                 if (showMascot) {
                     MascotAvatar(MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp))
                 }
-                val filtering = type != null || activeCategory != null || filteredDate != null || query.isNotEmpty()
                 Text(if (transactions.isEmpty() && !filtering) "Nenhum lançamento neste mês" else "Nada com esses filtros",
                     style = MaterialTheme.typography.titleMedium)
                 if (transactions.isEmpty()) Text(
                     if (showMascot) "Gojo: quando gastar, lança no +. Eu tô de olho." else "Use o + para começar.",
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (filtering) TextButton(onClick = {
-                    search = ""
-                    category = null
-                    dateFilter = null
-                    type = null
-                }) { Text("Limpar filtros") }
             }
         }
     }
@@ -325,16 +337,18 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun LedgerBalance(spare: Long, income: Long, expenses: Long) {
+private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: String) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
     val accent = if (spare < 0) colors.error else colors.primary
     val scale = maxOf(income, expenses)
     ArcanumPanel(accent) {
-        Text("Saldo do mês", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Text("Resultado das movimentações", style = MaterialTheme.typography.labelLarge,
+            color = colors.onSurfaceVariant)
         Text(formatMoney(spare), style = AlfaTokens.Title,
             color = if (spare < 0) colors.error else colors.onSurface)
-        Text("Entradas e saídas realizadas", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
+            style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LedgerMetric("Entradas recebidas", income, scale, positive, Modifier.weight(1f))
