@@ -211,6 +211,13 @@ private fun validateRow(table: String, row: ContentValues) {
             require(row.getAsLong("monthlyCents") in 0L..99_999_999_999L)
             require(row.getAsString("priority") in setOf("LOW", "MEDIUM", "HIGH"))
             require(row.getAsString("status") in setOf("ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"))
+            row.getAsLong("essentialMonthlyCents")?.let {
+                require(row.getAsString("id") == "emergency-reserve" && it in 1L..99_999_999_999L)
+            }
+            row.getAsLong("temporaryMonthlyCents")?.let {
+                require(row.getAsString("id") == "emergency-reserve" &&
+                    row.getAsLong("referenceCents") != null && it in 0L..99_999_999_999L)
+            }
             row.getAsLong("referenceCents")?.let { require(it in 0L..99_999_999_999L) }
         }
         "reserve_movements" -> {

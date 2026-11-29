@@ -48,3 +48,10 @@ internal fun reserveReferenceAfterWithdrawal(
     return existing?.takeIf { it.deficitCents(balanceBeforeCents) > 0 }
         ?: ReserveReplenishment(balanceBeforeCents)
 }
+
+internal fun reserveCoverageMonths(balanceCents: Long, essentialMonthlyCents: Long?): java.math.BigDecimal? {
+    require(balanceCents >= 0 && (essentialMonthlyCents == null || essentialMonthlyCents >= 0))
+    val monthly = essentialMonthlyCents?.takeIf { it > 0 } ?: return null
+    return java.math.BigDecimal.valueOf(balanceCents)
+        .divide(java.math.BigDecimal.valueOf(monthly), 2, java.math.RoundingMode.DOWN)
+}

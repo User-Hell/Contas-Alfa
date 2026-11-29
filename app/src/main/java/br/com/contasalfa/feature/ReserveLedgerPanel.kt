@@ -68,13 +68,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 GoalStatus.ARCHIVED -> "Arquivada"
             }
             OverviewLine(account.name, "$status · Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+            if (account.id == EMERGENCY_RESERVE_ID) {
+                val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
+                Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
+                    ?: "Autonomia: informe o custo essencial mensal")
+            }
             account.referenceCents?.let {
                 val replenishment = ReserveReplenishment(it)
                 val deficit = replenishment.deficitCents(balance.savedCents)
-                val months = replenishment.estimatedMonths(balance.savedCents, account.monthlyCents)
+                val months = replenishment.estimatedMonths(balance.savedCents, account.temporaryMonthlyCents ?: account.monthlyCents)
                 Text("Falta recompor ${formatMoney(deficit)}")
-                Text(if (months == null) "Sem previsão pelo aporte habitual" else
-                    "Estimativa pelo aporte habitual: $months ${if (months == 1L) "mês" else "meses"}")
+                Text(if (months == null) "Sem previsão pelo aporte vigente" else
+                    "Estimativa pelo aporte vigente: $months ${if (months == 1L) "mês" else "meses"}")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
@@ -174,10 +179,19 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
     var status by rememberSaveable { mutableStateOf(current?.account?.status ?: GoalStatus.ACTIVE.name) }
     val targetCents = parseMoney(target)
     val monthlyCents = if (monthly.isBlank()) 0L else parseMoney(monthly)
+    var essentials by rememberSaveable { mutableStateOf(current?.account?.essentialMonthlyCents?.let(::moneyInput).orEmpty()) }
+    var temporary by rememberSaveable { mutableStateOf(current?.account?.temporaryMonthlyCents?.let(::moneyInput).orEmpty()) }
+    val essentialCents = parseMoney(essentials)
+    val temporaryCents = parseMoney(temporary)
+    val validEssentials = essentials.isBlank() || (essentialCents ?: 0L) > 0L
+    val validTemporary = temporary.isBlank() || temporaryCents != null
+    val recovering = emergency && current?.account?.referenceCents != null
     ArcanumSheet(onDismissRequest = close, title = { Text(if (emergency) "Reserva de emergência" else "Meta") }, text = {
         AlfaField(name, { name = it }, { Text("Nome") }, enabled = !busy, singleLine = true)
         SheetMoneyField(target, { target = it }, "Objetivo", !busy)
         SheetMoneyField(monthly, { monthly = it }, "Aporte mensal planejado", !busy)
+        if (emergency) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
+        if (recovering) SheetMoneyField(temporary, { temporary = it }, "Aporte temporário de recomposição", !busy)
         if (!emergency) {
             AlfaSegments(listOf("Baixa", "Média", "Alta"), GoalPriority.valueOf(priority).ordinal) {
                 priority = GoalPriority.entries[it].name
@@ -190,8 +204,10 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
-        SheetButton(enabled = !busy && name.isNotBlank() && targetCents != null && targetCents > 0 && monthlyCents != null,
-            onClick = { save(ReserveAccount(id, name.trim(), checkNotNull(targetCents), checkNotNull(monthlyCents), priority, status, null)) }) {
+        SheetButton(enabled = !busy && validEssentials && validTemporary && name.isNotBlank() && targetCents != null && targetCents > 0 && monthlyCents != null,
+            onClick = { save(ReserveAccount(id, name.trim(), checkNotNull(targetCents), checkNotNull(monthlyCents), priority, status, null,
+                essentialMonthlyCents = essentialCents.takeIf { emergency && essentials.isNotBlank() },
+                temporaryMonthlyCents = temporaryCents.takeIf { recovering && temporary.isNotBlank() })) }) {
             Text("Salvar")
         }
     })
