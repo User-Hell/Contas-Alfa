@@ -159,6 +159,42 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun checkoutMergeRemapsBothIdsAndReversedHistorySurvivesProductDeletion() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val shopping = ShoppingRepository(db)
+            val item = ShoppingItem("Compra original", ListKind.SHOPPING, 1_000, "Compras",
+                ListPriority.MEDIUM, "", "", "", id = 1)
+            db.shoppingDao().insert(item)
+            val command = CheckoutConfirmation("backup-checkout", mapOf(1L to 1_000L), 0, 0,
+                1_000, emptyList(), emptyMap(), LocalDate.now(), true)
+            shopping.confirmCheckout(command)
+            val archive = backups.readBackup(export(backups).inputStream())
+            db.withTransaction {
+                val sql = db.openHelper.writableDatabase
+                sql.execSQL("DELETE FROM checkout_products")
+                sql.execSQL("DELETE FROM checkout_records")
+                sql.execSQL("UPDATE transactions SET description='Movimento local' WHERE id=1")
+                sql.execSQL("UPDATE shopping_items SET name='Produto local' WHERE id=1")
+            }
+            backups.restore(archive, replace = false)
+            backups.restore(archive, replace = false)
+            val record = checkNotNull(db.checkoutDao().record(command.id))
+            val productId = db.checkoutDao().products(command.id).single()
+            assertTrue(productId != 1L && record.cashExpenseId != 1L)
+            assertEquals(record.cashExpenseId, db.shoppingDao().find(productId)?.expenseId)
+            val snapshot = org.json.JSONObject(record.snapshot)
+            assertEquals(productId, snapshot.getJSONArray("products").getJSONObject(0).getLong("id"))
+            assertEquals(record, shopping.confirmCheckout(command.copy(products = mapOf(productId to 1_000L))))
+            assertTrue(shopping.reverseCheckoutForProduct(productId))
+            shopping.delete(checkNotNull(db.shoppingDao().find(productId)))
+            val reversed = backups.readBackup(export(backups).inputStream())
+            backups.restore(reversed, replace = true)
+            assertTrue(org.json.JSONObject(checkNotNull(db.checkoutDao().record(command.id)).snapshot).has("reversedOn"))
+            assertTrue(db.checkoutDao().products(command.id).isEmpty())
+            assertEquals("Produto local", db.shoppingDao().find(1)?.name)
+        }
+    }
+
     @Test fun mergeRemapsCollidingExpenseIdAndDoesNotDuplicateOnRetry() = runBlocking {
         usingBackup { backups, db, _, _ ->
             seed(db)
