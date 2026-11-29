@@ -13,7 +13,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import br.com.contasalfa.feature.ToolDetail
 import br.com.contasalfa.feature.ToolPage
 import br.com.contasalfa.feature.ToolsDrawer
@@ -48,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -251,9 +251,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 }
             },
         ) { padding ->
-            CompositionLocalProvider(LocalBottomBarClearance provides padding.calculateBottomPadding()) {
+            CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
                 NavHost(
-                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding()),
+                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
                     enterTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeIn(tween(135)) else EnterTransition.None },
                     exitTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeOut(tween(85)) else ExitTransition.None },
                 ) {
@@ -347,7 +347,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             model, extractMonth?.let(YearMonth::parse) ?: currentMonth,
                             filterRequest, categoryFocus, expensesOnly,
                             day = dateFocus?.let(LocalDate::parse),
-                            modifier = Modifier.testTag("report-ledger-detail"),
+                            onBack = { nav.popBackStack() },
                             onMonthChange = { extractMonth = it.toString() },
                             onEdit = { openEditor(it) },
                         )
@@ -624,7 +624,7 @@ private fun ExtractRoute(
     onViewHistory: (() -> Unit)? = null,
     onViewCalendar: (() -> Unit)? = null,
     day: LocalDate? = null,
-    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     onTools: (() -> Unit)? = null,
 ) {
     val data = ledgerMonth(model, month)
@@ -632,7 +632,7 @@ private fun ExtractRoute(
     val startDay by model.financialMonthStart.collectAsStateWithLifecycle()
     key(filterRequest, startDay) {
         TransactionsScreen(
-            data?.transactions.orEmpty(), onEdit, modifier = modifier, showMascot = enabled,
+            data?.transactions.orEmpty(), onEdit, onBack = onBack, showMascot = enabled,
             month = month, financialMonthStart = startDay, loading = data == null, expenseSources = data?.expenseSources.orEmpty(),
             onMonthChange = onMonthChange, onViewOverview = onViewOverview,
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,

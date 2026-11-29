@@ -121,6 +121,7 @@ fun TransactionsScreen(
     initialDay: LocalDate? = null,
     onDelete: ((Long) -> Unit)? = null,
     onTools: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
     expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
     financialMonthStart: Int = 1,
 ) {
@@ -224,6 +225,9 @@ fun TransactionsScreen(
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                onBack?.let { back ->
+                    TextButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail")) { Text("‹ Voltar") }
+                }
                 onTools?.let { ToolsButton(it) }
                 Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
                 AssistChip(
