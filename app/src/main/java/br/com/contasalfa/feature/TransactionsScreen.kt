@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.defaultLimitIcon
 import br.com.contasalfa.data.LedgerExpenseSource
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.isManagedPayment
@@ -233,6 +234,25 @@ fun TransactionsScreen(
                 )
             }
         }
+        if (!loading) item {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = { Text("Buscar lançamentos") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = if (search.isNotEmpty()) {
+                    { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
+                } else null,
+                modifier = Modifier.fillMaxWidth().testTag("ledger-search"),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+            )
+        }
         if (onMonthChange != null || onViewOverview != null || onViewHistory != null || onViewCalendar != null) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onMonthChange != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -256,25 +276,6 @@ fun TransactionsScreen(
                 }
             }
             return@LazyColumn
-        }
-        item {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                label = { Text("Buscar lançamentos") },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = if (search.isNotEmpty()) {
-                    { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
-                } else null,
-                modifier = Modifier.fillMaxWidth().testTag("ledger-search"),
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            )
         }
         item {
             LedgerBalance(
@@ -309,7 +310,7 @@ fun TransactionsScreen(
                 }
             }
             items(entries, key = { it.id }) { entry ->
-                TransactionList(listOf(entry), onEdit, showDate = false,
+                TransactionList(listOf(entry), onEdit, showDate = false, integrated = true,
                     requestDelete = onDelete?.let { { id -> deleting = id } })
             }
         }
@@ -489,6 +490,7 @@ internal fun TransactionList(
     onEdit: ((Long) -> Unit)? = null,
     showDate: Boolean = true,
     requestDelete: ((Long) -> Unit)? = null,
+    integrated: Boolean = false,
 ) {
     if (transactions.isEmpty()) {
         Text("Nenhum lançamento encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -503,8 +505,12 @@ internal fun TransactionList(
             transaction.isManagedPayment -> colors.primary
             else -> colors.error
         }
-        val card = if (showDate) Modifier else Modifier.clip(AlfaTokens.Card)
-            .border(1.dp, colors.outlineVariant, AlfaTokens.Card)
+        val rowStyle = when {
+            integrated -> Modifier
+            showDate -> Modifier.background(colors.surface)
+            else -> Modifier.clip(AlfaTokens.Card)
+                .border(1.dp, colors.outlineVariant, AlfaTokens.Card).background(colors.surface)
+        }
         val deleteEntry = requestDelete?.takeUnless { transaction.isManagedPayment }
         val action = if (onEdit != null && !transaction.isManagedPayment) {
             Modifier.clickable(onClickLabel = "Editar lançamento") { onEdit(transaction.id) }
@@ -512,7 +518,7 @@ internal fun TransactionList(
         val row: @Composable () -> Unit = {
         var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
-            modifier = Modifier.fillMaxWidth().then(card).background(colors.surface)
+            modifier = Modifier.fillMaxWidth().then(rowStyle)
                 .then(action).padding(start = if (showDate) 0.dp else 12.dp, end = if (deleteEntry == null) 12.dp else 5.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -521,8 +527,11 @@ internal fun TransactionList(
                 Modifier.size(38.dp).background(lerp(colors.surface, tint, .15f), RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (transaction.isManagedPayment) Icon(Icons.Default.Check, null, Modifier.size(17.dp), tint = tint)
-                else Text(sign, style = MaterialTheme.typography.titleMedium, color = tint)
+                when {
+                    transaction.isManagedPayment -> Icon(Icons.Default.Check, null, Modifier.size(17.dp), tint = tint)
+                    integrated && !income -> LimitGlyph(defaultLimitIcon(transaction.category))
+                    else -> Text(sign, style = MaterialTheme.typography.titleMedium, color = tint)
+                }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(transaction.description.ifBlank {
@@ -534,12 +543,13 @@ internal fun TransactionList(
                     Text(if (income) "Fixo · Recebido" else "Fixo · Pago",
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 } else if (transaction.category != "Sem categoria" && transaction.description.isNotBlank()) {
-                    CategoryTag(transaction.category)
+                    if (integrated) Text(transaction.category, style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant) else CategoryTag(transaction.category)
                 }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    (if (transaction.isManagedPayment) "" else "$sign ") + formatMoney(transaction.amountCents),
+                    (if (transaction.isManagedPayment && !integrated) "" else "$sign ") + formatMoney(transaction.amountCents),
                     color = if (income) tint else colors.onSurface,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge,

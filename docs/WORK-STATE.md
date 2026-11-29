@@ -114,6 +114,11 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 
 - Seleção Essencial, Bento, Agenda e Analítico persistida no DataStore. Cada opção tem composição própria após o cabeçalho compartilhado. Kyu, arco, animações e privacidade continuam no cabeçalho.
 - A execução 46228251955 aprovou os testes unitários e compilou a instrumentação. Executou 58 testes instrumentados e registrou duas falhas: o teste de navegação encontrou Extrato sem seleção após voltar de um relatório, e a regressão da Home encontrou dois nós com o texto “Saldo previsto”. A regressão da Home agora procura o saldo na seção de previsão e mantém as verificações de geometria, valores e pagamentos. O teste de navegação aguarda a seleção e mantém a asserção. A causa da seleção fora do esperado ainda requer confirmação em execução.
-- Ainda pendentes: confirmar compilação e instrumentação deste checkpoint, validar as composições em Android, concluir a cascata, a exposição de crédito nos gráficos, as opções de visualização e a restauração do layout em backup. Próxima ação: verificar o CI desta revisão e avançar as composições de Extrato, Fixos e Cartões conforme o pacote 93.
+- Ainda pendentes: confirmar compilação e instrumentação deste checkpoint, validar as composições em Android, validar a cascata, a exposição de crédito nos gráficos e a restauração do layout em backup, além de implementar as opções de visualização. Próxima ação: verificar o CI desta revisão e avançar as composições de Extrato, Fixos e Cartões conforme o pacote 93.
 
 - Incremento da Home: cascata interativa com componentes do saldo previsto, exposição dos cartões com limite no gráfico de fatura e validação do identificador de layout na leitura do backup. Pendentes a execução de regressões, o aceite visual em Android, os estilos configuráveis e as composições dos demais módulos.
+
+## Extrato
+
+- A lista agrupada passou a integrar as linhas ao fundo, com ícone de categoria, metadados discretos e sinais de entrada e saída. A pesquisa foi posicionada junto ao cabeçalho. Foram mantidos os acessos a relatórios, filtros, exportação, ações de edição e os subtotais do recorte.
+- GitHub Actions disparou as execuções 46229264142, 46229439666 e 46229531639 para os checkpoints da Home. A confirmação dos resultados e o aceite visual do Extrato permanecem pendentes. Próxima ação: acompanhar a validação instrumentada e avançar em Fixos e Cartões.
