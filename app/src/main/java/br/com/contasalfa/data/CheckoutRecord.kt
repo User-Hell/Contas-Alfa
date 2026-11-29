@@ -22,8 +22,24 @@ internal data class CheckoutProductLink(
     val checkoutId: String,
 )
 
+@Entity(tableName = "checkout_drafts")
+internal data class CheckoutDraft(
+    @PrimaryKey val draftKey: String,
+    val operationId: String,
+    val content: String,
+)
+
 @Dao
 internal interface CheckoutDao {
+    @Query("SELECT * FROM checkout_drafts WHERE draftKey = :key")
+    suspend fun draft(key: String): CheckoutDraft?
+
+    @androidx.room.Upsert
+    suspend fun saveDraft(draft: CheckoutDraft)
+
+    @Query("DELETE FROM checkout_drafts WHERE operationId = :operationId")
+    suspend fun clearDraft(operationId: String)
+
     @Query("SELECT * FROM checkout_records WHERE id = :id")
     suspend fun record(id: String): CheckoutRecord?
 

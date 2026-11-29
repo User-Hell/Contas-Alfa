@@ -72,6 +72,13 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
 
     internal fun checkoutProductIds() = database.checkoutDao().observeProductIds()
 
+    internal suspend fun checkoutDraft(key: String) = database.checkoutDao().draft(key)
+
+    internal suspend fun saveCheckoutDraft(draft: CheckoutDraft) = database.withTransaction {
+        val checkout = database.checkoutDao()
+        if (checkout.record(draft.operationId) == null) checkout.saveDraft(draft)
+    }
+
     internal fun checkoutCards() = CardRepository(database).state
     internal fun checkoutGoals() = database.invalidationTracker.createFlow("reserve_accounts", "reserve_movements").map {
         database.withTransaction {
@@ -154,6 +161,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
             }))
         val record = CheckoutRecord(command.id, request, snapshot.toString(), expenseId)
         checkout.insert(record)
+        checkout.clearDraft(command.id)
         checkout.insert(products.map { CheckoutProductLink(it.id, command.id) })
         products.forEach { dao.update(it.copy(status = ListStatus.BOUGHT, expenseId = expenseId)) }
         record

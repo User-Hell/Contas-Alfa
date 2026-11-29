@@ -230,7 +230,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     purchaseId?.let { id ->
         val selected = if (id == -1L) cart else records.filter { it.id == id }
         if (selected.isNotEmpty()) key(id) {
-            CheckoutReview(repository, selected, busy, error, close = { if (!busy) purchaseId = null }) { command ->
+            CheckoutReview(repository, id.toString(), selected, busy, error, close = { if (!busy) purchaseId = null }) { command ->
                 update({ purchaseId = null }) { repository.confirmCheckout(command) }
             }
         }

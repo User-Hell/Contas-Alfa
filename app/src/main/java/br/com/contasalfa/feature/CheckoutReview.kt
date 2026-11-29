@@ -14,28 +14,84 @@ import br.com.contasalfa.finance.*
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
+import org.json.JSONObject
 
 @Composable
-internal fun CheckoutReview(repository: ShoppingRepository, items: List<ShoppingItem>, busy: Boolean,
+internal fun CheckoutReview(repository: ShoppingRepository, draftKey: String, items: List<ShoppingItem>,
+    busy: Boolean, error: String?, close: () -> Unit, confirm: (CheckoutConfirmation) -> Unit) {
+    var loaded by remember(draftKey) { mutableStateOf(false) }
+    var draft by remember(draftKey) { mutableStateOf<CheckoutDraft?>(null) }
+    var loadFailed by remember(draftKey) { mutableStateOf(false) }
+    LaunchedEffect(repository, draftKey) {
+        try {
+            draft = repository.checkoutDraft(draftKey)
+            loaded = true
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: Exception) {
+            loadFailed = true
+        }
+    }
+    if (loaded) CheckoutReviewEditor(repository, draftKey, draft, items, busy, error, close, confirm)
+    else ArcanumSheet(onDismissRequest = close, title = { Text("Revisar compra") }, text = {
+        Text(if (loadFailed) "Não foi possível abrir o rascunho." else "Carregando rascunho…")
+    }, confirmButton = { TextButton(onClick = close) { Text("Fechar") } })
+}
+
+@Composable
+private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: String, draft: CheckoutDraft?, items: List<ShoppingItem>, busy: Boolean,
     error: String?, close: () -> Unit, confirm: (CheckoutConfirmation) -> Unit) {
     val cards by remember(repository) { repository.checkoutCards() }.collectAsStateWithLifecycle(CardSnapshot())
     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
-    val operationId = rememberSaveable { UUID.randomUUID().toString() }
-    val selected = remember { mutableStateMapOf<Long, Boolean>().apply { items.forEach { put(it.id, true) } } }
+    val saved = remember(draft) { draft?.let { JSONObject(it.content) } ?: JSONObject() }
+    val operationId = rememberSaveable { draft?.operationId ?: UUID.randomUUID().toString() }
+    val selected = remember { mutableStateMapOf<Long, Boolean>().apply { items.forEach { put(it.id, saved.optJSONObject("selected")?.optBoolean(it.id.toString(), false) ?: true) } } }
     val prices = remember { mutableStateMapOf<Long, String>().apply {
-        items.forEach { put(it.id, it.price?.let { cents -> BigDecimal.valueOf(cents, 2).toPlainString().replace('.', ',') }.orEmpty()) }
+        items.forEach { put(it.id, saved.optJSONObject("prices")?.optString(it.id.toString()) ?: it.price?.let { cents -> BigDecimal.valueOf(cents, 2).toPlainString().replace('.', ',') }.orEmpty()) }
     } }
-    var freight by rememberSaveable { mutableStateOf("") }
-    var discount by rememberSaveable { mutableStateOf("") }
-    var cash by rememberSaveable { mutableStateOf("") }
-    var record by rememberSaveable { mutableStateOf(true) }
-    val components = remember { mutableStateListOf<String>() }
-    val selectedCards = remember { mutableStateMapOf<String, String>() }
-    val principals = remember { mutableStateMapOf<String, String>() }
-    val installments = remember { mutableStateMapOf<String, String>() }
-    val interests = remember { mutableStateMapOf<String, String>() }
-    val goalAmounts = remember { mutableStateMapOf<String, String>() }
-    val date = LocalDate.now()
+    var freight by rememberSaveable { mutableStateOf(saved.optString("freight")) }
+    var discount by rememberSaveable { mutableStateOf(saved.optString("discount")) }
+    var cash by rememberSaveable { mutableStateOf(saved.optString("cash")) }
+    var record by rememberSaveable { mutableStateOf(saved.optBoolean("record", true)) }
+    val components = remember {
+        mutableStateListOf<String>().apply {
+            val array = saved.optJSONArray("components") ?: JSONArray()
+            repeat(array.length()) { add(array.getString(it)) }
+        }
+    }
+    val selectedCards = remember { saved.stringState("selectedCards") }
+    val principals = remember { saved.stringState("principals") }
+    val installments = remember { saved.stringState("installments") }
+    val interests = remember { saved.stringState("interests") }
+    val goalAmounts = remember { saved.stringState("goalAmounts") }
+    val date = rememberSaveable { saved.optString("date").ifBlank { LocalDate.now().toString() } }
+        .let(LocalDate::parse)
+    var saveFailed by remember { mutableStateOf(false) }
+    var savedContent by remember { mutableStateOf(draft?.content) }
+    fun payload() = JSONObject()
+        .put("selected", JSONObject(selected.entries.associate { it.key.toString() to it.value }))
+        .put("prices", JSONObject(prices.entries.associate { it.key.toString() to it.value }))
+        .put("freight", freight).put("discount", discount).put("cash", cash).put("record", record)
+        .put("date", date.toString()).put("components", JSONArray(components.toList()))
+        .put("selectedCards", JSONObject(selectedCards.toMap())).put("principals", JSONObject(principals.toMap()))
+        .put("installments", JSONObject(installments.toMap())).put("interests", JSONObject(interests.toMap()))
+        .put("goalAmounts", JSONObject(goalAmounts.toMap())).toString()
+    val pendingContent = payload()
+    LaunchedEffect(repository, draftKey, operationId) {
+        snapshotFlow { payload() }.collect { content ->
+            try {
+                repository.saveCheckoutDraft(CheckoutDraft(draftKey, operationId, content))
+                savedContent = content
+                saveFailed = false
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                saveFailed = true
+            }
+        }
+    }
     val preview = runCatching {
         val products = items.filter { selected[it.id] == true }.associate { it.id to requireNotNull(parseMoney(prices[it.id].orEmpty())) }
         val shipping = freight.zeroOrMoney()
@@ -112,10 +168,11 @@ internal fun CheckoutReview(repository: ShoppingRepository, items: List<Shopping
                     Text("$cardName · ${payment.quote.installments.size} parcelas · ${formatMoney(payment.quote.totalCents)}")
                 }
             } ?: Text("Confira os produtos, valores e pagamentos.")
+            if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = {
-        SheetButton(enabled = !busy && preview != null, onClick = { preview?.first?.let(confirm) }) {
+        SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent && preview != null, onClick = { preview?.first?.let(confirm) }) {
             Text("Confirmar compra")
         }
     }, dismissButton = { TextButton(onClick = close, enabled = !busy) { Text("Cancelar") } })
@@ -127,4 +184,9 @@ private fun String.zeroOrMoney() = if (isBlank()) 0L else requireNotNull(parseMo
 private fun CheckoutField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
         label = { Text(label) })
+}
+
+private fun JSONObject.stringState(key: String) = mutableStateMapOf<String, String>().apply {
+    val values = optJSONObject(key) ?: JSONObject()
+    values.keys().forEach { put(it, values.getString(it)) }
 }
