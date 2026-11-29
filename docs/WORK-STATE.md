@@ -103,3 +103,9 @@ Extrato, Planejar, Análises e Calendário usam o intervalo configurado para lan
 O Simulador geral já abre em Análises e salva cenários e referências congeladas em DataStore exclusivo. Primeira entrega: criação, reabertura, atualização explícita da referência, hipóteses mensais de margem e comparação original/simulado. Meses sem referência continuam sem estimativa. Pendem hipóteses estruturadas, duplicar/renomear/excluir pela interface, backup dos cenários, gráficos, aceite de isolamento e redesign visual completo. CI aguardando execução. Sem publicação.
 
 [CI 46213084983](https://github.com/User-Hell/Contas-Alfa/actions/runs/46213084983) no commit `228cb1d`: 83 unitários e 57 de 58 instrumentados aprovados. Testes de orçamento, fronteira do período e armazenamento isolado passaram. Navegação falhou ao checar visibilidade de Análises após o retorno. O teste passou a aguardar o título visível, mantendo a asserção. [CI 46213664503](https://github.com/User-Hell/Contas-Alfa/actions/runs/46213664503) verifica o ajuste. A competência nos limites, histórico de projeção e alertas requer reconciliação adicional. D05/D06/D07 e os critérios integrados continuam abertos. Redesign completo ainda não iniciado neste bloco.
+
+## Home Essencial e recorte de Análises
+
+Primeiro incremento visual do módulo 01 §4 do pacote 93: Visão do mês com círculo segmentado e três resumos empilhados à direita. Kyu, arco e animações permanecem na composição compartilhada. Bento, Agenda, Analítico e aceite visual seguem abertos. Análises agora agrega o gráfico no intervalo financeiro configurado.
+
+A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espera por visibilidade de Análises expirou após voltar do Extrato. O teste agora espera o título exato e rola o contêiner antes da asserção. Preservação da posição rolada é hipótese, a confirmar pelo CI. As pendências de Simulador, Calendário e D05–D07 continuam abertas. Sem publicação.

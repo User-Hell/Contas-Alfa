@@ -28,8 +28,9 @@ internal fun monthlyInsights(
     previous: MonthlySummary?,
 ): MonthlyInsights {
     val month = summary.month
-    val firstEpochDay = month.atDay(1).toEpochDay()
-    val days = month.lengthOfMonth()
+    val period = FinancialMonth(month, summary.financialMonthStartDay)
+    val firstEpochDay = period.start.toEpochDay()
+    val days = (period.endExclusive.toEpochDay() - firstEpochDay).toInt()
     val incomeByWeek = LongArray((days + 6) / 7)
     val spendingByWeek = LongArray(incomeByWeek.size)
     val expenses = mutableListOf<TransactionEntity>()

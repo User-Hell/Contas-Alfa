@@ -227,6 +227,7 @@ internal fun HomeScreen(
             onPlanTool?.let { PlanNotice(status.planOverrunCents, it, compact = true) }
             onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
         }
+        EssentialOverview(summary, status, recent, onViewOverview)
         SectionCard {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))

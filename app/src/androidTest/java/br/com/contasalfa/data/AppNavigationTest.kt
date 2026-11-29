@@ -36,8 +36,10 @@ class AppNavigationTest {
         compose.waitForIdle()
         val backDispatcher = compose.activity.onBackPressedDispatcher
         compose.runOnIdle { backDispatcher.onBackPressed() }
-        compose.waitUntil(10_000) { compose.onNodeWithText("Análises", substring = false).isDisplayed() }
-        compose.onNodeWithText("Análises").assertIsDisplayed()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Análises", substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
         compose.onNodeWithText("Histórico e fatura").assertIsDisplayed().performClick()
