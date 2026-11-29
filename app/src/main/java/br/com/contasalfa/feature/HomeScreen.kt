@@ -15,6 +15,9 @@ import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.finance.ScheduledCategoryLimit
 import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.LimitIcon
+import br.com.contasalfa.data.HomeLayout
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,6 +103,8 @@ internal fun HomeScreen(
     showMascot: Boolean,
     privateHome: Boolean,
     onPrivateHomeChange: (Boolean) -> Unit,
+    layout: HomeLayout = HomeLayout.ESSENTIAL,
+    onLayoutChange: (HomeLayout) -> Unit = {},
     limits: List<CategoryLimit>,
     onAdjustLimits: () -> Unit,
     onSaveLimit: (CategoryLimitChange, () -> Unit) -> Unit,
@@ -154,6 +159,18 @@ internal fun HomeScreen(
                 onClick = { onPrivateHomeChange(!privateHome) },
                 label = { Text(if (privateHome) "Mostrar valores" else "Ocultar valores") },
             )
+        }
+        var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
+        Box {
+            AssistChip(onClick = { layoutMenuOpen = true }, label = { Text("Layout: ${layout.label}") })
+            DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
+                HomeLayout.entries.forEach { option ->
+                    DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                        layoutMenuOpen = false
+                        onLayoutChange(option)
+                    })
+                }
+            }
         }
         if (onBackupReminder != null) {
             TextButton(onClick = onBackupReminder) { Text("Fazer backup dos dados") }

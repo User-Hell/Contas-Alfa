@@ -258,7 +258,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val privateHome by model.privateHome.collectAsStateWithLifecycle()
                         val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
                         val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
-                        if (data == null || privateHome == null) {
+                        val homeLayout by model.homeLayout.collectAsStateWithLifecycle()
+                        val layout = homeLayout
+                        if (data == null || privateHome == null || layout == null) {
                             Loading()
                         } else {
                             val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
@@ -282,6 +284,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onAddIncome = { openEditor(type = TransactionType.INCOME) },
                                 showMascot = enabled,
                                 privateHome = privateHome == true,
+                                layout = layout,
+                                onLayoutChange = model::setHomeLayout,
                                 onPrivateHomeChange = model::setPrivateHome,
                                 limits = data.limits,
                                 fixed = data.commitments,

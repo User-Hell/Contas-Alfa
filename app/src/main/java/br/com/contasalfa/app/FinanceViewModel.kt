@@ -51,6 +51,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
+    internal val homeLayout = preferences.homeLayout.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    internal fun setHomeLayout(layout: br.com.contasalfa.data.HomeLayout) =
+        write(_settingsState, "Não foi possível salvar a composição da Home.") {
+            preferences.setHomeLayout(layout)
+        }
+
     val privateHome = preferences.privateHome.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setPrivateHome(enabled: Boolean) {

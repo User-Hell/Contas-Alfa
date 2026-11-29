@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import br.com.contasalfa.app.DefaultAccent
 import org.json.JSONObject
 import kotlinx.coroutines.flow.first
@@ -50,6 +51,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
     suspend fun setFinancialMonthStart(day: Int) {
         require(day in 1..31)
         preferences.edit { it[financialMonthKey] = day }
+    }
+
+    private val homeLayoutKey = stringPreferencesKey("home_layout")
+    internal val homeLayout = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored -> HomeLayout.entries.firstOrNull { it.name == stored[homeLayoutKey] } ?: HomeLayout.ESSENTIAL }
+
+    internal suspend fun setHomeLayout(layout: HomeLayout) {
+        preferences.edit { it[homeLayoutKey] = layout.name }
     }
 
     private val privateHomeKey = booleanPreferencesKey("private_home")
@@ -97,7 +107,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start") }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout") }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -110,6 +120,10 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             val start = values[financialMonthKey.name] as Int?
             if (start != null && (replace || !stored.contains(financialMonthKey))) stored[financialMonthKey] = start
             else if (replace && start == null) stored.remove(financialMonthKey)
+            val layout = values[homeLayoutKey.name] as? String
+            if (HomeLayout.entries.any { it.name == layout }) {
+                if (replace || !stored.contains(homeLayoutKey)) stored[homeLayoutKey] = requireNotNull(layout)
+            } else if (replace) stored.remove(homeLayoutKey)
             val accent = values[seedKey.name] as Int?
             if (accent != null && (replace || !stored.contains(seedKey))) stored[seedKey] = accent
             else if (replace && accent == null) stored.remove(seedKey)
