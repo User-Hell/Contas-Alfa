@@ -64,6 +64,8 @@ import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
 import br.com.contasalfa.feature.CalendarScreen
 import br.com.contasalfa.feature.HomeScreen
+import br.com.contasalfa.feature.FixedCenter
+import br.com.contasalfa.feature.FIXED_CENTER_ROUTE
 import br.com.contasalfa.feature.ObligationPaymentSheet
 import br.com.contasalfa.feature.CardsScreen
 import br.com.contasalfa.feature.CardHomeTile
@@ -127,7 +129,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
             in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -284,6 +286,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 summary = data.summary,
                                 month = overviewMonth,
                                 onBudget = { openPlanning(limits = false) },
+                                onFixedCenter = { openDetail(FIXED_CENTER_ROUTE) },
                                 onAdjustLimits = { openPlanning(limits = true) },
                                 onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
                                 scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
@@ -468,6 +471,26 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             accent, model::setAccentSeed,
                             financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
                             onFinancialMonthStart = model::setFinancialMonthStart, dataSettings = { DataSettings(model.backups) })
+                    }
+
+                    composable(FIXED_CENTER_ROUTE) {
+                        val data = planningMonth(model, overviewMonth)
+                        val state by model.settingsState.collectAsStateWithLifecycle()
+                        if (data == null) Loading() else FixedCenter(
+                            month = overviewMonth,
+                            items = data.commitments.filter { it.installment == null },
+                            onMonth = changeMonth,
+                            onBack = { nav.popBackStack() },
+                            onAdd = { model.addCommitment(overviewMonth, it) },
+                            onManage = manageFixed,
+                            onPaid = markFixed,
+                            onLimits = {
+                                nav.popBackStack()
+                                openPlanning(limits = true)
+                            },
+                            busy = state.saving,
+                            error = state.error,
+                        )
                     }
 
                     composable(AppTab.PLANNING.route) {

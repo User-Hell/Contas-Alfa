@@ -94,6 +94,7 @@ internal fun HomeScreen(
     summary: MonthlySummary,
     month: YearMonth,
     onBudget: () -> Unit,
+    onFixedCenter: () -> Unit = onBudget,
     onSettings: () -> Unit,
     recent: List<TransactionEntity>,
     onViewTransactions: () -> Unit,
@@ -241,7 +242,7 @@ internal fun HomeScreen(
             QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
             QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1.35f))
             QuickAction("Limites", HomeAction.Limits, onAdjustLimits, Modifier.weight(1f))
-            QuickAction("Fixos", HomeAction.Fixed, onBudget, Modifier.weight(1f))
+            QuickAction("Fixos", HomeAction.Fixed, onFixedCenter, Modifier.weight(1f))
         }
         if (privateHome) {
             if (planningError != null) Text(planningError, color = MaterialTheme.colorScheme.error)
@@ -297,13 +298,13 @@ internal fun HomeScreen(
                 onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
             }
             HomeLayout.BENTO -> {
-                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget) { showSpending = true }
+                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onFixedCenter) { showSpending = true }
                 HomeCategoryLimits(recent, limits, circular = true, onAdjustLimits)
                 onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
             }
             HomeLayout.AGENDA -> {
                 HomeAgenda(calendar, weekly = false, onCalendar, onCalendarDay)
-                HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onBudget) { showSpending = true }
+                HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onFixedCenter) { showSpending = true }
             }
             HomeLayout.ANALYTICAL -> {
                 HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget, compact = true) { showSpending = true }
