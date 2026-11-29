@@ -173,6 +173,9 @@ class FinanceRepository internal constructor(
         )
         return database.withTransaction {
             val previous = if (normalized.id == 0L) null else checkNotNull(dao.findTransaction(normalized.id))
+            require(previous == null || !database.checkoutDao().ownsExpense(previous.id)) {
+                "Este lançamento pertence a uma aquisição. Gerencie a compra em Compras."
+            }
             val firstId = previous?.creditGroup?.let { checkNotNull(dao.firstInstallmentId(it)) } ?: normalized.id
             if (previous?.type == TransactionType.EXPENSE && normalized.type == TransactionType.INCOME) {
                 database.shoppingDao().unlinkExpense(previous.id, previous.creditGroup)
@@ -202,6 +205,9 @@ class FinanceRepository internal constructor(
 
     suspend fun deleteTransaction(id: Long) {
         database.withTransaction {
+            require(!database.checkoutDao().ownsExpense(id)) {
+                "Este lançamento pertence a uma aquisição. Gerencie a compra em Compras."
+            }
             val transaction = checkNotNull(dao.findTransaction(id))
             database.shoppingDao().unlinkExpense(id, transaction.creditGroup)
             deleteExisting(transaction)

@@ -169,11 +169,16 @@ internal fun validateManifest(
         require(revision.getAsLong("cents") > 0)
     }
     val reserveAccounts = rows.getValue("reserve_accounts").mapTo(hashSetOf()) { it.getAsString("id") }
+    validateCheckoutLinks(rows)
+    val checkoutIds = rows.getValue("checkout_records").mapTo(hashSetOf()) { it.getAsString("id") }
     val reserveMovements = rows.getValue("reserve_movements")
     require(reserveMovements.all { it.getAsString("accountId") in reserveAccounts })
     reserveMovements.groupBy { it.getAsString("operationId") }.values.forEach { movements ->
         require(movements.map { it.getAsLong("epochDay") }.distinct().size == 1)
-        require(movements.size == 1 || movements.all { it.getAsLong("cents") > 0L })
+        val operation = movements.first().getAsString("operationId")
+        val checkoutWithdrawal = operation.startsWith("checkout:") && operation.removePrefix("checkout:") in checkoutIds
+        require(movements.size == 1 || movements.all { it.getAsLong("cents") > 0L } ||
+            checkoutWithdrawal && movements.all { it.getAsLong("cents") < 0L })
     }
     val summary = BackupSummary(rows.getValue("transactions").size, fixed.size,
         rows.getValue("bank_cards").size + fixed.mapNotNull { it.getAsString("card")?.trim()?.takeIf(String::isNotBlank)?.lowercase() }.distinct().size,
@@ -298,6 +303,39 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 if (table.name == "transactions") transactionIds[oldId] = id
                 if (table.name == "shopping_items") shoppingIds[oldId] = id
             }
+        } else if (table.name == "checkout_records" || table.name == "checkout_products") {
+            backup.rows.getValue(table.name).forEach { input ->
+                val row = ContentValues(input)
+                if (table.name == "checkout_records") {
+                    row.getAsLong("cashExpenseId")?.let { row.put("cashExpenseId", transactionIds.getValue(it)) }
+                    val request = JSONObject(row.getAsString("request"))
+                    val products = request.getJSONArray("products")
+                    request.put("products", JSONArray((0 until products.length()).map { index ->
+                        val product = products.getJSONArray(index)
+                        JSONArray(listOf(shoppingIds.getValue(product.getLong(0)), product.getLong(1)))
+                    }.sortedBy { it.getLong(0) }))
+                    row.put("request", request.toString())
+                    val snapshot = JSONObject(row.getAsString("snapshot"))
+                    val items = snapshot.getJSONArray("products")
+                    snapshot.put("products", JSONArray((0 until items.length()).map { index ->
+                        items.getJSONObject(index).apply { put("id", shoppingIds.getValue(getLong("id"))) }
+                    }.sortedBy { it.getLong("id") }))
+                    row.put("snapshot", snapshot.toString())
+                } else {
+                    row.put("productId", shoppingIds.getValue(row.getAsLong("productId")))
+                }
+                val key = table.key.single()
+                val id = checkNotNull(row.getAsString(key))
+                db.query("SELECT * FROM ${table.name} WHERE $key = ?", arrayOf(id)).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        require(row.keySet().all { column ->
+                            cursor.getString(cursor.getColumnIndexOrThrow(column)) == row.getAsString(column)
+                        }) { "Conflito nos vínculos de uma aquisição." }
+                    } else {
+                        db.insert(table.name, android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT, row)
+                    }
+                }
+            }
         } else {
             val strategy = if (replace) android.database.sqlite.SQLiteDatabase.CONFLICT_ABORT
                 else android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
@@ -330,3 +368,46 @@ private fun findMatchingRow(db: SupportSQLiteDatabase, table: String, row: Conte
 
 private fun mediaDigest(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+private fun validateCheckoutLinks(rows: Map<String, List<ContentValues>>) {
+    val transactions = rows.getValue("transactions").associateBy { it.getAsLong("id") }
+    val products = rows.getValue("shopping_items").associateBy { it.getAsLong("id") }
+    val purchases = rows.getValue("card_purchases").associateBy { it.getAsString("id") }
+    val records = rows.getValue("checkout_records").associateBy { it.getAsString("id") }
+    val links = rows.getValue("checkout_products")
+    require(links.all { it.getAsString("checkoutId") in records && it.getAsLong("productId") in products })
+    val usedExpenses = hashSetOf<Long>()
+    val usedPurchases = hashSetOf<String>()
+    records.forEach { (id, record) ->
+        require(!id.isNullOrBlank())
+        val snapshot = JSONObject(record.getAsString("snapshot"))
+        val request = JSONObject(record.getAsString("request"))
+        val items = snapshot.getJSONArray("products")
+        val itemIds = (0 until items.length()).map { items.getJSONObject(it).getLong("id") }
+        val requested = request.getJSONArray("products")
+        val requestedIds = (0 until requested.length()).map { requested.getJSONArray(it).getLong(0) }
+        val linkedIds = links.filter { it.getAsString("checkoutId") == id }.map { it.getAsLong("productId") }
+        require(itemIds.isNotEmpty() && itemIds.sorted() == linkedIds.sorted() && itemIds.sorted() == requestedIds.sorted())
+        val expenseId = record.getAsLong("cashExpenseId")
+        val finances = request.getBoolean("recordFinances")
+        val cash = request.getLong("cashCents")
+        require((expenseId != null) == (finances && cash > 0))
+        expenseId?.let {
+            val expense = requireNotNull(transactions[it])
+            require(usedExpenses.add(it) && expense.getAsString("type") == "EXPENSE" &&
+                expense.getAsLong("amountCents") == cash)
+        }
+        require(itemIds.all { products.getValue(it).getAsLong("expenseId") == expenseId })
+        val cards = snapshot.getJSONArray("cards")
+        repeat(cards.length()) { index ->
+            val component = cards.getJSONObject(index)
+            require(component.has("purchaseId") == finances)
+            if (finances) {
+                val purchaseId = component.getString("purchaseId")
+                val purchase = requireNotNull(purchases[purchaseId])
+                require(usedPurchases.add(purchaseId) && purchase.getAsString("cardId") == component.getString("cardId") &&
+                    purchase.getAsLong("totalCents") == component.getLong("totalCents"))
+            }
+        }
+    }
+}

@@ -30,6 +30,9 @@ internal interface CheckoutDao {
     @Query("SELECT checkoutId FROM checkout_products WHERE productId = :id")
     suspend fun acquisitionOf(id: Long): String?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM checkout_records WHERE cashExpenseId = :id)")
+    suspend fun ownsExpense(id: Long): Boolean
+
     @Insert suspend fun insert(record: CheckoutRecord)
     @Insert suspend fun insert(products: List<CheckoutProductLink>)
 }

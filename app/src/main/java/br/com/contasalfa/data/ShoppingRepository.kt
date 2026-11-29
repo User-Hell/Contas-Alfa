@@ -220,6 +220,9 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         if (item.id == 0L) dao.insert(item)
         else {
             val stored = checkNotNull(dao.find(item.id))
+            require(!updateStatus || item.status == stored.status || database.checkoutDao().acquisitionOf(item.id) == null) {
+                "Este produto pertence a uma aquisição confirmada."
+            }
             dao.update(item.copy(status = if (updateStatus) item.status else stored.status, expenseId = stored.expenseId))
         }
     }
@@ -227,6 +230,9 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     suspend fun status(item: ShoppingItem, status: ListStatus, recordExpense: Boolean) =
         database.withTransaction {
             val stored = dao.find(item.id) ?: return@withTransaction
+            require(status == stored.status || database.checkoutDao().acquisitionOf(stored.id) == null) {
+                "Este produto pertence a uma aquisição confirmada."
+            }
             val price = stored.price
             val finance = database.financeDao()
             val linkedExpense = stored.expenseId?.let { finance.findTransaction(it) }
@@ -244,6 +250,9 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         }
 
     suspend fun delete(item: ShoppingItem) = database.withTransaction {
+        require(database.checkoutDao().acquisitionOf(item.id) == null) {
+            "Este produto pertence a uma aquisição confirmada."
+        }
         database.purchaseSimulationDao().deleteDrafts(item.id)
         dao.delete(item)
     }
