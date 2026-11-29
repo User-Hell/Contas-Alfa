@@ -4,6 +4,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import br.com.contasalfa.finance.limitUsageRatio
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -144,17 +151,66 @@ internal fun LimitEditor(
                         }
                     }
                 }
-                SheetMoneyField(amount, { amount = it }, "Limite mensal", !busy)
-                if (!isUncategorized(name.trim()) && allocation != null) {
-                    ArcanumPanel(MaterialTheme.colorScheme.primary) {
-                        LimitRow(name.trim(), spending, allocation.effectiveCents, expandable = false, icon = icon)
-                    }
-                }
-                Text("Ícone", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LimitIcon.entries.forEach { option ->
-                        FilterChip(selected = option == icon, onClick = { iconName = option.name },
-                            label = { Text(option.label) }, leadingIcon = { LimitGlyph(option) }, enabled = !busy)
+                val colors = MaterialTheme.colorScheme
+                Text("Limite mensal", style = MaterialTheme.typography.labelLarge)
+                BasicTextField(
+                    value = amount,
+                    onValueChange = { raw ->
+                        val normalized = raw.replace('.', ',')
+                        if (normalized.matches(Regex("""\d{0,9}(,\d{0,2})?"""))) amount = normalized
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .semantics { contentDescription = "Limite mensal" },
+                    enabled = !busy,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = MaterialTheme.typography.headlineMedium.copy(
+                        textAlign = TextAlign.Center, color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    decorationBox = { field ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("R$", style = MaterialTheme.typography.titleMedium)
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                if (amount.isBlank()) Text("0,00", style = MaterialTheme.typography.headlineMedium,
+                                    color = colors.onSurfaceVariant)
+                                field()
+                            }
+                        }
+                    },
+                )
+                current?.month?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                val excess = allocation != null && spending > allocation.effectiveCents
+                Surface(shape = MaterialTheme.shapes.large,
+                    color = if (excess) colors.errorContainer else colors.surfaceContainer) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!isUncategorized(name.trim()) && allocation != null) {
+                            val ratio = limitUsageRatio(spending, allocation.effectiveCents)
+                            val remaining = allocation.effectiveCents - spending
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(progress = { ratio.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = if (excess) colors.error else colors.primary)
+                                    Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Column {
+                                    Text(name.trim(), style = MaterialTheme.typography.titleSmall)
+                                    Text(if (excess) "Excedido: ${formatMoney(-remaining)}"
+                                        else "Restante: ${formatMoney(remaining)}")
+                                    Text("Limite: ${formatMoney(allocation.effectiveCents)}",
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        Text("Ícone", style = MaterialTheme.typography.labelLarge)
+                        Row(Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LimitIcon.entries.forEach { option ->
+                                FilterChip(selected = option == icon, onClick = { iconName = option.name },
+                                    label = { Text(option.label) }, leadingIcon = { LimitGlyph(option) }, enabled = !busy)
+                            }
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
