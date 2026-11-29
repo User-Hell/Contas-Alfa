@@ -3,6 +3,10 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
@@ -57,7 +61,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
 
     SectionCard {
-        Text("Metas e reserva de emergência", style = MaterialTheme.typography.titleMedium)
+        Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
         if (accounts.isEmpty()) Text("Crie uma meta ou configure sua reserva.")
         accounts.filter { showArchived || it.account.status != GoalStatus.ARCHIVED.name }.forEach { balance ->
             val account = balance.account
@@ -67,7 +71,12 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 GoalStatus.COMPLETED -> "Concluída"
                 GoalStatus.ARCHIVED -> "Arquivada"
             }
-            OverviewLine(account.name, "$status · Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+            val progress = limitUsageRatio(balance.savedCents, account.targetCents)
+            HorizontalDivider()
+            Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+            Text(account.name, style = MaterialTheme.typography.titleLarge)
+            OverviewLine("Acumulado", "Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
             if (account.id == EMERGENCY_RESERVE_ID) {
                 val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
                 Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
