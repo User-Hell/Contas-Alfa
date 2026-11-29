@@ -166,7 +166,7 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 
 ## Limites e validação após o inset inferior
 
-- 46308347302 e 46308429073 aprovaram testes unitários e compilação Android. Em 46308429073 (`1c84891`), 58 de 59 instrumentados passaram. A cotação de Compras passou, inclusive o trecho que antes falhava em `performScrollTo`. A navegação ainda falhou antes de Voltar, esperando a tela detalhada e seu campo de busca (AppNavigationTest.kt:35).
+- 46308347302 e 46308429073 aprovaram testes unitários e compilação Android. Em 46308347302 (`ae53bd3`) e 46308429073 (`1c84891`), passaram 58 de 59 instrumentados em cada execução. A cotação de Compras passou, inclusive o trecho que antes falhava em `performScrollTo`. A navegação ainda falhou antes de Voltar, esperando a tela detalhada e seu campo de busca (AppNavigationTest.kt:35).
 - O teste tocava “Ver extrato do mês” após verificar apenas o título de Análises, em outro ponto do conteúdo rolável. Agora traz a ação para o viewport e confirma que está visível antes de tocar. As asserções do destino, Voltar e aba Extrato foram preservadas. Causa do timeout e reexecução ainda precisam de confirmação.
 - Limites ganhou gráfico vertical segmentado e seleção compartilhada com a legenda e a grade. O editor usa um campo monetário direto e prévia com o gasto real da categoria. Permanecem pendentes paleta persistida por categoria, ordenação e menu da grade, avisos por limiar e aceite em Android.
 - Metas e Reserva ganharam apresentação do progresso de cada objetivo no Planejamento. Compras e Análises continuam na fila do redesign. Os fluxos financeiros e critérios de aceite existentes continuam rastreados acima.
