@@ -185,3 +185,10 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - Bloco visual em validação: destinos próprios de Metas e Reserva a partir do Planejamento, filtros de Metas, reservatórios selecionáveis e abertura de Análises pelo resultado realizado. Operações e histórico reaproveitam o repositório existente, com recortes distintos. Aceite integral pendente: detalhes e mídia de Metas, proteção e custo essencial de Reserva, estrutura de Compras, gráficos e diagnóstico de Análises, além da personalização.
 
 - Bloco visual consolidado em código: Metas e Reserva têm destinos e históricos separados, atalhos de aporte e retirada, reservatórios de Metas e painéis de recomposição e custo mensal na Reserva. Compras mostra composição segmentada por status no recorte e mantém o checkout do carrinho completo identificado. Análises mostra distribuição circular com seleção por categoria e mantém o acesso ao Extrato. Pendentes: detalhe e mídia de Metas, escudo e evolução da Reserva, coleções e ficha de Compras, evolução e diagnóstico de Análises, validação visual e personalização transversal.
+
+
+## Retomada do checkpoint 87d01d7
+
+[46313101471](https://github.com/User-Hell/Contas-Alfa/actions/runs/46313101471) aprovou os unitários, a compilação Android e 59/59 instrumentados. A causa da falha intermitente de navegação em 46310345902 continua aberta. Conferidos o HEAD, os cadernos do pacote 93 e D01–D12.
+
+Fundação de evolução de Metas/Reserva: série de saldo real por competência, líquido do período, transporte do saldo anterior e retiradas. Cobertura adicionada para fronteiras, janela, meses vazios e futuro excluído. Validação deste incremento depende do CI. Permanecem os critérios de aceite listados acima.
