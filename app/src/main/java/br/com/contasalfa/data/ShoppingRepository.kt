@@ -70,6 +70,8 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     private val dao = database.shoppingDao()
     val items = dao.observe()
 
+    internal fun checkoutProductIds() = database.checkoutDao().observeProductIds()
+
     internal fun checkoutCards() = CardRepository(database).state
     internal fun checkoutGoals() = database.invalidationTracker.createFlow("reserve_accounts", "reserve_movements").map {
         database.withTransaction {
@@ -155,6 +157,43 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         checkout.insert(products.map { CheckoutProductLink(it.id, command.id) })
         products.forEach { dao.update(it.copy(status = ListStatus.BOUGHT, expenseId = expenseId)) }
         record
+    }
+
+    internal suspend fun reverseCheckoutForProduct(productId: Long): Boolean = database.withTransaction {
+        val checkout = database.checkoutDao()
+        val id = checkout.acquisitionOf(productId) ?: return@withTransaction false
+        val record = checkNotNull(checkout.record(id))
+        val cards = database.cardsDao()
+        val snapshot = database.cardSnapshot()
+        val purchases = record.cardPurchaseIds().map { checkNotNull(cards.purchase(it)) }
+        purchases.forEach { purchase ->
+            val card = checkNotNull(cards.card(purchase.cardId))
+            snapshot.parts(purchase).forEach { part ->
+                val invoice = snapshot.invoice(card, part.month)
+                require(invoice.settlement.movements.isEmpty() && invoice.saved == null) {
+                    "Estorne pagamentos e remova ajustes da fatura antes de estornar a aquisição."
+                }
+            }
+        }
+        val reserves = database.reserveLedgerDao()
+        val withdrawals = reserves.operation("checkout:$id")
+        val today = LocalDate.now()
+        val reversals = withdrawals.map { movement ->
+            require(Math.addExact(reserves.balance(movement.accountId), -movement.cents) <=
+                br.com.contasalfa.finance.MAX_AMOUNT_CENTS) { "O estorno excede o saldo máximo da meta." }
+            ReserveMovement("checkout-reversal:$id", movement.accountId, today.toEpochDay(), -movement.cents)
+        }
+        if (reversals.isNotEmpty()) reserves.insert(reversals)
+        purchases.forEach { check(cards.removePurchase(it.id) == 1) }
+        record.cashExpenseId?.let { check(database.financeDao().deleteTransaction(it) == 1) }
+        checkout.products(id).forEach { product ->
+            val item = checkNotNull(dao.find(product))
+            dao.update(item.copy(status = ListStatus.CART, expenseId = null))
+        }
+        checkout.unlink(id)
+        val historical = JSONObject(record.snapshot).put("reversedOn", today.toString())
+        checkout.update(record.copy(snapshot = historical.toString(), cashExpenseId = null))
+        true
     }
 
     internal fun observeSimulations(itemId: Long) =

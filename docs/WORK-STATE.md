@@ -61,3 +61,7 @@ O restauro valida relações entre aquisição, produtos, transação à vista e
 ## Revisão de Compras
 
 A revisão para item individual e carrinho usa o comando transacional. A interface permite selecionar produtos, editar seus valores e ajustes, montar componentes independentes e escolher recursos de metas explicitamente. A cotação permanece no domínio. Aceite visual, instrumentação do fluxo, estorno composto, restauração por cenários e fechamento D05/D06 seguem abertos.
+
+## Estorno composto
+
+O estorno devolve todos os itens ao carrinho, remove uma única saída à vista, remove as compras dos cartões e recompõe os valores das metas na mesma transação. Faturas já pagas ou ajustadas exigem tratamento prévio para preservar a contabilidade. O registro histórico da aquisição permanece com a data do estorno, sem vínculos ativos. Na restauração, registros estornados preservam IDs como parte do histórico e registros ativos são remapeados. Compilação, teste de ida e volta e aceite §16.13 deste incremento aguardam CI. D05/D06 e refinamentos visuais ainda pendentes.

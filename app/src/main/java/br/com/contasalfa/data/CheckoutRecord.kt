@@ -33,6 +33,21 @@ internal interface CheckoutDao {
     @Query("SELECT EXISTS(SELECT 1 FROM checkout_records WHERE cashExpenseId = :id)")
     suspend fun ownsExpense(id: Long): Boolean
 
+    @Query("SELECT productId FROM checkout_products")
+    fun observeProductIds(): kotlinx.coroutines.flow.Flow<List<Long>>
+
+    @Query("SELECT * FROM checkout_records")
+    suspend fun records(): List<CheckoutRecord>
+
+    @Query("SELECT productId FROM checkout_products WHERE checkoutId = :id")
+    suspend fun products(id: String): List<Long>
+
+    @Query("DELETE FROM checkout_products WHERE checkoutId = :id")
+    suspend fun unlink(id: String)
+
+    @androidx.room.Update
+    suspend fun update(record: CheckoutRecord)
+
     @Insert suspend fun insert(record: CheckoutRecord)
     @Insert suspend fun insert(products: List<CheckoutProductLink>)
 }
@@ -48,3 +63,12 @@ internal data class CheckoutConfirmation(
     val date: LocalDate,
     val recordFinances: Boolean,
 )
+
+internal fun CheckoutRecord.cardPurchaseIds(): List<String> {
+    val data = org.json.JSONObject(snapshot)
+    if (data.has("reversedOn")) return emptyList()
+    val cards = data.getJSONArray("cards")
+    return (0 until cards.length()).mapNotNull { index ->
+        cards.getJSONObject(index).let { if (it.has("purchaseId")) it.getString("purchaseId") else null }
+    }
+}

@@ -60,6 +60,7 @@ internal interface CardsDao {
     @Query("SELECT * FROM card_invoices WHERE cardId = :id AND month = :month")
     suspend fun invoice(id: String, month: String): SavedCardInvoice?
     @Upsert suspend fun save(card: BankCard)
+    @Query("DELETE FROM card_purchases WHERE id = :id") suspend fun removePurchase(id: String): Int
     @Upsert suspend fun save(purchase: CardPurchase)
     @Upsert suspend fun save(invoice: SavedCardInvoice)
     @Query("UPDATE card_purchases SET stopMonth = :stop, stoppedAs = :status WHERE id = :id AND stopMonth = :expectedStop AND stoppedAs = :expectedStatus")
@@ -223,6 +224,9 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         database.withTransaction {
             require(status == "Cancelado" || status == "Finalizado")
             val old = dao.purchase(id) ?: return@withTransaction null
+            require(database.checkoutDao().records().none { id in it.cardPurchaseIds() }) {
+                "Este componente pertence a uma aquisição. Estorne a compra em Compras."
+            }
             if (old.stopMonth != null) return@withTransaction null
             dao.save(old.copy(stopMonth = cutoff.toString(), stoppedAs = status))
             suspend { dao.undoStop(id, old.stopMonth, old.stoppedAs, cutoff.toString(), status) }

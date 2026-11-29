@@ -306,7 +306,7 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
         } else if (table.name == "checkout_records" || table.name == "checkout_products") {
             backup.rows.getValue(table.name).forEach { input ->
                 val row = ContentValues(input)
-                if (table.name == "checkout_records") {
+                if (table.name == "checkout_records" && !JSONObject(row.getAsString("snapshot")).has("reversedOn")) {
                     row.getAsLong("cashExpenseId")?.let { row.put("cashExpenseId", transactionIds.getValue(it)) }
                     val request = JSONObject(row.getAsString("request"))
                     val products = request.getJSONArray("products")
@@ -321,7 +321,7 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                         items.getJSONObject(index).apply { put("id", shoppingIds.getValue(getLong("id"))) }
                     }.sortedBy { it.getLong("id") }))
                     row.put("snapshot", snapshot.toString())
-                } else {
+                } else if (table.name == "checkout_products") {
                     row.put("productId", shoppingIds.getValue(row.getAsLong("productId")))
                 }
                 val key = table.key.single()
@@ -387,7 +387,13 @@ private fun validateCheckoutLinks(rows: Map<String, List<ContentValues>>) {
         val requested = request.getJSONArray("products")
         val requestedIds = (0 until requested.length()).map { requested.getJSONArray(it).getLong(0) }
         val linkedIds = links.filter { it.getAsString("checkoutId") == id }.map { it.getAsLong("productId") }
-        require(itemIds.isNotEmpty() && itemIds.sorted() == linkedIds.sorted() && itemIds.sorted() == requestedIds.sorted())
+        require(itemIds.isNotEmpty() && itemIds.sorted() == requestedIds.sorted())
+        if (snapshot.has("reversedOn")) {
+            LocalDate.parse(snapshot.getString("reversedOn"))
+            require(linkedIds.isEmpty() && record.getAsLong("cashExpenseId") == null)
+            return@forEach
+        }
+        require(itemIds.sorted() == linkedIds.sorted())
         val expenseId = record.getAsLong("cashExpenseId")
         val finances = request.getBoolean("recordFinances")
         val cash = request.getLong("cashCents")

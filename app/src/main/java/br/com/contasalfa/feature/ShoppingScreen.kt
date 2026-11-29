@@ -45,7 +45,9 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null) {
+    var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val records by repository.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val checkoutProducts by remember(repository) { repository.checkoutProductIds() }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var priorityFilter by rememberSaveable { mutableStateOf<ListPriority?>(null) }
@@ -177,7 +179,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 if (status == ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
                     purchaseId = entry.id
                 } else {
-                    update { repository.status(entry, status, false) }
+                    if (entry.status == ListStatus.BOUGHT && status == ListStatus.CART &&
+                        entry.id in checkoutProducts) reversalProductId = entry.id
+                    else update { repository.status(entry, status, false) }
                 }
             }
         }
@@ -209,6 +213,19 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 { update(onSuccess = { editorId = null }) { repository.delete(entry) } }
             })
         }
+    }
+    reversalProductId?.let { id ->
+        ArcanumSheet(
+            onDismissRequest = { if (!busy) reversalProductId = null },
+            title = { Text("Estornar aquisição?") },
+            text = { Text(error ?: "Todos os produtos da aquisição voltam ao carrinho. Saídas à vista, parcelas e retiradas das metas serão revertidas juntas.") },
+            confirmButton = {
+                SheetButton(enabled = !busy, onClick = {
+                    update({ reversalProductId = null }) { repository.reverseCheckoutForProduct(id) }
+                }) { Text("Estornar aquisição") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { reversalProductId = null }) { Text("Cancelar") } },
+        )
     }
     purchaseId?.let { id ->
         val selected = if (id == -1L) cart else records.filter { it.id == id }
