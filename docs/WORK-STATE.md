@@ -128,3 +128,5 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 ## Cartões
 
 - Início da composição Carteira digital com carrossel, cor individual, elemento gráfico de chip, limite cadastrado e indicadores de seleção. Preservados os fluxos de fatura, parcelas, histórico e linha do tempo. Permanecem pendentes os demais critérios de composição da carteira e o aceite visual.
+
+- A decomposição financeira da cascata passou ao domínio. O Essencial exibe o progresso da meta mensal quando há uma meta configurada. Os testes e o aceite visual dos últimos checkpoints continuam em acompanhamento.

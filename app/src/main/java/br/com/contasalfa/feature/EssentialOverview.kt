@@ -61,6 +61,13 @@ internal fun EssentialOverview(summary: MonthlySummary, budget: MonthlyBudget,
                         Column(Modifier.padding(8.dp)) {
                             Text(label, style = MaterialTheme.typography.labelSmall)
                             Text(formatMoney(cents), style = MaterialTheme.typography.labelLarge)
+                            val goal = summary.savingsTargetCents
+                            if (label == "Dinheiro guardado" && goal != null && goal > 0) {
+                                LinearProgressIndicator(
+                                    progress = { limitUsageRatio(summary.savedCents, goal).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                )
+                            }
                         }
                     }
                 }

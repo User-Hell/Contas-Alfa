@@ -201,3 +201,17 @@ private fun spendingAvailability(
 
 internal fun creditRemainder(expected: Long, detailed: Long): Long =
     remainingObligationCents(expected, detailed, settled = false)
+
+internal enum class ForecastComponent {
+    RECEIVED, EXPECTED, FIXED_PAID, OTHER_OBLIGATIONS_PAID, OTHER_EXPENSES, OPEN, BALANCE,
+}
+
+internal fun MonthlyBudget.forecastComponents(): List<Pair<ForecastComponent, Long>> = listOf(
+    ForecastComponent.RECEIVED to receivedIncomeCents,
+    ForecastComponent.EXPECTED to futureIncomeCents,
+    ForecastComponent.FIXED_PAID to -realizedFixedCents,
+    ForecastComponent.OTHER_OBLIGATIONS_PAID to -realizedOtherObligationsCents,
+    ForecastComponent.OTHER_EXPENSES to -(cashExpenseCents - realizedFixedCents - realizedOtherObligationsCents),
+    ForecastComponent.OPEN to -periodOpenObligationsCents,
+    ForecastComponent.BALANCE to plannedBalanceCents,
+)

@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.finance.CardCreditExposure
+import br.com.contasalfa.finance.ForecastComponent
+import br.com.contasalfa.finance.forecastComponents
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.FinancialCalendar
@@ -183,15 +185,18 @@ internal fun HomeAgenda(
 
 @Composable
 internal fun HomeForecastChart(budget: MonthlyBudget) {
-    val amounts = listOf(
-        "Entradas recebidas" to budget.receivedIncomeCents,
-        "Entradas previstas" to budget.futureIncomeCents,
-        "Fixos pagos" to -budget.realizedFixedCents,
-        "Parcelas e faturas pagas" to -budget.realizedOtherObligationsCents,
-        "Demais despesas realizadas" to -(budget.cashExpenseCents - budget.realizedFixedCents - budget.realizedOtherObligationsCents),
-        "Obrigações em aberto no período" to -budget.periodOpenObligationsCents,
-        "Saldo previsto" to budget.plannedBalanceCents,
-    )
+    val amounts = budget.forecastComponents().map { (component, cents) ->
+        val label = when (component) {
+            ForecastComponent.RECEIVED -> "Entradas recebidas"
+            ForecastComponent.EXPECTED -> "Entradas previstas"
+            ForecastComponent.FIXED_PAID -> "Fixos pagos"
+            ForecastComponent.OTHER_OBLIGATIONS_PAID -> "Parcelas e faturas pagas"
+            ForecastComponent.OTHER_EXPENSES -> "Demais despesas realizadas"
+            ForecastComponent.OPEN -> "Obrigações em aberto no período"
+            ForecastComponent.BALANCE -> "Saldo previsto"
+        }
+        label to cents
+    }
     val levels = amounts.dropLast(1).runningFold(0L) { running, (_, delta) -> running + delta }
     val lower = minOf(0L, levels.min())
     val upper = maxOf(1L, levels.max())
