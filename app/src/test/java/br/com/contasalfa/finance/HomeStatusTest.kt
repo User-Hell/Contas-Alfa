@@ -14,6 +14,19 @@ class HomeStatusTest {
     private val base = MonthlySummary(month, 60_000, 300_000, null)
     private val exampleA = base.copy(pendingFixedCents = 80_000, plannedFixedCents = 80_000, pendingFixedCount = 1)
 
+    @Test fun reserveProgressDoesNotChargeTheSameContributionTwice() {
+        val summary = MonthlySummary(month, 20_000, 80_000, null, cashExpenseCents = 20_000,
+            savingsTargetCents = 5_000, plannedReserveContributionCents = 9_000)
+        val before = calculateMonthlyBudget(summary, today)
+        val after = calculateMonthlyBudget(summary.copy(
+            netReserveMovementCents = 4_000, reserveContributionProgressCents = 4_000,
+        ), today)
+        assertEquals(14_000L, before.plannedSavingsCents)
+        assertEquals(46_000L, before.availability.nowCents)
+        assertEquals(before.availability.nowCents, after.availability.nowCents)
+        assertEquals(before.realBalanceCents, after.realBalanceCents)
+    }
+
     @Test fun internalReserveMovementChangesAvailabilityWithoutChangingTheCashLedger() {
         val summary = MonthlySummary(month, 20_000, 80_000, null,
             cashExpenseCents = 20_000, netReserveMovementCents = 15_000)
