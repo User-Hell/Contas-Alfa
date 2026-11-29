@@ -67,8 +67,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     )
 
     private val today = MutableStateFlow(LocalDate.now())
-    private val _currentMonth = MutableStateFlow(YearMonth.now())
-    val currentMonth: StateFlow<YearMonth> = _currentMonth
+    val currentMonth = combine(today, financialMonthStart) { date, start ->
+        br.com.contasalfa.finance.financialCompetence(date, start)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, YearMonth.now())
 
     fun commitments(month: YearMonth) = today.flatMapLatest { planning.commitments(month) }
 
@@ -148,11 +149,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun monthSummary(month: YearMonth) = today.flatMapLatest { finance.observeSummary(month) }
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
-    internal fun monthLedger(month: YearMonth) = today.flatMapLatest { finance.observeLedger(month) }
+    internal fun monthLedger(month: YearMonth) = analysisLedger(month)
     internal fun analysisLedger(month: YearMonth) =
         combine(today, financialMonthStart) { _, day -> day }
             .flatMapLatest { finance.observeLedger(month, it) }
-    internal fun monthCalendar(month: YearMonth) = today.flatMapLatest { finance.observeCalendar(month) }
+    internal fun monthCalendar(month: YearMonth) = combine(today, financialMonthStart) { _, day -> day }
+        .flatMapLatest { finance.observeCalendar(month, it) }
 
     internal fun scheduledCategoryLimits(month: YearMonth) = planning.scheduledLimits(month)
 
@@ -226,7 +228,6 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun refreshMonth() {
         val date = LocalDate.now()
         today.value = date
-        _currentMonth.value = YearMonth.from(date)
     }
 
     fun observeTransaction(id: Long) = finance.observeTransaction(id)

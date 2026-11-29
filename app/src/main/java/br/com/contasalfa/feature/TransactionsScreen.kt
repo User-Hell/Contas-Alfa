@@ -121,13 +121,17 @@ fun TransactionsScreen(
     onDelete: ((Long) -> Unit)? = null,
     onTools: (() -> Unit)? = null,
     expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
+    financialMonthStart: Int = 1,
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) LedgerFilterType.EXPENSE else LedgerFilterType.ALL)
     }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
-    var firstDay by rememberSaveable { mutableStateOf(initialDay?.takeIf { YearMonth.from(it) == month }?.dayOfMonth) }
-    var lastDay by rememberSaveable { mutableStateOf(initialDay?.takeIf { YearMonth.from(it) == month }?.dayOfMonth) }
+    val period = br.com.contasalfa.finance.FinancialMonth(month, financialMonthStart)
+    val dayCount = (period.endExclusive.toEpochDay() - period.start.toEpochDay()).toInt()
+    val initialOrdinal = initialDay?.takeIf { it in period }?.let { (it.toEpochDay() - period.start.toEpochDay()).toInt() + 1 }
+    var firstDay by rememberSaveable { mutableStateOf(initialOrdinal) }
+    var lastDay by rememberSaveable { mutableStateOf(initialOrdinal) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val byType = remember(transactions, type, expenseSources) {
         transactions.filter { entry ->
@@ -144,8 +148,8 @@ fun TransactionsScreen(
     var search by rememberSaveable { mutableStateOf("") }
     val activeCategory = category
     val today = LocalDate.now()
-    val firstDate = firstDay?.let(month::atDay)
-    val lastDate = lastDay?.let(month::atDay)
+    val firstDate = firstDay?.takeIf { it in 1..dayCount }?.let { period.start.plusDays(it.toLong() - 1) }
+    val lastDate = lastDay?.takeIf { it in 1..dayCount }?.let { period.start.plusDays(it.toLong() - 1) }
     val query = remember(search) { transactionSearchKey(search) }
     val exactAmount = remember(search) { parseMoney(search) }
     val groups = remember(byType, activeCategory, firstDate, lastDate, query, exactAmount) {
@@ -332,7 +336,7 @@ fun TransactionsScreen(
     }
     if (showFilters) {
         LedgerFilterSheet(
-            month, type, activeCategory, categories, firstDay, lastDay,
+            period, type, activeCategory, categories, firstDay, lastDay,
             onDismiss = { showFilters = false },
             onApply = { selectedType, selectedCategory, start, end ->
                 type = selectedType
@@ -376,7 +380,7 @@ fun TransactionsScreen(
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun LedgerFilterSheet(
-    month: YearMonth,
+    period: br.com.contasalfa.finance.FinancialMonth,
     type: LedgerFilterType,
     category: String?,
     categories: List<String>,
@@ -389,7 +393,7 @@ private fun LedgerFilterSheet(
     var selectedCategory by rememberSaveable { mutableStateOf(category) }
     var start by rememberSaveable { mutableStateOf(firstDay?.toString().orEmpty()) }
     var end by rememberSaveable { mutableStateOf(lastDay?.toString().orEmpty()) }
-    val monthDays = 1..month.lengthOfMonth()
+    val monthDays = 1..(period.endExclusive.toEpochDay() - period.start.toEpochDay()).toInt()
     val startDay = start.toIntOrNull()
     val endDay = end.toIntOrNull()
     val valid = (start.isEmpty() || startDay != null && startDay in monthDays) && (end.isEmpty() || endDay != null && endDay in monthDays) &&
@@ -406,7 +410,7 @@ private fun LedgerFilterSheet(
                         label = { Text(filter.label) })
                 }
             }
-            Text("Intervalo no mês · dias 1 a ${monthDays.last}")
+            Text("Dias 1 a ${monthDays.last} do período, a partir de ${period.start.format(transactionDateFormat)}")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
                     label = { Text("Dia inicial") },

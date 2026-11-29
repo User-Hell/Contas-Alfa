@@ -335,7 +335,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         if (data == null) Loading() else CalendarScreen(
                             month, data,
                             onMonthChange = { reportMonth = it.toString() },
-                            onOpenDay = { date -> openExtract(YearMonth.from(date), fromReport = true, day = date) },
+                            onOpenDay = { date -> openExtract(month, fromReport = true, day = date) },
                             onOpenEvent = { source ->
                                 when (source) {
                                     is CalendarEventSource.LedgerEntry -> openEditor(source.id)
@@ -575,10 +575,11 @@ private fun ExtractRoute(
 ) {
     val data = ledgerMonth(model, month)
     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
-    key(filterRequest) {
+    val startDay by model.financialMonthStart.collectAsStateWithLifecycle()
+    key(filterRequest, startDay) {
         TransactionsScreen(
             data?.transactions.orEmpty(), onEdit, showMascot = enabled,
-            month = month, loading = data == null, expenseSources = data?.expenseSources.orEmpty(),
+            month = month, financialMonthStart = startDay, loading = data == null, expenseSources = data?.expenseSources.orEmpty(),
             onMonthChange = onMonthChange, onViewOverview = onViewOverview,
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,

@@ -13,9 +13,13 @@ internal data class CalendarDay(
 )
 
 internal fun ledgerCalendar(month: YearMonth, transactions: List<TransactionEntity>): List<List<CalendarDay?>> {
-    val start = month.atDay(1)
+    return ledgerCalendar(FinancialMonth(month), transactions)
+}
+
+internal fun ledgerCalendar(period: FinancialMonth, transactions: List<TransactionEntity>): List<List<CalendarDay?>> {
+    val start = period.start
     val first = start.toEpochDay()
-    val count = month.lengthOfMonth()
+    val count = (period.endExclusive.toEpochDay() - first).toInt()
     val byDay = transactions.groupBy { it.dateEpochDay }
     val padding = start.dayOfWeek.value - 1
     val gridSize = ((padding + count + 6) / 7) * 7
@@ -24,7 +28,7 @@ internal fun ledgerCalendar(month: YearMonth, transactions: List<TransactionEnti
         if (index !in 0 until count) null else {
             val entries = byDay[first + index].orEmpty()
             CalendarDay(
-                month.atDay(index + 1), entries,
+                start.plusDays(index.toLong()), entries,
                 entries.filter { it.type == TransactionType.INCOME }.sumOf { it.amountCents },
                 entries.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountCents },
             )

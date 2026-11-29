@@ -30,8 +30,6 @@ internal data class ReserveAccount(
     val priority: String,
     val status: String,
     val referenceCents: Long?,
-    val essentialMonthlyCents: Long? = null,
-    val temporaryMonthlyCents: Long? = null,
 )
 
 @Entity(
@@ -66,6 +64,9 @@ internal interface ReserveLedgerDao {
     @Query("SELECT COALESCE(SUM(cents), 0) FROM reserve_movements WHERE epochDay >= :start AND epochDay < :end")
     suspend fun netMovement(start: Long, end: Long): Long
 
+    @Query("SELECT COALESCE(SUM(cents), 0) FROM reserve_movements WHERE accountId = :accountId AND epochDay >= :start AND epochDay < :end")
+    suspend fun netAccountMovement(accountId: String, start: Long, end: Long): Long
+
     @Query("SELECT * FROM reserve_movements WHERE operationId = :id ORDER BY accountId")
     suspend fun operation(id: String): List<ReserveMovement>
 
@@ -95,13 +96,7 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
         require(status != GoalStatus.ARCHIVED || saved == 0L) { "Retire o saldo antes de arquivar." }
         require(status != GoalStatus.COMPLETED || saved >= account.targetCents)
         require(account.id != EMERGENCY_RESERVE_ID || status == GoalStatus.ACTIVE)
-        require(account.essentialMonthlyCents == null || account.id == EMERGENCY_RESERVE_ID &&
-            account.essentialMonthlyCents in 1..MAX_AMOUNT_CENTS)
-        require(account.temporaryMonthlyCents == null || account.id == EMERGENCY_RESERVE_ID &&
-            account.temporaryMonthlyCents in 0..MAX_AMOUNT_CENTS)
-        val reference = dao.account(account.id)?.referenceCents
-        require(account.temporaryMonthlyCents == null || reference != null)
-        dao.save(account.copy(referenceCents = reference))
+        dao.save(account.copy(referenceCents = dao.account(account.id)?.referenceCents))
     }
 
     suspend fun move(operationId: String, date: LocalDate, amounts: Map<String, Long>) = database.withTransaction {
@@ -134,9 +129,7 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
             if (id == EMERGENCY_RESERVE_ID) {
                 val previous = account.referenceCents?.let(::ReserveReplenishment)
                 val reference = if (cents < 0) reserveReferenceAfterWithdrawal(before, previous) else previous
-                val active = reference?.takeIf { it.deficitCents(after) > 0 }
-                dao.save(account.copy(referenceCents = active?.referenceCents,
-                    temporaryMonthlyCents = account.temporaryMonthlyCents.takeIf { active != null }))
+                dao.save(account.copy(referenceCents = reference?.takeIf { it.deficitCents(after) > 0 }?.referenceCents))
             }
         }
         dao.insert(requested)

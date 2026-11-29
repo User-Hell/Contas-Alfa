@@ -40,7 +40,7 @@ class FinanceRepository internal constructor(
         observeLedger(month).map { it.transactions }
 
     private val overviewTables = (obligationTables + cardTables +
-        arrayOf("category_limits", "category_limit_rules", "reserve_movements", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
+        arrayOf("category_limits", "category_limit_rules", "reserve_accounts", "reserve_movements", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
 
     internal fun observeLedger(month: YearMonth, startDay: Int = 1): Flow<MonthlyLedger> =
         observeFinancialState { state ->
@@ -77,8 +77,8 @@ class FinanceRepository internal constructor(
         return state.budget(state.ledger(dao.monthTotals(month.toString())).summary)
     }
 
-    internal fun observeCalendar(month: YearMonth) =
-        observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString())) }
+    internal fun observeCalendar(month: YearMonth, startDay: Int = 1) =
+        observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString()), startDay) }
 
     private fun <T> observeFinancialState(read: suspend (FinanceRead) -> T): Flow<T> =
         database.invalidationTracker.createFlow(*overviewTables).map {
@@ -266,8 +266,11 @@ private class FinanceRead(
 
     fun budget(summary: MonthlySummary) = calculateMonthlyBudget(summary, today)
 
-    suspend fun calendar(totals: BudgetTotals) =
-        financialCalendar(YearMonth.parse(totals.month), ledger(totals).transactions, obligations, cards, today)
+    suspend fun calendar(totals: BudgetTotals, startDay: Int): br.com.contasalfa.finance.FinancialCalendar {
+        val month = YearMonth.parse(totals.month)
+        val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
+        return financialCalendar(month, ledger(totals, startDay = startDay).transactions, obligations, cards, today, period)
+    }
 
     suspend fun ledger(
         totals: BudgetTotals,
@@ -297,7 +300,7 @@ private class FinanceRead(
         val statement = obligations.statement(month)
         val invoices = invoicesByMonth[month].orEmpty()
         val fixedOut = fixed.filterNot { it.item.income }
-        val current = YearMonth.from(today)
+        val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
         val pastFixed = if (month == current) obligations.fixedThrough(month.minusMonths(1))
             .filter { !it.item.income && it.remaining > 0 }.sumOf { it.remaining } else 0L
         val pastStatements = if (month == current) obligations.priorStatementMonths(month)
@@ -332,6 +335,11 @@ private class FinanceRead(
         val statementDisplay = statement.display()
         val expenseCents = expenses.sumOf(TransactionEntity::amountCents)
         val fixedPaidCents = paidFixed.filter { it.first.item.firstInstallment == null }.sumOf { it.second.amountCents }
+        val reservePlan = reserves.account(EMERGENCY_RESERVE_ID)
+        val plannedReserve = reservePlan?.takeIf { month == current }?.let {
+            if (it.referenceCents != null) it.temporaryMonthlyCents ?: it.monthlyCents else it.monthlyCents
+        } ?: 0L
+        val reserveProgress = if (plannedReserve > 0L) reserves.netAccountMovement(EMERGENCY_RESERVE_ID, first, last) else 0L
         val summary = MonthlySummary(
             month = month,
             spentCents = expenseCents,
@@ -345,6 +353,9 @@ private class FinanceRead(
             savingsTargetCents = totals.savingsTargetCents,
             savedCents = totals.savedCents,
             netReserveMovementCents = reserves.netMovement(first, last),
+            financialMonthStartDay = startDay,
+            plannedReserveContributionCents = plannedReserve,
+            reserveContributionProgressCents = reserveProgress,
             recurringStatement = totals.recurringStatement,
             fixedSpentCents = fixedPaidCents,
             pendingFixedCents = fixedOut.sumOf(FixedOccurrence::remaining),

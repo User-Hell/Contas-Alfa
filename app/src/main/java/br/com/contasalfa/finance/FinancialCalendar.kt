@@ -43,6 +43,7 @@ internal data class FinancialCalendarDay(
 internal data class FinancialCalendar(
     val weeks: List<List<FinancialCalendarDay?>>,
     val undated: List<FinancialCalendarEvent>,
+    val period: FinancialMonth,
 )
 
 internal fun financialCalendar(
@@ -51,33 +52,38 @@ internal fun financialCalendar(
     obligations: ObligationSnapshot,
     cards: CardSnapshot,
     today: LocalDate,
+    period: FinancialMonth = FinancialMonth(month),
 ): FinancialCalendar {
     val invoices = cards.allInvoices()
-    val statement = obligations.statement(month)
     val scheduled = buildList {
-        obligations.fixedAt(month).forEach { occurrence ->
-            val type = when {
-                occurrence.item.income -> CalendarEventType.EXPECTED_INCOME
-                occurrence.item.firstInstallment != null -> CalendarEventType.INSTALLMENT_DUE
-                else -> CalendarEventType.FIXED_DUE
+        val lastMonth = YearMonth.from(period.endExclusive.minusDays(1))
+        val months = if (lastMonth == month) listOf(month) else listOf(month, lastMonth)
+        months.forEach { competence ->
+            val statement = obligations.statement(competence)
+            obligations.fixedAt(competence).forEach { occurrence ->
+                val type = when {
+                    occurrence.item.income -> CalendarEventType.EXPECTED_INCOME
+                    occurrence.item.firstInstallment != null -> CalendarEventType.INSTALLMENT_DUE
+                    else -> CalendarEventType.FIXED_DUE
+                }
+                add(commitmentCalendarEvent(occurrence.commitment(today), type))
             }
-            add(commitmentCalendarEvent(occurrence.commitment(today), type))
+            statement.partBalances().forEach { (part, balance) ->
+                add(commitmentCalendarEvent(part.commitment(today, balance), CalendarEventType.INSTALLMENT_DUE)
+                    .copy(includedInInvoice = true))
+            }
+            if (statement.total > 0L || statement.settlement.movements.isNotEmpty()) {
+                add(FinancialCalendarEvent(CalendarEventType.INVOICE_DUE, "Fatura do cartão", statement.due,
+                    statement.total, CalendarEventSource.Statement(competence), statement.remaining,
+                    statement.remaining > 0L && statement.due < today))
+            }
         }
-        statement.partBalances().forEach { (part, balance) ->
-            add(commitmentCalendarEvent(part.commitment(today, balance), CalendarEventType.INSTALLMENT_DUE)
-                .copy(includedInInvoice = true))
-        }
-        if (statement.total > 0L || statement.settlement.movements.isNotEmpty()) {
-            add(FinancialCalendarEvent(CalendarEventType.INVOICE_DUE, "Fatura do cartão", statement.due,
-                statement.total, CalendarEventSource.Statement(month), statement.remaining,
-                statement.remaining > 0L && statement.due < today))
-        }
-        invoices.filter { YearMonth.from(it.due) == month }.forEach { invoice ->
+        invoices.filter { it.due in period }.forEach { invoice ->
             if (invoice.total > 0L || invoice.payments.isNotEmpty()) addAll(invoiceCalendarEvents(invoice, today))
         }
     }
     val paymentSources = if (ledgerEntries.any { it.isManagedPayment }) {
-        calendarPaymentSources(month, obligations, invoices, today)
+        calendarPaymentSources(period, obligations, invoices, today)
     } else emptyMap()
     val realized = ledgerEntries.map { entry ->
         val type = if (entry.type == TransactionType.INCOME) CalendarEventType.INCOME_RECEIVED
@@ -87,12 +93,13 @@ internal fun financialCalendar(
             entry.amountCents, paymentSources[entry.id] ?: CalendarEventSource.LedgerEntry(entry.id),
         )
     }
-    val byDate = (scheduled + realized).groupBy(FinancialCalendarEvent::date)
+    val byDate = (scheduled + realized).filter { it.date?.let { date -> date in period } ?: true }
+        .groupBy(FinancialCalendarEvent::date)
     // The ledger alone supplies realized totals, regardless of how many due events a bill contains.
-    val weeks = ledgerCalendar(month, ledgerEntries).map { week ->
+    val weeks = ledgerCalendar(period, ledgerEntries).map { week ->
         week.map { day -> day?.let { FinancialCalendarDay(it, byDate[it.date].orEmpty()) } }
     }
-    return FinancialCalendar(weeks, byDate[null].orEmpty())
+    return FinancialCalendar(weeks, byDate[null].orEmpty(), period)
 }
 
 private fun commitmentCalendarEvent(item: FixedCommitment, type: CalendarEventType) =
@@ -113,31 +120,31 @@ private fun invoiceCalendarEvents(invoice: CardInvoice, today: LocalDate): List<
 }
 
 private fun calendarPaymentSources(
-    month: YearMonth,
+    period: FinancialMonth,
     obligations: ObligationSnapshot,
     invoices: List<CardInvoice>,
     today: LocalDate,
 ): Map<Long, CalendarEventSource> = buildMap {
     obligations.fixedWithMovements().forEach { occurrence ->
         val source = CalendarEventSource.Commitment(occurrence.commitment(today))
-        occurrence.settlement.movements.filter { YearMonth.from(it.date) == month }.forEach { movement ->
+        occurrence.settlement.movements.filter { it.date in period }.forEach { movement ->
             put(movement.ledgerId, source)
         }
     }
     obligations.relevantStatementMonths().forEach { competence ->
         val statement = obligations.statement(competence)
-        statement.ledger().filter { YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay)) == month }
+        statement.ledger().filter { LocalDate.ofEpochDay(it.dateEpochDay) in period }
             .forEach { put(it.id, CalendarEventSource.Statement(competence)) }
         statement.partBalances().forEach { (part, balance) ->
             val source = CalendarEventSource.Commitment(part.commitment(today, balance))
-            part.settlement.movements.filter { YearMonth.from(it.date) == month }.forEach { movement ->
+            part.settlement.movements.filter { it.date in period }.forEach { movement ->
                 put(movement.ledgerId, source)
             }
         }
     }
     invoices.forEach { invoice ->
         val source = CalendarEventSource.CardBill(invoice.card.id, invoice.month)
-        invoice.settlement.movements.filter { YearMonth.from(it.date) == month }.forEach { movement ->
+        invoice.settlement.movements.filter { it.date in period }.forEach { movement ->
             put(movement.ledgerId, source)
         }
     }

@@ -41,6 +41,9 @@ data class MonthlySummary(
     val overdrawnCategoryCount: Int = 0,
     val categoryLimitBaseCents: Long? = null,
     val categoryLimitUsedCents: Long? = null,
+    val financialMonthStartDay: Int = 1,
+    val plannedReserveContributionCents: Long = 0L,
+    val reserveContributionProgressCents: Long = 0L,
     val netReserveMovementCents: Long = 0,
 ) {
     val availableCents: Long get() = calculateMonthlyBudget(this, LocalDate.now()).plannedBalanceCents

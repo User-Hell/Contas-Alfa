@@ -80,13 +80,15 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
 
     val periodOpen = summary.pendingFixedCents + (summary.openOtherObligationsCents
         ?: (oldUnpaidStatement + remainingObligationCents(cardInvoices, summary.cardRealizedCents, false)))
-    val currentMonth = YearMonth.from(today)
+    val currentMonth = financialCompetence(today, summary.financialMonthStartDay)
     // Carry prior open items into today's reserves only; every historical item remains in its own competence.
     val committed = periodOpen + if (summary.month == currentMonth) summary.priorOpenObligationsCents else 0L
     val plannedFixed = summary.plannedFixedCents ?: (paidFixed + summary.pendingFixedCents)
     val plannedOther = summary.plannedOtherObligationsCents ?: (statement + cardInvoices)
-    val plannedSavings = summary.savingsTargetCents ?: 0L
-    val remainingSavings = (plannedSavings - summary.savedCents).coerceAtLeast(0)
+    val legacySavings = summary.savingsTargetCents ?: 0L
+    val plannedSavings = legacySavings + summary.plannedReserveContributionCents
+    val remainingSavings = (legacySavings - summary.savedCents).coerceAtLeast(0) +
+        (summary.plannedReserveContributionCents - summary.reserveContributionProgressCents.coerceAtLeast(0)).coerceAtLeast(0)
     val plannedLimit = summary.categoryLimitBaseCents ?: summary.limitCents
     val freeMargin = plannedIncome - plannedFixed - plannedOther - plannedSavings - (plannedLimit ?: 0L)
     val planOverrun = (-freeMargin).coerceAtLeast(0)

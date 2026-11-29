@@ -13,3 +13,8 @@ internal data class FinancialMonth(val competence: YearMonth, val startDay: Int 
 
     operator fun contains(date: LocalDate): Boolean = date >= start && date < endExclusive
 }
+
+internal fun financialCompetence(date: LocalDate, startDay: Int): YearMonth {
+    val civilMonth = YearMonth.from(date)
+    return if (date in FinancialMonth(civilMonth, startDay)) civilMonth else civilMonth.minusMonths(1)
+}

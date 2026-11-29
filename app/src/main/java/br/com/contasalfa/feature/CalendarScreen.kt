@@ -17,7 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,18 +48,19 @@ internal fun CalendarScreen(
     onOpenEvent: (CalendarEventSource) -> Unit,
 ) {
     val today = LocalDate.now()
-    var selectedDay by rememberSaveable(month.toString()) {
-        mutableIntStateOf(if (YearMonth.from(today) == month) today.dayOfMonth else 1)
+    val period = calendar.period
+    var selectedDate by rememberSaveable(month.toString(), period.startDay) {
+        mutableStateOf((if (today in period) today else period.start).toString())
     }
     val weeks = calendar.weeks
-    val day = weeks.asSequence().flatten().filterNotNull().first { it.date.dayOfMonth == selectedDay }
+    val day = weeks.asSequence().flatten().filterNotNull().first { it.date.toString() == selectedDate }
     FinanceScreen(title = "Calendário financeiro") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             MonthPill(month, onMonthChange)
             TextButton(onClick = {
-                if (month == YearMonth.from(today)) selectedDay = today.dayOfMonth
-                else onMonthChange(YearMonth.from(today))
+                if (today in period) selectedDate = today.toString()
+                else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
         }
         SectionCard {
@@ -75,7 +76,7 @@ internal fun CalendarScreen(
                         week.forEach { cell ->
                             Box(Modifier.weight(1f)) {
                                 if (cell != null) CalendarCell(cell, cell.date == day.date, cell.date == today) {
-                                    selectedDay = cell.date.dayOfMonth
+                                    selectedDate = cell.date.toString()
                                 }
                             }
                         }
