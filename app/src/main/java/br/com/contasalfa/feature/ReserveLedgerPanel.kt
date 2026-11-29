@@ -1,5 +1,16 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,6 +116,37 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    var selectedGoalId by rememberSaveable { mutableStateOf<String?>(null) }
+    if (!emergencyOnly && goals.isNotEmpty()) SectionCard {
+        val activeGoals = goals.filter { it.account.status == GoalStatus.ACTIVE.name }
+        val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
+        val totals = selectedGoal?.let(::listOf) ?: goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
+        val saved = totals.sumOf { it.savedCents }
+        val target = totals.sumOf { it.account.targetCents }
+        Text(selectedGoal?.account?.name ?: "Total reservado para metas", style = MaterialTheme.typography.titleMedium)
+        Text(formatMoney(saved), style = MaterialTheme.typography.headlineMedium)
+        OverviewLine("Valor-alvo", "", formatMoney(target))
+        if (selectedGoal != null) TextButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
+        if (activeGoals.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            activeGoals.forEach { goal ->
+                val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
+                val colors = MaterialTheme.colorScheme
+                Column(Modifier.width(94.dp).clickable {
+                    selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
+                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(19.dp))
+                        .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
+                            .background(if (goal == selectedGoal) colors.tertiary else colors.primary.copy(alpha = .48f)))
+                        Text("${(progress * 100).toInt()}%", color = colors.onSurface,
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(goal.account.name, maxLines = 2, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
     if (!emergencyOnly) SectionCard {
         Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("Ativas", "Todas", "Concluídas"), goalFilter) { goalFilter = it }

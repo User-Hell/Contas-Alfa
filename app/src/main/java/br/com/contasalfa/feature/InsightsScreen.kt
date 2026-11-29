@@ -65,17 +65,17 @@ internal fun InsightsScreen(
         InsightMonthPicker(month, maxMonth, onMonthChange)
         TextButton(onClick = onOpenSimulator) { Text("Simulador financeiro") }
         FinanceCard {
-            InsightHeading("Saldo previsto")
+            InsightHeading("Resultado realizado")
             Text(
-                formatMoney(budget.plannedBalanceCents),
+                formatMoney(budget.realBalanceCents),
                 style = MaterialTheme.typography.headlineLarge,
-                color = if (budget.plannedBalanceCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                color = if (budget.realBalanceCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Saldo real", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.titleMedium)
+                    Text("Saldo previsto", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(budget.plannedBalanceCents), style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Disponível agora", style = MaterialTheme.typography.labelMedium)

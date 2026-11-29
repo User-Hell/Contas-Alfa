@@ -181,3 +181,5 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 
 - [46310391782](https://github.com/User-Hell/Contas-Alfa/actions/runs/46310391782) (`02aaf2e`) e [46310446910](https://github.com/User-Hell/Contas-Alfa/actions/runs/46310446910) (`ed615f8`): compilação e testes unitários aprovados, 59/59 instrumentados em cada execução.
 - [46310345902](https://github.com/User-Hell/Contas-Alfa/actions/runs/46310345902) (`c4a2da9`): 58/59 instrumentados. Falha intermitente em `opensReportsUnderExtractAndKeepsShoppingAndPlanningInTheBar`, na espera pela tela Análises (linha 32). A causa permanece em aberto mesmo após as duas execuções verdes.
+
+- Bloco visual em validação: destinos próprios de Metas e Reserva a partir do Planejamento, filtros de Metas, reservatórios selecionáveis e abertura de Análises pelo resultado realizado. Operações e histórico reaproveitam o repositório existente, com recortes distintos. Aceite integral pendente: detalhes e mídia de Metas, proteção e custo essencial de Reserva, estrutura de Compras, gráficos e diagnóstico de Análises, além da personalização.
