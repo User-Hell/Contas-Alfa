@@ -52,8 +52,10 @@ internal fun CalendarScreen(
     var selectedDate by rememberSaveable(month.toString(), period.startDay) {
         mutableStateOf((if (today in period) today else period.start).toString())
     }
+    var agenda by rememberSaveable { mutableStateOf(false) }
     val weeks = calendar.weeks
-    val day = weeks.asSequence().flatten().filterNotNull().first { it.date.toString() == selectedDate }
+    val days = weeks.flatten().filterNotNull()
+    val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
     FinanceScreen(title = "Calendário financeiro") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
@@ -63,7 +65,8 @@ internal fun CalendarScreen(
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
         }
-        SectionCard {
+        AlfaSegments(listOf("Mês", "Agenda"), if (agenda) 1 else 0) { agenda = it == 1 }
+        if (!agenda) SectionCard {
             FinancialCalendarGrid(weeks, day.date, today) { selectedDate = it.toString() }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -76,7 +79,17 @@ internal fun CalendarScreen(
                 }
             }
         }
-        SectionCard {
+        if (agenda) {
+            val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
+            if (eventDays.isEmpty()) Text("Nenhum evento financeiro neste mês.")
+            eventDays.forEach { eventDay ->
+                SectionCard {
+                    Text(eventDay.date.format(transactionDateFormat), style = MaterialTheme.typography.titleMedium)
+                    eventDay.events.filterNot { it.includedInInvoice }.forEach { CalendarEventRow(it, onOpenEvent) }
+                    TextButton(onClick = { onOpenDay(eventDay.date) }) { Text("Ver extrato do dia") }
+                }
+            }
+        } else SectionCard {
             val label = day.date.format(transactionDateFormat)
             Text("Dia $label", Modifier.testTag("calendar-selected-date"),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

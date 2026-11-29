@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,12 +54,27 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                 persist { store.save(scenario); selected = scenario.id; name = "" }
             }) { Text("Criar cenário") }
             scenarios.forEach { scenario ->
-                TextButton(onClick = { selected = scenario.id; monthIndex = 0 }) { Text(scenario.name) }
+                SectionCard {
+                    Text(scenario.name, style = MaterialTheme.typography.titleMedium)
+                    Text("${scenario.changes.size} hipóteses · Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { selected = scenario.id; monthIndex = 0 }) { Text("Abrir") }
+                        TextButton(enabled = !busy, onClick = {
+                            val copy = scenario.copy(id = UUID.randomUUID().toString(), name = "${scenario.name} (cópia)")
+                            persist { store.save(copy); selected = copy.id; monthIndex = 0 }
+                        }) { Text("Duplicar") }
+                    }
+                }
             }
         } else {
-            Text(active.name)
-            Text("Referência: ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}")
-            Text("Hipóteses ficam neste cenário e não alteram os registros financeiros.")
+            SectionCard {
+                Text(active.name, style = MaterialTheme.typography.headlineSmall)
+                Text("Referência: ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
+                    style = MaterialTheme.typography.labelMedium)
+                Text("As hipóteses são salvas apenas neste cenário.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { selected = null }) { Text("Meus cenários") }
                 TextButton(enabled = !busy && projection != null, onClick = {
@@ -84,10 +100,13 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                     persist { store.save(active.copy(changes = active.changes + change)); amount = ""; description = "" }
                 }) { Text("Adicionar hipótese") }
             }
-            months.forEach { month ->
-                OverviewLine(month.month.toString(),
-                    "Original: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}",
-                    month.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+            SectionCard {
+                Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
+                months.forEach { month ->
+                    OverviewLine(monthLabel(month.month),
+                        "Original: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}",
+                        month.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+                }
             }
             active.changes.forEachIndexed { index, item ->
                 TextButton(enabled = !busy, onClick = {
