@@ -13,6 +13,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import br.com.contasalfa.feature.ToolDetail
 import br.com.contasalfa.feature.ToolPage
 import br.com.contasalfa.feature.ToolsDrawer
@@ -339,10 +340,14 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     }
 
                     composable(EXTRACT_DETAIL_ROUTE) {
+                        BackHandler(enabled = route == EXTRACT_DETAIL_ROUTE && !drawer.isOpen && editorId == null) {
+                            nav.popBackStack()
+                        }
                         ExtractRoute(
                             model, extractMonth?.let(YearMonth::parse) ?: currentMonth,
                             filterRequest, categoryFocus, expensesOnly,
                             day = dateFocus?.let(LocalDate::parse),
+                            modifier = Modifier.testTag("report-ledger-detail"),
                             onMonthChange = { extractMonth = it.toString() },
                             onEdit = { openEditor(it) },
                         )
@@ -545,10 +550,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
     }
 
-    BackHandler(enabled = route == EXTRACT_DETAIL_ROUTE && !drawer.isOpen && editorId == null) {
-        nav.popBackStack()
-    }
-
     selectedFixed?.let { item ->
         val state by model.settingsState.collectAsStateWithLifecycle()
         val month = item.competence
@@ -623,6 +624,7 @@ private fun ExtractRoute(
     onViewHistory: (() -> Unit)? = null,
     onViewCalendar: (() -> Unit)? = null,
     day: LocalDate? = null,
+    modifier: Modifier = Modifier,
     onTools: (() -> Unit)? = null,
 ) {
     val data = ledgerMonth(model, month)
@@ -630,7 +632,7 @@ private fun ExtractRoute(
     val startDay by model.financialMonthStart.collectAsStateWithLifecycle()
     key(filterRequest, startDay) {
         TransactionsScreen(
-            data?.transactions.orEmpty(), onEdit, showMascot = enabled,
+            data?.transactions.orEmpty(), onEdit, modifier = modifier, showMascot = enabled,
             month = month, financialMonthStart = startDay, loading = data == null, expenseSources = data?.expenseSources.orEmpty(),
             onMonthChange = onMonthChange, onViewOverview = onViewOverview,
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,

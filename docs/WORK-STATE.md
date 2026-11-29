@@ -138,3 +138,12 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - Último checkpoint de código `7c0eeeb`. Alterações desta sessão consolidadas na branch. Os resultados acima se referem aos commits indicados. A próxima ação é confirmar a seleção de Extrato após voltar de Análises e concluir os critérios visuais da Home e da Carteira digital, além da central de Fixos.
 
 - As execuções 46229439666 e 46229531639 confirmaram que aguardar dez segundos não resolveu a navegação. O extrato detalhado aberto a partir de um relatório passou a tratar Voltar com um único pop da pilha. A regressão identifica o retorno pelo botão exclusivo de Análises e mantém a asserção de seleção da aba Extrato. A origem exata da falha anterior ainda não foi comprovada. Reexecução pendente neste checkpoint.
+
+
+## Continuidade visual G1
+
+- Home com Receita, Gasto, Calendário, Limites e Fixos na ordem aprovada. Bento apresenta círculos de limites em faixa horizontal rolável. Analítico mostra valor da fatura dentro do círculo quando há limite cadastrado, com percentual proveniente da exposição de crédito.
+- Central de Fixos ligada ao atalho da Home, com mês, resumo separado de receitas, filtros de tipo/situação e ações existentes de cadastro, gestão e baixa. Pendentes histórico próprio, assinaturas, expansão e revisão completa dos formulários e estados.
+- Carteira digital com painel de fatura por competência, datas lado a lado e filtros de parcelamentos. Pendentes atalhos e resumo de parcelamentos completos, ordenação, histórico e gerenciamento conforme os critérios do pacote 93.
+- [46230113746](https://github.com/User-Hell/Contas-Alfa/actions/runs/46230113746), `603e917`: unitários e compilação instrumentada aprovados. 59 testes Android executados, 58 aprovados. Passou `homePresetsRemainDistinctAndSelectionSurvivesActivityRecreation`. A única falha foi `opensReportsUnderExtractAndKeepsShoppingAndPlanningInTheBar`, por timeout aguardando o retorno de Análises. A revisão seguinte vincula Voltar ao destino do extrato detalhado e identifica esse destino no teste, mantendo a asserção da aba Extrato. Reexecução pendente.
+- Aceite visual em Android e revisão transversal conforme pacote 93 ainda pendentes. Personalização restante: variantes de Agenda, estilos de limites, layout modular (ordem, visibilidade, tamanho e expansão), paletas claro/escuro e editor de cores semânticas. Mantidas todas as pendências financeiras, funcionais e de validação anteriores.

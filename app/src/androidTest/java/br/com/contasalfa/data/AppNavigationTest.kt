@@ -35,11 +35,17 @@ class AppNavigationTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("ledger-search").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("report-ledger-detail").assertIsDisplayed()
         compose.onNodeWithTag("ledger-search").assertIsDisplayed()
+        compose.onNodeWithTag("tab-transactions").assertIsSelected()
         compose.waitForIdle()
         val backDispatcher = compose.activity.onBackPressedDispatcher
         compose.runOnIdle { backDispatcher.onBackPressed() }
-        compose.waitUntil(10_000) { compose.onNodeWithText("Ver extrato do mês").isDisplayed() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 &&
+                compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText("Ver extrato do mês").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
