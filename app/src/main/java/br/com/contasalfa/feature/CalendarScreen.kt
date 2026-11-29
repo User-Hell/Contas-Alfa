@@ -64,25 +64,7 @@ internal fun CalendarScreen(
             }) { Text("Hoje") }
         }
         SectionCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { label ->
-                    Text(label, Modifier.weight(1f), textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                weeks.forEach { week ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        week.forEach { cell ->
-                            Box(Modifier.weight(1f)) {
-                                if (cell != null) CalendarCell(cell, cell.date == day.date, cell.date == today) {
-                                    selectedDate = cell.date.toString()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            FinancialCalendarGrid(weeks, day.date, today) { selectedDate = it.toString() }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CalendarLegend("Entradas recebidas", AlfaTokens.Income)
@@ -196,5 +178,33 @@ private fun CalendarLegend(label: String, color: androidx.compose.ui.graphics.Co
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(7.dp).background(color, CircleShape))
         Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+internal fun FinancialCalendarGrid(
+    weeks: List<List<FinancialCalendarDay?>>,
+    selected: LocalDate,
+    today: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { label ->
+            Text(label, Modifier.weight(1f), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        weeks.forEach { week ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                week.forEach { cell ->
+                    Box(Modifier.weight(1f)) {
+                        if (cell != null) CalendarCell(cell, cell.date == selected, cell.date == today) {
+                            onSelect(cell.date)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

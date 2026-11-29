@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.LimitIcon
 import br.com.contasalfa.data.HomeLayout
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -103,6 +104,9 @@ internal fun HomeScreen(
     showMascot: Boolean,
     privateHome: Boolean,
     onPrivateHomeChange: (Boolean) -> Unit,
+    calendar: br.com.contasalfa.finance.FinancialCalendar? = null,
+    onCalendar: () -> Unit = {},
+    onCalendarDay: (LocalDate) -> Unit = {},
     layout: HomeLayout = HomeLayout.ESSENTIAL,
     onLayoutChange: (HomeLayout) -> Unit = {},
     limits: List<CategoryLimit>,
@@ -242,10 +246,8 @@ internal fun HomeScreen(
         }
         if (!privateHome) {
             onPlanTool?.let { PlanNotice(status.planOverrunCents, it, compact = true) }
-            onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
         }
-        EssentialOverview(summary, status, recent, onViewOverview)
-        SectionCard {
+        SectionCard(Modifier.testTag("home-forecast")) {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
             if (status.futureIncomeCents > 0) {
@@ -285,37 +287,72 @@ internal fun HomeScreen(
             }
             TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
         }
-        cardShortcut()
-        FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
-            statementCents = status.statementCents, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
-            busy = planningBusy, onManageFixed = onManageFixed,
-            onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
-        SectionCard {
-            SectionHeading("Limites por mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                limits.forEach { limit ->
-                    key(limit.name) {
-                        val spending = categorySpending(recent, limit.name)
-                        LimitRow(limit.name, spending.cents, limit.cents, spending.entries,
-                            onEditTransaction, icon = limit.symbol)
-                    }
-                }
-                limitTemplates.filter { template ->
-                    template.icon in homeLimitIcons && limits.none { it.name.equals(template.name, ignoreCase = true) }
-                }.forEach { template ->
-                    key(template.name) {
-                        val spent = categorySpending(recent, template.name).cents
-                        LimitRow(template.name, spent, null, icon = template.icon,
-                            onConfigure = { configuringLimit = template.name })
-                    }
-                }
-                val uncategorized = categorySpending(recent, "Sem categoria")
-                if (uncategorized.cents > 0) {
-                    LimitRow("Sem categoria", uncategorized.cents, null, uncategorized.entries, onEditTransaction)
+        when (layout) {
+            HomeLayout.ESSENTIAL -> {
+                EssentialOverview(summary, status, recent, onViewOverview)
+                onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
+            }
+            HomeLayout.BENTO -> {
+                HomeInvoiceAndMetrics(status, onStatement, onBudget) { showSpending = true }
+                HomeCategoryLimits(recent, limits, circular = true, onAdjustLimits)
+                onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
+            }
+            HomeLayout.AGENDA -> {
+                HomeAgenda(calendar, weekly = false, onCalendar, onCalendarDay)
+                HomeAgendaMetrics(status, onStatement, onAdjustLimits, onBudget) { showSpending = true }
+            }
+            HomeLayout.ANALYTICAL -> {
+                HomeInvoiceAndMetrics(status, onStatement, onBudget) { showSpending = true }
+                HomeCategoryLimits(recent, limits, circular = false, onAdjustLimits)
+                HomeAgenda(calendar, weekly = true, onCalendar, onCalendarDay)
+                SectionCard {
+                    SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
+                    TransactionList(recent.take(4), onEditTransaction)
                 }
             }
-            if (limits.isEmpty()) {
-                TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
+        }
+        var showDetails by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { showDetails = !showDetails }) {
+            Text(if (showDetails) "Recolher detalhes" else "Detalhes do mês")
+        }
+        if (showDetails) {
+            cardShortcut()
+            FixedCard(fixed, false, onBudget, { creatingFixed = true }, onFixedPaid,
+                statementCents = status.statementCents, statementPaid = summary.creditPaid, onStatementPaid = onCreditPaid,
+                busy = planningBusy, onManageFixed = onManageFixed,
+                onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
+            SectionCard {
+                SectionHeading("Limites por mês", Icons.Default.DateRange, "Ajustar", onAdjustLimits)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    limits.forEach { limit ->
+                        key(limit.name) {
+                            val spending = categorySpending(recent, limit.name)
+                            LimitRow(limit.name, spending.cents, limit.cents, spending.entries,
+                                onEditTransaction, icon = limit.symbol)
+                        }
+                    }
+                    limitTemplates.filter { template ->
+                        template.icon in homeLimitIcons && limits.none { it.name.equals(template.name, ignoreCase = true) }
+                    }.forEach { template ->
+                        key(template.name) {
+                            val spent = categorySpending(recent, template.name).cents
+                            LimitRow(template.name, spent, null, icon = template.icon,
+                                onConfigure = { configuringLimit = template.name })
+                        }
+                    }
+                    val uncategorized = categorySpending(recent, "Sem categoria")
+                    if (uncategorized.cents > 0) {
+                        LimitRow("Sem categoria", uncategorized.cents, null, uncategorized.entries, onEditTransaction)
+                    }
+                }
+                if (limits.isEmpty()) {
+                    TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
+                }
+            }
+            StatementCard(summary, status, statementDetails, onEditTransaction, onCreditPaid, onStatement, onManageStatement)
+            SectionCard {
+                SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
+                TransactionList(recent.take(4), onEditTransaction)
             }
         }
         val target = summary.savingsTargetCents
@@ -326,11 +363,6 @@ internal fun HomeScreen(
         }
         if (planningError != null && !suggesting && configuringLimit == null) {
             Text(planningError, color = MaterialTheme.colorScheme.error)
-        }
-        StatementCard(summary, status, statementDetails, onEditTransaction, onCreditPaid, onStatement, onManageStatement)
-        SectionCard {
-            SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
-            TransactionList(recent.take(4), onEditTransaction)
         }
     }
     if (privateHome) return

@@ -1,0 +1,169 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.data.CategoryLimit
+import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.finance.FinancialCalendar
+import br.com.contasalfa.finance.MonthlyBudget
+import br.com.contasalfa.finance.categorySpending
+import br.com.contasalfa.finance.formatMoney
+import java.time.LocalDate
+
+@Composable
+internal fun HomeInvoiceAndMetrics(
+    budget: MonthlyBudget,
+    onCards: () -> Unit,
+    onFixed: () -> Unit,
+    onSpending: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HomeMetric("Fatura do mês", formatMoney(budget.statementCents), onCards, Modifier.weight(1f)) {
+            val progress = if (budget.statementCents > 0) {
+                (budget.statementPaidCents.toFloat() / budget.statementCents).coerceIn(0f, 1f)
+            } else 0f
+            CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(44.dp))
+            Text("Em aberto: ${formatMoney(budget.statementOutstandingCents)}",
+                style = MaterialTheme.typography.bodySmall)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HomeMetric("Disponível por dia", formatMoney(budget.availability.dailyCents), onSpending)
+            HomeMetric("Compromissos", "${budget.paymentsSettled} de ${budget.paymentCount} pagos", onFixed) {
+                val progress = if (budget.paymentCount > 0)
+                    (budget.paymentsSettled.toFloat() / budget.paymentCount).coerceIn(0f, 1f) else 0f
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeAgendaMetrics(
+    budget: MonthlyBudget,
+    onCards: () -> Unit,
+    onLimits: () -> Unit,
+    onFixed: () -> Unit,
+    onSpending: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HomeMetric("Cartões", formatMoney(budget.statementCents), onCards, Modifier.weight(1f))
+        HomeMetric("Limite restante", budget.limitRemainingCents?.let(::formatMoney) ?: "Sem limite",
+            onLimits, Modifier.weight(1f))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HomeMetric("Fixos em aberto", "${budget.paymentCount - budget.paymentsSettled}",
+            onFixed, Modifier.weight(1f))
+        HomeMetric("Disponível por dia", formatMoney(budget.availability.dailyCents),
+            onSpending, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun HomeMetric(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    indicator: @Composable () -> Unit = {},
+) {
+    Surface(onClick = onClick, modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+            indicator()
+        }
+    }
+}
+
+@Composable
+internal fun HomeCategoryLimits(
+    entries: List<TransactionEntity>,
+    limits: List<CategoryLimit>,
+    circular: Boolean,
+    onLimits: () -> Unit,
+) {
+    SectionCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Limites do mês", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onLimits) { Text("Ajustar") }
+        }
+        if (limits.isEmpty()) Text("Nenhum limite configurado.")
+        limits.forEach { limit ->
+            val used = remember(entries, limit.name) { categorySpending(entries, limit.name).cents }
+            val progress = if (limit.cents > 0) (used.toFloat() / limit.cents).coerceIn(0f, 1f) else 0f
+            if (circular) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(42.dp))
+                    Column {
+                        Text(limit.name)
+                        Text("${formatMoney(used)} / ${formatMoney(limit.cents)}",
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            } else {
+                OverviewLine(limit.name, "", "${formatMoney(used)} / ${formatMoney(limit.cents)}")
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeAgenda(
+    calendar: FinancialCalendar?,
+    weekly: Boolean,
+    onCalendar: () -> Unit,
+    onDay: (LocalDate) -> Unit,
+) {
+    SectionCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(if (weekly) "Agenda semanal" else "Agenda do mês", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onCalendar) { Text("Calendário") }
+        }
+        if (calendar == null) {
+            Text("Carregando agenda…")
+        } else {
+            val today = LocalDate.now()
+            val initial = if (today in calendar.period) today else calendar.period.start
+            var selected by rememberSaveable(calendar.period.start.toString(), weekly) {
+                mutableStateOf(initial.toString())
+            }
+            val date = LocalDate.parse(selected)
+            val week = calendar.weeks.firstOrNull { days -> days.any { it?.date == date } }
+            val day = week?.firstOrNull { it?.date == date }
+            FinancialCalendarGrid(if (weekly) listOfNotNull(week) else calendar.weeks, date, today) {
+                selected = it.toString()
+            }
+            val events = day?.events.orEmpty().filterNot { it.includedInInvoice }
+            if (events.isEmpty()) Text("Nenhum evento financeiro neste dia.")
+            events.take(4).forEach { event ->
+                OverviewLine(event.title, if (event.remainingCents != null) "Vencimento" else "Realizado",
+                    formatMoney(event.amountCents))
+            }
+            TextButton(onClick = { onDay(date) }) { Text("Ver extrato do dia") }
+        }
+    }
+}

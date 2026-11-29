@@ -38,9 +38,9 @@ import br.com.contasalfa.finance.formatMoney
 import java.time.YearMonth
 
 @Composable
-internal fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = AlfaTokens.Card,
         color = MaterialTheme.colorScheme.surface,
     ) {

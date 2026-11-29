@@ -265,7 +265,19 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         } else {
                             val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
                             val planningState by model.settingsState.collectAsStateWithLifecycle()
+                            val calendar = if (privateHome == false &&
+                                (layout == br.com.contasalfa.data.HomeLayout.AGENDA ||
+                                    layout == br.com.contasalfa.data.HomeLayout.ANALYTICAL)) {
+                                remember(model, overviewMonth) { model.monthCalendar(overviewMonth) }
+                                    .collectAsStateWithLifecycle(initialValue = null).value
+                            } else null
                             HomeScreen(
+                                calendar = calendar,
+                                onCalendar = { openReport(overviewMonth, CALENDAR_ROUTE) },
+                                onCalendarDay = { day ->
+                                    openReport(overviewMonth, CALENDAR_ROUTE)
+                                    openExtract(overviewMonth, fromReport = true, day = day)
+                                },
                                 summary = data.summary,
                                 month = overviewMonth,
                                 onBudget = { openPlanning(limits = false) },

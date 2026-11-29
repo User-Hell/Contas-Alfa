@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -133,6 +134,7 @@ class FinancialScreensTest {
             assertEquals(portraitBounds, portrait.fetchSemanticsNode().boundsInRoot)
             awaitAmount(240_000L)
 
+            compose.onNodeWithText("Detalhes do mês").performScrollTo().performClick()
             compose.onNodeWithText("Detalhes").performScrollTo().performClick()
             awaitText("Previsto originalmente")
             compose.onNode(hasText("Valor efetivo") and hasSetTextAction()).performScrollTo()
@@ -146,7 +148,8 @@ class FinancialScreensTest {
             compose.onNodeWithContentDescription("Marcar como pago: $fixedName").performScrollTo().performClick()
             waitForDial(53).performScrollTo().assertIsDisplayed()
             awaitAmount(160_000L)
-            compose.onNodeWithText("Saldo previsto").performScrollTo().assertIsDisplayed()
+            compose.onNode(hasText("Saldo previsto") and hasAnyAncestor(hasTestTag("home-forecast")))
+                .performScrollTo().assertIsDisplayed()
 
             compose.onNodeWithContentDescription("Reabrir pagamento: $fixedName").performScrollTo().performClick()
             waitForDial(80).performScrollTo().assertIsDisplayed()

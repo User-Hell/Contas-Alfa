@@ -109,3 +109,9 @@ O Simulador geral já abre em Análises e salva cenários e referências congela
 Primeiro incremento visual do módulo 01 §4 do pacote 93: Visão do mês com círculo segmentado e três resumos empilhados à direita. Kyu, arco e animações permanecem na composição compartilhada. Bento, Agenda, Analítico e aceite visual seguem abertos. Análises agora agrega o gráfico no intervalo financeiro configurado.
 
 A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espera por visibilidade de Análises expirou após voltar do Extrato. O teste agora espera o título exato e rola o contêiner antes da asserção. Preservação da posição rolada é hipótese, a confirmar pelo CI. As pendências de Simulador, Calendário e D05–D07 continuam abertas. Sem publicação.
+
+## Composições da Home
+
+- Seleção Essencial, Bento, Agenda e Analítico persistida no DataStore. Cada opção tem composição própria após o cabeçalho compartilhado. Kyu, arco, animações e privacidade continuam no cabeçalho.
+- A execução 46228251955 aprovou os testes unitários e compilou a instrumentação. Executou 58 testes instrumentados e registrou duas falhas: o teste de navegação encontrou Extrato sem seleção após voltar de um relatório, e a regressão da Home encontrou dois nós com o texto “Saldo previsto”. A regressão da Home agora procura o saldo na seção de previsão e mantém as verificações de geometria, valores e pagamentos. O teste de navegação aguarda a seleção e mantém a asserção. A causa da seleção fora do esperado ainda requer confirmação em execução.
+- Ainda pendentes: confirmar compilação e instrumentação deste checkpoint, validar as composições em Android, concluir a cascata, a exposição de crédito nos gráficos, as opções de visualização e a restauração do layout em backup. Próxima ação: verificar o CI desta revisão e avançar as composições de Extrato, Fixos e Cartões conforme o pacote 93.

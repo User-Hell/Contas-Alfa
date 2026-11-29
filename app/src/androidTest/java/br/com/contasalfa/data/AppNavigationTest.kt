@@ -3,6 +3,8 @@ package br.com.contasalfa.data
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,7 +39,8 @@ class AppNavigationTest {
         val backDispatcher = compose.activity.onBackPressedDispatcher
         compose.runOnIdle { backDispatcher.onBackPressed() }
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("Análises", substring = false).fetchSemanticsNodes().isNotEmpty()
+            compose.onNodeWithText("Análises", substring = false).isDisplayed() &&
+                compose.onAllNodes(isSelected() and hasTestTag("tab-transactions")).fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
