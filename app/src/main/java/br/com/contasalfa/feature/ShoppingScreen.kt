@@ -168,6 +168,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
+        if (cart.isNotEmpty()) item {
+            TextButton(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
+        }
         items(visible, key = { it.id }) { entry ->
             ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id },
                 onSimulate = { simulationItemId = entry.id }) { status ->
@@ -207,22 +210,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             })
         }
     }
-    records.firstOrNull { it.id == purchaseId }?.let { entry ->
-        ArcanumSheet(
-            onDismissRequest = { if (!busy) purchaseId = null },
-            title = { Text("Registrar essa compra?") },
-            text = { Text("Ao lançar o gasto, ${formatMoney(entry.price ?: 0)} entra nas saídas de hoje.") },
-            confirmButton = {
-                SheetButton(enabled = !busy, onClick = {
-                    update({ purchaseId = null }) { repository.status(entry, ListStatus.BOUGHT, true) }
-                }) { Text("Lançar gasto") }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = {
-                    update({ purchaseId = null }) { repository.status(entry, ListStatus.BOUGHT, false) }
-                }) { Text("Só marcar") }
-            },
-        )
+    purchaseId?.let { id ->
+        val selected = if (id == -1L) cart else records.filter { it.id == id }
+        if (selected.isNotEmpty()) key(id) {
+            CheckoutReview(repository, selected, busy, error, close = { if (!busy) purchaseId = null }) { command ->
+                update({ purchaseId = null }) { repository.confirmCheckout(command) }
+            }
+        }
     }
 }
 

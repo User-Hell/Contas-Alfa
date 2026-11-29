@@ -57,3 +57,7 @@ O checkout ganha identidade persistente e confirmação transacional em Shopping
 ## Integridade de vínculos D07
 
 O restauro valida relações entre aquisição, produtos, transação à vista e compras dos cartões. O importador aplica os mapas de ID de transações e produtos tanto nas colunas quanto nos documentos internos da aquisição. Colisões incompatíveis abortam a importação. Edição/exclusão direta de saída à vista e remoção ou troca de status de produto adquirido ficam protegidas enquanto o estorno composto está pendente. A seleção e confirmação na interface, estorno composto, cobertura de backup/mesclagem no CI, os demais critérios §16.13 e D05/D06 continuam pendentes.
+
+## Revisão de Compras
+
+A revisão para item individual e carrinho usa o comando transacional. A interface permite selecionar produtos, editar seus valores e ajustes, montar componentes independentes e escolher recursos de metas explicitamente. A cotação permanece no domínio. Aceite visual, instrumentação do fluxo, estorno composto, restauração por cenários e fechamento D05/D06 seguem abertos.

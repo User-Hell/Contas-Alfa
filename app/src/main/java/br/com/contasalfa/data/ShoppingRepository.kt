@@ -70,6 +70,16 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     private val dao = database.shoppingDao()
     val items = dao.observe()
 
+    internal fun checkoutCards() = CardRepository(database).state
+    internal fun checkoutGoals() = database.invalidationTracker.createFlow("reserve_accounts", "reserve_movements").map {
+        database.withTransaction {
+            val reserves = database.reserveLedgerDao()
+            val balances = reserves.balances().associate { it.accountId to it.savedCents }
+            reserves.accounts().filter { it.id != EMERGENCY_RESERVE_ID && it.status == GoalStatus.ACTIVE.name }
+                .mapNotNull { account -> balances[account.id]?.takeIf { it > 0 }?.let { ReserveAccountBalance(account, it) } }
+        }
+    }
+
     internal suspend fun confirmCheckout(command: CheckoutConfirmation): CheckoutRecord = database.withTransaction {
         require(command.id.isNotBlank())
         val checkout = database.checkoutDao()
