@@ -42,6 +42,16 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { it[lightKey] ?: false }
 
+    private val financialMonthKey = intPreferencesKey("financial_month_start")
+    val financialMonthStart = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[financialMonthKey]?.takeIf { day -> day in 1..31 } ?: 1 }
+
+    suspend fun setFinancialMonthStart(day: Int) {
+        require(day in 1..31)
+        preferences.edit { it[financialMonthKey] = day }
+    }
+
     private val privateHomeKey = booleanPreferencesKey("private_home")
     val privateHome: Flow<Boolean> = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -87,7 +97,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home") }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start") }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -97,6 +107,9 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value
                 else if (replace && value == null) stored.remove(key)
             }
+            val start = values[financialMonthKey.name] as Int?
+            if (start != null && (replace || !stored.contains(financialMonthKey))) stored[financialMonthKey] = start
+            else if (replace && start == null) stored.remove(financialMonthKey)
             val accent = values[seedKey.name] as Int?
             if (accent != null && (replace || !stored.contains(seedKey))) stored[seedKey] = accent
             else if (replace && accent == null) stored.remove(seedKey)

@@ -37,6 +37,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository
+    val financialMonthStart = preferences.financialMonthStart.stateIn(viewModelScope, SharingStarted.Eagerly, 1)
+
+    fun setFinancialMonthStart(day: Int) =
+        write(_settingsState, "Não foi possível salvar o início do mês financeiro.") { preferences.setFinancialMonthStart(day) }
+
     val accentSeed = preferences.accentSeed.stateIn(viewModelScope, SharingStarted.Eagerly, DefaultAccent)
 
     fun setAccentSeed(seed: Int) = write(_settingsState, "Não foi possível salvar a cor.") {

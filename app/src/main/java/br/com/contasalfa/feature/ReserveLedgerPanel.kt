@@ -25,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth) {
+internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int) {
     val currentMonth = month == YearMonth.now()
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -127,8 +127,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
     if (showHistory) {
         val movements by repository.history.collectAsStateWithLifecycle(emptyList())
-        val completeMonths = (1L..3L).map { FinancialMonth(month.minusMonths(it)) }
-        val rhythmByGoal = remember(accounts, movements, month) {
+        val completeMonths = (1L..3L).map { FinancialMonth(month.minusMonths(it), financialMonthStart) }
+        val rhythmByGoal = remember(accounts, movements, month, financialMonthStart) {
             accounts.filter { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }
                 .associate { balance ->
                     val entries = movements.filter { it.accountId == balance.account.id }
@@ -141,7 +141,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
         }
         ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text("Histórico de movimentos") }, text = {
-            val period = FinancialMonth(month)
+            val period = FinancialMonth(month, financialMonthStart)
             val monthEntries = movements.filter { LocalDate.ofEpochDay(it.epochDay) in period }
             val totals = remember(monthEntries) { reserveMonthlyTotals(monthEntries.map { it.cents }) }
             OverviewLine("Movimentos de $month", "Aportes brutos", formatMoney(totals.deposits))

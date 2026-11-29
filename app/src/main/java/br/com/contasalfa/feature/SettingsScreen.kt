@@ -41,6 +41,8 @@ fun SettingsScreen(
     error: String?,
     accent: Int = DefaultAccent,
     onAccentChange: (Int) -> Unit = {},
+    financialMonthStart: Int = 1,
+    onFinancialMonthStart: (Int) -> Unit = {},
     dataSettings: @Composable () -> Unit = {},
 ) {
     FinanceScreen(title = "Ajustes") {
@@ -59,6 +61,16 @@ fun SettingsScreen(
                     modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
             }
             MascotMediaSettings()
+        }
+        FinanceCard {
+            Text("Mês financeiro", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                    enabled = financialMonthStart > 1) { Text("−") }
+                Text("Início no dia $financialMonthStart")
+                TextButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                    enabled = financialMonthStart < 31) { Text("+") }
+            }
         }
         dataSettings()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

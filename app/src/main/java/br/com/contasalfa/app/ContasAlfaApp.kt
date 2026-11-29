@@ -439,7 +439,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val light by model.lightTheme.collectAsStateWithLifecycle()
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
-                            accent, model::setAccentSeed, dataSettings = { DataSettings(model.backups) })
+                            accent, model::setAccentSeed,
+                            financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
+                            onFinancialMonthStart = model::setFinancialMonthStart, dataSettings = { DataSettings(model.backups) })
                     }
 
                     composable(AppTab.PLANNING.route) {
@@ -459,6 +461,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
                                 previousMonthLimits = previousLimits,
                                 reserveLedger = model.reserveLedger,
+                                financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
                                 onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
                                 showLimits = planningLimits,
                                 onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
