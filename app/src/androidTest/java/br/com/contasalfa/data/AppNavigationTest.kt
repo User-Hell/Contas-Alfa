@@ -1,9 +1,9 @@
 package br.com.contasalfa.data
 
-import android.util.Log
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -26,15 +26,17 @@ class AppNavigationTest {
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Ver extrato do mês").performClick()
+        // The ledger composes the search field only after its data flow emits.
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("ledger-search").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("ledger-search").assertIsDisplayed()
         compose.waitForIdle()
-        Log.i("ArcanumNavigationTest", "Extrato de detalhe pronto; voltando para Análises")
         val backDispatcher = compose.activity.onBackPressedDispatcher
         compose.runOnIdle { backDispatcher.onBackPressed() }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Análises").assertIsDisplayed()
         compose.waitForIdle()
-        Log.i("ArcanumNavigationTest", "Volta para Análises concluída")
         compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
         compose.onNodeWithText("Histórico e fatura").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Histórico").fetchSemanticsNodes().isNotEmpty() }
@@ -47,7 +49,6 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Fixos e salário").assertIsDisplayed()
         compose.waitForIdle()
-        Log.i("ArcanumNavigationTest", "Planejamento pronto para encerrar a Activity")
     }
 
     @Test
