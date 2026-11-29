@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -148,9 +149,53 @@ internal fun PlanningScreen(
             onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
         if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var selectedLimitName by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
+        val selectedLimit = limits.firstOrNull { it.name == selectedLimitName }
         SectionCard {
             Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
                 SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
+            }
+            val selectedSpending = selectedLimit?.let { categorySpending(transactions, it.name).cents }
+            val effective = selectedLimit?.cents ?: summary.limitCents
+            val used = selectedSpending ?: summary.categoryLimitUsedCents ?: 0L
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(selectedLimit?.name ?: "Orçamento de gastos", style = MaterialTheme.typography.titleMedium)
+                    Text(effective?.let(::formatMoney) ?: "Sem limite", style = MaterialTheme.typography.headlineSmall)
+                    Text("Utilizado: ${formatMoney(used)}")
+                    if (effective != null) {
+                        val remaining = effective - used
+                        Text(if (remaining < 0) "Excedido: ${formatMoney(-remaining)}"
+                            else "Restante: ${formatMoney(remaining)}",
+                            color = if (remaining < 0) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (selectedLimit != null) {
+                        TextButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
+                    }
+                }
+                if (effective != null && effective > 0) {
+                    val fraction = limitUsageRatio(used, effective)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.width(42.dp).height(116.dp).clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.BottomCenter) {
+                            Box(Modifier.fillMaxWidth().fillMaxHeight(fraction.coerceIn(0f, 1f))
+                                .background(if (used > effective) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.primary))
+                        }
+                        Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            if (limits.isNotEmpty()) {
+                Column {
+                    limits.forEach { category ->
+                        FilterChip(selected = selectedLimitName == category.name,
+                            onClick = { selectedLimitName = category.name.takeUnless { it == selectedLimitName } },
+                            label = { Text(category.name) })
+                    }
+                }
             }
             val base = summary.categoryLimitBaseCents
             OverviewLine("Limite do mês", if (base != null) "Limite efetivo das categorias" else "",

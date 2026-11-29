@@ -158,3 +158,8 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - Planejamento com resumo mensal e círculo de distribuição, barras separadas por fonte e acesso aos controles de edição existentes. O editor dedicado, ferramentas, objetivos ilustrados e painel completo de Limites permanecem abertos no aceite. A validação destes checkpoints depende do CI da branch.
 
 - Alternância rápida claro/escuro na Home usa a preferência persistida já compartilhada com Ajustes. Variantes da Home, módulos configuráveis, paletas, cores semânticas, navegação e Kyu completos seguem pendentes. A regressão de Planejamento acompanha os novos rótulos e preserva a checagem monetária do alerta de déficit.
+
+## Retomada G1 — compilação e Limites
+
+- `ae53bd3` corrige o import de `Modifier.clip` para `androidx.compose.ui.draw.clip`. A execução 46232269312 falhou na compilação Kotlin de Planejamento, antes de executar a instrumentação. As regressões de navegação e Compras continuam sem resultado confirmado após a correção dos insets.
+- Limites ganhou painel vertical de utilização e seleção por categoria, usando os gastos elegíveis do domínio. Faltam a segmentação por categoria no geral, a grade sincronizada de cartões, o editor aprovado e o aceite. Os critérios dos demais módulos e de personalização seguem abertos.
