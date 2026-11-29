@@ -124,3 +124,7 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - GitHub Actions disparou as execuções 46229264142, 46229439666 e 46229531639 para os checkpoints da Home. A confirmação dos resultados e o aceite visual do Extrato permanecem pendentes. Próxima ação: acompanhar a validação instrumentada e avançar em Fixos e Cartões.
 
 - Regressão Android escrita para trocar as quatro composições pela interface e verificar a persistência após recriar a atividade. Execução pendente no CI.
+
+## Cartões
+
+- Início da composição Carteira digital com carrossel, cor individual, elemento gráfico de chip, limite cadastrado e indicadores de seleção. Preservados os fluxos de fatura, parcelas, histórico e linha do tempo. Permanecem pendentes os demais critérios de composição da carteira e o aceite visual.

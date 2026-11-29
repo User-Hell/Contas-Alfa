@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -14,9 +15,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.*
@@ -34,7 +38,6 @@ import br.com.contasalfa.finance.overdueInvoices
 import br.com.contasalfa.finance.timeline
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -104,7 +107,7 @@ internal fun CardsScreen(
                 Text("Cartões", Modifier.weight(1f), style = AlfaTokens.Title)
                 TextButton(onClick = { form = "" }) { Text("+ Novo") }
             }
-            MonthPill(month, changeMonth)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, changeMonth) }
             if (overdue.isNotEmpty()) {
                 FinanceCard {
                     Text("Faturas em atraso", style = MaterialTheme.typography.titleMedium)
@@ -124,7 +127,17 @@ internal fun CardsScreen(
                 }
             } else {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    data.cards.forEach { item -> InvoiceTile(data.invoice(item, month), item.id == card.id, today) { selected = item.id } }
+                    data.cards.forEach { item -> WalletCard(item, item.id == card.id) { selected = item.id } }
+                }
+                if (data.cards.size > 1) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+                        data.cards.forEach { item ->
+                            Box(Modifier.size(if (item.id == card.id) 9.dp else 6.dp)
+                                .clip(AlfaTokens.Pill)
+                                .background(if (item.id == card.id) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant))
+                        }
+                    }
                 }
                 AlfaSegments(listOf("Fatura", "Parcelas", "Linha do tempo", "Histórico"), tab) { tab = it }
                 when (tab) {
@@ -220,26 +233,33 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
 }
 
 @Composable
-private fun InvoiceTile(invoice: CardInvoice, selected: Boolean, today: LocalDate, choose: () -> Unit) {
+private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
     val palette = MaterialTheme.colorScheme
-    val days = ChronoUnit.DAYS.between(today, invoice.due)
-    val whenDue = when {
-        invoice.paid -> "Fatura paga"
-        days < 0L -> "venceu há ${-days} dias"
-        days == 0L -> "vence hoje"
-        else -> "vence dia ${invoice.due.dayOfMonth} · em $days dias"
-    }
-    Surface(onClick = choose, modifier = Modifier.width(208.dp), shape = AlfaTokens.Card,
-        color = if (selected) palette.primaryContainer else palette.surfaceContainer) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(10.dp).clip(AlfaTokens.Pill).background(Color(invoice.card.color.toInt())))
-                Text(invoice.card.name, style = MaterialTheme.typography.titleMedium)
+    val background = lerp(Color(card.color.toInt()), palette.surface, .2f)
+    val foreground = if (background.luminance() > .4f) Color.Black else Color.White
+    Surface(
+        onClick = choose,
+        modifier = Modifier.width(208.dp).height(124.dp).semantics { selected = active },
+        shape = AlfaTokens.Card,
+        color = background,
+        contentColor = foreground,
+        border = if (active) androidx.compose.foundation.BorderStroke(2.dp, foreground.copy(alpha = .65f)) else null,
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(card.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                Canvas(Modifier.size(24.dp, 18.dp)) {
+                    drawRoundRect(foreground.copy(alpha = .55f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+                    drawLine(background, center.copy(y = 0f), center.copy(y = size.height), 1.dp.toPx())
+                    drawLine(background, center.copy(x = 0f), center.copy(x = size.width), 1.dp.toPx())
+                }
             }
-            Text(formatMoney(invoice.total), style = MaterialTheme.typography.headlineSmall)
-            Text(whenDue, style = MaterialTheme.typography.bodySmall)
-            Text("Fecha dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodySmall)
-            invoice.card.limitCents?.let { Text("Limite total: ${formatMoney(it)}", style = MaterialTheme.typography.labelSmall) }
+            Column {
+                Text("Limite total", style = MaterialTheme.typography.labelSmall)
+                Text(card.limitCents?.let(::formatMoney) ?: "Sem limite cadastrado",
+                    style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
