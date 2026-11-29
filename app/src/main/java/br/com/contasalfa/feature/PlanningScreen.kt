@@ -72,8 +72,8 @@ internal fun PlanningScreen(
     onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
     onManageStatement: (() -> Unit)? = null,
     projection: ShoppingProjection? = null,
-    financialMonthStart: Int = 1,
-    reserveLedger: br.com.contasalfa.data.ReserveLedgerRepository? = null,
+    onGoals: (() -> Unit)? = null,
+    onReserve: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
@@ -146,7 +146,13 @@ internal fun PlanningScreen(
                     color = tint)
             }
         }
-        reserveLedger?.let { ReserveLedgerPanel(it, budget, month, financialMonthStart) }
+        if (onGoals != null && onReserve != null) SectionCard {
+            Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onGoals) { Text("Ver metas") }
+                TextButton(onClick = onReserve) { Text("Reserva de emergência") }
+            }
+        }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(planPosition)) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,

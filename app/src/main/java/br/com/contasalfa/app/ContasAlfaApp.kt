@@ -65,6 +65,8 @@ import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.feature.HistoryScreen
 import br.com.contasalfa.feature.CalendarScreen
 import br.com.contasalfa.feature.HomeScreen
+import br.com.contasalfa.feature.ReserveLedgerPanel
+import br.com.contasalfa.feature.FinanceScreen
 import br.com.contasalfa.feature.FixedCenter
 import br.com.contasalfa.feature.FIXED_CENTER_ROUTE
 import br.com.contasalfa.feature.ObligationPaymentSheet
@@ -500,6 +502,25 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         )
                     }
 
+                    listOf("financial-goals", "emergency-reserve").forEach { destination ->
+                        composable(destination) {
+                            val data = planningMonth(model, overviewMonth)
+                            val financialMonthStart by model.financialMonthStart.collectAsStateWithLifecycle()
+                            if (data == null) Loading() else {
+                                val emergency = destination == "emergency-reserve"
+                                FinanceScreen(title = if (emergency) "Reserva de emergência" else "Metas") {
+                                    androidx.compose.material3.TextButton(onClick = { nav.popBackStack() }) {
+                                        androidx.compose.material3.Text("‹ Voltar")
+                                    }
+                                    br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
+                                    ReserveLedgerPanel(model.reserveLedger,
+                                        calculateMonthlyBudget(data.summary, LocalDate.now()), overviewMonth,
+                                        financialMonthStart, emergencyOnly = emergency)
+                                }
+                            }
+                        }
+                    }
+
                     composable(AppTab.PLANNING.route) {
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         val categories by model.categories.collectAsStateWithLifecycle()
@@ -516,8 +537,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
                                 scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
                                 previousMonthLimits = previousLimits,
-                                reserveLedger = model.reserveLedger,
-                                financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
+                                onGoals = { openDetail("financial-goals") },
+                                onReserve = { openDetail("emergency-reserve") },
                                 onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
                                 showLimits = planningLimits,
                                 onStatementPaid = { model.setStatementPaid(overviewMonth, it) },

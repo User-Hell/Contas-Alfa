@@ -29,13 +29,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int) {
+internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false) {
     val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
     var distribute by rememberSaveable { mutableStateOf(false) }
-    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var goalFilter by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -62,7 +62,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
 
     val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
     val goals = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }
-    val visibleGoals = goals.filter { showArchived || it.account.status != GoalStatus.ARCHIVED.name }
+    val visibleGoals = goals.filter {
+        when (goalFilter) {
+            0 -> it.account.status == GoalStatus.ACTIVE.name
+            2 -> it.account.status == GoalStatus.COMPLETED.name
+            else -> true
+        }
+    }
 
     @Composable
     fun AccountProgress(balance: ReserveAccountBalance) {
@@ -99,8 +105,9 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
-    SectionCard {
-        Text("Metas", style = MaterialTheme.typography.titleMedium)
+    if (!emergencyOnly) SectionCard {
+        Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
+        AlfaSegments(listOf("Ativas", "Todas", "Concluídas"), goalFilter) { goalFilter = it }
         if (visibleGoals.isEmpty()) Text("Nenhuma meta neste recorte.")
         visibleGoals.forEach { balance ->
             key(balance.account.id) {
@@ -112,22 +119,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         if (accounts.any { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }) {
             TextButton(enabled = currentMonth, onClick = { error = null; distribute = true }) { Text("Distribuir dinheiro") }
         }
-        if (accounts.any { it.account.status == GoalStatus.ARCHIVED.name }) {
-            TextButton(onClick = { showArchived = !showArchived }) {
-                Text(if (showArchived) "Ocultar arquivadas" else "Mostrar arquivadas")
-            }
-        }
         TextButton(onClick = { showHistory = true }) { Text("Histórico de movimentos") }
     }
 
 
-    SectionCard {
+    if (emergencyOnly) SectionCard {
         if (reserve == null) {
             Text("Reserva de emergência", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { error = null; editorId = EMERGENCY_RESERVE_ID }) { Text("Configurar reserva") }
         } else {
             AccountProgress(reserve)
         }
+        TextButton(onClick = { showHistory = true }) { Text("Histórico da reserva") }
     }
 
     editorId?.let { id ->
@@ -153,7 +156,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
     if (showHistory) {
-        val movements by repository.history.collectAsStateWithLifecycle(emptyList())
+        val history by repository.history.collectAsStateWithLifecycle(emptyList())
+        val movements = history.filter { (it.accountId == EMERGENCY_RESERVE_ID) == emergencyOnly }
         val completeMonths = (1L..3L).map { FinancialMonth(month.minusMonths(it), financialMonthStart) }
         val rhythmByGoal = remember(accounts, movements, month, financialMonthStart) {
             accounts.filter { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }
