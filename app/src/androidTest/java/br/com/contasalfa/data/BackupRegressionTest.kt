@@ -159,6 +159,28 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun backupRoundTripPreservesCheckoutDraftAndFinancialMonth() = runBlocking {
+        usingBackup { backups, db, preferences, _ ->
+            db.shoppingDao().insert(ShoppingItem("Produto", ListKind.SHOPPING, 1_000, "Compras",
+                ListPriority.MEDIUM, "", "", "", id = 1))
+            val repository = ShoppingRepository(db)
+            val draft = CheckoutDraft("1", "draft-operation",
+                """{"selected":{"1":true},"prices":{"1":"10,"},"components":[],"goalAmounts":{"trip":"3,"}}""")
+            repository.saveCheckoutDraft(draft)
+            preferences.setFinancialMonthStart(12)
+            val backup = backups.readBackup(export(backups).inputStream())
+            preferences.setFinancialMonthStart(1)
+            backups.restore(backup, replace = true)
+            backups.restore(backup, replace = false)
+            val restored = checkNotNull(repository.checkoutDraft("1"))
+            assertEquals(draft.operationId, restored.operationId)
+            val body = org.json.JSONObject(restored.content)
+            assertEquals("10,", body.getJSONObject("prices").getString("1"))
+            assertEquals("3,", body.getJSONObject("goalAmounts").getString("trip"))
+            assertEquals(12, preferences.backupPreferences()["financial_month_start"])
+        }
+    }
+
     @Test fun checkoutMergeRemapsBothIdsAndReversedHistorySurvivesProductDeletion() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val shopping = ShoppingRepository(db)
