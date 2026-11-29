@@ -207,13 +207,13 @@ class FinancialScreensTest {
             compose.onNodeWithText("Fechar").performScrollTo().performClick()
 
             compose.onNodeWithTag("tab-planning").performClick()
-            awaitText("Plano do mês")
+            awaitText("Planejamento mensal")
             listOf(
-                "Renda total planejada",
-                "Parcelas e demais obrigações",
-                "Meta de economia",
-                "Limites do dia a dia",
-                "Margem livre",
+                "Entradas previstas",
+                "Cartões e parcelas",
+                "Dinheiro a guardar",
+                "Limites de gastos",
+                "Déficit no plano",
             ).forEach { label -> awaitText(label) }
             compose.onNodeWithText("Seu plano passa ${formatMoney(10_000L)} da renda prevista")
                 .performScrollTo().assertIsDisplayed()

@@ -156,3 +156,5 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - Calendário com visualização mensal e agenda por data sobre a mesma fonte financeira. Simulador com cartões de cenários, duplicação isolada e seção de comparação mensal. Pendentes o aceite Android, a composição integral dos gráficos, a edição/gestão de cenários e hipóteses conforme o pacote 93, além dos demais módulos e personalizações já rastreados.
 
 - Planejamento com resumo mensal e círculo de distribuição, barras separadas por fonte e acesso aos controles de edição existentes. O editor dedicado, ferramentas, objetivos ilustrados e painel completo de Limites permanecem abertos no aceite. A validação destes checkpoints depende do CI da branch.
+
+- Alternância rápida claro/escuro na Home usa a preferência persistida já compartilhada com Ajustes. Variantes da Home, módulos configuráveis, paletas, cores semânticas, navegação e Kyu completos seguem pendentes. A regressão de Planejamento acompanha os novos rótulos e preserva a checagem monetária do alerta de déficit.

@@ -258,6 +258,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     exitTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeOut(tween(85)) else ExitTransition.None },
                 ) {
                     composable(AppTab.HOME.route) {
+                        val light by model.lightTheme.collectAsStateWithLifecycle()
                         val data = planningMonth(model, overviewMonth)
                         val privateHome by model.privateHome.collectAsStateWithLifecycle()
                         val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
@@ -293,6 +294,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
                                 planningBusy = planningState.saving,
                                 planningError = planningState.error,
+                                onToggleTheme = { model.setLightTheme(!light) },
                                 onSettings = { openDetail(SETTINGS_ROUTE) },
                                 recent = data.transactions,
                                 statementDetails = data.statementDetails,

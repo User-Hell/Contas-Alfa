@@ -96,6 +96,7 @@ internal fun HomeScreen(
     onBudget: () -> Unit,
     onFixedCenter: () -> Unit = onBudget,
     onSettings: () -> Unit,
+    onToggleTheme: (() -> Unit)? = null,
     recent: List<TransactionEntity>,
     onViewTransactions: () -> Unit,
     onViewOverview: () -> Unit,
@@ -156,7 +157,15 @@ internal fun HomeScreen(
                 Text(stringResource(R.string.app_name), style = AlfaTokens.Title, color = colors.onSurface)
             }
             Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+                Row {
+                    onToggleTheme?.let { toggle ->
+                        val dark = LocalAlfaDark.current
+                        IconButton(onClick = toggle, modifier = Modifier.semantics {
+                            contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
+                        }) { Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleLarge) }
+                    }
                 IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(21.dp)) }
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
