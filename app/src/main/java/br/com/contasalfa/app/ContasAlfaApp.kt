@@ -522,6 +522,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
     }
 
+    BackHandler(enabled = route == EXTRACT_DETAIL_ROUTE && !drawer.isOpen && editorId == null) {
+        nav.popBackStack()
+    }
+
     selectedFixed?.let { item ->
         val state by model.settingsState.collectAsStateWithLifecycle()
         val month = item.competence
