@@ -38,6 +38,7 @@ private val tables = listOf(
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
     BackupTable("checkout_records", 16, listOf("id")),
     BackupTable("checkout_products", 16, listOf("productId")),
+    BackupTable("checkout_drafts", 18, listOf("draftKey")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"
@@ -263,8 +264,6 @@ private fun validateRow(table: String, row: ContentValues) {
 
 internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
     if (replace) {
-        // Local drafts refer to the old database's product and account IDs.
-        db.execSQL("DELETE FROM checkout_drafts")
         tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
     }
     if (!replace) {
@@ -312,6 +311,29 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 used.add(id)
                 if (table.name == "transactions") transactionIds[oldId] = id
                 if (table.name == "shopping_items") shoppingIds[oldId] = id
+            }
+        } else if (table.name == "checkout_drafts") {
+            backup.rows.getValue(table.name).forEach draft@{ input ->
+                val row = ContentValues(input)
+                val operation = requireNotNull(row.getAsString("operationId"))
+                require(operation.isNotBlank())
+                if (db.query("SELECT 1 FROM checkout_records WHERE id = ?", arrayOf(operation)).use { it.moveToFirst() }) {
+                    return@draft
+                }
+                val key = requireNotNull(row.getAsString("draftKey"))
+                if (key != "-1") {
+                    val product = shoppingIds[key.toLong()] ?: return@draft
+                    row.put("draftKey", product.toString())
+                }
+                val content = JSONObject(row.getAsString("content"))
+                for (field in listOf("selected", "prices")) {
+                    val old = content.getJSONObject(field)
+                    val updated = JSONObject()
+                    old.keys().forEach { id -> shoppingIds[id.toLong()]?.let { updated.put(it.toString(), old.get(id)) } }
+                    content.put(field, updated)
+                }
+                row.put("content", content.toString())
+                db.insert(table.name, android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE, row)
             }
         } else if (table.name == "checkout_records" || table.name == "checkout_products") {
             backup.rows.getValue(table.name).forEach { input ->
