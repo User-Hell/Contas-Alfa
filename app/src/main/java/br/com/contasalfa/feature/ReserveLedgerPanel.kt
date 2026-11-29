@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int) {
-    val currentMonth = month == YearMonth.now()
+    val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -60,47 +60,55 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
+    val goals = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }
+    val visibleGoals = goals.filter { showArchived || it.account.status != GoalStatus.ARCHIVED.name }
+
+    @Composable
+    fun AccountProgress(balance: ReserveAccountBalance) {
+        val account = balance.account
+        val status = when (GoalStatus.valueOf(account.status)) {
+            GoalStatus.ACTIVE -> if (account.id == EMERGENCY_RESERVE_ID) "Reserva de emergência" else "Ativa"
+            GoalStatus.PAUSED -> "Pausada"
+            GoalStatus.COMPLETED -> "Concluída"
+            GoalStatus.ARCHIVED -> "Arquivada"
+        }
+        val progress = limitUsageRatio(balance.savedCents, account.targetCents)
+        Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+        Text(account.name, style = MaterialTheme.typography.titleLarge)
+        OverviewLine("Acumulado", "Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+        LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        if (account.id == EMERGENCY_RESERVE_ID) {
+            val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
+            Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
+                ?: "Autonomia: informe o custo essencial mensal")
+        }
+        account.referenceCents?.let {
+            val replenishment = ReserveReplenishment(it)
+            val deficit = replenishment.deficitCents(balance.savedCents)
+            val months = replenishment.estimatedMonths(balance.savedCents, account.temporaryMonthlyCents ?: account.monthlyCents)
+            Text("Falta recompor ${formatMoney(deficit)}")
+            Text(if (months == null) "Sem previsão pelo aporte vigente" else
+                "Estimativa pelo aporte vigente: $months ${if (months == 1L) "mês" else "meses"}")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
+            TextButton(enabled = currentMonth && account.status != GoalStatus.ARCHIVED.name, onClick = { error = null; movementId = account.id }) {
+                Text("Aportar ou retirar")
+            }
+        }
+    }
+
     SectionCard {
-        Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
-        if (accounts.isEmpty()) Text("Crie uma meta ou configure sua reserva.")
-        accounts.filter { showArchived || it.account.status != GoalStatus.ARCHIVED.name }.forEach { balance ->
-            val account = balance.account
-            val status = when (GoalStatus.valueOf(account.status)) {
-                GoalStatus.ACTIVE -> if (account.id == EMERGENCY_RESERVE_ID) "Reserva de emergência" else "Ativa"
-                GoalStatus.PAUSED -> "Pausada"
-                GoalStatus.COMPLETED -> "Concluída"
-                GoalStatus.ARCHIVED -> "Arquivada"
-            }
-            val progress = limitUsageRatio(balance.savedCents, account.targetCents)
-            HorizontalDivider()
-            Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-            Text(account.name, style = MaterialTheme.typography.titleLarge)
-            OverviewLine("Acumulado", "Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
-            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            if (account.id == EMERGENCY_RESERVE_ID) {
-                val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
-                Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
-                    ?: "Autonomia: informe o custo essencial mensal")
-            }
-            account.referenceCents?.let {
-                val replenishment = ReserveReplenishment(it)
-                val deficit = replenishment.deficitCents(balance.savedCents)
-                val months = replenishment.estimatedMonths(balance.savedCents, account.temporaryMonthlyCents ?: account.monthlyCents)
-                Text("Falta recompor ${formatMoney(deficit)}")
-                Text(if (months == null) "Sem previsão pelo aporte vigente" else
-                    "Estimativa pelo aporte vigente: $months ${if (months == 1L) "mês" else "meses"}")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
-                TextButton(enabled = currentMonth && account.status != GoalStatus.ARCHIVED.name, onClick = { error = null; movementId = account.id }) {
-                    Text("Aportar ou retirar")
-                }
+        Text("Metas", style = MaterialTheme.typography.titleMedium)
+        if (visibleGoals.isEmpty()) Text("Nenhuma meta neste recorte.")
+        visibleGoals.forEach { balance ->
+            key(balance.account.id) {
+                HorizontalDivider()
+                AccountProgress(balance)
             }
         }
         TextButton(onClick = { error = null; editorId = UUID.randomUUID().toString() }) { Text("Nova meta") }
-        if (accounts.none { it.account.id == EMERGENCY_RESERVE_ID }) {
-            TextButton(onClick = { error = null; editorId = EMERGENCY_RESERVE_ID }) { Text("Configurar reserva") }
-        }
         if (accounts.any { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }) {
             TextButton(enabled = currentMonth, onClick = { error = null; distribute = true }) { Text("Distribuir dinheiro") }
         }
@@ -110,6 +118,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         }
         TextButton(onClick = { showHistory = true }) { Text("Histórico de movimentos") }
+    }
+
+
+    SectionCard {
+        if (reserve == null) {
+            Text("Reserva de emergência", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { error = null; editorId = EMERGENCY_RESERVE_ID }) { Text("Configurar reserva") }
+        } else {
+            AccountProgress(reserve)
+        }
     }
 
     editorId?.let { id ->
