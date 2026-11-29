@@ -154,3 +154,5 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - O NavHost recebia apenas o inset superior. O inset inferior ficava no conteúdo rolável, permitindo que a barra sobrepusesse itens que a lista já considerava no viewport. Agora o NavHost reserva esse espaço. O Extrato detalhado ganhou ação Voltar na interface. A regressão continua exercitando o Voltar do sistema e a seleção da aba Extrato. Confirmação causal e reexecução pendentes.
 
 - Calendário com visualização mensal e agenda por data sobre a mesma fonte financeira. Simulador com cartões de cenários, duplicação isolada e seção de comparação mensal. Pendentes o aceite Android, a composição integral dos gráficos, a edição/gestão de cenários e hipóteses conforme o pacote 93, além dos demais módulos e personalizações já rastreados.
+
+- Planejamento com resumo mensal e círculo de distribuição, barras separadas por fonte e acesso aos controles de edição existentes. O editor dedicado, ferramentas, objetivos ilustrados e painel completo de Limites permanecem abertos no aceite. A validação destes checkpoints depende do CI da branch.

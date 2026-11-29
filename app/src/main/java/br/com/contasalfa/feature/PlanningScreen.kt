@@ -1,6 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -24,6 +26,7 @@ import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.finance.ScheduledCategoryLimit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.limitCategoryKey
 import br.com.contasalfa.finance.MonthlySummary
@@ -32,6 +35,7 @@ import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.categorySpending
 import java.time.LocalDate
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.limitUsageRatio
 import br.com.contasalfa.finance.parseMoney
 import java.time.YearMonth
 
@@ -70,6 +74,8 @@ internal fun PlanningScreen(
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val limitsPosition = remember { BringIntoViewRequester() }
+    val planPosition = remember { BringIntoViewRequester() }
+    val scrollScope = rememberCoroutineScope()
     LaunchedEffect(showLimits) {
         if (showLimits) {
             withFrameNanos { }
@@ -93,10 +99,50 @@ internal fun PlanningScreen(
                 Text("Planejar", style = br.com.contasalfa.app.AlfaTokens.Title)
             }
         }
-        MonthPill(month, onMonth)
-        PlanNotice(budget.planOverrunCents, onPlanTool, distribution = budget)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
+        val distributed = budget.plannedIncomeCents - budget.freeMarginCents
+        val distribution = listOf(
+            "Contas fixas" to budget.plannedFixedCents,
+            "Cartões e parcelas" to budget.plannedOtherObligationsCents,
+            "Limites de gastos" to (budget.plannedEverydayLimitCents ?: 0L),
+            "Dinheiro a guardar" to budget.plannedSavingsCents,
+        )
+        SectionCard {
+            Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
+                    Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { scrollScope.launch { planPosition.bringIntoView() } }) { Text("Ajustar plano") }
+                }
+                if (budget.plannedIncomeCents > 0) {
+                    val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
+                    Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize())
+                        Text("${(fraction * 100).toInt()}%")
+                    }
+                }
+            }
+            HorizontalDivider()
+            OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
+            OverviewLine("Total planejado", "", formatMoney(distributed))
+        }
+        PlanNotice(budget.planOverrunCents, onPlanTool)
+        SectionCard {
+            Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
+            distribution.forEachIndexed { index, (label, cents) ->
+                val colors = MaterialTheme.colorScheme
+                val tint = listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
+                OverviewLine(label, "", formatMoney(cents))
+                LinearProgressIndicator(progress = {
+                    limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f)
+                }, modifier = Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp)),
+                    color = tint)
+            }
+        }
         reserveLedger?.let { ReserveLedgerPanel(it, budget, month, financialMonthStart) }
-        OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth()) { Text("Cartões") }
+        OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(planPosition)) { Text("Cartões") }
         FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
             budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,
             onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
