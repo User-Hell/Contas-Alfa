@@ -1,6 +1,12 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,6 +66,7 @@ internal fun InsightsScreen(
     val budget = calculateMonthlyBudget(summary, today)
     val insights = remember(summary, transactions, previous) { monthlyInsights(summary, transactions, previous) }
     var view by rememberSaveable { mutableIntStateOf(0) }
+    var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
     FinanceScreen(title = "Análises") {
         InsightMonthPicker(month, maxMonth, onMonthChange)
@@ -122,8 +129,42 @@ internal fun InsightsScreen(
                     val count = insights.recordedExpenses
                     Text(if (count == 1) "1 saída registrada" else "$count saídas registradas",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val chartCategories = insights.categories.filter { it.cents > 0 }
+                    val total = chartCategories.sumOf { it.cents }
+                    val selected = chartCategories.firstOrNull { it.category == selectedCategory }
+                    if (total > 0) {
+                        val colors = MaterialTheme.colorScheme
+                        val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.size(156.dp)) {
+                                var start = -90f
+                                val stroke = Stroke(14.dp.toPx())
+                                chartCategories.forEachIndexed { index, category ->
+                                    val angle = (category.cents.toDouble() / total * 360).toFloat()
+                                    drawArc(
+                                        color = palette[index % palette.size].copy(
+                                            alpha = if (selected == null || category == selected) 1f else .24f),
+                                        startAngle = start, sweepAngle = angle, useCenter = false,
+                                        topLeft = androidx.compose.ui.geometry.Offset(stroke.width / 2, stroke.width / 2),
+                                        size = androidx.compose.ui.geometry.Size(size.width - stroke.width, size.height - stroke.width),
+                                        style = stroke,
+                                    )
+                                    start += angle
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(formatMoney(selected?.cents ?: total), style = MaterialTheme.typography.titleMedium)
+                                Text(selected?.let { "${(it.cents.toDouble() / total * 100).toInt()}%" } ?: "Total por categoria",
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (selected != null) TextButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
+                    }
                     val greatest = insights.categories.first().cents
                     insights.categories.forEach { category ->
+                        FilterChip(selected = selectedCategory == category.category,
+                            onClick = { selectedCategory = category.category.takeUnless { it == selectedCategory } },
+                            label = { Text(category.category) })
                         InsightCategoryRow(category, greatest) { onOpenTransactions(category.category) }
                     }
                 }
