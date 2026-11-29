@@ -136,8 +136,10 @@ internal data class CardSnapshot(
 
     fun allInvoices(): List<CardInvoice> = cards.flatMap(::invoicesForCard)
 
-    fun paidForLedger(month: YearMonth): List<TransactionEntity> = allInvoices().flatMap { invoice ->
-        invoice.settlement.movements.filter { it.cents > 0 && YearMonth.from(it.date) == month }.map { movement ->
+    fun paidForLedger(month: YearMonth): List<TransactionEntity> = paidForLedger(br.com.contasalfa.finance.FinancialMonth(month))
+
+    fun paidForLedger(period: br.com.contasalfa.finance.FinancialMonth): List<TransactionEntity> = allInvoices().flatMap { invoice ->
+        invoice.settlement.movements.filter { it.cents > 0 && it.date in period }.map { movement ->
             paymentEntry(movement, "Fatura · ${invoice.card.name}", false, "Cartões")
         }
     }

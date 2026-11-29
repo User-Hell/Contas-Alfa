@@ -149,6 +149,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun monthSummary(month: YearMonth) = today.flatMapLatest { finance.observeSummary(month) }
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
     internal fun monthLedger(month: YearMonth) = today.flatMapLatest { finance.observeLedger(month) }
+    internal fun analysisLedger(month: YearMonth) =
+        combine(today, financialMonthStart) { _, day -> day }
+            .flatMapLatest { finance.observeLedger(month, it) }
     internal fun monthCalendar(month: YearMonth) = today.flatMapLatest { finance.observeCalendar(month) }
 
     internal fun scheduledCategoryLimits(month: YearMonth) = planning.scheduledLimits(month)

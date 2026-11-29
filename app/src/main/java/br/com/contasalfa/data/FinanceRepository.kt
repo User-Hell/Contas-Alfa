@@ -42,10 +42,10 @@ class FinanceRepository internal constructor(
     private val overviewTables = (obligationTables + cardTables +
         arrayOf("category_limits", "category_limit_rules", "reserve_movements", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
 
-    internal fun observeLedger(month: YearMonth): Flow<MonthlyLedger> =
+    internal fun observeLedger(month: YearMonth, startDay: Int = 1): Flow<MonthlyLedger> =
         observeFinancialState { state ->
             state.ledger(dao.monthTotals(month.toString()),
-                linkedShoppingExpenses = database.shoppingDao().linkedExpenses().toSet())
+                linkedShoppingExpenses = database.shoppingDao().linkedExpenses().toSet(), startDay = startDay)
         }
 
     internal fun observeMonthlyClosing(month: YearMonth) = observeFinancialState { state ->
@@ -273,19 +273,21 @@ private class FinanceRead(
         totals: BudgetTotals,
         includeProjectionEvidence: Boolean = false,
         linkedShoppingExpenses: Set<Long>? = null,
+        startDay: Int = 1,
     ): MonthlyLedger {
         val month = YearMonth.parse(totals.month)
-        val first = month.atDay(1).toEpochDay()
-        val last = month.plusMonths(1).atDay(1).toEpochDay()
+        val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
+        val first = period.start.toEpochDay()
+        val last = period.endExclusive.toEpochDay()
         val posted = finance.cashTransactions(first, last)
         val fixed = obligations.fixedAt(month)
         val fixedCash = paidFixeds.flatMap { occurrence ->
-            occurrence.settlement.movements.filter { it.cents > 0 && YearMonth.from(it.date) == month }.map {
+            occurrence.settlement.movements.filter { it.cents > 0 && it.date in period }.map {
                 occurrence to paymentEntry(it, occurrence.item.name, occurrence.item.income,
                     occurrence.item.category ?: "Fixos")
             }
         }
-        val cardCash = cards.paidForLedger(month)
+        val cardCash = cards.paidForLedger(period)
         val statements = statementLedger.filter { it.transaction.dateEpochDay in first until last }
         val otherCash = statements.map(StatementLedgerEntry::transaction) + cardCash
         val entries = (posted + fixedCash.map { it.second } + otherCash)

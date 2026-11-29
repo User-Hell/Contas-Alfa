@@ -353,9 +353,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                     composable(OVERVIEW_ROUTE) {
                         val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                        val data = ledgerMonth(model, month)
-                        val previous = remember(model, month) { model.monthSummary(month.minusMonths(1)) }
+                        val data = remember(model, month) { model.analysisLedger(month) }
                             .collectAsStateWithLifecycle(initialValue = null).value
+                        val previous = remember(model, month) { model.analysisLedger(month.minusMonths(1)) }
+                            .collectAsStateWithLifecycle(initialValue = null).value?.summary
                         if (data == null) {
                             Loading()
                         } else {
