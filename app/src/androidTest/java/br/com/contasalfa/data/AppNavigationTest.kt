@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import br.com.contasalfa.MainActivity
+import br.com.contasalfa.ContasAlfaApplication
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 
@@ -56,6 +59,47 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Fixos e salário").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun homePresetsRemainDistinctAndSelectionSurvivesActivityRecreation() {
+        val scenario = compose.activityRule.scenario
+        val preferences = (compose.activity.application as ContasAlfaApplication).preferencesRepository
+        val original = runBlocking { preferences.homeLayout.first() }
+        val originalPrivacy = runBlocking { preferences.privateHome.first() }
+        val presets = listOf(
+            HomeLayout.ESSENTIAL to "Visão do mês",
+            HomeLayout.BENTO to "Limites do mês",
+            HomeLayout.AGENDA to "Agenda do mês",
+            HomeLayout.ANALYTICAL to "Agenda semanal",
+        )
+        var current = original
+        try {
+            runBlocking { preferences.setPrivateHome(false) }
+            presets.forEach { (layout, heading) ->
+                val currentLabel = "Layout: ${current.label}"
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(currentLabel).fetchSemanticsNodes().size == 1
+                }
+                compose.onNodeWithText(currentLabel).performScrollTo().performClick()
+                compose.onNodeWithText(layout.label, substring = false).performClick()
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(heading, substring = false).fetchSemanticsNodes().size == 1
+                }
+                compose.onNodeWithText(heading, substring = false).performScrollTo().assertIsDisplayed()
+                current = layout
+            }
+            scenario.recreate()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Layout: Analítico").fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText("Agenda semanal").performScrollTo().assertIsDisplayed()
+        } finally {
+            runBlocking {
+                preferences.setHomeLayout(original)
+                preferences.setPrivateHome(originalPrivacy)
+            }
+        }
     }
 
     @Test
