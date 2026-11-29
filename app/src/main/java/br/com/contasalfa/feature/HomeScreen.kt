@@ -104,6 +104,8 @@ internal fun HomeScreen(
     showMascot: Boolean,
     privateHome: Boolean,
     onPrivateHomeChange: (Boolean) -> Unit,
+    creditExposure: br.com.contasalfa.finance.CardCreditExposure? = null,
+    onCards: (() -> Unit)? = null,
     calendar: br.com.contasalfa.finance.FinancialCalendar? = null,
     onCalendar: () -> Unit = {},
     onCalendarDay: (LocalDate) -> Unit = {},
@@ -249,6 +251,7 @@ internal fun HomeScreen(
         }
         SectionCard(Modifier.testTag("home-forecast")) {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
+            HomeForecastChart(status)
             OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
             if (status.futureIncomeCents > 0) {
                 OverviewLine("Entradas previstas", "Ainda a receber", formatMoney(status.futureIncomeCents))
@@ -293,16 +296,16 @@ internal fun HomeScreen(
                 onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
             }
             HomeLayout.BENTO -> {
-                HomeInvoiceAndMetrics(status, onStatement, onBudget) { showSpending = true }
+                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget) { showSpending = true }
                 HomeCategoryLimits(recent, limits, circular = true, onAdjustLimits)
                 onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
             }
             HomeLayout.AGENDA -> {
                 HomeAgenda(calendar, weekly = false, onCalendar, onCalendarDay)
-                HomeAgendaMetrics(status, onStatement, onAdjustLimits, onBudget) { showSpending = true }
+                HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onBudget) { showSpending = true }
             }
             HomeLayout.ANALYTICAL -> {
-                HomeInvoiceAndMetrics(status, onStatement, onBudget) { showSpending = true }
+                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget) { showSpending = true }
                 HomeCategoryLimits(recent, limits, circular = false, onAdjustLimits)
                 HomeAgenda(calendar, weekly = true, onCalendar, onCalendarDay)
                 SectionCard {

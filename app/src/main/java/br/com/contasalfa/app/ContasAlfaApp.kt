@@ -80,6 +80,7 @@ import br.com.contasalfa.feature.TransactionsScreen
 import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
+import br.com.contasalfa.finance.limitedCreditExposure
 import java.time.YearMonth
 import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
@@ -272,6 +273,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     .collectAsStateWithLifecycle(initialValue = null).value
                             } else null
                             HomeScreen(
+                                creditExposure = remember(cards) { cards.limitedCreditExposure() },
+                                onCards = { openDetail(CARDS_ROUTE) },
                                 calendar = calendar,
                                 onCalendar = { openReport(overviewMonth, CALENDAR_ROUTE) },
                                 onCalendarDay = { day ->

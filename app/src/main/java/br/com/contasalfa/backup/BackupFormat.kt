@@ -157,6 +157,7 @@ internal fun validateManifest(
         require(when (key) {
             "light_theme", "mascot_enabled", "private_home" -> value is Boolean
             "accent_seed" -> value is Int
+            "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }
             "financial_month_start" -> value is Int && value in 1..31
             else -> false
         })

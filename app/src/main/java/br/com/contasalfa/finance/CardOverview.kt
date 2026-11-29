@@ -79,3 +79,9 @@ internal fun CardSnapshot.timeline(card: BankCard, entries: List<CardTimelineInp
         CardTimelineMonth(entry.month, entry.fixed, bill, entry.fixed.sumOf { it.cents }, entry.recurring + bill.remainder,
             endingFixed + endingInstallments)
     }
+
+internal fun CardSnapshot.limitedCreditExposure(): CardCreditExposure? {
+    val exposures = cards.filter { it.limitCents != null }.map { creditExposure(it) }
+    if (exposures.isEmpty()) return null
+    return CardCreditExposure(exposures.sumOf { it.usedCents }, exposures.sumOf { requireNotNull(it.limitCents) })
+}

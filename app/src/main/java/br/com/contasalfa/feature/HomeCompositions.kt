@@ -1,10 +1,13 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,6 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import br.com.contasalfa.finance.CardCreditExposure
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.FinancialCalendar
@@ -33,16 +43,19 @@ import java.time.LocalDate
 @Composable
 internal fun HomeInvoiceAndMetrics(
     budget: MonthlyBudget,
+    exposure: CardCreditExposure?,
     onCards: () -> Unit,
     onFixed: () -> Unit,
     onSpending: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         HomeMetric("Fatura do mês", formatMoney(budget.statementCents), onCards, Modifier.weight(1f)) {
-            val progress = if (budget.statementCents > 0) {
-                (budget.statementPaidCents.toFloat() / budget.statementCents).coerceIn(0f, 1f)
-            } else 0f
-            CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(44.dp))
+            val utilization = exposure?.utilization
+            if (utilization != null) {
+                CircularProgressIndicator(progress = { utilization.coerceIn(0f, 1f) }, modifier = Modifier.size(44.dp))
+                Text("${formatMoney(requireNotNull(exposure).usedCents)} de ${formatMoney(requireNotNull(exposure.limitCents))} em crédito",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Text("Em aberto: ${formatMoney(budget.statementOutstandingCents)}",
                 style = MaterialTheme.typography.bodySmall)
         }
@@ -166,4 +179,54 @@ internal fun HomeAgenda(
             TextButton(onClick = { onDay(date) }) { Text("Ver extrato do dia") }
         }
     }
+}
+
+@Composable
+internal fun HomeForecastChart(budget: MonthlyBudget) {
+    val amounts = listOf(
+        "Entradas recebidas" to budget.receivedIncomeCents,
+        "Entradas previstas" to budget.futureIncomeCents,
+        "Fixos pagos" to -budget.realizedFixedCents,
+        "Parcelas e faturas pagas" to -budget.realizedOtherObligationsCents,
+        "Demais despesas realizadas" to -(budget.cashExpenseCents - budget.realizedFixedCents - budget.realizedOtherObligationsCents),
+        "Obrigações em aberto no período" to -budget.periodOpenObligationsCents,
+        "Saldo previsto" to budget.plannedBalanceCents,
+    )
+    val levels = amounts.dropLast(1).runningFold(0L) { running, (_, delta) -> running + delta }
+    val lower = minOf(0L, levels.min())
+    val upper = maxOf(1L, levels.max())
+    val colors = MaterialTheme.colorScheme
+    var focused by rememberSaveable { mutableStateOf(amounts.lastIndex) }
+    Box(Modifier.fillMaxWidth().height(116.dp)) {
+        Canvas(Modifier.matchParentSize()) {
+            val slot = size.width / amounts.size
+            fun y(cents: Long) = size.height * ((upper.toDouble() - cents) / (upper.toDouble() - lower)).toFloat()
+            drawLine(colors.outlineVariant, Offset(0f, y(0)), Offset(size.width, y(0)))
+            amounts.forEachIndexed { index, (_, delta) ->
+                val total = index == amounts.lastIndex
+                val start = if (total) 0L else levels[index]
+                val end = if (total) budget.plannedBalanceCents else levels[index + 1]
+                val left = slot * (index + .2f)
+                val tint = if (delta < 0) colors.error else if (total) colors.tertiary else colors.primary
+                drawRect(
+                    tint.copy(alpha = if (index == focused) 1f else .62f),
+                    Offset(left, minOf(y(start), y(end)).coerceAtMost(size.height - 2.dp.toPx())),
+                    Size(slot * .6f, kotlin.math.abs(y(end) - y(start)).coerceAtLeast(2.dp.toPx())),
+                )
+                if (!total) drawLine(colors.outline,
+                    Offset(left + slot * .6f, y(end)), Offset(left + slot, y(end)),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)))
+            }
+        }
+        Row(Modifier.matchParentSize()) {
+            amounts.forEachIndexed { index, (label, cents) ->
+                Box(Modifier.weight(1f).height(116.dp).clickable { focused = index }.semantics {
+                    contentDescription = "$label, ${formatMoney(cents)}"
+                    selected = index == focused
+                })
+            }
+        }
+    }
+    val (label, cents) = amounts[focused]
+    Text("$label · ${formatMoney(cents)}", style = MaterialTheme.typography.labelMedium)
 }
