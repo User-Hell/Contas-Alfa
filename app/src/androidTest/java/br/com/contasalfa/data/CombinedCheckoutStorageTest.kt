@@ -76,14 +76,22 @@ class CombinedCheckoutStorageTest {
         val command = command(1)
         val draft = CheckoutDraft("cart", command.id,
             """{"selected":{"1":true},"prices":{"1":"20,"},"components":["one","two"],"selectedCards":{"one":"card","two":"card"},"installments":{"one":"2","two":"2"},"interests":{"one":"20,","two":""},"goalAmounts":{"trip":"9,"}}""")
+        suspend fun open(block: suspend (ContasAlfaDatabase) -> Unit) {
+            val db = Room.databaseBuilder(context, ContasAlfaDatabase::class.java, name).build()
+            try {
+                block(db)
+            } finally {
+                db.close()
+            }
+        }
         try {
-            Room.databaseBuilder(context, ContasAlfaDatabase::class.java, name).build().use { db ->
+            open { db ->
                 db.cardsDao().save(BankCard("card", "Cartão", 0, 31, 15, null))
                 db.shoppingDao().insert(ShoppingItem("Produto", ListKind.SHOPPING, 2_000, "Compras",
                     ListPriority.MEDIUM, "", "", "", id = 1))
                 ShoppingRepository(db).saveCheckoutDraft(draft)
             }
-            Room.databaseBuilder(context, ContasAlfaDatabase::class.java, name).build().use { db ->
+            open { db ->
                 val repository = ShoppingRepository(db)
                 assertEquals(draft, repository.checkoutDraft("cart"))
                 val reserves = db.reserveLedgerDao()

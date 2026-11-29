@@ -81,3 +81,5 @@ O histórico consome o intervalo semiaberto de FinancialMonth. A configuração 
 O histórico das metas ativas mostra ritmo em relação ao aporte planejado, com tolerância de 10%, a partir de pelo menos dois períodos completos entre os últimos três, sem usar o mês parcial da primeira movimentação. Restauração por substituição limpa rascunhos locais na transação antes de trocar os IDs das tabelas. Falta validar o fluxo completo de recuperação de rascunho na interface, concluir D05/D06 e depois seguir para Análises, Calendário e Simulador.
 
 A segunda tentativa da [execução 46208123571](https://github.com/User-Hell/Contas-Alfa/actions/runs/46208123571) aprovou 79 unitários e 55 instrumentados. A falha anterior de injeção de toque na Home não se repetiu. O resultado se refere ao checkpoint `17d433d`. O Room 17 e o ritmo das metas são verificados nas execuções 46209330758 e 46209523336.
+
+Na execução 46209330758, o teste novo de reabertura falhou na compilação porque RoomDatabase não é Closeable nesta versão. A fixture agora usa try/finally e fechamento explícito, sem alterar dependências. O teste depende de nova execução para confirmar o resultado.
