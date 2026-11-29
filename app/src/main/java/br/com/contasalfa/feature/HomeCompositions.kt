@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +43,7 @@ import br.com.contasalfa.finance.FinancialCalendar
 import br.com.contasalfa.finance.MonthlyBudget
 import br.com.contasalfa.finance.categorySpending
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.limitUsageRatio
 import java.time.LocalDate
 
 @Composable
@@ -48,18 +52,34 @@ internal fun HomeInvoiceAndMetrics(
     exposure: CardCreditExposure?,
     onCards: () -> Unit,
     onFixed: () -> Unit,
+    compact: Boolean = false,
     onSpending: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeMetric("Fatura do mês", formatMoney(budget.statementCents), onCards, Modifier.weight(1f)) {
-            val utilization = exposure?.utilization
-            if (utilization != null) {
-                CircularProgressIndicator(progress = { utilization.coerceIn(0f, 1f) }, modifier = Modifier.size(44.dp))
-                Text("${formatMoney(requireNotNull(exposure).usedCents)} de ${formatMoney(requireNotNull(exposure.limitCents))} em crédito",
+        Surface(onClick = onCards, modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Fatura do mês", style = MaterialTheme.typography.labelMedium)
+                val utilization = exposure?.utilization
+                if (compact && utilization != null) {
+                    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(progress = { utilization.coerceIn(0f, 1f) }, modifier = Modifier.size(96.dp))
+                        Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.labelSmall)
+                    }
+                } else {
+                    Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.titleMedium)
+                    if (utilization != null) {
+                        CircularProgressIndicator(progress = { utilization.coerceIn(0f, 1f) }, modifier = Modifier.size(44.dp))
+                    }
+                }
+                if (utilization != null) Text(
+                    "${(utilization * 100).toInt()}% de ${formatMoney(requireNotNull(exposure?.limitCents))}",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                if (!compact) Text("Em aberto: ${formatMoney(budget.statementOutstandingCents)}",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Text("Em aberto: ${formatMoney(budget.statementOutstandingCents)}",
-                style = MaterialTheme.typography.bodySmall)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeMetric("Disponível por dia", formatMoney(budget.availability.dailyCents), onSpending)
@@ -125,22 +145,27 @@ internal fun HomeCategoryLimits(
             TextButton(onClick = onLimits) { Text("Ajustar") }
         }
         if (limits.isEmpty()) Text("Nenhum limite configurado.")
-        limits.forEach { limit ->
-            val used = remember(entries, limit.name) { categorySpending(entries, limit.name).cents }
-            val progress = if (limit.cents > 0) (used.toFloat() / limit.cents).coerceIn(0f, 1f) else 0f
-            if (circular) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(42.dp))
-                    Column {
-                        Text(limit.name)
-                        Text("${formatMoney(used)} / ${formatMoney(limit.cents)}",
-                            style = MaterialTheme.typography.labelMedium)
+        val usage = remember(entries, limits) {
+            limits.map { limit -> limit to categorySpending(entries, limit.name).cents }
+        }
+        if (circular) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                usage.forEach { (limit, used) ->
+                    Column(Modifier.width(108.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val progress = limitUsageRatio(used, limit.cents).coerceIn(0f, 1f)
+                        CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(48.dp))
+                        Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(used), style = MaterialTheme.typography.labelLarge)
+                        Text("de ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall)
                     }
                 }
-            } else {
-                OverviewLine(limit.name, "", "${formatMoney(used)} / ${formatMoney(limit.cents)}")
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             }
+        } else usage.forEach { (limit, used) ->
+            OverviewLine(limit.name, "", "${formatMoney(used)} / ${formatMoney(limit.cents)}")
+            LinearProgressIndicator(progress = { limitUsageRatio(used, limit.cents).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth())
         }
     }
 }

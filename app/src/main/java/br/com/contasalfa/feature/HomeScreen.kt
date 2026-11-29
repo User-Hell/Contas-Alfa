@@ -237,10 +237,11 @@ internal fun HomeScreen(
             }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
             QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
-            QuickAction("Fixos", HomeAction.Fixed, onBudget, Modifier.weight(1f))
+            QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
+            QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1.35f))
             QuickAction("Limites", HomeAction.Limits, onAdjustLimits, Modifier.weight(1f))
+            QuickAction("Fixos", HomeAction.Fixed, onBudget, Modifier.weight(1f))
         }
         if (privateHome) {
             if (planningError != null) Text(planningError, color = MaterialTheme.colorScheme.error)
@@ -305,7 +306,7 @@ internal fun HomeScreen(
                 HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onBudget) { showSpending = true }
             }
             HomeLayout.ANALYTICAL -> {
-                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget) { showSpending = true }
+                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget, compact = true) { showSpending = true }
                 HomeCategoryLimits(recent, limits, circular = false, onAdjustLimits)
                 HomeAgenda(calendar, weekly = true, onCalendar, onCalendarDay)
                 SectionCard {
@@ -420,7 +421,7 @@ private fun HomeAmount(cents: Long, alert: Boolean) {
     }
 }
 
-private enum class HomeAction { Expense, Income, Fixed, Limits }
+private enum class HomeAction { Expense, Income, Calendar, Fixed, Limits }
 
 @Composable
 private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, modifier: Modifier) {
@@ -428,7 +429,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
     val tint = when (action) {
         HomeAction.Expense -> colors.error
         HomeAction.Income -> incomeAccent()
-        HomeAction.Fixed, HomeAction.Limits -> colors.primary
+        HomeAction.Calendar, HomeAction.Fixed, HomeAction.Limits -> colors.primary
     }
     Surface(
         onClick = onClick,
@@ -451,6 +452,15 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
                         line(5f, 12f, 19f, 12f)
                         line(12f, 5f, 12f, 19f)
                     }
+                    HomeAction.Calendar -> {
+                        line(4f, 5f, 20f, 5f)
+                        line(4f, 5f, 4f, 20f)
+                        line(20f, 5f, 20f, 20f)
+                        line(4f, 20f, 20f, 20f)
+                        line(4f, 10f, 20f, 10f)
+                        line(8f, 3f, 8f, 7f)
+                        line(16f, 3f, 16f, 7f)
+                    }
                     HomeAction.Fixed -> {
                         line(4f, 8f, 20f, 8f)
                         line(16f, 4f, 20f, 8f)
@@ -466,7 +476,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
                     }
                 }
             }
-            Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium,
+            Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurface)
         }
     }
