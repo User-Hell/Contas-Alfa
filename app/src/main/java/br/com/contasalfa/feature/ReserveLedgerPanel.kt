@@ -19,12 +19,14 @@ import br.com.contasalfa.data.ReserveLedgerRepository
 import br.com.contasalfa.data.freeReserveCash
 import br.com.contasalfa.finance.*
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, currentMonth: Boolean) {
+internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth) {
+    val currentMonth = month == YearMonth.now()
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,6 +123,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (showHistory) {
         val movements by repository.history.collectAsStateWithLifecycle(emptyList())
         ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text("Histórico de movimentos") }, text = {
+            val monthEntries = movements.filter { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) == month }
+            val totals = remember(monthEntries) { reserveMonthlyTotals(monthEntries.map { it.cents }) }
+            OverviewLine("Movimentos de $month", "Aportes brutos", formatMoney(totals.deposits))
+            OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))
+            OverviewLine("Aporte líquido", "", formatMoney(totals.net))
             if (movements.isEmpty()) Text("Nenhum movimento registrado.")
             movements.forEach { movement ->
                 val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()

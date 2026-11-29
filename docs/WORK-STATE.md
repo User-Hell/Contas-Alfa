@@ -65,3 +65,7 @@ A revisão para item individual e carrinho usa o comando transacional. A interfa
 ## Estorno composto
 
 O estorno devolve todos os itens ao carrinho, remove uma única saída à vista, remove as compras dos cartões e recompõe os valores das metas na mesma transação. Faturas já pagas ou ajustadas exigem tratamento prévio para preservar a contabilidade. O registro histórico da aquisição permanece com a data do estorno, sem vínculos ativos. Na restauração, registros estornados preservam IDs como parte do histórico e registros ativos são remapeados. Compilação, teste de ida e volta e aceite §16.13 deste incremento aguardam CI. D05/D06 e refinamentos visuais ainda pendentes.
+
+## Testes de integridade e histórico mensal
+
+Foram acrescentados cenários instrumentados de estorno com devolução de meta, repetição do ID estornado, restauração com colisão de produto e despesa, repetição da mesclagem e preservação do histórico após excluir produto estornado. O histórico de Metas e Reserva agora distingue aportes brutos, retiradas e líquido na competência selecionada. Aguardando CI. a matriz §16.13 continua aberta, incluindo casos de falha de fatura, recriação da interface, reabertura de banco, migração e aceite visual. D05/D06 ainda precisam de ritmo, autonomia e planejamento temporário persistido.
