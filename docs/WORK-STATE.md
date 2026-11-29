@@ -35,3 +35,7 @@ O WIP `634f598` preservou os 18 arquivos. [Execução 46202274518](https://githu
 ## Navegação e encerramento da composição
 
 A execução 46202967892 interrompeu a instrumentação durante o descarte da Activity, em `Modifier.Node.runDetachLifecycle`. A pilha não identifica o modificador que entrou no estado inválido. No checkpoint `b00efd3`, a execução 46204087493 compilou, aprovou os unitários e terminou os 51 instrumentados com 50 aprovados. A falha restante foi a visibilidade de `ledger-search` no teste de navegação. O campo só entra na composição depois da primeira emissão de dados do Extrato. O teste agora espera essa emissão por meio da presença semântica do campo, mantém a asserção de visibilidade e aciona Voltar com a composição ociosa. O crash de descarte não se repetiu na segunda execução. A queda original pode ter mascarado a asserção e não está atribuída definitivamente a um defeito de interface. Confirmar o resultado de CI deste checkpoint.
+
+## Fundação D07
+
+Primeiro incremento do checkout combinado no domínio. A cotação deduplica produtos por ID, rateia frete e desconto em centavos, valida o residual e reaproveita a cotação de juros totais e o calendário de faturas. Cartões repetidos têm componentes separados e exposição agregada. Inclui três testes unitários de contrato. Consolidação de aquisição, persistência, metas, telas e matriz §16.13 seguem pendentes. O aceite integral de D05/D06 também segue aberto.
