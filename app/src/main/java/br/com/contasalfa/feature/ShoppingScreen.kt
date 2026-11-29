@@ -108,12 +108,17 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             FinanceCard {
                 SectionHeading("Total no carrinho", Icons.Outlined.ShoppingCart)
                 Text(formatMoney(total), style = AlfaTokens.Title)
+                if (cart.isNotEmpty()) Text(if (cart.size == 1) "1 item no carrinho" else "${cart.size} itens no carrinho",
+                    style = MaterialTheme.typography.labelMedium)
                 monthlyBalance?.let {
                     Text("Se comprar tudo, sobra ${formatMoney(it - total)}",
                         style = MaterialTheme.typography.bodyMedium)
                 }
                 if (cart.any { it.price == null }) Text("Itens sem preço ficam fora do total.",
                     style = MaterialTheme.typography.bodySmall)
+                if (cart.isNotEmpty()) {
+                    Button(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
+                }
             }
         }
         item {
@@ -169,9 +174,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text("Limpar busca e filtros")
                 }
             }
-        }
-        if (cart.isNotEmpty()) item {
-            TextButton(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
         }
         items(visible, key = { it.id }) { entry ->
             ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id },

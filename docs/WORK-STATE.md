@@ -174,3 +174,5 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 ## Validação do checkpoint 8080331
 
 - [46309230988](https://github.com/User-Hell/Contas-Alfa/actions/runs/46309230988) em `fdd6543` e [46309269595](https://github.com/User-Hell/Contas-Alfa/actions/runs/46309269595) em `8080331`: jobs concluídos com sucesso e 59 testes instrumentados aprovados em cada execução, incluindo navegação do relatório ao Extrato e simulação de compra. O resultado confirma a regressão exercitada nessas revisões. O aceite visual e os critérios de personalização permanecem abertos.
+
+- Incrementos seguintes: Metas e Reserva têm seções próprias com operações existentes, e o recorte ativo segue o mês financeiro configurado. Compras reúne total, quantidade e acesso ao checkout no mesmo cartão. Análises destaca saldo real e disponibilidade separadamente da previsão. O CI dos novos commits, o aceite visual completo dos quatro módulos e os critérios de personalização do pacote 93 seguem pendentes.

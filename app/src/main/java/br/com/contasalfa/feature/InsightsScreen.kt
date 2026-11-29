@@ -72,13 +72,22 @@ internal fun InsightsScreen(
                 color = if (budget.plannedBalanceCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             HorizontalDivider()
-            InsightAmount("Saldo real", budget.realBalanceCents)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Saldo real", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Disponível agora", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(budget.availability.nowCents), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            HorizontalDivider()
             InsightAmount("Entradas recebidas", budget.receivedIncomeCents)
             if (budget.futureIncomeCents > 0L) InsightAmount("Entradas a receber", budget.futureIncomeCents)
             InsightAmount("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
             InsightAmount("Saídas realizadas", budget.cashExpenseCents)
             InsightAmount("Dia a dia", budget.everydayCents)
-            InsightAmount("Disponível agora", budget.availability.nowCents)
             if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
             TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
         }
