@@ -60,6 +60,7 @@ internal fun InsightsScreen(
     onOpenHistory: () -> Unit,
     onOpenTransactions: (category: String?) -> Unit,
     onOpenSimulator: () -> Unit = {},
+    trend: List<br.com.contasalfa.finance.RealizedMonth> = emptyList(),
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -119,6 +120,7 @@ internal fun InsightsScreen(
             TextButton(onClick = onOpenHistory) { Text("Abrir histórico") }
         }
 
+        if (trend.isNotEmpty()) RealizedTrend(trend)
         AlfaSegments(listOf("Por categoria", "Por semana"), view) { view = it }
         if (view == 0) {
             FinanceCard {

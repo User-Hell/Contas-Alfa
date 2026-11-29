@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import br.com.contasalfa.finance.creditSchedule
 import br.com.contasalfa.finance.CategoryOverrun
 import br.com.contasalfa.finance.categorySpending
+import br.com.contasalfa.finance.RealizedMonth
+import br.com.contasalfa.finance.realizedMonth
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.closeMonth
 import br.com.contasalfa.finance.planForClosing
@@ -154,6 +156,14 @@ class FinanceRepository internal constructor(
         preparePlanning()
         database.withTransaction { database.planningDao().revertMovement(ObligationKey(month, "statement"), date) }
     }
+
+    internal fun realizedTrend(month: YearMonth, startDay: Int): Flow<List<RealizedMonth>> =
+        observeFinancialState { state ->
+            val shoppingExpenses = database.shoppingDao().linkedExpenses().toSet()
+            dao.projectionTotals(month.minusMonths(5).toString(), month.toString())
+                .map { realizedMonth(state.ledger(it, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, LocalDate.now()) }
+                .sortedBy { it.month }
+        }
 
     fun observeHistory(): Flow<List<MonthlySummary>> = observeFinancialState { state ->
         val totals = dao.historyTotals(YearMonth.now().toString())

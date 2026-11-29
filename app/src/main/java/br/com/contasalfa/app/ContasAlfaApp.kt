@@ -391,7 +391,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         if (data == null) {
                             Loading()
                         } else {
+                            val trend = key(month) {
+                                remember(model, month) { model.realizedTrend(month) }.collectAsStateWithLifecycle(initialValue = emptyList()).value
+                            }
                             InsightsScreen(
+                                trend = trend,
                                 summary = data.summary, transactions = data.transactions,
                                 previous = previous?.takeIf { it.month == month.minusMonths(1) },
                                 onMonthChange = { reportMonth = it.toString() },

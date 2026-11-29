@@ -97,3 +97,15 @@ internal fun comparePaidSpending(
     val earlier = calculateMonthlyBudget(previous, today).cashExpenseCents
     return PaidSpendingComparison(earlier, current.cashExpenseCents - earlier)
 }
+
+internal data class RealizedMonth(
+    val month: YearMonth,
+    val receivedIncomeCents: Long,
+    val cashExpenseCents: Long,
+    val realBalanceCents: Long,
+)
+
+internal fun realizedMonth(summary: MonthlySummary, today: LocalDate): RealizedMonth {
+    val budget = calculateMonthlyBudget(summary, today)
+    return RealizedMonth(summary.month, budget.receivedIncomeCents, budget.cashExpenseCents, budget.realBalanceCents)
+}
