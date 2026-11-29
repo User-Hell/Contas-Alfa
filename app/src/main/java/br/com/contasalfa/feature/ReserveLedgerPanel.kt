@@ -45,6 +45,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialMovementDirection by rememberSaveable { mutableIntStateOf(0) }
     var distribute by rememberSaveable { mutableStateOf(false) }
     var goalFilter by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
@@ -100,19 +101,19 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
                 ?: "Autonomia: informe o custo essencial mensal")
         }
-        account.referenceCents?.let {
-            val replenishment = ReserveReplenishment(it)
-            val deficit = replenishment.deficitCents(balance.savedCents)
-            val months = replenishment.estimatedMonths(balance.savedCents, account.temporaryMonthlyCents ?: account.monthlyCents)
-            Text("Falta recompor ${formatMoney(deficit)}")
-            Text(if (months == null) "Sem previsão pelo aporte vigente" else
-                "Estimativa pelo aporte vigente: $months ${if (months == 1L) "mês" else "meses"}")
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
-            TextButton(enabled = currentMonth && account.status != GoalStatus.ARCHIVED.name, onClick = { error = null; movementId = account.id }) {
-                Text("Aportar ou retirar")
-            }
+            val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
+            TextButton(enabled = canMove, onClick = {
+                error = null
+                initialMovementDirection = 0
+                movementId = account.id
+            }) { Text("Aportar") }
+            TextButton(enabled = canMove && balance.savedCents > 0, onClick = {
+                error = null
+                initialMovementDirection = 1
+                movementId = account.id
+            }) { Text("Retirar") }
         }
     }
 
@@ -174,6 +175,30 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         TextButton(onClick = { showHistory = true }) { Text("Histórico da reserva") }
     }
+    if (emergencyOnly && reserve != null) {
+        val account = reserve.account
+        account.referenceCents?.let { reference ->
+            val replenishment = ReserveReplenishment(reference)
+            val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
+            val months = replenishment.estimatedMonths(reserve.savedCents, monthly)
+            SectionCard {
+                Text("Recompor proteção", style = MaterialTheme.typography.titleMedium)
+                OverviewLine("Antes da retirada", "", formatMoney(reference))
+                OverviewLine("Proteção atual", "", formatMoney(reserve.savedCents))
+                OverviewLine("Falta recompor", "", formatMoney(replenishment.deficitCents(reserve.savedCents)))
+                OverviewLine("Aporte vigente", "", formatMoney(monthly))
+                Text(months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
+                    ?: "Sem previsão pelo aporte vigente")
+                TextButton(onClick = { error = null; editorId = account.id }) { Text("Ajustar recomposição") }
+            }
+        }
+        SectionCard {
+            Text("Seu custo essencial", style = MaterialTheme.typography.titleMedium)
+            OverviewLine("Custo mensal", "", account.essentialMonthlyCents?.let(::formatMoney) ?: "Não definido")
+            OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
+            TextButton(onClick = { error = null; editorId = account.id }) { Text("Ajustar reserva") }
+        }
+    }
 
     editorId?.let { id ->
         key(id) {
@@ -186,7 +211,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     movementId?.let { id ->
         accounts.firstOrNull { it.account.id == id }?.let { balance ->
             key(id) {
-                ReserveMovementEditor(balance, busy, error, { if (!busy) movementId = null }) { operation, signed ->
+                ReserveMovementEditor(balance, initialMovementDirection, busy, error, { if (!busy) movementId = null }) { operation, signed ->
                     write({ movementId = null }) { repository.move(operation, LocalDate.now(), mapOf(id to signed)) }
                 }
             }
@@ -287,11 +312,11 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
 }
 
 @Composable
-private fun ReserveMovementEditor(balance: ReserveAccountBalance, busy: Boolean, error: String?, close: () -> Unit,
+private fun ReserveMovementEditor(balance: ReserveAccountBalance, initialDirection: Int, busy: Boolean, error: String?, close: () -> Unit,
     confirm: (String, Long) -> Unit) {
     val operation = rememberSaveable { UUID.randomUUID().toString() }
     var amount by rememberSaveable { mutableStateOf("") }
-    var direction by rememberSaveable { mutableIntStateOf(0) }
+    var direction by rememberSaveable { mutableIntStateOf(initialDirection) }
     val cents = parseMoney(amount)
     ArcanumSheet(onDismissRequest = close, title = { Text(balance.account.name) }, text = {
         Text("Movimento de hoje · guardado: ${formatMoney(balance.savedCents)}")
