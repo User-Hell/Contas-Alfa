@@ -49,6 +49,27 @@ class CombinedCheckoutStorageTest {
         }
     }
 
+    @Test fun compoundReversalRestoresGoalAndKeepsOriginalCommandIdempotent() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val reserves = db.reserveLedgerDao()
+            reserves.save(ReserveAccount("trip", "Viagem", 10_000, 0, "MEDIUM", "ACTIVE", null))
+            reserves.insert(listOf(ReserveMovement("seed", "trip", LocalDate.now().toEpochDay(), 1_200)))
+            val command = command(productId).copy(goalCents = mapOf("trip" to 900))
+            val confirmed = repository.confirmCheckout(command)
+            assertEquals(300L, reserves.balance("trip"))
+            assertTrue(repository.reverseCheckoutForProduct(productId))
+            assertEquals(1_200L, reserves.balance("trip"))
+            assertNull(db.financeDao().findTransaction(checkNotNull(confirmed.cashExpenseId)))
+            assertTrue(db.cardsDao().purchases().isEmpty())
+            assertEquals(ListStatus.CART, db.shoppingDao().find(productId)?.status)
+            assertNull(db.checkoutDao().acquisitionOf(productId))
+            val historical = repository.confirmCheckout(command)
+            assertTrue(org.json.JSONObject(historical.snapshot).has("reversedOn"))
+            assertTrue(!repository.reverseCheckoutForProduct(productId))
+            assertEquals(1_200L, reserves.balance("trip"))
+        }
+    }
+
     private fun command(productId: Long) = CheckoutConfirmation(
         id = "checkout",
         products = mapOf(productId to 2_000L),
