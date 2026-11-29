@@ -2,6 +2,10 @@ package br.com.contasalfa.feature
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -150,14 +154,21 @@ internal fun PlanningScreen(
         if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         var selectedLimitName by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
-        val selectedLimit = limits.firstOrNull { it.name == selectedLimitName }
+        val categoryUsage = remember(limits, transactions) {
+            limits.map { limit -> limit to categorySpending(transactions, limit.name) }
+        }
+        val selectedUsage = categoryUsage.firstOrNull { (limit, _) -> limit.name == selectedLimitName }
+        val selectedLimit = selectedUsage?.first
+        val colors = MaterialTheme.colorScheme
+        val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
+        fun categoryColor(name: String) = palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
+        fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
         SectionCard {
             Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
                 SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
             }
-            val selectedSpending = selectedLimit?.let { categorySpending(transactions, it.name).cents }
             val effective = selectedLimit?.cents ?: summary.limitCents
-            val used = selectedSpending ?: summary.categoryLimitUsedCents ?: 0L
+            val used = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,33 +179,43 @@ internal fun PlanningScreen(
                         val remaining = effective - used
                         Text(if (remaining < 0) "Excedido: ${formatMoney(-remaining)}"
                             else "Restante: ${formatMoney(remaining)}",
-                            color = if (remaining < 0) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = if (remaining < 0) colors.error else colors.onSurfaceVariant)
                     }
                     if (selectedLimit != null) {
                         TextButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
+                        TextButton(onClick = { editing = selectedLimit.name }) { Text("Ajustar") }
                     }
                 }
                 if (effective != null && effective > 0) {
-                    val fraction = limitUsageRatio(used, effective)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.width(42.dp).height(116.dp).clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.BottomCenter) {
-                            Box(Modifier.fillMaxWidth().fillMaxHeight(fraction.coerceIn(0f, 1f))
-                                .background(if (used > effective) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.primary))
+                    val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
+                    val plotted = segments.sumOf { it.second.cents }
+                    val free = (effective - plotted).coerceAtLeast(0L)
+                    Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant) {
+                        Column(Modifier.width(80.dp).padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))) {
+                                if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
+                                    .background(br.com.contasalfa.app.incomeAccent().copy(alpha = .55f)))
+                                segments.forEach { (limit, spending) ->
+                                    if (spending.cents > 0) Box(Modifier.fillMaxWidth().weight(spending.cents.toFloat())
+                                        .background(if (selectedLimit != null && used > effective) colors.error
+                                            else categoryColor(limit.name))
+                                        .clickable(onClickLabel = limit.name) { select(limit.name) })
+                                }
+                            }
+                            Text("${(limitUsageRatio(used, effective) * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium)
                         }
-                        Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
-            if (limits.isNotEmpty()) {
-                Column {
-                    limits.forEach { category ->
-                        FilterChip(selected = selectedLimitName == category.name,
-                            onClick = { selectedLimitName = category.name.takeUnless { it == selectedLimitName } },
-                            label = { Text(category.name) })
-                    }
+            if (categoryUsage.isNotEmpty()) {
+                HorizontalDivider()
+                categoryUsage.forEach { (limit, _) ->
+                    FilterChip(selected = selectedLimitName == limit.name, onClick = { select(limit.name) },
+                        label = { Text(limit.name) }, leadingIcon = {
+                            Box(Modifier.size(8.dp).background(categoryColor(limit.name), RoundedCornerShape(4.dp)))
+                        })
                 }
             }
             val base = summary.categoryLimitBaseCents
@@ -230,12 +251,44 @@ internal fun PlanningScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            limits.forEach { limit ->
-                key(limit.name) {
-                    val spending = categorySpending(transactions, limit.name)
-                    LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
-                    TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
+        }
+        if (categoryUsage.isNotEmpty()) SectionCard {
+            Text("Categorias", style = MaterialTheme.typography.titleMedium)
+            categoryUsage.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (limit, spending) ->
+                        val active = selectedLimitName == limit.name
+                        val remaining = limit.cents - spending.cents
+                        val tint = if (remaining < 0) colors.error else categoryColor(limit.name)
+                        val fraction = limitUsageRatio(spending.cents, limit.cents)
+                        Surface(
+                            onClick = { select(limit.name) },
+                            modifier = Modifier.weight(1f).heightIn(min = 172.dp).semantics { selected = active },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (remaining < 0) colors.errorContainer else colors.surfaceContainer,
+                            border = if (active) BorderStroke(2.dp, tint) else null,
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LimitGlyph(limit.symbol)
+                                Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelLarge)
+                                Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxSize(), color = tint)
+                                    Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("${if (remaining < 0) "Excedido" else "Restante"}: ${formatMoney(remaining)}",
+                                    style = MaterialTheme.typography.labelMedium, color = tint)
+                                HorizontalDivider()
+                                Text("Limite: ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+            selectedUsage?.let { (limit, spending) ->
+                LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
+                TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
             }
         }
         SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
