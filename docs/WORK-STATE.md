@@ -192,3 +192,5 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 [46313101471](https://github.com/User-Hell/Contas-Alfa/actions/runs/46313101471) aprovou os unitários, a compilação Android e 59/59 instrumentados. A causa da falha intermitente de navegação em 46310345902 continua aberta. Conferidos o HEAD, os cadernos do pacote 93 e D01–D12.
 
 Fundação de evolução de Metas/Reserva: série de saldo real por competência, líquido do período, transporte do saldo anterior e retiradas. Cobertura adicionada para fronteiras, janela, meses vazios e futuro excluído. Validação deste incremento depende do CI. Permanecem os critérios de aceite listados acima.
+
+Metas abre detalhes por ID com navegação de retorno, planejamento, movimentos, histórico individual e evolução. Reserva ganhou escudo de preenchimento ascendente e evolução. Os gráficos usam o livro de movimentos e a função de domínio do checkpoint 32fe5aa. O teste do saldo cobre histórico anterior à janela, mês sem movimentos, retirada e fronteira no dia 20. Aguardando CI; aceite visual, mídia, despesas essenciais, evolução dos demais módulos e personalização seguem pendentes.

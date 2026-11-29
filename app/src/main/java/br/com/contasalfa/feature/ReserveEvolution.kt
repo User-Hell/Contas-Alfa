@@ -1,0 +1,109 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.data.ReserveMovement
+import br.com.contasalfa.finance.*
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+internal fun ProtectionShield(progress: Float) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(Modifier.size(96.dp, 112.dp)) {
+        withTransform({ scale(size.width / 100f, size.height / 116f, Offset.Zero) }) {
+            val outline = Path().apply {
+                moveTo(50f, 4f)
+                quadraticBezierTo(68f, 16f, 94f, 19f)
+                lineTo(94f, 49f)
+                quadraticBezierTo(92f, 87f, 50f, 112f)
+                quadraticBezierTo(8f, 87f, 6f, 49f)
+                lineTo(6f, 19f)
+                quadraticBezierTo(32f, 16f, 50f, 4f)
+                close()
+            }
+            val edge = 112f - 108f * progress.coerceIn(0f, 1f)
+            drawPath(outline, colors.tertiary.copy(alpha = .12f))
+            clipPath(outline) {
+                if (edge < 112f) {
+                    drawRect(Brush.verticalGradient(listOf(colors.tertiary.copy(alpha = .85f),
+                        colors.tertiary.copy(alpha = .32f)), edge, 112f), Offset(0f, edge),
+                        androidx.compose.ui.geometry.Size(100f, 112f - edge))
+                    drawLine(colors.tertiary, Offset(0f, edge), Offset(100f, edge), 1.5f)
+                }
+            }
+            drawPath(outline, colors.tertiary, style = Stroke(2.2f))
+            drawRoundRect(colors.surface, Offset(39f, 50f), androidx.compose.ui.geometry.Size(22f, 18f),
+                androidx.compose.ui.geometry.CornerRadius(4f))
+            drawArc(colors.surface, 180f, 180f, false, Offset(43f, 41f),
+                androidx.compose.ui.geometry.Size(14f, 20f), style = Stroke(3f))
+        }
+    }
+}
+
+@Composable
+internal fun ReserveEvolution(title: String, history: List<ReserveMovement>, accountId: String,
+    month: YearMonth, startDay: Int) {
+    var period by rememberSaveable(accountId) { mutableIntStateOf(1) }
+    val series = remember(history, accountId, month, startDay, period) {
+        val entries = history.filter { it.accountId == accountId }.map { LocalDate.ofEpochDay(it.epochDay) to it.cents }
+        reserveBalanceHistory(entries, month, startDay, listOf(3, 6, null)[period])
+    }
+    val formatter = remember { DateTimeFormatter.ofPattern("MMM/yy", Locale.forLanguageTag("pt-BR")) }
+    SectionCard {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        AlfaSegments(listOf("3 meses", "6 meses", "Tudo"), period) { period = it }
+        if (series.isEmpty()) {
+            Text("Nenhum movimento até esta competência.")
+        } else {
+            OverviewLine("Guardado neste mês", "Líquido de retiradas", formatMoney(series.last().net))
+            val color = MaterialTheme.colorScheme.tertiary
+            val high = series.maxOf { it.balance }.coerceAtLeast(0L)
+            val low = series.minOf { it.balance }.coerceAtMost(0L)
+            Text(formatMoney(high), style = MaterialTheme.typography.labelSmall)
+            val description = series.joinToString { "${it.month.format(formatter)}: ${formatMoney(it.balance)}" }
+            Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = description }) {
+                val padding = 4.dp.toPx()
+                val range = (high.toDouble() - low.toDouble()).coerceAtLeast(1.0)
+                val points = series.mapIndexed { i, value ->
+                    Offset(if (series.size == 1) size.width / 2f else padding + (size.width - 2 * padding) * i / series.lastIndex,
+                        size.height - padding - ((value.balance.toDouble() - low) / range).toFloat() * (size.height - 2 * padding))
+                }
+                val line = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+                val fill = Path().apply {
+                    addPath(line)
+                    lineTo(points.last().x, size.height)
+                    lineTo(points.first().x, size.height)
+                    close()
+                }
+                drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = .3f), color.copy(alpha = .02f))))
+                drawPath(line, color, style = Stroke(2.dp.toPx()))
+                drawCircle(color, 3.dp.toPx(), points.last())
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(series.first().month.format(formatter))
+                if (series.size > 1) Text(series.last().month.format(formatter))
+            }
+            Text("Saldo reservado ao longo do tempo", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}

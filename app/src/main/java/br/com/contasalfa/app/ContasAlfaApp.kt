@@ -515,9 +515,24 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
                                     ReserveLedgerPanel(model.reserveLedger,
                                         calculateMonthlyBudget(data.summary, LocalDate.now()), overviewMonth,
-                                        financialMonthStart, emergencyOnly = emergency)
+                                        financialMonthStart, emergencyOnly = emergency,
+                                        onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
                                 }
                             }
+                        }
+                    }
+
+                    composable("goal-details/{id}") { entry ->
+                        val id = entry.arguments?.getString("id") ?: return@composable
+                        val data = planningMonth(model, overviewMonth)
+                        val start by model.financialMonthStart.collectAsStateWithLifecycle()
+                        if (data == null) Loading() else FinanceScreen(title = "Detalhes da meta") {
+                            androidx.compose.material3.TextButton(onClick = { nav.popBackStack() }) {
+                                androidx.compose.material3.Text("‹ Voltar")
+                            }
+                            br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
+                            ReserveLedgerPanel(model.reserveLedger, calculateMonthlyBudget(data.summary, LocalDate.now()),
+                                overviewMonth, start, detailId = id)
                         }
                     }
 

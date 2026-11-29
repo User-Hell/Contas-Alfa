@@ -40,7 +40,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false) {
+internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false,
+    detailId: String? = null, onGoalDetails: (String) -> Unit = {}) {
     val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -72,6 +73,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    val history by repository.history.collectAsStateWithLifecycle(emptyList())
     val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
     val goals = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }
     val visibleGoals = goals.filter {
@@ -118,7 +120,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
 
     var selectedGoalId by rememberSaveable { mutableStateOf<String?>(null) }
-    if (!emergencyOnly && goals.isNotEmpty()) SectionCard {
+    if (detailId == null && !emergencyOnly && goals.isNotEmpty()) SectionCard {
         val activeGoals = goals.filter { it.account.status == GoalStatus.ACTIVE.name }
         val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
         val totals = selectedGoal?.let(::listOf) ?: goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
@@ -148,7 +150,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         }
     }
-    if (!emergencyOnly) SectionCard {
+    if (detailId == null && !emergencyOnly) SectionCard {
         Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("Ativas", "Todas", "Concluídas"), goalFilter) { goalFilter = it }
         if (visibleGoals.isEmpty()) Text("Nenhuma meta neste recorte.")
@@ -156,6 +158,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             key(balance.account.id) {
                 HorizontalDivider()
                 AccountProgress(balance)
+                TextButton(onClick = { onGoalDetails(balance.account.id) }) { Text("Ver detalhes") }
             }
         }
         TextButton(onClick = { error = null; editorId = UUID.randomUUID().toString() }) { Text("Nova meta") }
@@ -171,6 +174,14 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             Text("Reserva de emergência", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { error = null; editorId = EMERGENCY_RESERVE_ID }) { Text("Configurar reserva") }
         } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sua segurança financeira", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium)
+                    Text("Objetivo ${formatMoney(reserve.account.targetCents)}")
+                }
+                ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents))
+            }
             AccountProgress(reserve)
         }
         TextButton(onClick = { showHistory = true }) { Text("Histórico da reserva") }
@@ -200,6 +211,33 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    if (emergencyOnly && reserve != null) {
+        ReserveEvolution("Evolução da proteção", history, reserve.account.id, month, financialMonthStart)
+    }
+    if (detailId != null) {
+        val detail = goals.firstOrNull { it.account.id == detailId }
+        if (detail != null) {
+            val account = detail.account
+            SectionCard { AccountProgress(detail) }
+            ReserveEvolution("Evolução da meta", history, detailId, month, financialMonthStart)
+            SectionCard {
+                Text("Planejamento", style = MaterialTheme.typography.titleMedium)
+                OverviewLine("Guardar por mês", "", formatMoney(account.monthlyCents))
+                TextButton(onClick = { error = null; editorId = detailId }) { Text("Ajustar planejamento") }
+            }
+            SectionCard {
+                Text("Movimentações", style = MaterialTheme.typography.titleMedium)
+                val recent = history.filter { it.accountId == detailId }.take(3)
+                if (recent.isEmpty()) Text("Nenhum movimento registrado.")
+                recent.forEach {
+                    OverviewLine(if (it.cents < 0) "Retirada" else "Aporte",
+                        LocalDate.ofEpochDay(it.epochDay).toString(), formatMoney(it.cents))
+                }
+                TextButton(onClick = { showHistory = true }) { Text("Ver tudo") }
+            }
+        }
+    }
+
     editorId?.let { id ->
         key(id) {
             val current = accounts.firstOrNull { it.account.id == id }
@@ -223,11 +261,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
     if (showHistory) {
-        val history by repository.history.collectAsStateWithLifecycle(emptyList())
-        val movements = history.filter { (it.accountId == EMERGENCY_RESERVE_ID) == emergencyOnly }
+        val movements = history.filter { (it.accountId == EMERGENCY_RESERVE_ID) == emergencyOnly && (detailId == null || it.accountId == detailId) }
         val completeMonths = (1L..3L).map { FinancialMonth(month.minusMonths(it), financialMonthStart) }
         val rhythmByGoal = remember(accounts, movements, month, financialMonthStart) {
-            accounts.filter { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }
+            goals.filter { !emergencyOnly && (detailId == null || it.account.id == detailId) && it.account.status == GoalStatus.ACTIVE.name }
                 .associate { balance ->
                     val entries = movements.filter { it.accountId == balance.account.id }
                     val oldest = entries.minOfOrNull { LocalDate.ofEpochDay(it.epochDay) }
