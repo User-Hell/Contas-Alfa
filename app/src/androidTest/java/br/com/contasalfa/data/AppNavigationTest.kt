@@ -2,6 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -25,7 +26,7 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
 
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onNodeWithText("Análises", substring = false).isDisplayed() }
         compose.onNodeWithText("Ver extrato do mês").performClick()
         // The ledger composes the search field only after its data flow emits.
         compose.waitUntil(10_000) {
@@ -35,7 +36,7 @@ class AppNavigationTest {
         compose.waitForIdle()
         val backDispatcher = compose.activity.onBackPressedDispatcher
         compose.runOnIdle { backDispatcher.onBackPressed() }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Análises").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onNodeWithText("Análises", substring = false).isDisplayed() }
         compose.onNodeWithText("Análises").assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
