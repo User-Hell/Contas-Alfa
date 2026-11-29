@@ -45,3 +45,9 @@ Primeiro incremento do checkout combinado no domínio. A cotação deduplica pro
 O commit `263458f` compilou e aprovou 74 unitários. A instrumentação terminou com 50 de 51 testes aprovados. A busca do Extrato e o retorno de Análises passaram. A falha foi na visibilidade de Fixos e salário, seção abaixo de Metas e Reserva na tela rolável de Planejar. O teste agora rola até a seção e mantém a asserção de visibilidade. O crash original de descarte não se repetiu e a causa permanece sem comprovação. Estabilização pendente de nova execução.
 
 O incremento `c38381c` exibe a previsão de recomposição pelo aporte habitual e acrescenta cobertura de arredondamento, aporte zero e conclusão. D05/D06 ainda exigem os demais critérios em REDESIGN.md, incluindo planejamento temporário persistido, autonomia, ritmo, histórico mensal e aceite visual. O incremento D07 permanece sem integração com persistência e checkout na interface.
+
+## Checkpoint D07 — confirmação no Room
+
+[CI 46205554136](https://github.com/User-Hell/Contas-Alfa/actions/runs/46205554136) no commit `8c0eb39`: 78 unitários e 51 instrumentados aprovados. Estabilização encerrada. O crash original de descarte do Compose não foi reproduzido e sua causa permanece sem comprovação.
+
+O checkout ganha identidade persistente e confirmação transacional em ShoppingRepository. Repetições idênticas retornam o mesmo registro, alterações para o mesmo ID são rejeitadas e produtos vinculados são protegidos nos fluxos legados. A confirmação registra saída à vista uma vez, usa compras do cartão para faturas e permite retirada explícita de metas comuns. Room 16 é aditivo. Ainda faltam entrada na interface, cobertura de restauração e remapeamento de vínculos na mesclagem de backups, edição/estorno composto e aceite visual e funcional §16.13. Pendências D05/D06 dos checkpoints anteriores continuam abertas.

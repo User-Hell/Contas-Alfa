@@ -1,0 +1,47 @@
+package br.com.contasalfa.data
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import br.com.contasalfa.finance.CheckoutCardComponent
+import java.time.LocalDate
+
+@Entity(tableName = "checkout_records")
+internal data class CheckoutRecord(
+    @PrimaryKey val id: String,
+    val request: String,
+    val snapshot: String,
+    val cashExpenseId: Long?,
+)
+
+@Entity(tableName = "checkout_products")
+internal data class CheckoutProductLink(
+    @PrimaryKey val productId: Long,
+    val checkoutId: String,
+)
+
+@Dao
+internal interface CheckoutDao {
+    @Query("SELECT * FROM checkout_records WHERE id = :id")
+    suspend fun record(id: String): CheckoutRecord?
+
+    @Query("SELECT checkoutId FROM checkout_products WHERE productId = :id")
+    suspend fun acquisitionOf(id: Long): String?
+
+    @Insert suspend fun insert(record: CheckoutRecord)
+    @Insert suspend fun insert(products: List<CheckoutProductLink>)
+}
+
+internal data class CheckoutConfirmation(
+    val id: String,
+    val products: Map<Long, Long>,
+    val freightCents: Long,
+    val discountCents: Long,
+    val cashCents: Long,
+    val cards: List<CheckoutCardComponent>,
+    val goalCents: Map<String, Long>,
+    val date: LocalDate,
+    val recordFinances: Boolean,
+)

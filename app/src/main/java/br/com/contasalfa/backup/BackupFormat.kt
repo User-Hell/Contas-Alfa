@@ -36,6 +36,8 @@ private val tables = listOf(
     BackupTable("category_limit_rules", 13, listOf("month", "name")),
     BackupTable("reserve_accounts", 15, listOf("id")),
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
+    BackupTable("checkout_records", 16, listOf("id")),
+    BackupTable("checkout_products", 16, listOf("productId")),
 )
 
 internal const val MANIFEST_ENTRY = "arcanum.json"

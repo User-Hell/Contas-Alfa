@@ -5,18 +5,19 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 15
+internal const val DATABASE_SCHEMA = 16
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
+    abstract fun checkoutDao(): CheckoutDao
     abstract fun reserveLedgerDao(): ReserveLedgerDao
     abstract fun cardsDao(): CardsDao
     abstract fun financeDao(): FinanceDao
@@ -170,5 +171,12 @@ internal val migrateFinance14To15 = object : Migration(14, 15) {
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS index_reserve_movements_accountId ON reserve_movements(accountId)")
         db.execSQL("CREATE INDEX IF NOT EXISTS index_reserve_movements_epochDay ON reserve_movements(epochDay)")
+    }
+}
+
+internal val migrateFinance15To16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS checkout_records (id TEXT NOT NULL PRIMARY KEY, request TEXT NOT NULL, snapshot TEXT NOT NULL, cashExpenseId INTEGER)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS checkout_products (productId INTEGER NOT NULL PRIMARY KEY, checkoutId TEXT NOT NULL)")
     }
 }

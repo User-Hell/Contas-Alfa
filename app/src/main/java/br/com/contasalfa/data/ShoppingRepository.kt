@@ -3,6 +3,10 @@ package br.com.contasalfa.data
 import androidx.room.*
 import androidx.room.withTransaction
 import br.com.contasalfa.finance.PurchasePayment
+import br.com.contasalfa.finance.CheckoutProduct
+import br.com.contasalfa.finance.GoalStatus
+import br.com.contasalfa.finance.quoteCombinedCheckout
+import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.map
@@ -66,6 +70,83 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     private val dao = database.shoppingDao()
     val items = dao.observe()
 
+    internal suspend fun confirmCheckout(command: CheckoutConfirmation): CheckoutRecord = database.withTransaction {
+        require(command.id.isNotBlank())
+        val checkout = database.checkoutDao()
+        val request = checkoutRequest(command)
+        checkout.record(command.id)?.let {
+            require(it.request == request) { "A aquisição já foi confirmada com outros valores." }
+            return@withTransaction it
+        }
+        val today = LocalDate.now()
+        require(command.date <= today)
+        require(command.recordFinances || command.goalCents.isEmpty())
+        require(command.goalCents.isEmpty() || command.date == today)
+        val finance = database.financeDao()
+        val products = command.products.keys.sorted().map { id ->
+            val item = checkNotNull(dao.find(id)) { "Produto removido." }
+            check(checkout.acquisitionOf(id) == null && item.expenseId?.let { finance.findTransaction(it) } == null &&
+                !database.purchaseSimulationDao().hasConverted(id)) { "Este produto já tem uma compra registrada." }
+            item
+        }
+        val cards = database.cardsDao()
+        val bankCards = command.cards.map { it.cardId }.distinct().associateWith { id ->
+            checkNotNull(cards.card(id)) { "Cartão removido." }
+        }
+        val quote = quoteCombinedCheckout(
+            command.products.map { (id, cents) -> CheckoutProduct(id.toString(), cents) },
+            command.freightCents, command.discountCents, command.cashCents,
+            command.cards.map { it.copy(closingDay = bankCards.getValue(it.cardId).closeDay) }, command.date,
+        )
+        val description = products.joinToString(", ") { it.name }
+        val category = products.map { it.category }.distinct().singleOrNull()?.ifBlank { "Compras" } ?: "Compras"
+        val componentIds = mutableMapOf<String, String>()
+        var expenseId: Long? = null
+        if (command.recordFinances) {
+            val reserves = database.reserveLedgerDao()
+            require(command.goalCents.values.all { it > 0 })
+            require(command.goalCents.values.fold(0L, Math::addExact) <= quote.cashCents)
+            val withdrawals = command.goalCents.toSortedMap().map { (id, cents) ->
+                val account = requireNotNull(reserves.account(id))
+                require(id != EMERGENCY_RESERVE_ID && account.status == GoalStatus.ACTIVE.name && cents <= reserves.balance(id)) {
+                    "Saldo ou meta indisponível para esta compra."
+                }
+                ReserveMovement("checkout:${command.id}", id, today.toEpochDay(), -cents)
+            }
+            if (withdrawals.isNotEmpty()) reserves.insert(withdrawals)
+            if (quote.cashCents > 0) {
+                expenseId = finance.insertTransaction(TransactionEntity(
+                    quote.cashCents, description, TransactionType.EXPENSE, command.date.toEpochDay(), category,
+                ))
+            }
+            val cardRepository = CardRepository(database)
+            quote.cards.forEach { payment ->
+                val id = UUID.randomUUID().toString()
+                cardRepository.purchase(payment.component.cardId, payment.quote.totalCents,
+                    payment.component.installments, command.date, description, category, purchaseId = id)
+                componentIds[payment.component.id] = id
+            }
+        }
+        val snapshot = JSONObject().put("totalCents", quote.totalCents).put("principalCents", quote.principalCents)
+            .put("products", JSONArray(products.map { item ->
+                JSONObject().put("id", item.id).put("name", item.name)
+                    .put("costCents", quote.productCosts.getValue(item.id.toString()))
+            }))
+            .put("cards", JSONArray(quote.cards.map { payment ->
+                JSONObject().put("componentId", payment.component.id).put("cardId", payment.component.cardId)
+                    .put("purchaseId", componentIds[payment.component.id])
+                    .put("principalCents", payment.quote.principalCents).put("totalCents", payment.quote.totalCents)
+                    .put("installments", JSONArray(payment.quote.installments.map { part ->
+                        JSONObject().put("month", part.month.toString()).put("cents", part.cents)
+                    }))
+            }))
+        val record = CheckoutRecord(command.id, request, snapshot.toString(), expenseId)
+        checkout.insert(record)
+        checkout.insert(products.map { CheckoutProductLink(it.id, command.id) })
+        products.forEach { dao.update(it.copy(status = ListStatus.BOUGHT, expenseId = expenseId)) }
+        record
+    }
+
     internal fun observeSimulations(itemId: Long) =
         database.purchaseSimulationDao().observe(itemId).map { rows -> rows.map(PurchaseSimulationRow::saved) }
 
@@ -96,7 +177,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         if (saved.convertedEpochDay != null) return@withTransaction saved.result()
         val item = checkNotNull(dao.find(itemId)) { "Produto removido." }
         val finance = database.financeDao()
-        check(item.expenseId?.let { finance.findTransaction(it) } == null && !simulations.hasConverted(itemId)) {
+        check(item.expenseId?.let { finance.findTransaction(it) } == null && !simulations.hasConverted(itemId) && database.checkoutDao().acquisitionOf(itemId) == null) {
             "Este produto já tem uma compra registrada."
         }
 
@@ -151,7 +232,8 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
             val linkedExpense = stored.expenseId?.let { finance.findTransaction(it) }
                 ?.takeIf { it.type == TransactionType.EXPENSE }?.id
             val expense = if (recordExpense && status == ListStatus.BOUGHT && price != null &&
-                linkedExpense == null && !database.purchaseSimulationDao().hasConverted(stored.id)
+                linkedExpense == null && !database.purchaseSimulationDao().hasConverted(stored.id) &&
+                database.checkoutDao().acquisitionOf(stored.id) == null
             ) {
                 finance.insertTransaction(TransactionEntity(
                     price, stored.name, TransactionType.EXPENSE, LocalDate.now().toEpochDay(),
@@ -181,3 +263,13 @@ private fun PurchasePayment.toObligation(name: String, category: String, part: I
         totalInstallments = count,
         category = category,
     )
+
+private fun checkoutRequest(command: CheckoutConfirmation): String = JSONObject()
+    .put("date", command.date.toString()).put("recordFinances", command.recordFinances)
+    .put("products", JSONArray(command.products.toSortedMap().map { (id, cents) -> JSONArray(listOf(id, cents)) }))
+    .put("freightCents", command.freightCents).put("discountCents", command.discountCents).put("cashCents", command.cashCents)
+    .put("goals", JSONArray(command.goalCents.toSortedMap().map { (id, cents) -> JSONArray(listOf(id, cents)) }))
+    .put("cards", JSONArray(command.cards.map { card ->
+        JSONArray(listOf(card.id, card.cardId, card.installments, card.interestPercent.stripTrailingZeros().toPlainString(),
+            card.principalCents ?: JSONObject.NULL))
+    })).toString()

@@ -159,8 +159,9 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         dao.save(BankCard(id ?: UUID.randomUUID().toString(), name.trim(), color, closeDay, dueDay, limit))
     }
 
-    suspend fun purchase(cardId: String, total: Long, count: Int, date: LocalDate, description: String, category: String) =
-        database.withTransaction {
+    suspend fun purchase(cardId: String, total: Long, count: Int, date: LocalDate, description: String, category: String,
+        purchaseId: String = UUID.randomUUID().toString(),
+    ) = database.withTransaction {
             require(count in 1..24 && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
             val first = cardFirstInvoice(date, card.closeDay)
@@ -171,7 +172,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
                     "Estorne os pagamentos da fatura antes de incluir uma compra nesse período."
                 }
             }
-            dao.save(CardPurchase(UUID.randomUUID().toString(), cardId, total, count, date.toEpochDay(),
+            dao.save(CardPurchase(purchaseId, cardId, total, count, date.toEpochDay(),
                 first.toString(), description.trim(), category.trim()))
         }
 
