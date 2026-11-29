@@ -39,3 +39,9 @@ A execução 46202967892 interrompeu a instrumentação durante o descarte da Ac
 ## Fundação D07
 
 Primeiro incremento do checkout combinado no domínio. A cotação deduplica produtos por ID, rateia frete e desconto em centavos, valida o residual e reaproveita a cotação de juros totais e o calendário de faturas. Cartões repetidos têm componentes separados e exposição agregada. Inclui três testes unitários de contrato. Consolidação de aquisição, persistência, metas, telas e matriz §16.13 seguem pendentes. O aceite integral de D05/D06 também segue aberto.
+
+## Resultado da execução 46204787405
+
+O commit `263458f` compilou e aprovou 74 unitários. A instrumentação terminou com 50 de 51 testes aprovados. A busca do Extrato e o retorno de Análises passaram. A falha foi na visibilidade de Fixos e salário, seção abaixo de Metas e Reserva na tela rolável de Planejar. O teste agora rola até a seção e mantém a asserção de visibilidade. O crash original de descarte não se repetiu e a causa permanece sem comprovação. Estabilização pendente de nova execução.
+
+O incremento `c38381c` exibe a previsão de recomposição pelo aporte habitual e acrescenta cobertura de arredondamento, aporte zero e conclusão. D05/D06 ainda exigem os demais critérios em REDESIGN.md, incluindo planejamento temporário persistido, autonomia, ritmo, histórico mensal e aceite visual. O incremento D07 permanece sem integração com persistência e checkout na interface.

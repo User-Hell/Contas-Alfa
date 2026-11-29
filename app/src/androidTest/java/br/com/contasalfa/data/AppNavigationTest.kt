@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import br.com.contasalfa.MainActivity
 import org.junit.Rule
 import org.junit.Test
@@ -47,7 +48,7 @@ class AppNavigationTest {
         compose.onNodeWithText("Desejos").assertDoesNotExist()
         compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Fixos e salário").assertIsDisplayed()
+        compose.onNodeWithText("Fixos e salário").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
     }
 
