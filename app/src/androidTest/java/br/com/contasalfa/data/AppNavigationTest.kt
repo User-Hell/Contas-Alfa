@@ -30,7 +30,7 @@ class AppNavigationTest {
 
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onNodeWithText("Análises", substring = false).isDisplayed() }
-        compose.onNodeWithText("Ver extrato do mês").performClick()
+        compose.onNodeWithText("Ver extrato do mês").performScrollTo().assertIsDisplayed().performClick()
         // The ledger composes the search field only after its data flow emits.
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isNotEmpty() &&

@@ -163,3 +163,10 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 
 - `ae53bd3` corrige o import de `Modifier.clip` para `androidx.compose.ui.draw.clip`. A execução 46232269312 falhou na compilação Kotlin de Planejamento, antes de executar a instrumentação. As regressões de navegação e Compras continuam sem resultado confirmado após a correção dos insets.
 - Limites ganhou painel vertical de utilização e seleção por categoria, usando os gastos elegíveis do domínio. Faltam a segmentação por categoria no geral, a grade sincronizada de cartões, o editor aprovado e o aceite. Os critérios dos demais módulos e de personalização seguem abertos.
+
+## Limites e validação após o inset inferior
+
+- 46308347302 e 46308429073 aprovaram testes unitários e compilação Android. Em 46308429073 (`1c84891`), 58 de 59 instrumentados passaram. A cotação de Compras passou, inclusive o trecho que antes falhava em `performScrollTo`. A navegação ainda falhou antes de Voltar, esperando a tela detalhada e seu campo de busca (AppNavigationTest.kt:35).
+- O teste tocava “Ver extrato do mês” após verificar apenas o título de Análises, em outro ponto do conteúdo rolável. Agora traz a ação para o viewport e confirma que está visível antes de tocar. As asserções do destino, Voltar e aba Extrato foram preservadas. Causa do timeout e reexecução ainda precisam de confirmação.
+- Limites ganhou gráfico vertical segmentado e seleção compartilhada com a legenda e a grade. O editor usa um campo monetário direto e prévia com o gasto real da categoria. Permanecem pendentes paleta persistida por categoria, ordenação e menu da grade, avisos por limiar e aceite em Android.
+- Metas e Reserva ganharam apresentação do progresso de cada objetivo no Planejamento. Compras e Análises continuam na fila do redesign. Os fluxos financeiros e critérios de aceite existentes continuam rastreados acima.
