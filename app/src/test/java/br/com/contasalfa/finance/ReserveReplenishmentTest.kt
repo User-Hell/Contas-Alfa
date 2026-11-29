@@ -5,6 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReserveReplenishmentTest {
+    @Test fun forecastUsesCeilingAndDistinguishesNoContributionFromCompletion() {
+        val replenishment = ReserveReplenishment(480_000)
+        assertEquals(2L, replenishment.estimatedMonths(300_000, 90_000))
+        assertEquals(3L, replenishment.estimatedMonths(299_999, 90_000))
+        assertEquals(null, replenishment.estimatedMonths(300_000, 0))
+        assertEquals(0L, replenishment.estimatedMonths(480_000, 0))
+    }
+
     @Test fun successiveWithdrawalsKeepTheOriginalReferenceUntilFullReplenishment() {
         val active = reserveReferenceAfterWithdrawal(100_000, null)
         assertEquals(20_000L, active.deficitCents(80_000))

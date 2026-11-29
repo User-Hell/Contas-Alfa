@@ -7,6 +7,14 @@ internal data class ReserveReplenishment(val referenceCents: Long) {
         require(referenceCents >= 0)
     }
 
+    fun estimatedMonths(balanceCents: Long, monthlyContributionCents: Long): Long? {
+        require(monthlyContributionCents >= 0)
+        val deficit = deficitCents(balanceCents)
+        if (deficit == 0L) return 0L
+        if (monthlyContributionCents == 0L) return null
+        return (deficit - 1) / monthlyContributionCents + 1
+    }
+
     fun deficitCents(reserveBalanceCents: Long): Long {
         require(reserveBalanceCents >= 0)
         return (referenceCents - reserveBalanceCents).coerceAtLeast(0)

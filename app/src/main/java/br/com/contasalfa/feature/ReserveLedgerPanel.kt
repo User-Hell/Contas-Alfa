@@ -67,7 +67,12 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
             OverviewLine(account.name, "$status · Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
             account.referenceCents?.let {
-                Text("Falta recompor ${formatMoney(ReserveReplenishment(it).deficitCents(balance.savedCents))}")
+                val replenishment = ReserveReplenishment(it)
+                val deficit = replenishment.deficitCents(balance.savedCents)
+                val months = replenishment.estimatedMonths(balance.savedCents, account.monthlyCents)
+                Text("Falta recompor ${formatMoney(deficit)}")
+                Text(if (months == null) "Sem previsão pelo aporte habitual" else
+                    "Estimativa pelo aporte habitual: $months ${if (months == 1L) "mês" else "meses"}")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
