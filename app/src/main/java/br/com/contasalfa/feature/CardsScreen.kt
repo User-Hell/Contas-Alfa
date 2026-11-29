@@ -269,19 +269,32 @@ private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, co
     managePayment: () -> Unit, pay: () -> Unit) {
     var expanded by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
     FinanceCard {
-        Text("Total da fatura", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Fatura · ${monthLabel(invoice.month)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            val overdue = !invoice.paid && invoice.due < LocalDate.now()
+            Text(when {
+                invoice.paid -> "Paga"
+                overdue -> "Atrasada"
+                else -> "Pendente"
+            }, color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium)
+        }
         Text(formatMoney(invoice.total), style = MaterialTheme.typography.headlineMedium)
-        Text(when {
-            invoice.paid -> "Paga"
-            invoice.due < LocalDate.now() -> "Atrasada"
-            else -> "Pendente"
-        })
         if (invoice.paidCents > 0L) {
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))
         }
-        Text("Fechamento dia ${invoice.card.closeDay} · Vencimento ${invoice.due.dayOfMonth}",
-            style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Fechamento", style = MaterialTheme.typography.labelSmall)
+                Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyMedium)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Vencimento", style = MaterialTheme.typography.labelSmall)
+                Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         HorizontalDivider()
         CreditExposure(exposure)
         TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Ver compras e parcelas") }
@@ -301,7 +314,7 @@ private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, co
             Text(if (invoice.paid) "Reabrir fatura" else "Marcar como paga")
         }
         if (invoice.total > 0L || invoice.paidCents > 0L) {
-            TextButton(onClick = managePayment, enabled = !busy) { Text("Detalhes do pagamento") }
+            TextButton(onClick = managePayment, enabled = !busy) { Text("Gerenciar fatura") }
         }
         TextButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
         TextButton(onClick = edit, enabled = !busy) { Text("Editar cartão") }
@@ -339,13 +352,23 @@ private fun CreditExposure(exposure: CardCreditExposure) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth, stop: (CardPurchase, String) -> Unit) {
-    val purchases = data.purchases.filter { it.cardId == card.id && it.count > 1 }.sortedBy { it.end }
-    if (purchases.isEmpty()) FinanceCard { Text("Nenhum parcelamento neste cartão.") }
+    var filter by rememberSaveable(card.id) { mutableIntStateOf(0) }
+    fun isActive(purchase: CardPurchase) = purchase.stoppedAs == null && purchase.end > month
+    val purchases = data.purchases.filter { purchase ->
+        purchase.cardId == card.id && purchase.count > 1 &&
+            (filter == 1 || isActive(purchase) == (filter == 0))
+    }.sortedBy { it.end }
+    AlfaSegments(listOf("Ativos", "Todos", "Concluídos"), filter) { filter = it }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Suas compras", style = MaterialTheme.typography.titleMedium)
+        Text(card.name, style = MaterialTheme.typography.labelLarge)
+    }
+    if (purchases.isEmpty()) FinanceCard { Text("Nenhum parcelamento neste recorte.") }
     purchases.forEach { purchase ->
         key(purchase.id) {
             val overview = data.installmentOverview(purchase, month)
             val cleared = overview.elapsed
-            val status = purchase.stoppedAs ?: if (purchase.end <= month) "Finalizado" else "Ativo"
+            val status = purchase.stoppedAs ?: if (isActive(purchase)) "Ativo" else "Finalizado"
             val current = overview.current
             val row: @Composable () -> Unit = {
                 FinanceCard {
