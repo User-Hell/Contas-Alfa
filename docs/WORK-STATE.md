@@ -130,3 +130,9 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - Início da composição Carteira digital com carrossel, cor individual, elemento gráfico de chip, limite cadastrado e indicadores de seleção. Preservados os fluxos de fatura, parcelas, histórico e linha do tempo. Permanecem pendentes os demais critérios de composição da carteira e o aceite visual.
 
 - A decomposição financeira da cascata passou ao domínio. O Essencial exibe o progresso da meta mensal quando há uma meta configurada. Os testes e o aceite visual dos últimos checkpoints continuam em acompanhamento.
+
+### Validação dos checkpoints visuais
+
+- `53352fa` / execução [46229264142](https://github.com/User-Hell/Contas-Alfa/actions/runs/46229264142): testes unitários e compilação instrumentada aprovados. Os 58 testes Android repetiram as duas falhas de 46228251955, pois essa revisão introduzia a persistência do layout e antecedia os ajustes de regressão.
+- `ccd88cb` / execução [46229439666](https://github.com/User-Hell/Contas-Alfa/actions/runs/46229439666) e `bd4bd92` / execução [46229531639](https://github.com/User-Hell/Contas-Alfa/actions/runs/46229531639): testes unitários e compilação instrumentada aprovados, execução instrumentada ainda em curso na última consulta.
+- Último checkpoint de código `7c0eeeb`. Alterações desta sessão consolidadas na branch. Os resultados acima se referem aos commits indicados. A próxima ação é associar os resultados instrumentados aos checkpoints, confirmar a seleção de Extrato após voltar de Análises e concluir os critérios visuais da Home e da Carteira digital, além da central de Fixos.
