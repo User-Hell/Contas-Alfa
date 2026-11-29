@@ -170,3 +170,7 @@ A execução 46213664503 aprovou 83 unitários e 57 de 58 instrumentados. A espe
 - O teste tocava “Ver extrato do mês” após verificar apenas o título de Análises, em outro ponto do conteúdo rolável. Agora traz a ação para o viewport e confirma que está visível antes de tocar. As asserções do destino, Voltar e aba Extrato foram preservadas. Causa do timeout e reexecução ainda precisam de confirmação.
 - Limites ganhou gráfico vertical segmentado e seleção compartilhada com a legenda e a grade. O editor usa um campo monetário direto e prévia com o gasto real da categoria. Permanecem pendentes paleta persistida por categoria, ordenação e menu da grade, avisos por limiar e aceite em Android.
 - Metas e Reserva ganharam apresentação do progresso de cada objetivo no Planejamento. Compras e Análises continuam na fila do redesign. Os fluxos financeiros e critérios de aceite existentes continuam rastreados acima.
+
+## Validação do checkpoint 8080331
+
+- [46309230988](https://github.com/User-Hell/Contas-Alfa/actions/runs/46309230988) em `fdd6543` e [46309269595](https://github.com/User-Hell/Contas-Alfa/actions/runs/46309269595) em `8080331`: jobs concluídos com sucesso e 59 testes instrumentados aprovados em cada execução, incluindo navegação do relatório ao Extrato e simulação de compra. O resultado confirma a regressão exercitada nessas revisões. O aceite visual e os critérios de personalização permanecem abertos.
