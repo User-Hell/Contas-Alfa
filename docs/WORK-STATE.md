@@ -75,3 +75,5 @@ Foram acrescentados cenários instrumentados de estorno com devolução de meta,
 ## Rascunho persistente do checkout
 
 Room 17 adiciona a tabela local de rascunhos. Item individual e carrinho usam chaves separadas. A revisão grava seleção, preços como texto, ajustes, componentes e opções de metas, data e ID da operação. A confirmação aguarda a gravação do estado cotado e limpa seu rascunho na mesma transação. Rascunhos são locais à instalação. A integração de backup/restore do rascunho e as validações por recriação e reabertura do banco seguem pendentes. O histórico mensal de Metas e Reserva ainda usa mês civil. Na entrega de D03, o recorte deve vir do mesmo intervalo financeiro aplicado às demais telas e consultas, com testes nas duas fronteiras do intervalo.
+
+O histórico consome o intervalo semiaberto de FinancialMonth. A configuração global do início de competência ainda precisa chegar como parâmetro desse contrato. Foram acrescentados testes de fronteira do período e de reabertura do Room, insuficiência da meta, limpeza transacional de rascunho e rejeição de gravação tardia após confirmar. Aguarda resultado de CI.

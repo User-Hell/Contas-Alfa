@@ -123,7 +123,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (showHistory) {
         val movements by repository.history.collectAsStateWithLifecycle(emptyList())
         ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text("Histórico de movimentos") }, text = {
-            val monthEntries = movements.filter { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) == month }
+            val period = FinancialMonth(month)
+            val monthEntries = movements.filter { LocalDate.ofEpochDay(it.epochDay) in period }
             val totals = remember(monthEntries) { reserveMonthlyTotals(monthEntries.map { it.cents }) }
             OverviewLine("Movimentos de $month", "Aportes brutos", formatMoney(totals.deposits))
             OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))

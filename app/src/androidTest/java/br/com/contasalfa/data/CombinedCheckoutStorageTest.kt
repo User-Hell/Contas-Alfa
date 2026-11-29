@@ -70,6 +70,40 @@ class CombinedCheckoutStorageTest {
         }
     }
 
+    @Test fun draftSurvivesDatabaseReopeningAndIsClearedOnlyOnSuccessfulConfirmation() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checkout-draft-${java.util.UUID.randomUUID()}.db"
+        val command = command(1)
+        val draft = CheckoutDraft("cart", command.id,
+            """{"selected":{"1":true},"prices":{"1":"20,"},"components":["one","two"],"selectedCards":{"one":"card","two":"card"},"installments":{"one":"2","two":"2"},"interests":{"one":"20,","two":""},"goalAmounts":{"trip":"9,"}}""")
+        try {
+            Room.databaseBuilder(context, ContasAlfaDatabase::class.java, name).build().use { db ->
+                db.cardsDao().save(BankCard("card", "Cartão", 0, 31, 15, null))
+                db.shoppingDao().insert(ShoppingItem("Produto", ListKind.SHOPPING, 2_000, "Compras",
+                    ListPriority.MEDIUM, "", "", "", id = 1))
+                ShoppingRepository(db).saveCheckoutDraft(draft)
+            }
+            Room.databaseBuilder(context, ContasAlfaDatabase::class.java, name).build().use { db ->
+                val repository = ShoppingRepository(db)
+                assertEquals(draft, repository.checkoutDraft("cart"))
+                val reserves = db.reserveLedgerDao()
+                reserves.save(ReserveAccount("trip", "Viagem", 10_000, 0, "MEDIUM", "ACTIVE", null))
+                reserves.insert(listOf(ReserveMovement("seed", "trip", LocalDate.now().toEpochDay(), 500)))
+                assertTrue(runCatching { repository.confirmCheckout(command.copy(goalCents = mapOf("trip" to 501))) }.isFailure)
+                assertEquals(500L, reserves.balance("trip"))
+                assertEquals(draft, repository.checkoutDraft("cart"))
+                assertTrue(db.cardsDao().purchases().isEmpty())
+                repository.confirmCheckout(command.copy(goalCents = mapOf("trip" to 500)))
+                assertEquals(0L, reserves.balance("trip"))
+                assertNull(repository.checkoutDraft("cart"))
+                repository.saveCheckoutDraft(draft)
+                assertNull(repository.checkoutDraft("cart"))
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     private fun command(productId: Long) = CheckoutConfirmation(
         id = "checkout",
         products = mapOf(productId to 2_000L),
