@@ -1,7 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.draw.clip
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
