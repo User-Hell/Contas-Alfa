@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.MainActivity
+import br.com.contasalfa.data.ListStatus
 import br.com.contasalfa.data.ListKind
 import br.com.contasalfa.data.ListPriority
 import br.com.contasalfa.data.ShoppingItem
@@ -23,6 +24,36 @@ import org.junit.Test
 
 class PurchaseSimulatorScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun productDetailTogglesCartAndSurvivesRecreationWithoutPostingExpense() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val shopping = app.shoppingRepository
+        val name = "Produto de teste da ficha"
+        val month = YearMonth.now()
+        val item = runBlocking {
+            shopping.save(ShoppingItem(name, ListKind.WISH, null, "", ListPriority.HIGH, "", "", ""))
+            shopping.items.first().single { it.name == name }
+        }
+        val before = runBlocking { app.financeRepository.observeTransactions(month).first() }
+        try {
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Listas").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
+            compose.onNodeWithText(name).performClick()
+            compose.onNodeWithText("Adicionar ao carrinho").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Retirar do carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Retirar do carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Retirar do carrinho").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Adicionar ao carrinho").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(ListStatus.OPEN, runBlocking { shopping.items.first().single { it.id == item.id }.status })
+            assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
+        } finally {
+            runBlocking { shopping.delete(item) }
+        }
+    }
 
     @Test fun savedQuoteCanBeComparedWithoutChangingTheLedger() {
         val app = compose.activity.application as ContasAlfaApplication

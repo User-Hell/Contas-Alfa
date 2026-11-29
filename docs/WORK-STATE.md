@@ -198,3 +198,5 @@ Metas abre detalhes por ID com navegação de retorno, planejamento, movimentos,
 Compras abre ficha do produto a partir do nome. Lista e ficha compartilham os comandos de status, cotação, confirmação e estorno. A ficha distingue preço desconhecido de zero, exibe a disponibilidade do domínio e preserva o contexto ao voltar. Galeria de coleções, mídia própria, meta vinculada, custo histórico detalhado e composições de revisão/checkout continuam abertos.
 
 Análises ganhou evolução por competência em janelas de três e seis meses, com colunas de entradas/saídas, seleção do mês e resultado realizado. A consulta usa uma transação e as mesmas funções de razão e orçamento do painel mensal. Tudo, arraste, série de resultado, diagnósticos, benchmarks D09 e demais visualizações ainda pendentes.
+
+Reservatórios de Metas têm contorno de seleção, semântica de seleção e linha no nível do preenchimento em gradiente. A instrumentação nova da ficha de produto verifica adicionar/retirar do carrinho com preço desconhecido, recriação da Activity e preservação do Extrato. Execução pendente neste commit. Ações de mídia e coleções continuam pendentes.

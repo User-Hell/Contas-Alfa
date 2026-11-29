@@ -1,5 +1,9 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -94,10 +98,12 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             GoalStatus.ARCHIVED -> "Arquivada"
         }
         val progress = limitUsageRatio(balance.savedCents, account.targetCents)
-        Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-        Text(account.name, style = MaterialTheme.typography.titleLarge)
-        OverviewLine("Acumulado", "Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
-        LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        if (account.id != EMERGENCY_RESERVE_ID) {
+            Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+            Text(account.name, style = MaterialTheme.typography.titleLarge)
+            OverviewLine("Acumulado", "Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
         if (account.id == EMERGENCY_RESERVE_ID) {
             val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
             Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
@@ -135,13 +141,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             activeGoals.forEach { goal ->
                 val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
                 val colors = MaterialTheme.colorScheme
-                Column(Modifier.width(94.dp).clickable {
+                Column(Modifier.width(94.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
                     selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
-                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                }), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(19.dp))
-                        .background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
-                            .background(if (goal == selectedGoal) colors.tertiary else colors.primary.copy(alpha = .48f)))
+                        .background(colors.surfaceVariant)
+                        .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(19.dp)) else Modifier),
+                        contentAlignment = Alignment.Center) {
+                        val fill = if (goal == selectedGoal) colors.tertiary else colors.primary
+                        if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
+                            .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
+                        }
                         Text("${(progress * 100).toInt()}%", color = colors.onSurface,
                             style = MaterialTheme.typography.titleMedium)
                     }
