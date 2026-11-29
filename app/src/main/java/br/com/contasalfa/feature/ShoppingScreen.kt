@@ -91,7 +91,77 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
     }
 
-    LazyColumn(
+    fun changeStatus(entry: ShoppingItem, status: ListStatus) {
+        when {
+            status == ListStatus.BOUGHT && entry.price != null && entry.expenseId == null -> purchaseId = entry.id
+            entry.status == ListStatus.BOUGHT && status == ListStatus.CART && entry.id in checkoutProducts -> reversalProductId = entry.id
+            else -> update { repository.status(entry, status, false) }
+        }
+    }
+
+    var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val detail = records.firstOrNull { it.id == detailId }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(loadedRecords, detailId) {
+        if (loadedRecords != null && detail == null) detailId = null
+    }
+    androidx.activity.compose.BackHandler(enabled = detail != null) { detailId = null }
+    if (detail != null) {
+        FinanceScreen(title = "Detalhes do produto") {
+            TextButton(onClick = { detailId = null }) { Text("‹ Voltar") }
+            FinanceCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(shape = AlfaTokens.Card, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Icon(Icons.Outlined.ShoppingCart, null, Modifier.padding(16.dp).size(36.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(detail.status.label, style = MaterialTheme.typography.labelMedium)
+                        Text(detail.name, style = MaterialTheme.typography.titleLarge)
+                        Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
+                Text("Prioridade ${detail.priority.label.lowercase()}")
+                if (detail.status != ListStatus.BOUGHT) {
+                    val inCart = detail.status == ListStatus.CART
+                    Button(enabled = !busy, onClick = { changeStatus(detail, if (inCart) ListStatus.OPEN else ListStatus.CART) }) {
+                        Text(if (inCart) "Retirar do carrinho" else "Adicionar ao carrinho")
+                    }
+                }
+                val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
+                if (uri != null) TextButton(onClick = {
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    catch (_: ActivityNotFoundException) { error = "Nenhum aplicativo disponível para abrir o link." }
+                }) { Text("Ver produto") }
+            }
+            if (detail.status != ListStatus.BOUGHT) FinanceCard {
+                Text("Quando dá para comprar?", style = MaterialTheme.typography.titleMedium)
+                OverviewLine("Preço estimado", "", detail.price?.let(::formatMoney) ?: "Não informado")
+                monthlyBalance?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
+                detail.price?.let { price -> projection?.let { Text(it.label(price)) } }
+                TextButton(onClick = { simulationItemId = detail.id }, enabled = !busy && detail.price != null) {
+                    Text("Simular compra completa")
+                }
+            }
+            FinanceCard {
+                Text("Informações", style = MaterialTheme.typography.titleMedium)
+                OverviewLine("Loja", "", detail.platform.ifBlank { "Sem loja" })
+                OverviewLine("Categoria", "", detail.category.ifBlank { "Sem categoria" })
+                if (detail.notes.isNotBlank()) Text(detail.notes)
+                if (detail.expenseId != null) Text("Despesa vinculada")
+            }
+            FinanceCard {
+                Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
+                TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar produto") }
+                if (detail.status != ListStatus.BOUGHT) TextButton(enabled = !busy,
+                    onClick = { changeStatus(detail, ListStatus.BOUGHT) }) { Text("Marcar comprado") }
+                else if (detail.id in checkoutProducts) TextButton(enabled = !busy,
+                    onClick = { reversalProductId = detail.id }) { Text("Estornar aquisição") }
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    } else LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().testTag("shopping-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
@@ -197,16 +267,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         items(visible, key = { it.id }) { entry ->
-            ShoppingRow(entry, enabled = !busy, projection = projection, onEdit = { editorId = entry.id },
-                onSimulate = { simulationItemId = entry.id }) { status ->
-                if (status == ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
-                    purchaseId = entry.id
-                } else {
-                    if (entry.status == ListStatus.BOUGHT && status == ListStatus.CART &&
-                        entry.id in checkoutProducts) reversalProductId = entry.id
-                    else update { repository.status(entry, status, false) }
-                }
-            }
+            ShoppingRow(entry, enabled = !busy, projection = projection, onOpen = { detailId = entry.id },
+                onSimulate = { simulationItemId = entry.id }) { status -> changeStatus(entry, status) }
         }
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }
     }
@@ -320,14 +382,14 @@ private fun ShoppingListControls(
 
 @Composable
 private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
-    projection: br.com.contasalfa.finance.ShoppingProjection?, onEdit: () -> Unit, onSimulate: () -> Unit,
+    projection: br.com.contasalfa.finance.ShoppingProjection?, onOpen: () -> Unit, onSimulate: () -> Unit,
     onStatus: (ListStatus) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val estimate = projection.takeUnless { entry.status == ListStatus.BOUGHT }
     val price = entry.price
     FinanceCard {
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onEdit).padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onOpen).padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
