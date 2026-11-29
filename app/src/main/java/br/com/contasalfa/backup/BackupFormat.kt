@@ -255,6 +255,8 @@ private fun validateRow(table: String, row: ContentValues) {
 
 internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
     if (replace) {
+        // Local drafts refer to the old database's product and account IDs.
+        db.execSQL("DELETE FROM checkout_drafts")
         tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
     }
     if (!replace) {

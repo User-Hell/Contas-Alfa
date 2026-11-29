@@ -122,6 +122,19 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
     if (showHistory) {
         val movements by repository.history.collectAsStateWithLifecycle(emptyList())
+        val completeMonths = (1L..3L).map { FinancialMonth(month.minusMonths(it)) }
+        val rhythmByGoal = remember(accounts, movements, month) {
+            accounts.filter { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }
+                .associate { balance ->
+                    val entries = movements.filter { it.accountId == balance.account.id }
+                    val oldest = entries.minOfOrNull { LocalDate.ofEpochDay(it.epochDay) }
+                    val complete = completeMonths.filter { oldest != null && oldest < it.start }
+                    val net = complete.map { period ->
+                        reserveMonthlyTotals(entries.filter { LocalDate.ofEpochDay(it.epochDay) in period }.map { it.cents }).net
+                    }
+                    balance.account.id to (balance.account.name to goalContributionPace(balance.account.monthlyCents, net))
+                }
+        }
         ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text("Histórico de movimentos") }, text = {
             val period = FinancialMonth(month)
             val monthEntries = movements.filter { LocalDate.ofEpochDay(it.epochDay) in period }
@@ -129,6 +142,17 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             OverviewLine("Movimentos de $month", "Aportes brutos", formatMoney(totals.deposits))
             OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))
             OverviewLine("Aporte líquido", "", formatMoney(totals.net))
+            if (rhythmByGoal.isNotEmpty()) Text("Ritmo em até três meses completos anteriores")
+            rhythmByGoal.values.forEach { (name, pace) ->
+                val label = when (pace) {
+                    GoalContributionPace.ABOVE -> "Acima do plano"
+                    GoalContributionPace.ON_PLAN -> "Dentro do plano"
+                    GoalContributionPace.BELOW -> "Abaixo do plano"
+                    GoalContributionPace.INSUFFICIENT_HISTORY -> "Histórico insuficiente"
+                    GoalContributionPace.NO_PLAN -> "Sem aporte planejado"
+                }
+                OverviewLine(name, "", label)
+            }
             if (movements.isEmpty()) Text("Nenhum movimento registrado.")
             movements.forEach { movement ->
                 val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()
