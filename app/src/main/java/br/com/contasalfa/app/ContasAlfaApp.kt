@@ -126,7 +126,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
             in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -236,7 +236,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     AppBottomBar(AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route), onSelect = { tab ->
                         if (tab == AppTab.PLANNING) planningLimits = false
                         if (tab == AppTab.EXTRACT &&
-                            (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE)) {
+                            (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE || route == GENERAL_SIMULATOR_ROUTE)) {
                             openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
                         } else if (tab == AppTab.EXTRACT && (route == AppTab.HOME.route || route == AppTab.PLANNING.route) &&
                             (extractMonth?.let(YearMonth::parse) ?: currentMonth) != overviewMonth
@@ -366,9 +366,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onMonthChange = { reportMonth = it.toString() },
                                 maxMonth = maxOf(currentMonth, month),
                                 onOpenHistory = { openReport(month, HISTORY_ROUTE) },
+                                onOpenSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
                                 onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
                             )
                         }
+                    }
+
+                    composable(GENERAL_SIMULATOR_ROUTE) {
+                        val projection by model.projection.collectAsStateWithLifecycle()
+                        br.com.contasalfa.feature.GeneralSimulatorScreen(model.scenarioStore, projection)
                     }
 
                     composable(HISTORY_ROUTE) {

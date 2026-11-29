@@ -53,6 +53,7 @@ internal fun InsightsScreen(
     maxMonth: YearMonth,
     onOpenHistory: () -> Unit,
     onOpenTransactions: (category: String?) -> Unit,
+    onOpenSimulator: () -> Unit = {},
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -62,6 +63,7 @@ internal fun InsightsScreen(
 
     FinanceScreen(title = "Análises") {
         InsightMonthPicker(month, maxMonth, onMonthChange)
+        TextButton(onClick = onOpenSimulator) { Text("Simulador financeiro") }
         FinanceCard {
             InsightHeading("Saldo previsto")
             Text(

@@ -34,6 +34,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal val cards = app.cardRepository
     internal val backups get() = app.backups
     internal val tools = app.financeTools
+    internal val scenarioStore = br.com.contasalfa.data.ScenarioStore(application)
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository

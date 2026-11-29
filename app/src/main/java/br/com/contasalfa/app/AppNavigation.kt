@@ -40,7 +40,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
 
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE -> EXTRACT
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
             else -> entries.firstOrNull { it.route == route } ?: HOME
         }
     }
@@ -105,3 +105,5 @@ internal fun AppBottomBar(active: AppTab, onSelect: (AppTab) -> Unit, onAdd: () 
         }
     }
 }
+
+internal const val GENERAL_SIMULATOR_ROUTE = "general-simulator"
