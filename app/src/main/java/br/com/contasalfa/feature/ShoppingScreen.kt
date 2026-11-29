@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -105,18 +106,35 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         item {
+            val sections = ListStatus.entries.map { status ->
+                status to visible.filter { it.status == status }.sumOf { it.price ?: 0L }
+            }
+            val known = sections.sumOf { it.second }
+            val colors = MaterialTheme.colorScheme
             FinanceCard {
-                SectionHeading("Total no carrinho", Icons.Outlined.ShoppingCart)
-                Text(formatMoney(total), style = AlfaTokens.Title)
-                if (cart.isNotEmpty()) Text(if (cart.size == 1) "1 item no carrinho" else "${cart.size} itens no carrinho",
-                    style = MaterialTheme.typography.labelMedium)
-                monthlyBalance?.let {
-                    Text("Se comprar tudo, sobra ${formatMoney(it - total)}",
-                        style = MaterialTheme.typography.bodyMedium)
+                SectionHeading("Resumo de compras", Icons.Outlined.ShoppingCart)
+                Text(formatMoney(known), style = AlfaTokens.Title)
+                Text("Total conhecido no recorte", style = MaterialTheme.typography.labelMedium)
+                if (known > 0) Row(Modifier.fillMaxWidth().height(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    sections.forEach { (status, amount) ->
+                        if (amount > 0) Box(Modifier.weight(amount.toFloat()).fillMaxHeight()
+                            .background(when (status) {
+                                ListStatus.BOUGHT -> colors.tertiary
+                                ListStatus.CART -> colors.primary
+                                else -> colors.secondary
+                            }))
+                    }
                 }
-                if (cart.any { it.price == null }) Text("Itens sem preço ficam fora do total.",
+                sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
+                if (visible.any { it.price == null }) Text("Itens sem preço ficam fora do total.",
                     style = MaterialTheme.typography.bodySmall)
                 if (cart.isNotEmpty()) {
+                    HorizontalDivider()
+                    OverviewLine("Carrinho completo", "", formatMoney(total))
+                    monthlyBalance?.let { balance ->
+                        OverviewLine("Sobra estimada após o carrinho", "", formatMoney(balance - total))
+                    }
                     Button(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
                 }
             }
