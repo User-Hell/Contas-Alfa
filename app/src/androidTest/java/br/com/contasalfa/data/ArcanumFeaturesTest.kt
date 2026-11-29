@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -146,9 +147,9 @@ class ArcanumFeaturesTest {
         try {
             compose.onNodeWithTag("tab-lists").performClick()
             val testItems = listOf("Compra teste", "Desejo teste")
-            // The header can render before Room loads the first page of the list.
+            // Wait for the repository snapshot. Lazy rows below the summary are composed on scroll.
             compose.waitUntil(10_000) {
-                testItems.any { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+                compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty()
             }
             val list = compose.onNodeWithTag("shopping-list")
             list.performScrollToNode(hasText("Compra teste"))

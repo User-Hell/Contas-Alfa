@@ -47,7 +47,8 @@ import kotlinx.coroutines.launch
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val records by repository.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
+    val records = loadedRecords.orEmpty()
     val checkoutProducts by remember(repository) { repository.checkoutProductIds() }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -101,7 +102,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 onTools?.let { ToolsButton(it) }
-                Text("Listas", Modifier.weight(1f), style = AlfaTokens.Title)
+                val titleModifier = Modifier.weight(1f)
+                Text("Listas", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
+                    style = AlfaTokens.Title)
                 Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
             }
         }
