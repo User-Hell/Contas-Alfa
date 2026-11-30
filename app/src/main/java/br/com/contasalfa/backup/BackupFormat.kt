@@ -164,6 +164,7 @@ internal fun validateManifest(
             "accent_seed", "accent_light", "accent_dark" -> value is Int
             in MascotExpression.entries.map { it.phraseKey } -> value is String && KyuPhrases.decode(value) != null
             in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null
+            "navigation_options" -> value is String && br.com.contasalfa.app.NavigationOptions.decode(value) != null
             "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }
             "financial_month_start" -> value is Int && value in 1..31
             else -> false

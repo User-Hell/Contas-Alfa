@@ -51,7 +51,9 @@ internal fun ToolsButton(open: () -> Unit) {
 }
 
 @Composable
-internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, close: () -> Unit, select: (ToolPage) -> Unit) {
+internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.com.contasalfa.app.AppTab,
+    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, onSettings: () -> Unit, available: Long?,
+    close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
         modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
         drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
@@ -70,6 +72,16 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, close: () -> U
                     Icon(Icons.Outlined.Close, contentDescription = "Fechar menu Ferramentas")
                 }
             }
+            available?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
+            listOf(br.com.contasalfa.app.AppTab.HOME, br.com.contasalfa.app.AppTab.EXTRACT,
+                br.com.contasalfa.app.AppTab.PLANNING, br.com.contasalfa.app.AppTab.SHOPPING).chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    pair.forEach { tab ->
+                        FilterChip(tab == activeTab, { onPrimary(tab) }, { Text(tab.label) }, Modifier.weight(1f))
+                    }
+                }
+            }
+            TextButton(onClick = onSettings) { Text("Ajustes") }
             HorizontalDivider(Modifier.padding(vertical = 10.dp))
             Text("Ferramentas", Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
             ToolPage.entries.forEach { page ->

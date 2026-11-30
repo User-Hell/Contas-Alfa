@@ -96,6 +96,7 @@ import kotlinx.coroutines.flow.map
 @Composable
 fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val nav = rememberNavController()
+    val navigation by model.navigation.collectAsStateWithLifecycle()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val cards by model.cards.state.collectAsStateWithLifecycle(initialValue = CardSnapshot())
@@ -226,6 +227,12 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     if (balancesHidden == true) it.copy(message = "Valores ocultos") else it
                 },
                 due.count { it.due <= weekEnd },
+                activeTab = AppTab.fromRoute(route),
+                onPrimary = { tab ->
+                    coroutineScope.launch { drawer.close(); openTab(tab) }
+                },
+                onSettings = { coroutineScope.launch { drawer.close(); openDetail(SETTINGS_ROUTE) } },
+                available = currentBudget?.availability?.nowCents?.takeIf { balancesHidden == false },
                 close = { coroutineScope.launch { drawer.close() } },
             ) { page ->
                 coroutineScope.launch {
@@ -240,7 +247,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (route != SETTINGS_ROUTE) {
-                    AppBottomBar(AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route), onSelect = { tab ->
+                    val active = if (route == OVERVIEW_ROUTE && AppTab.ANALYSIS in navigation.tabs) AppTab.ANALYSIS else AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route)
+                    AppBottomBar(active, navigation, onSelect = { tab ->
+                        if (tab == AppTab.ANALYSIS) { openReport(overviewMonth, OVERVIEW_ROUTE); return@AppBottomBar }
                         if (tab == AppTab.PLANNING) planningLimits = false
                         if (tab == AppTab.EXTRACT &&
                             (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE || route == GENERAL_SIMULATOR_ROUTE)) {
@@ -250,7 +259,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         ) {
                             openExtract(overviewMonth)
                         } else openTab(tab)
-                    }, onAdd = { openEditor() })
+                    })
                 }
             },
         ) { padding ->
@@ -491,6 +500,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
+                            navigationSettings = { androidx.compose.material3.TextButton(onClick = { openDetail("navigation-settings") }) { androidx.compose.material3.Text("Personalizar navegação") } },
                             expressionEditor = { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },
@@ -503,6 +513,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onFinancialMonthStart = model::setFinancialMonthStart, dataSettings = { DataSettings(model.backups) })
                     }
 
+                    composable("navigation-settings") {
+                        NavigationEditor(navigation, { nav.popBackStack() }) { model.setNavigation(it); nav.popBackStack() }
+                    }
                     composable("kyu-expression/{name}") { entry ->
                         val expression = br.com.contasalfa.mascot.MascotExpression.entries.firstOrNull {
                             it.name == entry.arguments?.getString("name")

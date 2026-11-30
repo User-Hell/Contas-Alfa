@@ -1,0 +1,57 @@
+package br.com.contasalfa.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import br.com.contasalfa.feature.AlfaSegments
+import br.com.contasalfa.feature.FinanceCard
+import br.com.contasalfa.feature.FinanceScreen
+
+@Composable
+internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save: (NavigationOptions) -> Unit) {
+    var encoded by rememberSaveable { mutableStateOf(initial.encode()) }
+    val options = NavigationOptions.decode(encoded) ?: NavigationOptions()
+    fun move(index: Int, next: Int) {
+        val tabs = options.tabs.toMutableList()
+        tabs.add(next, tabs.removeAt(index))
+        encoded = options.copy(tabs = tabs).encode()
+    }
+    FinanceScreen(title = "Navegação") {
+        TextButton(onClick = back) { Text("‹ Voltar") }
+        FinanceCard {
+            Text("Barra inferior", style = MaterialTheme.typography.titleMedium)
+            AlfaSegments(listOf("Integrada", "Flutuante"), if (options.floating) 1 else 0) {
+                encoded = options.copy(floating = it == 1).encode()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mostrar nomes", Modifier.weight(1f))
+                Switch(options.labels, { encoded = options.copy(labels = it).encode() })
+            }
+        }
+        FinanceCard {
+            Text("Destinos ativos", style = MaterialTheme.typography.titleMedium)
+            options.tabs.forEachIndexed { index, tab ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tab.label, Modifier.weight(1f))
+                    IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
+                        modifier = Modifier.semantics { contentDescription = "Subir ${tab.label}" }) { Text("↑") }
+                    IconButton(enabled = index < options.tabs.lastIndex, onClick = { move(index, index + 1) },
+                        modifier = Modifier.semantics { contentDescription = "Descer ${tab.label}" }) { Text("↓") }
+                    IconButton(enabled = tab != AppTab.HOME && options.tabs.size > 3,
+                        onClick = { encoded = options.copy(tabs = options.tabs - tab).encode() },
+                        modifier = Modifier.semantics { contentDescription = "Remover ${tab.label} da barra" }) { Text("−") }
+                }
+            }
+            AppTab.entries.filterNot { it in options.tabs }.forEach { tab ->
+                TextButton(onClick = { encoded = options.copy(tabs = options.tabs + tab).encode() }) { Text("Adicionar ${tab.label}") }
+            }
+        }
+        TextButton(onClick = { encoded = NavigationOptions().encode() }) { Text("Restaurar navegação original") }
+        Button(onClick = { save(options) }) { Text("Aplicar navegação") }
+    }
+}

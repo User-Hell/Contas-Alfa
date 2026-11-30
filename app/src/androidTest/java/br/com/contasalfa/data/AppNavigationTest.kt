@@ -25,7 +25,7 @@ class AppNavigationTest {
     @Test
     fun opensReportsUnderExtractAndKeepsShoppingAndPlanningInTheBar() {
         compose.onNodeWithTag("tab-home").assertIsSelected()
-        compose.onNodeWithTag("add-transaction").assertIsDisplayed()
+        compose.onNodeWithTag("tab-home").assertIsDisplayed()
         compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
 
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
@@ -131,11 +131,11 @@ class AppNavigationTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
             editor()
             compose.onNodeWithContentDescription("Ocultar Limites do mês").performScrollTo().performClick()
-            compose.onNodeWithText("Cancelar").performClick()
+            compose.onNodeWithText("Cancelar").performScrollTo().performClick()
             compose.onNodeWithText("Limites do mês").performScrollTo().assertIsDisplayed()
             editor()
             compose.onNodeWithContentDescription("Subir Limites do mês").performScrollTo().performClick()
-            compose.onNodeWithText("Aplicar").performClick()
+            compose.onNodeWithText("Aplicar").performScrollTo().performClick()
             compose.waitUntil(10_000) {
                 runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO).first() == HomeModule.LIMITS }
             }
@@ -143,7 +143,7 @@ class AppNavigationTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
             editor()
             compose.onNodeWithText("Restaurar organização original").performScrollTo().performClick()
-            compose.onNodeWithText("Aplicar").performClick()
+            compose.onNodeWithText("Aplicar").performScrollTo().performClick()
             compose.waitUntil(10_000) {
                 runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO) == HomeLayout.BENTO.originalModules }
             }

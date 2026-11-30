@@ -36,12 +36,13 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
     HOME("home", "Início", Icons.Outlined.Home),
     EXTRACT("transactions", "Extrato", Icons.Outlined.List),
     SHOPPING("lists", "Listas", Icons.Outlined.ShoppingCart),
-    PLANNING("planning", "Planejar", Icons.Outlined.DateRange);
+    PLANNING("planning", "Planejar", Icons.Outlined.DateRange),
+    ANALYSIS(OVERVIEW_ROUTE, "Análises", Icons.Outlined.List);
 
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
             OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
-            "financial-goals", "emergency-reserve" -> PLANNING
+            "financial-goals", "emergency-reserve", "goal-details/{id}" -> PLANNING
             else -> entries.firstOrNull { it.route == route } ?: HOME
         }
     }
@@ -54,13 +55,30 @@ internal const val CALENDAR_ROUTE = "calendar"
 internal const val CARDS_ROUTE = "cards"
 internal const val SETTINGS_ROUTE = "settings"
 
+internal data class NavigationOptions(
+    val tabs: List<AppTab> = listOf(AppTab.HOME, AppTab.EXTRACT, AppTab.SHOPPING, AppTab.PLANNING),
+    val floating: Boolean = true,
+    val labels: Boolean = true,
+) {
+    init { require(tabs.size in 3..5 && AppTab.HOME in tabs && tabs.distinct().size == tabs.size) }
+
+    fun encode() = listOf(floating.toString(), labels.toString(), tabs.joinToString(",") { it.name }).joinToString("|")
+    companion object {
+        fun decode(raw: String): NavigationOptions? = runCatching {
+            val parts = raw.split('|')
+            require(parts.size == 3)
+            NavigationOptions(parts[2].split(',').map(AppTab::valueOf), parts[0].toBooleanStrict(), parts[1].toBooleanStrict())
+        }.getOrNull()
+    }
+}
+
 @Composable
-internal fun AppBottomBar(active: AppTab, onSelect: (AppTab) -> Unit, onAdd: () -> Unit) {
+internal fun AppBottomBar(active: AppTab, options: NavigationOptions, onSelect: (AppTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(27.dp),
+            .padding(horizontal = if (options.floating) 12.dp else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
+        shape = RoundedCornerShape(if (options.floating) 27.dp else 0.dp),
         color = colors.surfaceContainer,
         border = BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = 6.dp,
@@ -70,30 +88,16 @@ internal fun AppBottomBar(active: AppTab, onSelect: (AppTab) -> Unit, onAdd: () 
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppTab.entries.forEach { tab ->
-                if (tab == AppTab.SHOPPING) {
-                    Box(Modifier.weight(.88f), contentAlignment = Alignment.Center) {
-                        FilledIconButton(
-                            onClick = onAdd,
-                            modifier = Modifier.size(48.dp).testTag("add-transaction"),
-                            shape = RoundedCornerShape(17.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = colors.primary, contentColor = colors.onPrimary,
-                            ),
-                        ) {
-                            Icon(Icons.Filled.Add, "Novo lançamento", Modifier.size(25.dp))
-                        }
-                    }
-                }
+            options.tabs.forEach { tab ->
                 NavigationBarItem(
                     selected = tab == active,
                     onClick = { onSelect(tab) },
                     modifier = Modifier.testTag("tab-${tab.route}"),
-                    icon = { Icon(tab.icon, null, Modifier.size(21.dp)) },
-                    label = {
-                        Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    icon = { Icon(tab.icon, if (options.labels) null else tab.label, Modifier.size(21.dp)) },
+                    label = if (options.labels) ({
+                        Text(tab.label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             fontWeight = if (tab == active) FontWeight.Bold else FontWeight.Medium)
-                    },
+                    }) else null,
                     colors = NavigationBarItemDefaults.colors(
                         indicatorColor = colors.primaryContainer,
                         selectedIconColor = colors.onPrimaryContainer,

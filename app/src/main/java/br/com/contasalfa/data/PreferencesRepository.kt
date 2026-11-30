@@ -53,6 +53,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[seedKey] = seed or 0xFF000000.toInt() }
     }
 
+    private val navKey = stringPreferencesKey("navigation_options")
+    internal val navigation = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[navKey]?.let(br.com.contasalfa.app.NavigationOptions::decode) ?: br.com.contasalfa.app.NavigationOptions() }
+
+    internal suspend fun setNavigation(options: br.com.contasalfa.app.NavigationOptions) {
+        preferences.edit { it[navKey] = options.encode() }
+    }
+
     private val systemThemeKey = booleanPreferencesKey("system_theme")
     val systemTheme = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -167,7 +176,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -189,6 +198,10 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
                     if (replace || !stored.contains(key)) stored[key] = order
                 } else if (replace) stored.remove(key)
             }
+            val nav = values[navKey.name] as? String
+            if (nav != null && br.com.contasalfa.app.NavigationOptions.decode(nav) != null) {
+                if (replace || !stored.contains(navKey)) stored[navKey] = nav
+            } else if (replace) stored.remove(navKey)
             val start = values[financialMonthKey.name] as Int?
             if (start != null && (replace || !stored.contains(financialMonthKey))) stored[financialMonthKey] = start
             else if (replace && start == null) stored.remove(financialMonthKey)

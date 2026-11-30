@@ -43,6 +43,7 @@ fun SettingsScreen(
     onAccentChange: (Int) -> Unit = {},
     financialMonthStart: Int = 1,
     onFinancialMonthStart: (Int) -> Unit = {},
+    navigationSettings: @Composable () -> Unit = {},
     expressionEditor: ((br.com.contasalfa.mascot.MascotExpression) -> Unit)? = null,
     followsSystem: Boolean = false,
     themeSeeds: Pair<Int, Int> = accent to accent,
@@ -65,6 +66,7 @@ fun SettingsScreen(
                 editing = false
             }
         }
+        navigationSettings()
         FinanceCard {
             Text("Agenda da Home", style = MaterialTheme.typography.titleMedium)
             AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) { onAgendaList(it == 1) }

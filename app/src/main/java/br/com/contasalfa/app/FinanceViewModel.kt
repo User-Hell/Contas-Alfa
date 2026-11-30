@@ -58,6 +58,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
+    internal val navigation = preferences.navigation.stateIn(viewModelScope, SharingStarted.Eagerly, NavigationOptions())
+    internal fun setNavigation(options: NavigationOptions) =
+        write(_settingsState, "Não foi possível salvar a navegação.") { preferences.setNavigation(options) }
+
     internal val phraseSession = br.com.contasalfa.mascot.KyuPhraseSession()
     internal val kyuPhrases = preferences.kyuPhrases.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     internal fun savePhrases(expression: br.com.contasalfa.mascot.MascotExpression, value: br.com.contasalfa.mascot.KyuPhrases) =
