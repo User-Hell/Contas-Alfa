@@ -221,9 +221,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         drawerState = drawer,
         gesturesEnabled = false,
         drawerContent = {
+            val drawerVisible = drawer.isOpen || drawer.targetValue == DrawerValue.Open
+            val monthData = if (drawerVisible) planningMonth(model, overviewMonth) else null
+            val drawerBudget = monthData?.let { calculateMonthlyBudget(it.summary, LocalDate.now()) }
+            val groups by model.drawerGroups.collectAsStateWithLifecycle()
             val weekEnd = LocalDate.now().plusDays(7)
             ToolsDrawer(
-                currentBudget?.mascot?.takeIf { mascotVisible }?.let {
+                drawerBudget?.mascot?.takeIf { mascotVisible }?.let {
                     if (balancesHidden == true) it.copy(message = "Valores ocultos") else it
                 },
                 due.count { it.due <= weekEnd },
@@ -232,7 +236,19 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     coroutineScope.launch { drawer.close(); openTab(tab) }
                 },
                 onSettings = { coroutineScope.launch { drawer.close(); openDetail(SETTINGS_ROUTE) } },
-                available = currentBudget?.availability?.nowCents?.takeIf { balancesHidden == false },
+                available = drawerBudget?.availability?.nowCents?.takeIf { balancesHidden == false },
+                activeRoute = if (route == AppTab.PLANNING.route && planningLimits) "drawer-limits" else route,
+                groupStates = groups, setGroup = model::setDrawerGroup,
+                openDestination = { destination ->
+                    coroutineScope.launch {
+                        drawer.close()
+                        when (destination) {
+                            "drawer-limits" -> openPlanning(true)
+                            OVERVIEW_ROUTE, CALENDAR_ROUTE -> openReport(overviewMonth, destination)
+                            else -> openDetail(destination)
+                        }
+                    }
+                },
                 close = { coroutineScope.launch { drawer.close() } },
             ) { page ->
                 coroutineScope.launch {

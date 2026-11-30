@@ -58,6 +58,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
+    internal val drawerGroups = preferences.drawerGroups.stateIn(viewModelScope, SharingStarted.Eagerly, false to false)
+    internal fun setDrawerGroup(organization: Boolean, expanded: Boolean) =
+        write(_settingsState, "Não foi possível salvar o menu.") { preferences.setDrawerGroup(organization, expanded) }
+
     internal val navigation = preferences.navigation.stateIn(viewModelScope, SharingStarted.Eagerly, NavigationOptions())
     internal fun setNavigation(options: NavigationOptions) =
         write(_settingsState, "Não foi possível salvar a navegação.") { preferences.setNavigation(options) }

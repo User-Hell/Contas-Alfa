@@ -53,6 +53,16 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[seedKey] = seed or 0xFF000000.toInt() }
     }
 
+    private val organizationKey = booleanPreferencesKey("drawer_organization")
+    private val insightsKey = booleanPreferencesKey("drawer_insights")
+    internal val drawerGroups = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { (it[organizationKey] ?: false) to (it[insightsKey] ?: false) }
+
+    internal suspend fun setDrawerGroup(organization: Boolean, expanded: Boolean) {
+        preferences.edit { it[if (organization) organizationKey else insightsKey] = expanded }
+    }
+
     private val navKey = stringPreferencesKey("navigation_options")
     internal val navigation = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -176,11 +186,11 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
-            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey, systemThemeKey)
+            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey, systemThemeKey, organizationKey, insightsKey)
             booleans.forEach { key ->
                 val value = values[key.name] as Boolean?
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value

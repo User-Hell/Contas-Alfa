@@ -52,7 +52,8 @@ internal fun ToolsButton(open: () -> Unit) {
 
 @Composable
 internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.com.contasalfa.app.AppTab,
-    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, onSettings: () -> Unit, available: Long?,
+    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>,
+    setGroup: (Boolean, Boolean) -> Unit, openDestination: (String) -> Unit, onSettings: () -> Unit, available: Long?,
     close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
         modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
@@ -81,13 +82,20 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
                     }
                 }
             }
+            DrawerGroup("Organização financeira", groupStates.first, { setGroup(true, !groupStates.first) },
+                listOf("Cartões" to CARDS_ROUTE, "Fixos e recorrências" to FIXED_CENTER_ROUTE, "Limites" to "drawer-limits",
+                    "Metas" to "financial-goals", "Reserva" to "emergency-reserve"), activeRoute, openDestination)
+            DrawerGroup("Inteligência financeira", groupStates.second, { setGroup(false, !groupStates.second) },
+                listOf("Análises" to br.com.contasalfa.app.OVERVIEW_ROUTE, "Calendário" to br.com.contasalfa.app.CALENDAR_ROUTE,
+                    "Projeção de compras" to ToolPage.PROJECTION.route, "Simulador" to br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE),
+                activeRoute, openDestination)
             TextButton(onClick = onSettings) { Text("Ajustes") }
             HorizontalDivider(Modifier.padding(vertical = 10.dp))
             Text("Ferramentas", Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
-            ToolPage.entries.forEach { page ->
+            ToolPage.entries.filterNot { it == ToolPage.CARDS || it == ToolPage.PROJECTION }.forEach { page ->
                 NavigationDrawerItem(
                     modifier = Modifier.heightIn(min = 56.dp),
-                    selected = false,
+                    selected = activeRoute == page.route,
                     onClick = { select(page) },
                     icon = { Icon(page.icon, contentDescription = null) },
                     badge = if (page == ToolPage.DUE && count > 0) ({ Badge { Text("$count", Modifier.padding(horizontal = 4.dp)) } }) else null,
@@ -100,6 +108,18 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerGroup(label: String, expanded: Boolean, toggle: () -> Unit,
+    destinations: List<Pair<String, String>>, activeRoute: String?, open: (String) -> Unit) {
+    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth()) {
+        Text(label, Modifier.weight(1f))
+        Text(if (expanded) "−" else "+")
+    }
+    if (expanded) destinations.forEach { (name, route) ->
+        NavigationDrawerItem(label = { Text(name) }, selected = activeRoute == route, onClick = { open(route) })
     }
 }
 
