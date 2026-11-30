@@ -30,6 +30,38 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun restoresIndependentHomePresetsAndDayNightPalettesWithoutChangingFinances() = runBlocking {
+        usingBackup { backups, db, settings, _ ->
+            seed(db)
+            val before = snapshot(db)
+            val day = 0xFF126E92.toInt()
+            val night = 0xFF9253AC.toInt()
+            val modules = listOf(HomeModule.RECENT, HomeModule.INVOICE)
+            settings.setAgendaList(true)
+            settings.setHomeModules(HomeLayout.BENTO, modules)
+            settings.setHomeModules(HomeLayout.AGENDA, emptyList())
+            settings.applyAppearance(true, false, day, night)
+            val backup = backups.readBackup(export(backups).inputStream())
+            settings.setHomeModules(HomeLayout.BENTO, listOf(HomeModule.LIMITS))
+            settings.setAgendaList(false)
+            backups.restore(backup, replace = false)
+            assertEquals(listOf(HomeModule.LIMITS), settings.homeModules.first()[HomeLayout.BENTO])
+            assertFalse(settings.agendaList.first())
+            backups.restore(backup, replace = true)
+            assertEquals(modules, settings.homeModules.first()[HomeLayout.BENTO])
+            assertEquals(emptyList<HomeModule>(), settings.homeModules.first()[HomeLayout.AGENDA])
+            assertEquals(HomeLayout.ESSENTIAL.originalModules, settings.homeModules.first()[HomeLayout.ESSENTIAL])
+            assertTrue(settings.agendaList.first())
+            assertTrue(settings.systemTheme.first())
+            assertEquals(day to night, settings.themeSeeds.first())
+            assertEquals(before, snapshot(db))
+            settings.restorePreferences(mapOf("accent_seed" to night, "light_theme" to true), replace = true)
+            assertEquals(night to night, settings.themeSeeds.first())
+            assertFalse(settings.systemTheme.first())
+            assertEquals(HomeLayout.BENTO.originalModules, settings.homeModules.first()[HomeLayout.BENTO])
+        }
+    }
+
     @Test fun interruptedRestoreRollsBackExternalStateBeforeOpeningTheApp() = runBlocking {
         usingBackup { backups, db, settings, files ->
             seed(db)

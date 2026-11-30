@@ -115,6 +115,44 @@ class AppNavigationTest {
     }
 
     @Test
+    fun modularHomeAppliesOnlyOnConfirmationAndRestoresThePreset() {
+        val prefs = (compose.activity.application as ContasAlfaApplication).preferencesRepository
+        val original = runBlocking { prefs.backupPreferences() }
+        fun editor() {
+            compose.onNodeWithText("Layout: Bento").performScrollTo().performClick()
+            compose.onNodeWithText("Organizar componentes").performClick()
+        }
+        try {
+            runBlocking {
+                prefs.setPrivateHome(false)
+                prefs.setHomeModules(HomeLayout.BENTO, HomeLayout.BENTO.originalModules)
+                prefs.setHomeLayout(HomeLayout.BENTO)
+            }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
+            editor()
+            compose.onNodeWithContentDescription("Ocultar Limites do mês").performScrollTo().performClick()
+            compose.onNodeWithText("Cancelar").performClick()
+            compose.onNodeWithText("Limites do mês").performScrollTo().assertIsDisplayed()
+            editor()
+            compose.onNodeWithContentDescription("Subir Limites do mês").performScrollTo().performClick()
+            compose.onNodeWithText("Aplicar").performClick()
+            compose.waitUntil(10_000) {
+                runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO).first() == HomeModule.LIMITS }
+            }
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
+            editor()
+            compose.onNodeWithText("Restaurar organização original").performScrollTo().performClick()
+            compose.onNodeWithText("Aplicar").performClick()
+            compose.waitUntil(10_000) {
+                runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO) == HomeLayout.BENTO.originalModules }
+            }
+        } finally {
+            runBlocking { prefs.restorePreferences(original, replace = true) }
+        }
+    }
+
+    @Test
     fun toolsOpenAboveTheCurrentTabAndReturnToIt() {
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()
