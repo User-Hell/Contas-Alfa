@@ -157,8 +157,8 @@ internal fun validateManifest(
     val restored = preferences.keys().asSequence().associateWith { key ->
         val value = preferences.get(key)
         require(when (key) {
-            "light_theme", "mascot_enabled", "private_home", "home_agenda_list" -> value is Boolean
-            "accent_seed" -> value is Int
+            "light_theme", "mascot_enabled", "private_home", "home_agenda_list", "system_theme" -> value is Boolean
+            "accent_seed", "accent_light", "accent_dark" -> value is Int
             in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null
             "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }
             "financial_month_start" -> value is Int && value in 1..31

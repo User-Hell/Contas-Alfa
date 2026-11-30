@@ -38,6 +38,28 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[seedKey] = seed or 0xFF000000.toInt() }
     }
 
+    private val systemThemeKey = booleanPreferencesKey("system_theme")
+    val systemTheme = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[systemThemeKey] ?: false }
+    private val lightSeedKey = intPreferencesKey("accent_light")
+    private val darkSeedKey = intPreferencesKey("accent_dark")
+    internal val themeSeeds = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored ->
+            val legacy = stored[seedKey] ?: DefaultAccent
+            (stored[lightSeedKey] ?: legacy) to (stored[darkSeedKey] ?: legacy)
+        }
+
+    internal suspend fun applyAppearance(system: Boolean, light: Boolean, lightSeed: Int, darkSeed: Int) {
+        preferences.edit { stored ->
+            stored[systemThemeKey] = system
+            stored[lightKey] = light
+            stored[lightSeedKey] = lightSeed or 0xFF000000.toInt()
+            stored[darkSeedKey] = darkSeed or 0xFF000000.toInt()
+        }
+    }
+
     private val lightKey = booleanPreferencesKey("light_theme")
     val lightTheme: Flow<Boolean> = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -130,11 +152,11 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name) || it in moduleKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name) || it in moduleKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
-            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey)
+            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey, systemThemeKey)
             booleans.forEach { key ->
                 val value = values[key.name] as Boolean?
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value
@@ -153,14 +175,16 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             if (HomeLayout.entries.any { it.name == layout }) {
                 if (replace || !stored.contains(homeLayoutKey)) stored[homeLayoutKey] = requireNotNull(layout)
             } else if (replace) stored.remove(homeLayoutKey)
-            val accent = values[seedKey.name] as Int?
-            if (accent != null && (replace || !stored.contains(seedKey))) stored[seedKey] = accent
-            else if (replace && accent == null) stored.remove(seedKey)
+            listOf(seedKey, lightSeedKey, darkSeedKey).forEach { key ->
+                val accent = values[key.name] as? Int
+                if (accent != null && (replace || !stored.contains(key))) stored[key] = accent
+                else if (replace && accent == null) stored.remove(key)
+            }
         }
     }
 
     suspend fun setLightTheme(light: Boolean) {
-        preferences.edit { it[lightKey] = light }
+        preferences.edit { it[lightKey] = light; it[systemThemeKey] = false }
     }
 
     suspend fun setMascotEnabled(enabled: Boolean) {

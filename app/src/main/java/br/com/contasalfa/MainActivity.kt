@@ -19,8 +19,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val model: FinanceViewModel = viewModel()
-            val seed by model.accentSeed.collectAsStateWithLifecycle()
-            val light by model.lightTheme.collectAsStateWithLifecycle()
+            val seeds by model.themeSeeds.collectAsStateWithLifecycle()
+            val followsSystem by model.systemTheme.collectAsStateWithLifecycle()
+            val manualLight by model.lightTheme.collectAsStateWithLifecycle()
+            val light = if (followsSystem) !androidx.compose.foundation.isSystemInDarkTheme() else manualLight
+            val seed = if (light) seeds.first else seeds.second
             SideEffect {
                 val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
                     else SystemBarStyle.dark(Color.TRANSPARENT)

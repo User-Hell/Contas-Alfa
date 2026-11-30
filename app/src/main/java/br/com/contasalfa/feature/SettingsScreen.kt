@@ -43,6 +43,12 @@ fun SettingsScreen(
     onAccentChange: (Int) -> Unit = {},
     financialMonthStart: Int = 1,
     onFinancialMonthStart: (Int) -> Unit = {},
+    followsSystem: Boolean = false,
+    themeSeeds: Pair<Int, Int> = accent to accent,
+    applyAppearance: (Boolean, Boolean, Int, Int) -> Unit = { _, light, day, night ->
+        onThemeChange(light)
+        onAccentChange(if (light) day else night)
+    },
     agendaList: Boolean = false,
     onAgendaList: (Boolean) -> Unit = {},
     dataSettings: @Composable () -> Unit = {},
@@ -50,11 +56,13 @@ fun SettingsScreen(
     FinanceScreen(title = "Ajustes") {
         FinanceCard {
             Text("Aparência", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tema claro", Modifier.weight(1f))
-                Switch(checked = lightTheme, onCheckedChange = onThemeChange)
+            var editing by rememberSaveable { mutableStateOf(false) }
+            Text(if (followsSystem) "Seguir tema do sistema" else if (lightTheme) "Tema claro" else "Tema escuro")
+            TextButton(onClick = { editing = true }) { Text("Editar aparência") }
+            if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, { editing = false }) { system, light, day, night ->
+                applyAppearance(system, light, day, night)
+                editing = false
             }
-            ColorPicker(accent, !lightTheme, onAccentChange)
         }
         FinanceCard {
             Text("Agenda da Home", style = MaterialTheme.typography.titleMedium)
@@ -145,4 +153,50 @@ private fun ColorPicker(accent: Int, dark: Boolean, onAccentChange: (Int) -> Uni
         },
         dismissButton = { TextButton(onClick = { customizing = false }) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, Int>, close: () -> Unit,
+    apply: (Boolean, Boolean, Int, Int) -> Unit) {
+    val deviceLight = !androidx.compose.foundation.isSystemInDarkTheme()
+    var mode by rememberSaveable { mutableIntStateOf(if (system) 2 else if (light) 0 else 1) }
+    var day by rememberSaveable { mutableIntStateOf(seeds.first) }
+    var night by rememberSaveable { mutableIntStateOf(seeds.second) }
+    var custom by rememberSaveable { mutableStateOf(false) }
+    val previewLight = mode == 0 || (mode == 2 && deviceLight)
+    val seed = if (previewLight) day else night
+    fun choose(value: Int) { if (previewLight) day = value else night = value }
+    val palettes = listOf("Original" to DefaultAccent, "Oceano" to 0xFF126E92.toInt(),
+        "Ametista" to 0xFF9253AC.toInt(), "Floresta" to 0xFF228064.toInt(),
+        "Grafite" to 0xFF626673.toInt(), "Âmbar" to 0xFFB17620.toInt())
+    ArcanumSheet(onDismissRequest = close, title = { Text("Aparência") }, text = {
+        AlfaSegments(listOf("Claro", "Escuro", "Sistema"), mode) { mode = it }
+        Text(if (previewLight) "Paleta do tema claro" else "Paleta do tema escuro")
+        palettes.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (name, color) ->
+                    ContasAlfaTheme(!previewLight, color) {
+                        val colors = MaterialTheme.colorScheme
+                        Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.medium, color = colors.background,
+                            border = androidx.compose.foundation.BorderStroke(if (seed == color) 2.dp else 1.dp,
+                                if (seed == color) colors.primary else colors.outlineVariant)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Surface(color = colors.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
+                                    Row(Modifier.fillMaxWidth().padding(8.dp)) {
+                                        Surface(color = colors.primary, shape = CircleShape, modifier = Modifier.size(18.dp)) {}
+                                    }
+                                }
+                                Text(name)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
+        if (custom) ColorPicker(seed, !previewLight, ::choose)
+    }, confirmButton = {
+        SheetButton(onClick = { apply(mode == 2, previewLight, day, night) }) { Text("Aplicar aparência") }
+    }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
 }

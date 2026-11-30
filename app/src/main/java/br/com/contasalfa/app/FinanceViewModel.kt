@@ -49,6 +49,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         preferences.setAccentSeed(seed)
     }
 
+    internal val systemTheme = preferences.systemTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    internal val themeSeeds = preferences.themeSeeds.stateIn(viewModelScope, SharingStarted.Eagerly, DefaultAccent to DefaultAccent)
+    internal fun applyAppearance(system: Boolean, light: Boolean, lightSeed: Int, darkSeed: Int) =
+        write(_settingsState, "Não foi possível salvar a aparência.") {
+            preferences.applyAppearance(system, light, lightSeed, darkSeed)
+        }
+
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
     internal val agendaList = preferences.agendaList.stateIn(viewModelScope, SharingStarted.Eagerly, false)

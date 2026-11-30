@@ -261,7 +261,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     exitTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeOut(tween(85)) else ExitTransition.None },
                 ) {
                     composable(AppTab.HOME.route) {
-                        val light by model.lightTheme.collectAsStateWithLifecycle()
+                        val light = !LocalAlfaDark.current
                         val data = planningMonth(model, overviewMonth)
                         val privateHome by model.privateHome.collectAsStateWithLifecycle()
                         val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
@@ -487,6 +487,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
+                            followsSystem = model.systemTheme.collectAsStateWithLifecycle().value,
+                            themeSeeds = model.themeSeeds.collectAsStateWithLifecycle().value,
+                            applyAppearance = model::applyAppearance,
                             financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
                             agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                             onAgendaList = model::setAgendaList,
