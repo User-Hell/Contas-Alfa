@@ -1,5 +1,8 @@
 package br.com.contasalfa.data
 
+import br.com.contasalfa.mascot.KyuPhrases
+import br.com.contasalfa.mascot.MascotExpression
+import br.com.contasalfa.mascot.phraseKey
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -21,6 +24,18 @@ private val Context.contasAlfaPreferences by preferencesDataStore(name = "contas
 
 class PreferencesRepository internal constructor(private val preferences: DataStore<Preferences>) {
     internal constructor(context: Context) : this(context.applicationContext.contasAlfaPreferences)
+    private val phraseKeys = MascotExpression.entries.associateWith { stringPreferencesKey(it.phraseKey) }
+    internal val kyuPhrases = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored -> phraseKeys.mapValues { (_, key) -> stored[key]?.let(KyuPhrases::decode) ?: KyuPhrases() } }
+
+    internal suspend fun savePhrases(expression: MascotExpression, config: KyuPhrases) {
+        val key = phraseKeys.getValue(expression)
+        preferences.edit { stored ->
+            if (config.lines.isEmpty()) stored.remove(key) else stored[key] = config.encode()
+        }
+    }
+
     private val mascotEnabledKey = booleanPreferencesKey("mascot_enabled")
 
     val mascotEnabled: Flow<Boolean> = preferences.data
@@ -152,7 +167,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name) || it in moduleKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -161,6 +176,12 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
                 val value = values[key.name] as Boolean?
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value
                 else if (replace && value == null) stored.remove(key)
+            }
+            phraseKeys.values.forEach { key ->
+                val raw = values[key.name] as? String
+                if (raw != null && KyuPhrases.decode(raw) != null) {
+                    if (replace || !stored.contains(key)) stored[key] = raw
+                } else if (replace) stored.remove(key)
             }
             moduleKeys.values.forEach { key ->
                 val order = values[key.name] as? String

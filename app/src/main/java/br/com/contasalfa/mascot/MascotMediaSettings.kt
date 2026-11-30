@@ -25,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun MascotMediaSettings() {
+internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by rememberSaveable { mutableStateOf(0) }
@@ -52,14 +52,16 @@ internal fun MascotMediaSettings() {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Artes do Gojo", style = MaterialTheme.typography.titleMedium)
-        Text("Escolha uma foto ou GIF para cada expressão.", style = MaterialTheme.typography.bodySmall)
+        Text("Expressões do Kyu", style = MaterialTheme.typography.titleMedium)
+        Text("Toque em uma expressão para editar.", style = MaterialTheme.typography.bodySmall)
         MascotExpression.entries.chunked(3).forEach { expressions ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             expressions.forEach { expression ->
                 Column(Modifier.weight(1f).clickable(enabled = pending == null) {
-                    pending = expression
-                    picker.launch(arrayOf("image/*"))
+                    if (editExpression != null) editExpression(expression) else {
+                        pending = expression
+                        picker.launch(arrayOf("image/*"))
+                    }
                 }, horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.runtime.key(revision) {
                         MascotAvatar(MascotPresentation(expression, ""), Modifier.size(48.dp))

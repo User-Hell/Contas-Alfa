@@ -279,7 +279,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 remember(model, overviewMonth) { model.monthCalendar(overviewMonth) }
                                     .collectAsStateWithLifecycle(initialValue = null).value
                             } else null
+                            val phrases by model.kyuPhrases.collectAsStateWithLifecycle()
                             HomeScreen(
+                                phraseFor = { presentation ->
+                                    model.phraseSession.text(presentation, phrases[presentation.expression] ?: br.com.contasalfa.mascot.KyuPhrases())
+                                },
                                 creditExposure = remember(cards) { cards.limitedCreditExposure() },
                                 onCards = { openDetail(CARDS_ROUTE) },
                                 calendar = calendar,
@@ -487,6 +491,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
+                            expressionEditor = { expression ->
+                                openDetail("kyu-expression/" + expression.name)
+                            },
                             followsSystem = model.systemTheme.collectAsStateWithLifecycle().value,
                             themeSeeds = model.themeSeeds.collectAsStateWithLifecycle().value,
                             applyAppearance = model::applyAppearance,
@@ -494,6 +501,16 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                             onAgendaList = model::setAgendaList,
                             onFinancialMonthStart = model::setFinancialMonthStart, dataSettings = { DataSettings(model.backups) })
+                    }
+
+                    composable("kyu-expression/{name}") { entry ->
+                        val expression = br.com.contasalfa.mascot.MascotExpression.entries.firstOrNull {
+                            it.name == entry.arguments?.getString("name")
+                        } ?: return@composable
+                        val phrases by model.kyuPhrases.collectAsStateWithLifecycle()
+                        val config = phrases[expression]
+                        if (config == null) Loading() else br.com.contasalfa.mascot.KyuExpressionEditor(expression, config,
+                            { nav.popBackStack() }, { value -> model.savePhrases(expression, value) })
                     }
 
                     composable(FIXED_CENTER_ROUTE) {

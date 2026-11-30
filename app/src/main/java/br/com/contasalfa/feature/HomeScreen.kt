@@ -114,6 +114,7 @@ internal fun HomeScreen(
     onCalendar: () -> Unit = {},
     onCalendarDay: (LocalDate) -> Unit = {},
     layout: HomeLayout = HomeLayout.ESSENTIAL,
+    phraseFor: (MascotPresentation) -> String = { it.message },
     modules: List<HomeModule> = layout.originalModules,
     onModulesChange: (List<HomeModule>) -> Unit = {},
     agendaList: Boolean = false,
@@ -258,7 +259,7 @@ internal fun HomeScreen(
                 Text("$paid de $obligations compromissos pagos", Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
-            AnimatedContent(mascot?.message, label = "Comentário do Gojo") { message ->
+            AnimatedContent(mascot?.let(phraseFor), label = "Comentário do Kyu") { message ->
                 if (message != null) GojoBubble(message)
             }
         }

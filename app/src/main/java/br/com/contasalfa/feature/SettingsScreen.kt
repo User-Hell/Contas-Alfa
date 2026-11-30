@@ -43,6 +43,7 @@ fun SettingsScreen(
     onAccentChange: (Int) -> Unit = {},
     financialMonthStart: Int = 1,
     onFinancialMonthStart: (Int) -> Unit = {},
+    expressionEditor: ((br.com.contasalfa.mascot.MascotExpression) -> Unit)? = null,
     followsSystem: Boolean = false,
     themeSeeds: Pair<Int, Int> = accent to accent,
     applyAppearance: (Boolean, Boolean, Int, Int) -> Unit = { _, light, day, night ->
@@ -74,7 +75,7 @@ fun SettingsScreen(
                 Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
                     modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
             }
-            MascotMediaSettings()
+            MascotMediaSettings(expressionEditor)
         }
         FinanceCard {
             Text("Mês financeiro", style = MaterialTheme.typography.titleMedium)

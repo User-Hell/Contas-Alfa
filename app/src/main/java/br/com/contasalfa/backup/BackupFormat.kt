@@ -1,5 +1,8 @@
 package br.com.contasalfa.backup
 
+import br.com.contasalfa.mascot.phraseKey
+import br.com.contasalfa.mascot.MascotExpression
+import br.com.contasalfa.mascot.KyuPhrases
 import br.com.contasalfa.data.modulesKey
 import br.com.contasalfa.data.decodeHomeModules
 import android.content.ContentValues
@@ -159,6 +162,7 @@ internal fun validateManifest(
         require(when (key) {
             "light_theme", "mascot_enabled", "private_home", "home_agenda_list", "system_theme" -> value is Boolean
             "accent_seed", "accent_light", "accent_dark" -> value is Int
+            in MascotExpression.entries.map { it.phraseKey } -> value is String && KyuPhrases.decode(value) != null
             in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null
             "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }
             "financial_month_start" -> value is Int && value in 1..31
