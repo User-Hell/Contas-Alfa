@@ -37,6 +37,14 @@ class BackupRegressionTest {
             val day = 0xFF126E92.toInt()
             val night = 0xFF9253AC.toInt()
             val modules = listOf(HomeModule.RECENT, HomeModule.INVOICE)
+            val navigation = br.com.contasalfa.app.NavigationOptions(listOf(
+                br.com.contasalfa.app.AppTab.PLANNING, br.com.contasalfa.app.AppTab.HOME,
+                br.com.contasalfa.app.AppTab.ANALYSIS), floating = false, labels = false)
+            val expression = br.com.contasalfa.mascot.MascotExpression.SERIOUS
+            val phrases = br.com.contasalfa.mascot.KyuPhrases(br.com.contasalfa.mascot.PhraseMode.SEQUENTIAL,
+                listOf("Primeira", "Segunda"))
+            settings.setNavigation(navigation)
+            settings.savePhrases(expression, phrases)
             settings.setAgendaList(true)
             settings.setHomeModules(HomeLayout.BENTO, modules)
             settings.setHomeModules(HomeLayout.AGENDA, emptyList())
@@ -52,6 +60,8 @@ class BackupRegressionTest {
             assertEquals(emptyList<HomeModule>(), settings.homeModules.first()[HomeLayout.AGENDA])
             assertEquals(HomeLayout.ESSENTIAL.originalModules, settings.homeModules.first()[HomeLayout.ESSENTIAL])
             assertTrue(settings.agendaList.first())
+            assertEquals(navigation, settings.navigation.first())
+            assertEquals(phrases, settings.kyuPhrases.first()[expression])
             assertTrue(settings.systemTheme.first())
             assertEquals(day to night, settings.themeSeeds.first())
             assertEquals(before, snapshot(db))

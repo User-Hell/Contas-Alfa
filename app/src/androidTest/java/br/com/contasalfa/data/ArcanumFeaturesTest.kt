@@ -30,15 +30,22 @@ class ArcanumFeaturesTest {
 
     @Test
     fun hidesHomeAmountsAndRemembersTheChoiceAcrossRecreation() {
-        await("Arcanum")
-        compose.onNodeWithText("Ocultar valores").performClick()
-        await("Valores ocultos")
-        compose.onNodeWithText("Pode gastar").assertDoesNotExist()
+        val prefs = (compose.activity.application as ContasAlfaApplication).preferencesRepository
+        val original = runBlocking { prefs.privateHome.first() }
+        try {
+            runBlocking { prefs.setPrivateHome(false) }
+            await("Ocultar valores")
+            compose.onNodeWithText("Ocultar valores").performScrollTo().assertIsDisplayed().performClick()
+            await("Valores ocultos")
+            compose.onNodeWithText("Pode gastar").assertDoesNotExist()
 
-        compose.activityRule.scenario.recreate()
-        await("Valores ocultos")
-        compose.onNodeWithText("Mostrar valores").performClick()
-        await("Ocultar valores")
+            compose.activityRule.scenario.recreate()
+            await("Valores ocultos")
+            compose.onNodeWithText("Mostrar valores").performScrollTo().assertIsDisplayed().performClick()
+            await("Ocultar valores")
+        } finally {
+            runBlocking { prefs.setPrivateHome(original) }
+        }
     }
 
     @Test
