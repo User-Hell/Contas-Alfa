@@ -204,3 +204,5 @@ Reservatórios de Metas têm contorno de seleção, semântica de seleção e li
 ## Validação da retomada 7285ab1
 
 Os cinco checkpoints 32fe5aa, 3a5f5be, ad3d634, a975047 e 7285ab1 concluíram o CI com sucesso (46320174163, 46320307102, 46320458946, 46320612198 e 46320681780). [CI consolidado](https://github.com/User-Hell/Contas-Alfa/actions/runs/46320681780): unitários e compilação aprovados, 60/60 instrumentados. Sem alterações Kotlin ou patches locais a recuperar. A falha intermitente anterior da navegação segue sem causa comprovada.
+
+Agenda da Home oferece mensal e lista de compromissos em aberto, incluindo itens sem data. Ajustes e Home compartilham a preferência, com backup e restauração. Analítico ganhou uma agenda compacta de até três compromissos, distinta da grade mensal. Regressão de navegação cobre alternância e recriação. Aceite visual e as demais personalizações permanecem abertos.

@@ -308,6 +308,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 showMascot = enabled,
                                 privateHome = privateHome == true,
                                 layout = layout,
+                                agendaList = model.agendaList.collectAsStateWithLifecycle().value,
+                                onAgendaList = model::setAgendaList,
                                 onLayoutChange = model::setHomeLayout,
                                 onPrivateHomeChange = model::setPrivateHome,
                                 limits = data.limits,
@@ -483,6 +485,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
                             financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
+                            agendaList = model.agendaList.collectAsStateWithLifecycle().value,
+                            onAgendaList = model::setAgendaList,
                             onFinancialMonthStart = model::setFinancialMonthStart, dataSettings = { DataSettings(model.backups) })
                     }
 

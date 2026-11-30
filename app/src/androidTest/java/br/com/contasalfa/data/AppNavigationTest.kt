@@ -68,12 +68,13 @@ class AppNavigationTest {
         val scenario = compose.activityRule.scenario
         val preferences = (compose.activity.application as ContasAlfaApplication).preferencesRepository
         val original = runBlocking { preferences.homeLayout.first() }
+        val originalAgenda = runBlocking { preferences.agendaList.first() }
         val originalPrivacy = runBlocking { preferences.privateHome.first() }
         val presets = listOf(
             HomeLayout.ESSENTIAL to "Visão do mês",
             HomeLayout.BENTO to "Limites do mês",
             HomeLayout.AGENDA to "Agenda do mês",
-            HomeLayout.ANALYTICAL to "Agenda semanal",
+            HomeLayout.ANALYTICAL to "Agenda compacta",
         )
         var current = original
         try {
@@ -89,15 +90,24 @@ class AppNavigationTest {
                     compose.onAllNodesWithText(heading, substring = false).fetchSemanticsNodes().size == 1
                 }
                 compose.onNodeWithText(heading, substring = false).performScrollTo().assertIsDisplayed()
+                if (layout == HomeLayout.AGENDA) {
+                    compose.onNodeWithText("Compromissos", substring = false).performScrollTo().performClick()
+                    compose.waitUntil(10_000) { runBlocking { preferences.agendaList.first() } }
+                    scenario.recreate()
+                    compose.waitUntil(10_000) { compose.onAllNodesWithText("Agenda do mês").fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithText("Mensal").performScrollTo().performClick()
+                    compose.waitUntil(10_000) { !runBlocking { preferences.agendaList.first() } }
+                }
                 current = layout
             }
             scenario.recreate()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Layout: Analítico").fetchSemanticsNodes().size == 1
             }
-            compose.onNodeWithText("Agenda semanal").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Agenda compacta").performScrollTo().assertIsDisplayed()
         } finally {
             runBlocking {
+                preferences.setAgendaList(originalAgenda)
                 preferences.setHomeLayout(original)
                 preferences.setPrivateHome(originalPrivacy)
             }

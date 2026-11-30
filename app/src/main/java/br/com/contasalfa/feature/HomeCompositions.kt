@@ -173,30 +173,41 @@ internal fun HomeCategoryLimits(
 @Composable
 internal fun HomeAgenda(
     calendar: FinancialCalendar?,
-    weekly: Boolean,
+    compact: Boolean,
     onCalendar: () -> Unit,
     onDay: (LocalDate) -> Unit,
+    listMode: Boolean = false,
+    onListMode: (Boolean) -> Unit = {},
 ) {
     SectionCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (weekly) "Agenda semanal" else "Agenda do mês", style = MaterialTheme.typography.titleMedium)
+            Text(if (compact) "Agenda compacta" else "Agenda do mês", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onCalendar) { Text("Calendário") }
         }
+        if (!compact) AlfaSegments(listOf("Mensal", "Compromissos"), if (listMode) 1 else 0) { onListMode(it == 1) }
         if (calendar == null) {
             Text("Carregando agenda…")
+        } else if (compact || listMode) {
+            val events = remember(calendar) {
+                (calendar.weeks.flatten().filterNotNull().flatMap { it.events } + calendar.undated)
+                    .filter { !it.includedInInvoice && (it.remainingCents ?: 0L) > 0L }
+                    .sortedWith(compareBy({ it.date == null }, { it.date }, { it.title }))
+            }
+            if (events.isEmpty()) Text("Nenhum compromisso em aberto nesta competência.")
+            val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("dd/MM") }
+            (if (compact) events.take(3) else events).forEach { event ->
+                val date = event.date?.format(formatter) ?: "Sem data"
+                OverviewLine(event.title, if (event.overdue) "$date · Atrasado" else date,
+                    formatMoney(requireNotNull(event.remainingCents)))
+            }
         } else {
             val today = LocalDate.now()
             val initial = if (today in calendar.period) today else calendar.period.start
-            var selected by rememberSaveable(calendar.period.start.toString(), weekly) {
-                mutableStateOf(initial.toString())
-            }
+            var selected by rememberSaveable(calendar.period.start.toString()) { mutableStateOf(initial.toString()) }
             val date = LocalDate.parse(selected)
-            val week = calendar.weeks.firstOrNull { days -> days.any { it?.date == date } }
-            val day = week?.firstOrNull { it?.date == date }
-            FinancialCalendarGrid(if (weekly) listOfNotNull(week) else calendar.weeks, date, today) {
-                selected = it.toString()
-            }
+            FinancialCalendarGrid(calendar.weeks, date, today) { selected = it.toString() }
+            val day = calendar.weeks.flatten().firstOrNull { it?.date == date }
             val events = day?.events.orEmpty().filterNot { it.includedInInvoice }
             if (events.isEmpty()) Text("Nenhum evento financeiro neste dia.")
             events.take(4).forEach { event ->

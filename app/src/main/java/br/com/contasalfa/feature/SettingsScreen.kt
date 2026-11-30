@@ -43,6 +43,8 @@ fun SettingsScreen(
     onAccentChange: (Int) -> Unit = {},
     financialMonthStart: Int = 1,
     onFinancialMonthStart: (Int) -> Unit = {},
+    agendaList: Boolean = false,
+    onAgendaList: (Boolean) -> Unit = {},
     dataSettings: @Composable () -> Unit = {},
 ) {
     FinanceScreen(title = "Ajustes") {
@@ -53,6 +55,10 @@ fun SettingsScreen(
                 Switch(checked = lightTheme, onCheckedChange = onThemeChange)
             }
             ColorPicker(accent, !lightTheme, onAccentChange)
+        }
+        FinanceCard {
+            Text("Agenda da Home", style = MaterialTheme.typography.titleMedium)
+            AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) { onAgendaList(it == 1) }
         }
         FinanceCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

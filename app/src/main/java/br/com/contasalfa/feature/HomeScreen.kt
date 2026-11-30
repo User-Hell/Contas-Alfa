@@ -112,6 +112,8 @@ internal fun HomeScreen(
     onCalendar: () -> Unit = {},
     onCalendarDay: (LocalDate) -> Unit = {},
     layout: HomeLayout = HomeLayout.ESSENTIAL,
+    agendaList: Boolean = false,
+    onAgendaList: (Boolean) -> Unit = {},
     onLayoutChange: (HomeLayout) -> Unit = {},
     limits: List<CategoryLimit>,
     onAdjustLimits: () -> Unit,
@@ -312,13 +314,13 @@ internal fun HomeScreen(
                 onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
             }
             HomeLayout.AGENDA -> {
-                HomeAgenda(calendar, weekly = false, onCalendar, onCalendarDay)
+                HomeAgenda(calendar, false, onCalendar, onCalendarDay, agendaList, onAgendaList)
                 HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onFixedCenter) { showSpending = true }
             }
             HomeLayout.ANALYTICAL -> {
                 HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget, compact = true) { showSpending = true }
                 HomeCategoryLimits(recent, limits, circular = false, onAdjustLimits)
-                HomeAgenda(calendar, weekly = true, onCalendar, onCalendarDay)
+                HomeAgenda(calendar, true, onCalendar, onCalendarDay)
                 SectionCard {
                     SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
                     TransactionList(recent.take(4), onEditTransaction)
