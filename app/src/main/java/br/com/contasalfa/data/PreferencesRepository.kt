@@ -53,6 +53,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[financialMonthKey] = day }
     }
 
+    private val agendaListKey = booleanPreferencesKey("home_agenda_list")
+    internal val agendaList = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[agendaListKey] ?: false }
+
+    internal suspend fun setAgendaList(enabled: Boolean) {
+        preferences.edit { it[agendaListKey] = enabled }
+    }
+
     private val homeLayoutKey = stringPreferencesKey("home_layout")
     internal val homeLayout = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -107,11 +116,11 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout") }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name) }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
-            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey)
+            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey)
             booleans.forEach { key ->
                 val value = values[key.name] as Boolean?
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value

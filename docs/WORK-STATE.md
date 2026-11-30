@@ -200,3 +200,7 @@ Compras abre ficha do produto a partir do nome. Lista e ficha compartilham os co
 Análises ganhou evolução por competência em janelas de três e seis meses, com colunas de entradas/saídas, seleção do mês e resultado realizado. A consulta usa uma transação e as mesmas funções de razão e orçamento do painel mensal. Tudo, arraste, série de resultado, diagnósticos, benchmarks D09 e demais visualizações ainda pendentes.
 
 Reservatórios de Metas têm contorno de seleção, semântica de seleção e linha no nível do preenchimento em gradiente. A instrumentação nova da ficha de produto verifica adicionar/retirar do carrinho com preço desconhecido, recriação da Activity e preservação do Extrato. Execução pendente neste commit. Ações de mídia e coleções continuam pendentes.
+
+## Validação da retomada 7285ab1
+
+Os cinco checkpoints 32fe5aa, 3a5f5be, ad3d634, a975047 e 7285ab1 concluíram o CI com sucesso (46320174163, 46320307102, 46320458946, 46320612198 e 46320681780). [CI consolidado](https://github.com/User-Hell/Contas-Alfa/actions/runs/46320681780): unitários e compilação aprovados, 60/60 instrumentados. Sem alterações Kotlin ou patches locais a recuperar. A falha intermitente anterior da navegação segue sem causa comprovada.
