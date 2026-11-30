@@ -1,5 +1,6 @@
 package br.com.contasalfa.app
 
+import br.com.contasalfa.data.HomeModule
 import android.Manifest
 import android.animation.ValueAnimator
 import androidx.compose.animation.EnterTransition
@@ -266,15 +267,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
                         val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
                         val homeLayout by model.homeLayout.collectAsStateWithLifecycle()
+                        val organizations by model.homeModules.collectAsStateWithLifecycle()
                         val layout = homeLayout
-                        if (data == null || privateHome == null || layout == null) {
+                        if (data == null || privateHome == null || layout == null || organizations[layout] == null) {
                             Loading()
                         } else {
                             val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
                             val planningState by model.settingsState.collectAsStateWithLifecycle()
-                            val calendar = if (privateHome == false &&
-                                (layout == br.com.contasalfa.data.HomeLayout.AGENDA ||
-                                    layout == br.com.contasalfa.data.HomeLayout.ANALYTICAL)) {
+                            val modules = organizations.getValue(layout)
+                            val calendar = if (privateHome == false && HomeModule.AGENDA in modules) {
                                 remember(model, overviewMonth) { model.monthCalendar(overviewMonth) }
                                     .collectAsStateWithLifecycle(initialValue = null).value
                             } else null
@@ -310,6 +311,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 layout = layout,
                                 agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                                 onAgendaList = model::setAgendaList,
+                                modules = modules,
+                                onModulesChange = { model.setHomeModules(layout, it) },
                                 onLayoutChange = model::setHomeLayout,
                                 onPrivateHomeChange = model::setPrivateHome,
                                 limits = data.limits,

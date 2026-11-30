@@ -15,6 +15,8 @@ import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.finance.ScheduledCategoryLimit
 import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.LimitIcon
+import br.com.contasalfa.data.HomeModule
+import br.com.contasalfa.data.originalModules
 import br.com.contasalfa.data.HomeLayout
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.platform.testTag
@@ -112,6 +114,8 @@ internal fun HomeScreen(
     onCalendar: () -> Unit = {},
     onCalendarDay: (LocalDate) -> Unit = {},
     layout: HomeLayout = HomeLayout.ESSENTIAL,
+    modules: List<HomeModule> = layout.originalModules,
+    onModulesChange: (List<HomeModule>) -> Unit = {},
     agendaList: Boolean = false,
     onAgendaList: (Boolean) -> Unit = {},
     onLayoutChange: (HomeLayout) -> Unit = {},
@@ -179,9 +183,19 @@ internal fun HomeScreen(
             )
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
+        var organizing by rememberSaveable { mutableStateOf(false) }
+        if (organizing) HomeModuleEditor(layout, modules,
+            HomeModule.entries.filter { it != HomeModule.DUE || onDueTool != null }, { organizing = false }) {
+            onModulesChange(it)
+            organizing = false
+        }
         Box {
             AssistChip(onClick = { layoutMenuOpen = true }, label = { Text("Layout: ${layout.label}") })
             DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
+                DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
+                    layoutMenuOpen = false
+                    organizing = true
+                })
                 HomeLayout.entries.forEach { option ->
                     DropdownMenuItem(text = { Text(option.label) }, onClick = {
                         layoutMenuOpen = false
@@ -303,27 +317,24 @@ internal fun HomeScreen(
             }
             TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
         }
-        when (layout) {
-            HomeLayout.ESSENTIAL -> {
-                EssentialOverview(summary, status, recent, onViewOverview)
-                onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
-            }
-            HomeLayout.BENTO -> {
-                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onFixedCenter) { showSpending = true }
-                HomeCategoryLimits(recent, limits, circular = true, onAdjustLimits)
-                onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
-            }
-            HomeLayout.AGENDA -> {
-                HomeAgenda(calendar, false, onCalendar, onCalendarDay, agendaList, onAgendaList)
-                HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onFixedCenter) { showSpending = true }
-            }
-            HomeLayout.ANALYTICAL -> {
-                HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement, onBudget, compact = true) { showSpending = true }
-                HomeCategoryLimits(recent, limits, circular = false, onAdjustLimits)
-                HomeAgenda(calendar, true, onCalendar, onCalendarDay)
-                SectionCard {
-                    SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
-                    TransactionList(recent.take(4), onEditTransaction)
+        modules.forEach { module ->
+            key(layout, module) {
+                when (module) {
+                    HomeModule.OVERVIEW -> EssentialOverview(summary, status, recent, onViewOverview)
+                    HomeModule.INVOICE -> HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement,
+                        if (layout == HomeLayout.ANALYTICAL) onBudget else onFixedCenter,
+                        compact = layout == HomeLayout.ANALYTICAL) { showSpending = true }
+                    HomeModule.LIMITS -> HomeCategoryLimits(recent, limits, layout != HomeLayout.ANALYTICAL, onAdjustLimits)
+                    HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
+                    HomeModule.AGENDA -> HomeAgenda(calendar, layout == HomeLayout.ANALYTICAL,
+                        onCalendar, onCalendarDay, agendaList, onAgendaList)
+                    HomeModule.METRICS -> HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onFixedCenter) {
+                        showSpending = true
+                    }
+                    HomeModule.RECENT -> SectionCard {
+                        SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
+                        TransactionList(recent.take(4), onEditTransaction)
+                    }
                 }
             }
         }

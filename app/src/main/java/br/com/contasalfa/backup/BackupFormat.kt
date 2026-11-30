@@ -1,5 +1,7 @@
 package br.com.contasalfa.backup
 
+import br.com.contasalfa.data.modulesKey
+import br.com.contasalfa.data.decodeHomeModules
 import android.content.ContentValues
 import android.database.Cursor
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -157,6 +159,7 @@ internal fun validateManifest(
         require(when (key) {
             "light_theme", "mascot_enabled", "private_home", "home_agenda_list" -> value is Boolean
             "accent_seed" -> value is Int
+            in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null
             "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }
             "financial_month_start" -> value is Int && value in 1..31
             else -> false

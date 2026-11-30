@@ -62,6 +62,20 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[agendaListKey] = enabled }
     }
 
+    private val moduleKeys = HomeLayout.entries.associateWith { stringPreferencesKey(it.modulesKey) }
+    internal val homeModules = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored -> moduleKeys.mapValues { (layout, key) -> stored[key]?.let(::decodeHomeModules) ?: layout.originalModules } }
+
+    internal suspend fun setHomeModules(layout: HomeLayout, modules: List<HomeModule>) {
+        require(modules.distinct().size == modules.size)
+        preferences.edit { stored ->
+            val key = moduleKeys.getValue(layout)
+            if (modules == layout.originalModules) stored.remove(key)
+            else stored[key] = modules.joinToString(",") { it.name }
+        }
+    }
+
     private val homeLayoutKey = stringPreferencesKey("home_layout")
     internal val homeLayout = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -116,7 +130,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name) }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name) || it in moduleKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -125,6 +139,12 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
                 val value = values[key.name] as Boolean?
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value
                 else if (replace && value == null) stored.remove(key)
+            }
+            moduleKeys.values.forEach { key ->
+                val order = values[key.name] as? String
+                if (order != null && decodeHomeModules(order) != null) {
+                    if (replace || !stored.contains(key)) stored[key] = order
+                } else if (replace) stored.remove(key)
             }
             val start = values[financialMonthKey.name] as Int?
             if (start != null && (replace || !stored.contains(financialMonthKey))) stored[financialMonthKey] = start
