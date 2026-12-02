@@ -54,6 +54,8 @@ fun SettingsScreen(
     expressionEditor: ((br.com.contasalfa.mascot.MascotExpression) -> Unit)? = null,
     followsSystem: Boolean = false,
     themeSeeds: Pair<Int, Int> = accent to accent,
+    kyuReduceMotion: Boolean = false,
+    setKyuReduceMotion: (Boolean) -> Unit = {},
     semanticColors: SemanticColors = SemanticColors(),
     applyAppearance: (Boolean, Boolean, Int, Int, SemanticColors) -> Unit = { _, light, day, night, _ ->
         onThemeChange(light)
@@ -84,6 +86,10 @@ fun SettingsScreen(
                 Text("Mascote", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
                     modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Reduzir movimento do Kyu", Modifier.weight(1f))
+                Switch(kyuReduceMotion, setKyuReduceMotion)
             }
             MascotMediaSettings(expressionEditor)
         }

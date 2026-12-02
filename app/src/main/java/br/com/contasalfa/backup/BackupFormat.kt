@@ -1,6 +1,8 @@
 package br.com.contasalfa.backup
 
 import br.com.contasalfa.mascot.phraseKey
+import br.com.contasalfa.mascot.mediaKey
+import br.com.contasalfa.mascot.decodeKyuMedia
 import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.KyuPhrases
 import br.com.contasalfa.data.modulesKey
@@ -162,9 +164,10 @@ internal fun validateManifest(
     val restored = preferences.keys().asSequence().associateWith { key ->
         val value = preferences.get(key)
         require(when (key) {
-            "light_theme", "mascot_enabled", "private_home", "home_agenda_list", "system_theme", "drawer_organization", "drawer_insights" -> value is Boolean
+            "light_theme", "mascot_enabled", "private_home", "home_agenda_list", "system_theme", "drawer_organization", "drawer_insights", "kyu_reduce_motion" -> value is Boolean
             "semantic_light", "semantic_dark" -> value is String && br.com.contasalfa.app.decodeRoles(value) != null
             "accent_seed", "accent_light", "accent_dark" -> value is Int
+            in MascotExpression.entries.map { it.mediaKey } -> value is String && decodeKyuMedia(value) != null
             in MascotExpression.entries.map { it.phraseKey } -> value is String && KyuPhrases.decode(value) != null
             in br.com.contasalfa.data.HomeLayout.entries.map { it.displayKey } -> value is String && decodeHomeDisplay(value) != null
             in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null

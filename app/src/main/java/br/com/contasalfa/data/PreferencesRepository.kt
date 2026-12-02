@@ -1,6 +1,9 @@
 package br.com.contasalfa.data
 
 import br.com.contasalfa.mascot.KyuPhrases
+import br.com.contasalfa.mascot.KyuMediaOptions
+import br.com.contasalfa.mascot.decodeKyuMedia
+import br.com.contasalfa.mascot.mediaKey
 import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.phraseKey
 import android.content.Context
@@ -27,15 +30,30 @@ private val Context.contasAlfaPreferences by preferencesDataStore(name = "contas
 
 class PreferencesRepository internal constructor(private val preferences: DataStore<Preferences>) {
     internal constructor(context: Context) : this(context.applicationContext.contasAlfaPreferences)
+    private val mediaKeys = MascotExpression.entries.associateWith { stringPreferencesKey(it.mediaKey) }
+    internal val kyuMedia = preferences.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { stored -> mediaKeys.mapValues { (_, key) -> stored[key]?.let(::decodeKyuMedia) ?: KyuMediaOptions() } }
+
+    private val motionKey = booleanPreferencesKey("kyu_reduce_motion")
+    internal val kyuReduceMotion = preferences.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[motionKey] ?: false }
+
+    internal suspend fun setKyuReduceMotion(enabled: Boolean) {
+        preferences.edit { it[motionKey] = enabled }
+    }
+
     private val phraseKeys = MascotExpression.entries.associateWith { stringPreferencesKey(it.phraseKey) }
     internal val kyuPhrases = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { stored -> phraseKeys.mapValues { (_, key) -> stored[key]?.let(KyuPhrases::decode) ?: KyuPhrases() } }
 
-    internal suspend fun savePhrases(expression: MascotExpression, config: KyuPhrases) {
+    internal suspend fun savePhrases(expression: MascotExpression, config: KyuPhrases, media: KyuMediaOptions? = null) {
         val key = phraseKeys.getValue(expression)
         preferences.edit { stored ->
             if (config.lines.isEmpty()) stored.remove(key) else stored[key] = config.encode()
+            media?.let { stored[mediaKeys.getValue(expression)] = it.encode() }
         }
     }
 
@@ -211,15 +229,21 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
-            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey, systemThemeKey, organizationKey, insightsKey)
+            val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey, systemThemeKey, organizationKey, insightsKey, motionKey)
             booleans.forEach { key ->
                 val value = values[key.name] as Boolean?
                 if (value != null && (replace || !stored.contains(key))) stored[key] = value
                 else if (replace && value == null) stored.remove(key)
+            }
+            mediaKeys.values.forEach { key ->
+                val raw = values[key.name] as? String
+                if (raw != null && decodeKyuMedia(raw) != null) {
+                    if (replace || !stored.contains(key)) stored[key] = raw
+                } else if (replace) stored.remove(key)
             }
             phraseKeys.values.forEach { key ->
                 val raw = values[key.name] as? String

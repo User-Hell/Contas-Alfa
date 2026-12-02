@@ -10,8 +10,8 @@ import android.util.AtomicFile
 import androidx.room.withTransaction
 import br.com.contasalfa.data.ContasAlfaDatabase
 import br.com.contasalfa.data.PreferencesRepository
-import br.com.contasalfa.mascot.MascotExpression
-import br.com.contasalfa.mascot.mascotMedia
+import br.com.contasalfa.mascot.KYU_MEDIA_BYTES
+import br.com.contasalfa.mascot.mascotMediaFiles
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -99,10 +99,7 @@ internal class BackupRepository(
         }
     }
     private val preferences = context.getSharedPreferences("backup_schedule", Context.MODE_PRIVATE)
-    private val files = MascotExpression.entries.associate { expression ->
-        val file = mascotMedia(context, expression)
-        "mascot/${file.name}" to file
-    }
+    private val files = mascotMediaFiles(context)
     private val last = MutableStateFlow(preferences.getLong("last", 0))
     val lastBackup = last.asStateFlow()
     private val folder = MutableStateFlow(preferences.getString("folder", null))
@@ -156,8 +153,11 @@ internal class BackupRepository(
                 require(entries.size in 1..files.size + 1)
                 require(entries.map { it.name }.toSet().size == entries.size)
                 require(entries.all { !it.isDirectory && (it.name == MANIFEST_ENTRY || it.name in files) })
+                var imageBytes = 0
                 val images = entries.filterNot { it.name == MANIFEST_ENTRY }.associate { entry ->
                     val bytes = zip.checkedEntry(entry, MAX_IMAGE)
+                    imageBytes += bytes.size
+                    require(imageBytes <= KYU_MEDIA_BYTES)
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                     require(bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096)

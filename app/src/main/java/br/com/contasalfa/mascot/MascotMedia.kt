@@ -9,9 +9,10 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal suspend fun importMascotMedia(context: Context, expression: MascotExpression, uri: Uri) =
+internal suspend fun importMascotMedia(context: Context, expression: MascotExpression, uri: Uri, slot: Int = 0) =
     withContext(Dispatchers.IO) {
-        val target = mascotMedia(context, expression)
+        require(slot in 0 until KYU_MEDIA_SLOTS)
+        val target = mascotMedia(context, expression, slot)
         val temporary = File.createTempFile("gojo-", ".image", context.filesDir)
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -30,22 +31,45 @@ internal suspend fun importMascotMedia(context: Context, expression: MascotExpre
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(temporary.path, bounds)
             require(bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096)
-            val atomic = AtomicFile(target)
-            val output = atomic.startWrite()
-            try {
-                temporary.inputStream().use { it.copyTo(output) }
-                atomic.finishWrite(output)
-            } catch (e: Exception) {
-                atomic.failWrite(output)
-                throw e
+            if (bounds.outMimeType == "image/gif") {
+                br.com.contasalfa.backup.validateGifBlocks(temporary.readBytes())
+            }
+            synchronized(mediaLock) {
+                val bytes = mascotMediaFiles(context).values.filterNot { it == target }.sumOf { it.length() }
+                require(bytes + temporary.length() <= KYU_MEDIA_BYTES)
+                val atomic = AtomicFile(target)
+                val output = atomic.startWrite()
+                try {
+                    temporary.inputStream().use { it.copyTo(output) }
+                    atomic.finishWrite(output)
+                } catch (e: Exception) {
+                    atomic.failWrite(output)
+                    throw e
+                }
             }
         } finally {
             temporary.delete()
         }
     }
 
-internal fun mascotMedia(context: Context, expression: MascotExpression) =
-    File(context.filesDir, expression.drawableName + ".image")
+private val mediaLock = Any()
+
+internal fun mascotMedia(context: Context, expression: MascotExpression, slot: Int = 0): File {
+    val suffix = if (slot == 0) "" else "_$slot"
+    return File(context.filesDir, expression.drawableName + suffix + ".image")
+}
+
+internal fun mascotMediaFiles(context: Context) = buildMap {
+    MascotExpression.entries.forEach { expression ->
+        for (slot in 0 until KYU_MEDIA_SLOTS) {
+            val file = mascotMedia(context, expression, slot)
+            put("mascot/${file.name}", file)
+        }
+    }
+}
+
+internal fun availableMascotSlots(context: Context, expression: MascotExpression): List<Int> =
+    (0 until KYU_MEDIA_SLOTS).filter { mascotMedia(context, expression, it).isFile }
 
 internal fun mascotLabel(expression: MascotExpression): String = when (expression) {
     MascotExpression.CONFIDENT -> "Confiante"

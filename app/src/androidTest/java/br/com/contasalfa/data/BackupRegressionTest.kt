@@ -30,6 +30,38 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun restoresMultipleMascotImagesAndTheirIndependentOptions() = runBlocking {
+        usingBackup { backups, _, settings, files ->
+            val expression = br.com.contasalfa.mascot.MascotExpression.CONFIDENT
+            val options = br.com.contasalfa.mascot.KyuMediaOptions(br.com.contasalfa.mascot.PhraseMode.RANDOM, 2,
+                mapOf(2 to br.com.contasalfa.mascot.AvatarCrop(40, -25)))
+            val legacy = File(files, "gojo_confiante.image")
+            val alternate = File(files, "gojo_confiante_2.image")
+            fun write(file: File, color: Int) {
+                val bitmap = Bitmap.createBitmap(3, 3, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(color)
+                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            write(legacy, Color.RED)
+            write(alternate, Color.BLUE)
+            val expected = alternate.readBytes()
+            settings.savePhrases(expression, br.com.contasalfa.mascot.KyuPhrases(), options)
+            settings.setKyuReduceMotion(true)
+            val archive = backups.readBackup(export(backups).inputStream())
+            assertTrue(alternate.delete())
+            settings.setKyuReduceMotion(false)
+            backups.restore(archive, replace = true)
+            assertTrue(legacy.isFile)
+            assertArrayEquals(expected, alternate.readBytes())
+            assertEquals(options, settings.kyuMedia.first()[expression])
+            assertTrue(settings.kyuReduceMotion.first())
+        }
+    }
+
     @Test fun restoresIndependentHomePresetsAndDayNightPalettesWithoutChangingFinances() = runBlocking {
         usingBackup { backups, db, settings, _ ->
             seed(db)

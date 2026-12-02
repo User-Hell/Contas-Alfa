@@ -67,10 +67,16 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun setNavigation(options: NavigationOptions) =
         write(_settingsState, "Não foi possível salvar a navegação.") { preferences.setNavigation(options) }
 
+    internal val mediaSession = br.com.contasalfa.mascot.KyuMediaSession()
+    internal val kyuMedia = preferences.kyuMedia.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    internal val kyuReduceMotion = preferences.kyuReduceMotion.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    internal fun setKyuReduceMotion(enabled: Boolean) =
+        write(_settingsState, "Não foi possível salvar a preferência de movimento.") { preferences.setKyuReduceMotion(enabled) }
+
     internal val phraseSession = br.com.contasalfa.mascot.KyuPhraseSession()
     internal val kyuPhrases = preferences.kyuPhrases.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-    internal fun savePhrases(expression: br.com.contasalfa.mascot.MascotExpression, value: br.com.contasalfa.mascot.KyuPhrases) =
-        write(_settingsState, "Não foi possível salvar as frases.") { preferences.savePhrases(expression, value) }
+    internal fun savePhrases(expression: br.com.contasalfa.mascot.MascotExpression, value: br.com.contasalfa.mascot.KyuPhrases, media: br.com.contasalfa.mascot.KyuMediaOptions) =
+        write(_settingsState, "Não foi possível salvar a expressão.") { preferences.savePhrases(expression, value, media) }
 
     internal val agendaList = preferences.agendaList.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal fun setAgendaList(enabled: Boolean) =

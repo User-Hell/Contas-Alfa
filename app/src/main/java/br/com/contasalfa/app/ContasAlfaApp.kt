@@ -305,8 +305,17 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 remember(model, overviewMonth) { model.monthCalendar(overviewMonth) }
                                     .collectAsStateWithLifecycle(initialValue = null).value
                             } else null
+                            val kyuMedia by model.kyuMedia.collectAsStateWithLifecycle()
+                            val motion by model.kyuReduceMotion.collectAsStateWithLifecycle()
                             val phrases by model.kyuPhrases.collectAsStateWithLifecycle()
                             HomeScreen(
+                                avatarFor = { expression ->
+                                    val options = kyuMedia[expression] ?: br.com.contasalfa.mascot.KyuMediaOptions()
+                                    val slots = br.com.contasalfa.mascot.availableMascotSlots(context, expression)
+                                    val slot = model.mediaSession.select(expression, options, slots)
+                                    br.com.contasalfa.mascot.AvatarStyle(slot, options.crops[slot] ?: br.com.contasalfa.mascot.AvatarCrop(),
+                                        motion || !ValueAnimator.areAnimatorsEnabled())
+                                },
                                 phraseFor = { presentation ->
                                     model.phraseSession.text(presentation, phrases[presentation.expression] ?: br.com.contasalfa.mascot.KyuPhrases())
                                 },
@@ -524,6 +533,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             },
                             followsSystem = model.systemTheme.collectAsStateWithLifecycle().value,
                             themeSeeds = model.themeSeeds.collectAsStateWithLifecycle().value,
+                            kyuReduceMotion = model.kyuReduceMotion.collectAsStateWithLifecycle().value,
+                            setKyuReduceMotion = model::setKyuReduceMotion,
                             semanticColors = model.semanticColors.collectAsStateWithLifecycle().value,
                             applyAppearance = model::applyAppearance,
                             financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
@@ -541,8 +552,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         } ?: return@composable
                         val phrases by model.kyuPhrases.collectAsStateWithLifecycle()
                         val config = phrases[expression]
-                        if (config == null) Loading() else br.com.contasalfa.mascot.KyuExpressionEditor(expression, config,
-                            { nav.popBackStack() }, { value -> model.savePhrases(expression, value) })
+                        val media = model.kyuMedia.collectAsStateWithLifecycle().value[expression]
+                        val reduced = model.kyuReduceMotion.collectAsStateWithLifecycle().value || !ValueAnimator.areAnimatorsEnabled()
+                        if (config == null || media == null) Loading() else br.com.contasalfa.mascot.KyuExpressionEditor(
+                            expression, config, media, reduced, { nav.popBackStack() },
+                            { value, options -> model.savePhrases(expression, value, options) })
                     }
 
                     composable(FIXED_CENTER_ROUTE) {

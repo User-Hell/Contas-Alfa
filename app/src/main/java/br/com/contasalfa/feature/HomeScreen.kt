@@ -119,6 +119,7 @@ internal fun HomeScreen(
     onCalendar: () -> Unit = {},
     onCalendarDay: (LocalDate) -> Unit = {},
     layout: HomeLayout = HomeLayout.ESSENTIAL,
+    avatarFor: (MascotExpression) -> br.com.contasalfa.mascot.AvatarStyle = { br.com.contasalfa.mascot.AvatarStyle() },
     phraseFor: (MascotPresentation) -> String = { it.message },
     modules: List<HomeModule> = layout.originalModules,
     display: HomeDisplay = layout.originalDisplay,
@@ -225,7 +226,7 @@ internal fun HomeScreen(
             accent = if (negative) colors.error else colors.primary,
             alignment = Alignment.CenterHorizontally,
         ) {
-            BudgetDial(status, mascot)
+            BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
             Spacer(Modifier.height(4.dp))
             val supportingText = buildList {
                 if (!negative && status.receivedIncomeCents > 0L) {
@@ -545,7 +546,8 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
 }
 
 @Composable
-internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
+internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
+    avatar: br.com.contasalfa.mascot.AvatarStyle = br.com.contasalfa.mascot.AvatarStyle()) {
     val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
@@ -593,7 +595,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
                 Modifier.offset(y = (diameter - avatarSize) / 2).size(avatarSize),
                 contentAlignment = Alignment.Center,
             ) {
-                if (mascot != null) MascotAvatar(mascot, Modifier.matchParentSize(), framed = false)
+                if (mascot != null) MascotAvatar(mascot, Modifier.matchParentSize(), framed = false, style = avatar)
                 else if (!negative && !status.neutral) {
                     Text("${(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
                 } else if (negative) {
