@@ -522,6 +522,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             },
                             followsSystem = model.systemTheme.collectAsStateWithLifecycle().value,
                             themeSeeds = model.themeSeeds.collectAsStateWithLifecycle().value,
+                            semanticColors = model.semanticColors.collectAsStateWithLifecycle().value,
                             applyAppearance = model::applyAppearance,
                             financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
                             agendaList = model.agendaList.collectAsStateWithLifecycle().value,

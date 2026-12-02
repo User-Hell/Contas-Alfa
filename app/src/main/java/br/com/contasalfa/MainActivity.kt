@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val model: FinanceViewModel = viewModel()
+            val semantic by model.semanticColors.collectAsStateWithLifecycle()
             val seeds by model.themeSeeds.collectAsStateWithLifecycle()
             val followsSystem by model.systemTheme.collectAsStateWithLifecycle()
             val manualLight by model.lightTheme.collectAsStateWithLifecycle()
@@ -29,7 +30,7 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.dark(Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            ContasAlfaTheme(dark = !light, seed = seed) { ContasAlfaApp(model) }
+            ContasAlfaTheme(dark = !light, seed = seed, overrides = if (light) semantic.light else semantic.dark) { ContasAlfaApp(model) }
         }
     }
 }

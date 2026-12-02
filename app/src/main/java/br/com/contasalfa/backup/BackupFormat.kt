@@ -161,6 +161,7 @@ internal fun validateManifest(
         val value = preferences.get(key)
         require(when (key) {
             "light_theme", "mascot_enabled", "private_home", "home_agenda_list", "system_theme", "drawer_organization", "drawer_insights" -> value is Boolean
+            "semantic_light", "semantic_dark" -> value is String && br.com.contasalfa.app.decodeRoles(value) != null
             "accent_seed", "accent_light", "accent_dark" -> value is Int
             in MascotExpression.entries.map { it.phraseKey } -> value is String && KyuPhrases.decode(value) != null
             in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null

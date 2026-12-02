@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.ColorRole
+import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.data.ReserveMovement
 import br.com.contasalfa.finance.*
 import java.time.LocalDate
@@ -73,7 +75,7 @@ internal fun ReserveEvolution(title: String, history: List<ReserveMovement>, acc
             Text("Nenhum movimento até esta competência.")
         } else {
             OverviewLine("Guardado neste mês", "Líquido de retiradas", formatMoney(series.last().net))
-            val color = MaterialTheme.colorScheme.tertiary
+            val color = roleColor(ColorRole.GOAL, MaterialTheme.colorScheme.tertiary)
             val high = series.maxOf { it.balance }.coerceAtLeast(0L)
             val low = series.minOf { it.balance }.coerceAtMost(0L)
             Text(formatMoney(high), style = MaterialTheme.typography.labelSmall)

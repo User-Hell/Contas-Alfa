@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.remember
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.SchemeTonalSpot
@@ -80,12 +81,21 @@ internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }
 internal val LocalAlfaDark = staticCompositionLocalOf { true }
 
 @Composable
-internal fun incomeAccent(): Color = if (LocalAlfaDark.current) Color(0xFF78D9B0) else Color(0xFF17694C)
+internal fun incomeAccent(): Color = roleColor(ColorRole.INCOME, if (LocalAlfaDark.current) Color(0xFF78D9B0) else Color(0xFF17694C))
 
 @Composable
-fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent, content: @Composable () -> Unit) {
-    val scheme = remember(seed, dark) { appColorScheme(seed, dark) }
-    CompositionLocalProvider(LocalAlfaDark provides dark) {
+fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
+    overrides: Map<ColorRole, Int> = emptyMap(), content: @Composable () -> Unit) {
+    val base = remember(seed, dark) { appColorScheme(seed, dark) }
+    val colors = remember(overrides) { overrides.mapValues { Color(it.value) } }
+    val scheme = remember(base, colors) { applySemanticColors(base, colors) }
+    val roleColors = remember(scheme, colors) {
+        colors.mapValues { (role, color) ->
+            if (role in listOf(ColorRole.INCOME, ColorRole.WARNING, ColorRole.GOAL))
+                readableRoleColor(color, scheme.surface) else color
+        }
+    }
+    CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors) {
         MaterialTheme(
             colorScheme = scheme,
             shapes = Shapes(extraSmall = AlfaTokens.Pill, small = AlfaTokens.Pill,
@@ -93,4 +103,31 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent, content: @C
             content = content,
         )
     }
+}
+
+internal fun applySemanticColors(base: ColorScheme, colors: Map<ColorRole, Color>): ColorScheme {
+    val background = colors[ColorRole.BACKGROUND] ?: base.background
+    val customSurface = colors[ColorRole.SURFACE]
+    val surface = customSurface ?: base.surface
+    val fg = readableOn(surface)
+    val accent = colors[ColorRole.ACCENT]
+    val expense = colors[ColorRole.EXPENSE]
+    return base.copy(
+        background = background,
+        onBackground = if (ColorRole.BACKGROUND in colors) readableOn(background) else base.onBackground,
+        surface = surface,
+        onSurface = if (customSurface != null) fg else base.onSurface,
+        onSurfaceVariant = if (customSurface != null) fg else base.onSurfaceVariant,
+        surfaceContainerLowest = customSurface ?: base.surfaceContainerLowest,
+        surfaceContainerLow = customSurface?.let { lerp(it, fg, .02f) } ?: base.surfaceContainerLow,
+        surfaceContainer = customSurface?.let { lerp(it, fg, .04f) } ?: base.surfaceContainer,
+        surfaceContainerHigh = customSurface?.let { lerp(it, fg, .07f) } ?: base.surfaceContainerHigh,
+        surfaceContainerHighest = customSurface?.let { lerp(it, fg, .10f) } ?: base.surfaceContainerHighest,
+        surfaceVariant = customSurface?.let { lerp(it, fg, .08f) } ?: base.surfaceVariant,
+        primary = accent?.let { readableRoleColor(it, surface) } ?: base.primary,
+        onPrimary = accent?.let { readableOn(readableRoleColor(it, surface)) } ?: base.onPrimary,
+        surfaceTint = accent ?: base.surfaceTint,
+        error = expense?.let { readableRoleColor(it, surface) } ?: base.error,
+        onError = expense?.let { readableOn(readableRoleColor(it, surface)) } ?: base.onError,
+    )
 }

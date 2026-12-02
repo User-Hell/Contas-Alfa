@@ -77,6 +77,8 @@ import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.formatBalance
+import br.com.contasalfa.app.ColorRole
+import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.mascot.MascotAvatar
 import br.com.contasalfa.mascot.MascotPresentation
 import br.com.contasalfa.mascot.MascotExpression
@@ -511,7 +513,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?) {
     val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
-    val accent = if (negative) colors.error else colors.primary
+    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, colors.primary)
     val ringEnd = if (LocalAlfaDark.current && !negative) MaterialTheme.colorScheme.secondary else accent
     val track = lerp(colors.surface, accent, if (negative) .30f else .18f)
     BoxWithConstraints(

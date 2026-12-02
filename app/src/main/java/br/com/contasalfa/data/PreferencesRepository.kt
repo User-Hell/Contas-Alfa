@@ -4,6 +4,9 @@ import br.com.contasalfa.mascot.KyuPhrases
 import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.phraseKey
 import android.content.Context
+import br.com.contasalfa.app.SemanticColors
+import br.com.contasalfa.app.decodeRoles
+import br.com.contasalfa.app.encodeRoles
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -85,12 +88,24 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             (stored[lightSeedKey] ?: legacy) to (stored[darkSeedKey] ?: legacy)
         }
 
-    internal suspend fun applyAppearance(system: Boolean, light: Boolean, lightSeed: Int, darkSeed: Int) {
+    private val lightRolesKey = stringPreferencesKey("semantic_light")
+    private val darkRolesKey = stringPreferencesKey("semantic_dark")
+    internal val semanticColors = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored -> SemanticColors(stored[lightRolesKey]?.let(::decodeRoles).orEmpty(),
+            stored[darkRolesKey]?.let(::decodeRoles).orEmpty()) }
+
+    internal suspend fun applyAppearance(system: Boolean, light: Boolean, lightSeed: Int, darkSeed: Int,
+        semantic: SemanticColors? = null) {
         preferences.edit { stored ->
             stored[systemThemeKey] = system
             stored[lightKey] = light
             stored[lightSeedKey] = lightSeed or 0xFF000000.toInt()
             stored[darkSeedKey] = darkSeed or 0xFF000000.toInt()
+            semantic?.let {
+                stored[lightRolesKey] = it.light.encodeRoles()
+                stored[darkRolesKey] = it.dark.encodeRoles()
+            }
         }
     }
 
@@ -186,7 +201,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -219,6 +234,12 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             if (HomeLayout.entries.any { it.name == layout }) {
                 if (replace || !stored.contains(homeLayoutKey)) stored[homeLayoutKey] = requireNotNull(layout)
             } else if (replace) stored.remove(homeLayoutKey)
+            listOf(lightRolesKey, darkRolesKey).forEach { key ->
+                val encoded = values[key.name] as? String
+                if (encoded != null && decodeRoles(encoded) != null) {
+                    if (replace || !stored.contains(key)) stored[key] = encoded
+                } else if (replace) stored.remove(key)
+            }
             listOf(seedKey, lightSeedKey, darkSeedKey).forEach { key ->
                 val accent = values[key.name] as? Int
                 if (accent != null && (replace || !stored.contains(key))) stored[key] = accent

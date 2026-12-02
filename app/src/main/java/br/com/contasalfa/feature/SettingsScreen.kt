@@ -18,6 +18,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.ColorRole
+import br.com.contasalfa.app.SemanticColors
+import br.com.contasalfa.app.decodeRoles
+import br.com.contasalfa.app.encodeRoles
+import br.com.contasalfa.app.roleColor
+import androidx.compose.material3.Slider
+import androidx.compose.ui.graphics.toArgb
 import br.com.contasalfa.app.DefaultAccent
 import br.com.contasalfa.app.ContasAlfaTheme
 import br.com.contasalfa.app.readableOn
@@ -47,7 +54,8 @@ fun SettingsScreen(
     expressionEditor: ((br.com.contasalfa.mascot.MascotExpression) -> Unit)? = null,
     followsSystem: Boolean = false,
     themeSeeds: Pair<Int, Int> = accent to accent,
-    applyAppearance: (Boolean, Boolean, Int, Int) -> Unit = { _, light, day, night ->
+    semanticColors: SemanticColors = SemanticColors(),
+    applyAppearance: (Boolean, Boolean, Int, Int, SemanticColors) -> Unit = { _, light, day, night, _ ->
         onThemeChange(light)
         onAccentChange(if (light) day else night)
     },
@@ -61,8 +69,8 @@ fun SettingsScreen(
             var editing by rememberSaveable { mutableStateOf(false) }
             Text(if (followsSystem) "Seguir tema do sistema" else if (lightTheme) "Tema claro" else "Tema escuro")
             TextButton(onClick = { editing = true }) { Text("Editar aparência") }
-            if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, { editing = false }) { system, light, day, night ->
-                applyAppearance(system, light, day, night)
+            if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
+                applyAppearance(system, light, day, night, semantic)
                 editing = false
             }
         }
@@ -94,80 +102,24 @@ fun SettingsScreen(
     }
 }
 
-private val appColors = listOf(
-    "Roxo" to DefaultAccent, "Azul" to 0xFF306DDE.toInt(), "Verde" to 0xFF258852.toInt(),
-    "Laranja" to 0xFFEA731F.toInt(), "Rosa" to 0xFFE55998.toInt(), "Vermelho" to 0xFFD63443.toInt(),
-    "Ciano" to 0xFF168EAA.toInt(), "Amarelo" to 0xFFF0CD37.toInt(),
-)
-
 @Composable
-private fun ColorPicker(accent: Int, dark: Boolean, onAccentChange: (Int) -> Unit) {
-    var customizing by rememberSaveable { mutableStateOf(false) }
-    var hex by rememberSaveable { mutableStateOf("") }
-    val custom = hex.removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16)
-        ?.or(0xFF000000.toInt())
-    Text("Cor do app", style = MaterialTheme.typography.titleSmall)
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        appColors.forEach { (name, seed) ->
-            Box(
-                Modifier.size(48.dp).clip(CircleShape)
-                    .selectable(accent == seed, role = Role.RadioButton) { onAccentChange(seed) }
-                    .semantics { contentDescription = name },
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(Modifier.size(32.dp), shape = CircleShape, color = Color(seed)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (seed == accent) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = readableOn(Color(seed)))
-                    }
-                }
-            }
-        }
-    }
-    TextButton(onClick = {
-        hex = (accent and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
-        customizing = true
-    }) { Text("Cor personalizada") }
-    if (customizing) ArcanumSheet(
-        onDismissRequest = { customizing = false },
-        title = { Text("Cor personalizada") },
-        text = {
-            AlfaField(hex, { hex = it.filter { c -> c in "0123456789ABCDEFabcdef#" }.take(7) },
-                label = { Text("Hexadecimal · #RRGGBB") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            ContasAlfaTheme(dark, custom ?: accent) {
-                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("Prévia", Modifier.weight(1f))
-                        Surface(color = MaterialTheme.colorScheme.primary, shape = CircleShape) {
-                            Text("Destaque", Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            SheetButton(onClick = { custom?.let(onAccentChange); customizing = false }, enabled = custom != null) {
-                Text("Aplicar cor")
-            }
-        },
-        dismissButton = { TextButton(onClick = { customizing = false }) { Text("Cancelar") } },
-    )
-}
-
-@Composable
-private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, Int>, close: () -> Unit,
-    apply: (Boolean, Boolean, Int, Int) -> Unit) {
+private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, Int>, semantic: SemanticColors, close: () -> Unit,
+    apply: (Boolean, Boolean, Int, Int, SemanticColors) -> Unit) {
     val deviceLight = !androidx.compose.foundation.isSystemInDarkTheme()
     var mode by rememberSaveable { mutableIntStateOf(if (system) 2 else if (light) 0 else 1) }
     var day by rememberSaveable { mutableIntStateOf(seeds.first) }
     var night by rememberSaveable { mutableIntStateOf(seeds.second) }
     var custom by rememberSaveable { mutableStateOf(false) }
+    var dayRoles by rememberSaveable { mutableStateOf(semantic.light.encodeRoles()) }
+    var nightRoles by rememberSaveable { mutableStateOf(semantic.dark.encodeRoles()) }
+    var role by rememberSaveable { mutableStateOf(ColorRole.ACCENT) }
     val previewLight = mode == 0 || (mode == 2 && deviceLight)
     val seed = if (previewLight) day else night
+    val overrides = decodeRoles(if (previewLight) dayRoles else nightRoles).orEmpty()
+    fun override(value: Int?) {
+        val next = if (value == null) overrides - role else overrides + (role to value)
+        if (previewLight) dayRoles = next.encodeRoles() else nightRoles = next.encodeRoles()
+    }
     fun choose(value: Int) { if (previewLight) day = value else night = value }
     val palettes = listOf("Original" to DefaultAccent, "Oceano" to 0xFF126E92.toInt(),
         "Ametista" to 0xFF9253AC.toInt(), "Floresta" to 0xFF228064.toInt(),
@@ -198,8 +150,60 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             }
         }
         TextButton(onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
-        if (custom) ColorPicker(seed, !previewLight, ::choose)
+        if (custom) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ColorRole.entries.forEach { option ->
+                    androidx.compose.material3.FilterChip(option == role, { role = option }, { Text(option.label) })
+                }
+            }
+            val chosen = overrides[role]
+            val swatches = listOf(0xFF6558BD, 0xFF126E92, 0xFF228064, 0xFFC54770, 0xFFB17620, 0xFF494954)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                swatches.forEach { value ->
+                    val argb = value.toInt()
+                    val hex = (argb and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+                    Box(Modifier.size(48.dp).selectable(chosen == argb, role = Role.RadioButton) { override(argb) }
+                        .semantics { contentDescription = "Cor #$hex" }, contentAlignment = Alignment.Center) {
+                        Surface(Modifier.size(32.dp), shape = CircleShape, color = Color(argb)) {
+                            if (argb == chosen) Icon(Icons.Default.Check, null, tint = readableOn(Color(argb)))
+                        }
+                    }
+                }
+            }
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(chosen ?: seed, hsv)
+            Text("Matiz de ${role.label.lowercase()}")
+            Slider(value = hsv[0], onValueChange = {
+                override(Color.hsv(it, hsv[1].coerceAtLeast(.40f), hsv[2].coerceAtLeast(.45f)).toArgb())
+            }, valueRange = 0f..359f)
+            TextButton(onClick = { override(null) }, enabled = chosen != null) { Text("Redefinir ${role.label.lowercase()}") }
+            ContasAlfaTheme(!previewLight, seed, overrides) {
+                val colors = MaterialTheme.colorScheme
+                Surface(color = colors.background, shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                        Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Entradas", color = roleColor(ColorRole.INCOME, colors.tertiary))
+                                Text("Saídas", color = colors.error)
+                                Text("Limite próximo", color = roleColor(ColorRole.WARNING, colors.error))
+                                Text("Meta", color = roleColor(ColorRole.GOAL, colors.tertiary))
+                                Text("Arco", color = roleColor(ColorRole.ARC, colors.primary))
+                                Text("Ação principal", color = colors.primary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        TextButton(onClick = {
+            mode = 1
+            day = DefaultAccent
+            night = DefaultAccent
+            dayRoles = ""
+            nightRoles = ""
+        }) { Text("Restaurar aparência original") }
     }, confirmButton = {
-        SheetButton(onClick = { apply(mode == 2, previewLight, day, night) }) { Text("Aplicar aparência") }
+        SheetButton(onClick = { apply(mode == 2, previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
     }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
 }

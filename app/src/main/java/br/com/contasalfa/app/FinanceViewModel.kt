@@ -51,9 +51,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     internal val systemTheme = preferences.systemTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal val themeSeeds = preferences.themeSeeds.stateIn(viewModelScope, SharingStarted.Eagerly, DefaultAccent to DefaultAccent)
-    internal fun applyAppearance(system: Boolean, light: Boolean, lightSeed: Int, darkSeed: Int) =
+    internal val semanticColors = preferences.semanticColors.stateIn(viewModelScope, SharingStarted.Eagerly, SemanticColors())
+    internal fun applyAppearance(system: Boolean, light: Boolean, lightSeed: Int, darkSeed: Int, semantic: SemanticColors) =
         write(_settingsState, "Não foi possível salvar a aparência.") {
-            preferences.applyAppearance(system, light, lightSeed, darkSeed)
+            preferences.applyAppearance(system, light, lightSeed, darkSeed, semantic)
         }
 
     val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
