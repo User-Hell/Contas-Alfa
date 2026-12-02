@@ -237,7 +237,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 },
                 onSettings = { coroutineScope.launch { drawer.close(); openDetail(SETTINGS_ROUTE) } },
                 available = drawerBudget?.availability?.nowCents?.takeIf { balancesHidden == false },
-                activeRoute = if (route == AppTab.PLANNING.route && planningLimits) "drawer-limits" else route,
+                activeRoute = when {
+                    route == AppTab.PLANNING.route && planningLimits -> "drawer-limits"
+                    route == "goal-details/{id}" -> "financial-goals"
+                    else -> route
+                },
                 groupStates = groups, setGroup = model::setDrawerGroup,
                 openDestination = { destination ->
                     coroutineScope.launch {
@@ -262,10 +266,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(feedback) },
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                if (route != SETTINGS_ROUTE) {
+                if (route != SETTINGS_ROUTE && route != "navigation-settings" && route != "kyu-expression/{name}") {
                     val active = if (route == OVERVIEW_ROUTE && AppTab.ANALYSIS in navigation.tabs) AppTab.ANALYSIS else AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route)
                     AppBottomBar(active, navigation, onSelect = { tab ->
-                        if (tab == AppTab.ANALYSIS) { openReport(overviewMonth, OVERVIEW_ROUTE); return@AppBottomBar }
+                        if (tab == AppTab.ANALYSIS) {
+                            if (route != OVERVIEW_ROUTE) openReport(overviewMonth, OVERVIEW_ROUTE)
+                            return@AppBottomBar
+                        }
                         if (tab == AppTab.PLANNING) planningLimits = false
                         if (tab == AppTab.EXTRACT &&
                             (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE || route == GENERAL_SIMULATOR_ROUTE)) {

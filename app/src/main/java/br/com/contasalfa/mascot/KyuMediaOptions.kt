@@ -47,7 +47,7 @@ internal class KyuMediaSession(private val random: Random = Random.Default) {
             last.remove(expression)
             return 0
         }
-        val previousIndex = slots.indexOf(previous)
+        val previousIndex = previous?.let(slots::indexOf) ?: -1
         val selected = when {
             options.mode == PhraseMode.FIXED -> options.fixedSlot.takeIf { it in slots } ?: slots.first()
             same && previousIndex >= 0 -> slots[previousIndex]

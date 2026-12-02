@@ -25,6 +25,7 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
         TextButton(onClick = back) { Text("‹ Voltar") }
         FinanceCard {
             Text("Barra inferior", style = MaterialTheme.typography.titleMedium)
+            AppBottomBar(AppTab.HOME, options, preview = true) {}
             AlfaSegments(listOf("Integrada", "Flutuante"), if (options.floating) 1 else 0) {
                 encoded = options.copy(floating = it == 1).encode()
             }

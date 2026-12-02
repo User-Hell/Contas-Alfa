@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.R
@@ -114,12 +115,22 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
 @Composable
 private fun DrawerGroup(label: String, expanded: Boolean, toggle: () -> Unit,
     destinations: List<Pair<String, String>>, activeRoute: String?, open: (String) -> Unit) {
-    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth()) {
+    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
+        stateDescription = if (expanded) "Expandido" else "Recolhido"
+    }) {
         Text(label, Modifier.weight(1f))
         Text(if (expanded) "−" else "+")
     }
     if (expanded) destinations.forEach { (name, route) ->
-        NavigationDrawerItem(label = { Text(name) }, selected = activeRoute == route, onClick = { open(route) })
+        val icon = when (route) {
+            CARDS_ROUTE, "drawer-limits" -> Icons.Outlined.List
+            FIXED_CENTER_ROUTE, br.com.contasalfa.app.CALENDAR_ROUTE -> Icons.Outlined.DateRange
+            "financial-goals", "emergency-reserve" -> Icons.Outlined.Star
+            ToolPage.PROJECTION.route -> Icons.Outlined.ShoppingCart
+            else -> Icons.Outlined.Info
+        }
+        NavigationDrawerItem(label = { Text(name) }, icon = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
+            selected = activeRoute == route, onClick = { open(route) })
     }
 }
 

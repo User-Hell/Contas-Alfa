@@ -42,7 +42,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
             OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
-            "financial-goals", "emergency-reserve", "goal-details/{id}" -> PLANNING
+            "financial-goals", "emergency-reserve", "goal-details/{id}", "fixed-center" -> PLANNING
             else -> entries.firstOrNull { it.route == route } ?: HOME
         }
     }
@@ -73,10 +73,10 @@ internal data class NavigationOptions(
 }
 
 @Composable
-internal fun AppBottomBar(active: AppTab, options: NavigationOptions, onSelect: (AppTab) -> Unit) {
+internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: Boolean = false, onSelect: (AppTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+        modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
             .padding(horizontal = if (options.floating) 12.dp else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
         shape = RoundedCornerShape(if (options.floating) 27.dp else 0.dp),
         color = colors.surfaceContainer,
@@ -92,7 +92,8 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, onSelect: 
                 NavigationBarItem(
                     selected = tab == active,
                     onClick = { onSelect(tab) },
-                    modifier = Modifier.testTag("tab-${tab.route}"),
+                    enabled = !preview,
+                    modifier = if (preview) Modifier else Modifier.testTag("tab-${tab.route}"),
                     icon = { Icon(tab.icon, if (options.labels) null else tab.label, Modifier.size(21.dp)) },
                     label = if (options.labels) ({
                         Text(tab.label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
