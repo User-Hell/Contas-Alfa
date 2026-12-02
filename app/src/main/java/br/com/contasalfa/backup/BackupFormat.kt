@@ -4,6 +4,8 @@ import br.com.contasalfa.mascot.phraseKey
 import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.KyuPhrases
 import br.com.contasalfa.data.modulesKey
+import br.com.contasalfa.data.displayKey
+import br.com.contasalfa.data.decodeHomeDisplay
 import br.com.contasalfa.data.decodeHomeModules
 import android.content.ContentValues
 import android.database.Cursor
@@ -164,6 +166,7 @@ internal fun validateManifest(
             "semantic_light", "semantic_dark" -> value is String && br.com.contasalfa.app.decodeRoles(value) != null
             "accent_seed", "accent_light", "accent_dark" -> value is Int
             in MascotExpression.entries.map { it.phraseKey } -> value is String && KyuPhrases.decode(value) != null
+            in br.com.contasalfa.data.HomeLayout.entries.map { it.displayKey } -> value is String && decodeHomeDisplay(value) != null
             in br.com.contasalfa.data.HomeLayout.entries.map { it.modulesKey } -> value is String && decodeHomeModules(value) != null
             "navigation_options" -> value is String && br.com.contasalfa.app.NavigationOptions.decode(value) != null
             "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }

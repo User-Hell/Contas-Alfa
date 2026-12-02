@@ -133,17 +133,27 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[agendaListKey] = enabled }
     }
 
+    private val displayKeys = HomeLayout.entries.associateWith { stringPreferencesKey(it.displayKey) }
+    internal val homeDisplay = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored -> displayKeys.mapValues { (layout, key) -> stored[key]?.let(::decodeHomeDisplay) ?: layout.originalDisplay } }
+
     private val moduleKeys = HomeLayout.entries.associateWith { stringPreferencesKey(it.modulesKey) }
     internal val homeModules = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { stored -> moduleKeys.mapValues { (layout, key) -> stored[key]?.let(::decodeHomeModules) ?: layout.originalModules } }
 
-    internal suspend fun setHomeModules(layout: HomeLayout, modules: List<HomeModule>) {
+    internal suspend fun setHomeModules(layout: HomeLayout, modules: List<HomeModule>, display: HomeDisplay? = null) {
         require(modules.distinct().size == modules.size)
         preferences.edit { stored ->
             val key = moduleKeys.getValue(layout)
             if (modules == layout.originalModules) stored.remove(key)
             else stored[key] = modules.joinToString(",") { it.name }
+            if (display != null) {
+                val displayKey = displayKeys.getValue(layout)
+                if (display == layout.originalDisplay) stored.remove(displayKey)
+                else stored[displayKey] = display.encode()
+            }
         }
     }
 
@@ -201,7 +211,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name) || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -215,6 +225,12 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
                 val raw = values[key.name] as? String
                 if (raw != null && KyuPhrases.decode(raw) != null) {
                     if (replace || !stored.contains(key)) stored[key] = raw
+                } else if (replace) stored.remove(key)
+            }
+            displayKeys.values.forEach { key ->
+                val display = values[key.name] as? String
+                if (display != null && decodeHomeDisplay(display) != null) {
+                    if (replace || !stored.contains(key)) stored[key] = display
                 } else if (replace) stored.remove(key)
             }
             moduleKeys.values.forEach { key ->

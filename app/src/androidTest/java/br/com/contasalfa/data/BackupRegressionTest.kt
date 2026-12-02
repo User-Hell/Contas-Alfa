@@ -46,9 +46,13 @@ class BackupRegressionTest {
             settings.setNavigation(navigation)
             settings.savePhrases(expression, phrases)
             settings.setAgendaList(true)
-            settings.setHomeModules(HomeLayout.BENTO, modules)
+            val display = HomeDisplay(HomeDensity.SPACIOUS, HomeLimitStyle.SEGMENTS, setOf(HomeModule.RECENT))
+            val editable = br.com.contasalfa.app.SemanticColors(
+                light = mapOf(br.com.contasalfa.app.ColorRole.INCOME to day),
+                dark = mapOf(br.com.contasalfa.app.ColorRole.ARC to night))
+            settings.setHomeModules(HomeLayout.BENTO, modules, display)
             settings.setHomeModules(HomeLayout.AGENDA, emptyList())
-            settings.applyAppearance(true, false, day, night)
+            settings.applyAppearance(true, false, day, night, editable)
             val backup = backups.readBackup(export(backups).inputStream())
             settings.setHomeModules(HomeLayout.BENTO, listOf(HomeModule.LIMITS))
             settings.setAgendaList(false)
@@ -57,6 +61,8 @@ class BackupRegressionTest {
             assertFalse(settings.agendaList.first())
             backups.restore(backup, replace = true)
             assertEquals(modules, settings.homeModules.first()[HomeLayout.BENTO])
+            assertEquals(display, settings.homeDisplay.first()[HomeLayout.BENTO])
+            assertEquals(editable, settings.semanticColors.first())
             assertEquals(emptyList<HomeModule>(), settings.homeModules.first()[HomeLayout.AGENDA])
             assertEquals(HomeLayout.ESSENTIAL.originalModules, settings.homeModules.first()[HomeLayout.ESSENTIAL])
             assertTrue(settings.agendaList.first())
@@ -67,6 +73,7 @@ class BackupRegressionTest {
             assertEquals(before, snapshot(db))
             settings.restorePreferences(mapOf("accent_seed" to night, "light_theme" to true), replace = true)
             assertEquals(night to night, settings.themeSeeds.first())
+            assertEquals(br.com.contasalfa.app.SemanticColors(), settings.semanticColors.first())
             assertFalse(settings.systemTheme.first())
             assertEquals(HomeLayout.BENTO.originalModules, settings.homeModules.first()[HomeLayout.BENTO])
         }

@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.finance.CardCreditExposure
 import br.com.contasalfa.finance.ForecastComponent
 import br.com.contasalfa.finance.forecastComponents
+import br.com.contasalfa.data.HomeLimitStyle
 import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.FinancialCalendar
@@ -135,7 +137,7 @@ private fun HomeMetric(
 internal fun HomeCategoryLimits(
     entries: List<TransactionEntity>,
     limits: List<CategoryLimit>,
-    circular: Boolean,
+    style: HomeLimitStyle,
     onLimits: () -> Unit,
 ) {
     SectionCard {
@@ -148,7 +150,8 @@ internal fun HomeCategoryLimits(
         val usage = remember(entries, limits) {
             limits.map { limit -> limit to categorySpending(entries, limit.name).cents }
         }
-        if (circular) {
+        when (style) {
+        HomeLimitStyle.RINGS -> {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 usage.forEach { (limit, used) ->
@@ -162,10 +165,35 @@ internal fun HomeCategoryLimits(
                     }
                 }
             }
-        } else usage.forEach { (limit, used) ->
+        }
+        HomeLimitStyle.BARS -> usage.forEach { (limit, used) ->
             OverviewLine(limit.name, "", "${formatMoney(used)} / ${formatMoney(limit.cents)}")
             LinearProgressIndicator(progress = { limitUsageRatio(used, limit.cents).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth())
+        }
+        HomeLimitStyle.SEGMENTS, HomeLimitStyle.COMPACT -> if (usage.isNotEmpty()) {
+            val totals = br.com.contasalfa.finance.categoryLimitTotals(usage.map { (limit, used) -> limit.cents to used })
+            OverviewLine("Uso dos limites", "", "${formatMoney(totals.used)} / ${formatMoney(totals.effective)}")
+            if (style == HomeLimitStyle.COMPACT) {
+                LinearProgressIndicator(progress = { limitUsageRatio(totals.used, totals.effective).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth())
+            } else {
+                val colors = MaterialTheme.colorScheme
+                val palette = listOf(colors.primary, colors.secondary, colors.tertiary)
+                Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    usage.forEachIndexed { index, (limit, used) ->
+                        if (used > 0L) Box(Modifier.weight(used.toFloat()).height(10.dp)
+                            .background(if (used > limit.cents) colors.error else palette[index % palette.size]))
+                    }
+                    if (totals.remaining > 0L) Box(Modifier.weight(totals.remaining.toFloat()).height(10.dp)
+                        .background(colors.surfaceVariant))
+                }
+                usage.forEachIndexed { index, (limit, used) ->
+                    Text("${limit.name} · ${formatMoney(used)}", style = MaterialTheme.typography.labelMedium,
+                        color = if (used > limit.cents) colors.error else palette[index % palette.size])
+                }
+            }
+        } else Unit
         }
     }
 }

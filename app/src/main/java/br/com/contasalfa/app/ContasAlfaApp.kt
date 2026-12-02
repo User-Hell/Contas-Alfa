@@ -293,8 +293,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
                         val homeLayout by model.homeLayout.collectAsStateWithLifecycle()
                         val organizations by model.homeModules.collectAsStateWithLifecycle()
+                        val displays by model.homeDisplay.collectAsStateWithLifecycle()
                         val layout = homeLayout
-                        if (data == null || privateHome == null || layout == null || organizations[layout] == null) {
+                        if (data == null || privateHome == null || layout == null || organizations[layout] == null || displays[layout] == null) {
                             Loading()
                         } else {
                             val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
@@ -341,7 +342,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                                 onAgendaList = model::setAgendaList,
                                 modules = modules,
-                                onModulesChange = { model.setHomeModules(layout, it) },
+                                display = displays.getValue(layout),
+                                onModulesChange = { order, display -> model.setHomeModules(layout, order, display) },
                                 onLayoutChange = model::setHomeLayout,
                                 onPrivateHomeChange = model::setPrivateHome,
                                 limits = data.limits,

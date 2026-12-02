@@ -15,6 +15,9 @@ import br.com.contasalfa.data.CategoryLimitChange
 import br.com.contasalfa.finance.ScheduledCategoryLimit
 import kotlinx.coroutines.flow.Flow
 import br.com.contasalfa.data.LimitIcon
+import br.com.contasalfa.data.HomeDensity
+import br.com.contasalfa.data.HomeDisplay
+import br.com.contasalfa.data.originalDisplay
 import br.com.contasalfa.data.HomeModule
 import br.com.contasalfa.data.originalModules
 import br.com.contasalfa.data.HomeLayout
@@ -118,7 +121,8 @@ internal fun HomeScreen(
     layout: HomeLayout = HomeLayout.ESSENTIAL,
     phraseFor: (MascotPresentation) -> String = { it.message },
     modules: List<HomeModule> = layout.originalModules,
-    onModulesChange: (List<HomeModule>) -> Unit = {},
+    display: HomeDisplay = layout.originalDisplay,
+    onModulesChange: (List<HomeModule>, HomeDisplay) -> Unit = { _, _ -> },
     agendaList: Boolean = false,
     onAgendaList: (Boolean) -> Unit = {},
     onLayoutChange: (HomeLayout) -> Unit = {},
@@ -187,9 +191,9 @@ internal fun HomeScreen(
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }
-        if (organizing) HomeModuleEditor(layout, modules,
-            HomeModule.entries.filter { it != HomeModule.DUE || onDueTool != null }, { organizing = false }) {
-            onModulesChange(it)
+        if (organizing) HomeModuleEditor(layout, modules, display,
+            HomeModule.entries.filter { it != HomeModule.DUE || onDueTool != null }, { organizing = false }) { order, updated ->
+            onModulesChange(order, updated)
             organizing = false
         }
         Box {
@@ -320,14 +324,14 @@ internal fun HomeScreen(
             }
             TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
         }
-        modules.forEach { module ->
+        val renderModule: @Composable (HomeModule) -> Unit = { module ->
             key(layout, module) {
                 when (module) {
                     HomeModule.OVERVIEW -> EssentialOverview(summary, status, recent, onViewOverview)
                     HomeModule.INVOICE -> HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement,
                         if (layout == HomeLayout.ANALYTICAL) onBudget else onFixedCenter,
                         compact = layout == HomeLayout.ANALYTICAL) { showSpending = true }
-                    HomeModule.LIMITS -> HomeCategoryLimits(recent, limits, layout != HomeLayout.ANALYTICAL, onAdjustLimits)
+                    HomeModule.LIMITS -> HomeCategoryLimits(recent, limits, display.limits, onAdjustLimits)
                     HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
                     HomeModule.AGENDA -> HomeAgenda(calendar, layout == HomeLayout.ANALYTICAL,
                         onCalendar, onCalendarDay, agendaList, onAgendaList)
@@ -337,6 +341,38 @@ internal fun HomeScreen(
                     HomeModule.RECENT -> SectionCard {
                         SectionHeading("Recentes", Icons.Default.List, "Ver todos", onViewTransactions)
                         TransactionList(recent.take(4), onEditTransaction)
+                    }
+                }
+            }
+        }
+        val spacing = when (display.density) {
+            HomeDensity.COMPACT -> 8.dp
+            HomeDensity.BALANCED -> 16.dp
+            HomeDensity.SPACIOUS -> 24.dp
+        }
+        val visibleModules = modules.filter { it != HomeModule.DUE || onDueTool != null }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val canSplit = maxWidth >= 340.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.2f
+            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+                val rows = buildList {
+                    var index = 0
+                    while (index < visibleModules.size) {
+                        val module = visibleModules[index++]
+                        val next = visibleModules.getOrNull(index)
+                        if (canSplit && module in display.halfWidth && next != null && next in display.halfWidth) {
+                            add(listOf(module, next))
+                            index++
+                        } else add(listOf(module))
+                    }
+                }
+                rows.forEach { row ->
+                    key(row.first()) {
+                        if (canSplit && row.first() in display.halfWidth) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                                row.forEach { module -> Box(Modifier.weight(1f)) { renderModule(module) } }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        } else renderModule(row.first())
                     }
                 }
             }

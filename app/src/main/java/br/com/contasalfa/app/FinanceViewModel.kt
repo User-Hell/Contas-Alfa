@@ -78,10 +78,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             preferences.setAgendaList(enabled)
         }
 
+    internal val homeDisplay = preferences.homeDisplay.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     internal val homeModules = preferences.homeModules.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-    internal fun setHomeModules(layout: br.com.contasalfa.data.HomeLayout, modules: List<br.com.contasalfa.data.HomeModule>) =
+    internal fun setHomeModules(layout: br.com.contasalfa.data.HomeLayout, modules: List<br.com.contasalfa.data.HomeModule>, display: br.com.contasalfa.data.HomeDisplay) =
         write(_settingsState, "Não foi possível salvar a organização da Home.") {
-            preferences.setHomeModules(layout, modules)
+            preferences.setHomeModules(layout, modules, display)
         }
 
     internal val homeLayout = preferences.homeLayout.stateIn(viewModelScope, SharingStarted.Eagerly, null)

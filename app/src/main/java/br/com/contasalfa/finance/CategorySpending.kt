@@ -34,3 +34,9 @@ internal fun categoryLimitUsage(usedCents: Long, effectiveLimitCents: Long): Cat
         .coerceAtMost(java.math.BigDecimal.valueOf(Long.MAX_VALUE)).toLong()
     return CategoryLimitUsage(effectiveLimitCents - usedCents, percent, ratio.coerceIn(0f, 1f))
 }
+
+internal data class CategoryLimitTotals(val effective: Long, val used: Long, val remaining: Long)
+
+internal fun categoryLimitTotals(categories: List<Pair<Long, Long>>): CategoryLimitTotals =
+    CategoryLimitTotals(categories.sumOf { it.first }, categories.sumOf { it.second },
+        categories.sumOf { (limit, used) -> (limit - used).coerceAtLeast(0L) })
