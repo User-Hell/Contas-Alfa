@@ -122,6 +122,7 @@ internal class BackupRepository(
             val media = files.filterValues(File::isFile).mapValues { (_, file) ->
                 AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) }
             }
+            require(media.values.sumOf { it.size.toLong() } <= KYU_MEDIA_BYTES) { "Limite de tamanho das mídias excedido." }
             val manifest = database.withTransaction {
                 database.openHelper.readableDatabase.backupManifest(settings.backupPreferences(), media, toolSettings.snapshot())
             }.put("createdAt", Instant.now().toString())
@@ -185,6 +186,10 @@ internal class BackupRepository(
             withContext(NonCancellable) {
                 preparePlanning()
                 recoverRestore()
+                val mergedMediaBytes = files.entries.sumOf { (key, file) ->
+                    if (!replace && file.isFile) file.length() else backup.media[key]?.size?.toLong() ?: 0L
+                }
+                require(mergedMediaBytes <= KYU_MEDIA_BYTES) { "As mídias combinadas excedem o limite de 60 MB." }
                 val db = database.openHelper.writableDatabase
                 db.execSQL("CREATE TABLE IF NOT EXISTS restore_commit_marker (id INTEGER PRIMARY KEY)")
                 db.execSQL("DELETE FROM restore_commit_marker")

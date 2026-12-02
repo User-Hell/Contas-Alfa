@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.R
 import br.com.contasalfa.app.CARDS_ROUTE
+import br.com.contasalfa.app.ColorRole
+import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.*
 import br.com.contasalfa.mascot.MascotAvatar
@@ -53,7 +55,7 @@ internal fun ToolsButton(open: () -> Unit) {
 
 @Composable
 internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.com.contasalfa.app.AppTab,
-    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>,
+    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>, reducedMotion: Boolean,
     setGroup: (Boolean, Boolean) -> Unit, openDestination: (String) -> Unit, onSettings: () -> Unit, available: Long?,
     close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
@@ -64,7 +66,7 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                mascot?.let { MascotAvatar(it, Modifier.size(48.dp)) }
+                mascot?.let { MascotAvatar(it, Modifier.size(48.dp), style = br.com.contasalfa.mascot.AvatarStyle(reducedMotion = reducedMotion)) }
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                     mascot?.let { Text(it.message, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -146,7 +148,7 @@ internal fun PlanNotice(
         if (!compact) SectionHeading("Plano do mês", Icons.Outlined.Info)
         if (distribution != null) PlanDistribution(distribution)
         if (overrun > 0) {
-            Text(planWarning(overrun), color = MaterialTheme.colorScheme.error,
+            Text(planWarning(overrun), color = roleColor(ColorRole.WARNING, MaterialTheme.colorScheme.error),
                 style = MaterialTheme.typography.titleSmall)
             Text("Gojo · $PLAN_MASCOT", style = MaterialTheme.typography.bodySmall)
             if (onClick != null) TextButton(onClick = onClick) { Text("Alertas do plano") }

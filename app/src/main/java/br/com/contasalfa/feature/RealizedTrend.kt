@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.ColorRole
+import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.finance.RealizedMonth
 import br.com.contasalfa.finance.formatMoney
 import java.time.format.DateTimeFormatter
@@ -28,6 +30,7 @@ internal fun RealizedTrend(months: List<RealizedMonth>) {
     val peak = visible.maxOf { maxOf(it.receivedIncomeCents, it.cashExpenseCents) }.coerceAtLeast(1L)
     val formatter = remember { DateTimeFormatter.ofPattern("MMM", Locale.forLanguageTag("pt-BR")) }
     val colors = MaterialTheme.colorScheme
+    val incomeTint = roleColor(ColorRole.INCOME, colors.tertiary)
     FinanceCard {
         Text("Evolução financeira", style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("3 meses", "6 meses"), range) { range = it }
@@ -41,7 +44,7 @@ internal fun RealizedTrend(months: List<RealizedMonth>) {
                 }.semantics { contentDescription = description }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.height(96.dp).fillMaxWidth().padding(horizontal = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-                        listOf(entry.receivedIncomeCents to colors.tertiary, entry.cashExpenseCents to colors.error).forEach { (value, color) ->
+                        listOf(entry.receivedIncomeCents to incomeTint, entry.cashExpenseCents to colors.error).forEach { (value, color) ->
                             Box(Modifier.weight(1f).fillMaxHeight((value.toDouble() / peak).toFloat().coerceIn(0f, 1f))
                                 .background(color.copy(alpha = if (isSelected) 1f else .5f), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
                         }

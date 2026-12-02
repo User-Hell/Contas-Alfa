@@ -31,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.contasalfa.app.ColorRole
+import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.data.EMERGENCY_RESERVE_ID
 import br.com.contasalfa.data.ReserveAccount
 import br.com.contasalfa.data.ReserveAccountBalance
@@ -148,7 +150,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         .background(colors.surfaceVariant)
                         .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(19.dp)) else Modifier),
                         contentAlignment = Alignment.Center) {
-                        val fill = if (goal == selectedGoal) colors.tertiary else colors.primary
+                        val fill = roleColor(ColorRole.GOAL, if (goal == selectedGoal) colors.tertiary else colors.primary)
                         if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
                             .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
                             Box(Modifier.fillMaxWidth().height(1.dp).background(fill))

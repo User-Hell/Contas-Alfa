@@ -2,6 +2,8 @@ package br.com.contasalfa.mascot
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.net.Uri
 import android.util.AtomicFile
 import java.io.File
@@ -33,6 +35,13 @@ internal suspend fun importMascotMedia(context: Context, expression: MascotExpre
             require(bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096)
             if (bounds.outMimeType == "image/gif") {
                 br.com.contasalfa.backup.validateGifBlocks(temporary.readBytes())
+            }
+            if (Build.VERSION.SDK_INT >= 28) {
+                ImageDecoder.decodeDrawable(ImageDecoder.createSource(temporary)) { decoder, _, _ ->
+                    decoder.setOnPartialImageListener { false }
+                }
+            } else {
+                requireNotNull(BitmapFactory.decodeFile(temporary.path)).recycle()
             }
             synchronized(mediaLock) {
                 val bytes = mascotMediaFiles(context).values.filterNot { it == target }.sumOf { it.length() }

@@ -243,6 +243,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     else -> route
                 },
                 groupStates = groups, setGroup = model::setDrawerGroup,
+                reducedMotion = model.kyuReduceMotion.collectAsStateWithLifecycle().value,
                 openDestination = { destination ->
                     coroutineScope.launch {
                         drawer.close()

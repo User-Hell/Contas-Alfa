@@ -40,7 +40,7 @@ internal fun MascotAvatar(
         else modifier).clip(CircleShape)
 
     val alignment = BiasAlignment(style.crop.horizontal / 100f, style.crop.vertical / 100f)
-    if (custom.isFile && style.reducedMotion) {
+    if (custom.isFile && (style.reducedMotion || !android.animation.ValueAnimator.areAnimatorsEnabled())) {
         val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, custom.path, custom.lastModified()) {
             value = null
             value = withContext(Dispatchers.IO) {
