@@ -1,9 +1,10 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import br.com.contasalfa.MainActivity
 import br.com.contasalfa.data.BankCard
 import br.com.contasalfa.data.CheckoutConfirmation
 import br.com.contasalfa.data.ContasAlfaDatabase
@@ -29,7 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class CheckoutPaymentScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun changingCardsAndRemovingComponentsRequotesBeforeConfirmingCashOnly() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -48,9 +50,11 @@ class CheckoutPaymentScreenTest {
                 db.cardsDao().save(BankCard("a", "Cartão A", 0, 31, 15, null))
                 db.cardsDao().save(BankCard("b", "Cartão B", 0, 1, 5, null))
             }
-            compose.setContent {
-                MaterialTheme {
-                    CheckoutReview(repository, "payment-test", listOf(product), false, null, {}) { command.set(it) }
+            compose.runOnUiThread {
+                compose.activity.setContent {
+                    MaterialTheme {
+                        CheckoutReview(repository, "payment-test", listOf(product), false, null, {}) { command.set(it) }
+                    }
                 }
             }
             await("Continuar para pagamento")
