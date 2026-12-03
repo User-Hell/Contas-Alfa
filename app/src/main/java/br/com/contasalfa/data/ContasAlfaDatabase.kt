@@ -5,13 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 20
+internal const val DATABASE_SCHEMA = 21
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class, ProductPhoto::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -216,5 +216,13 @@ internal val migrateFinance19To20 = object : Migration(19, 20) {
             FOREIGN KEY (productId) REFERENCES shopping_items(id) ON DELETE CASCADE,
             FOREIGN KEY (goalId) REFERENCES reserve_accounts(id) ON DELETE CASCADE)""")
         db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_product_goals_goalId ON shopping_product_goals(goalId)")
+    }
+}
+
+internal val migrateFinance20To21 = object : Migration(20, 21) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS shopping_product_photos (
+            productId INTEGER NOT NULL PRIMARY KEY, jpeg TEXT NOT NULL,
+            FOREIGN KEY (productId) REFERENCES shopping_items(id) ON DELETE CASCADE)""")
     }
 }

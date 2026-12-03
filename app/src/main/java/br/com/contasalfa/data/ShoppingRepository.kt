@@ -90,6 +90,18 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         if (included) dao.link(link) else dao.unlink(link)
     }
 
+    internal fun observeProductPhoto(id: Long) = database.shoppingCollectionDao().observePhoto(id)
+
+    internal suspend fun setProductPhoto(id: Long, jpeg: String?) = database.withTransaction {
+        val dao = database.shoppingCollectionDao()
+        if (jpeg == null) dao.deletePhoto(id)
+        else {
+            validateProductPhoto(jpeg)
+            require(dao.countOtherPhotos(id) < PHOTO_COUNT_LIMIT) { "Limite de fotos atingido." }
+            dao.savePhoto(ProductPhoto(id, jpeg))
+        }
+    }
+
     internal fun observeProductGoal(productId: Long) = database.shoppingCollectionDao().observeGoal(productId)
 
     internal suspend fun setProductGoal(productId: Long, goalId: String?) = database.withTransaction {

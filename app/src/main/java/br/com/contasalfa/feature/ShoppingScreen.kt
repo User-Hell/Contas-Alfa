@@ -1,5 +1,12 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -139,8 +146,40 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
         }
     } else if (detail != null) {
+        val photo by remember(repository, detail.id) { repository.observeProductPhoto(detail.id) }
+            .collectAsStateWithLifecycle(null)
+        val jpeg = photo?.jpeg
+        val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, jpeg) {
+            value = null
+            value = withContext(Dispatchers.Default) {
+                jpeg?.let {
+                    val bytes = android.util.Base64.decode(it, android.util.Base64.NO_WRAP)
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                }
+            }
+        }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) update {
+                repository.setProductPhoto(detail.id, encodeProductPhoto(context.contentResolver, uri))
+            }
+        }
+        var removePhoto by rememberSaveable(detail.id) { mutableStateOf(false) }
+        if (removePhoto) AlertDialog(onDismissRequest = { removePhoto = false },
+            title = { Text("Remover foto do produto?") },
+            confirmButton = { TextButton(onClick = {
+                removePhoto = false
+                update { repository.setProductPhoto(detail.id, null) }
+            }) { Text("Remover foto") } },
+            dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = "Detalhes do produto") {
             TextButton(onClick = { onProductDetailChanged(null) }) { Text("‹ Voltar") }
+            bitmap?.let { Image(it, "Foto do produto", Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
+            Row {
+                TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                    Text(if (photo == null) "Adicionar foto" else "Trocar foto")
+                }
+                if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
+            }
             FinanceCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {

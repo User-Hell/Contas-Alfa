@@ -287,3 +287,7 @@ CI 47013547205 em 277dc67: 65/66 instrumentados. O retorno do Extrato detalhado 
 Room 20 adiciona ícone e cor às coleções e vínculo opcional de um produto a uma Meta. O vínculo é organizacional e não seleciona nem movimenta recursos no checkout. Backup valida a referência e remapeia o produto durante mesclagem. O teste de colisão e mesclagem repetida cobre vínculo e estilo. Mídia de produtos e cancelamento de mídia do Kyu continuam pendentes. Aguardando CI.
 
 [CI 47017117960](https://github.com/User-Hell/Contas-Alfa/actions/runs/47017117960) em ad89e42: compilação, unitários e OK (66 tests). Passaram navegação do Histórico, upgrades legados e restauração/mesclagem dos vínculos de Compras. A recorrência anterior permanece documentada e sua causa não está conclusivamente isolada.
+
+### Fotos de produtos
+
+Room 21 armazena uma miniatura JPEG por produto. A ficha importa, troca ou remove a foto; nenhuma URI externa é necessária após a importação. Limites técnicos: 120 fotos e 64 KiB de texto codificado por foto, dentro do orçamento do manifesto. Restauração valida a miniatura e mesclagem reutiliza o mapa de IDs dos produtos, preservando a foto local em conflito. O teste de colisão cobre a foto e as fixtures recebem a migração 20→21. Galeria com fotos, mídia de Metas e cancelamento do editor do Kyu continuam abertos. Aguardando CI.

@@ -37,6 +37,17 @@ internal interface ShoppingCollectionDao {
     @Query("DELETE FROM shopping_product_goals WHERE productId = :productId")
     suspend fun clearGoal(productId: Long)
 
+    @Query("SELECT * FROM shopping_product_photos WHERE productId = :id")
+    fun observePhoto(id: Long): Flow<ProductPhoto?>
+
+    @Query("SELECT COUNT(*) FROM shopping_product_photos WHERE productId != :id")
+    suspend fun countOtherPhotos(id: Long): Int
+
+    @Query("DELETE FROM shopping_product_photos WHERE productId = :id")
+    suspend fun deletePhoto(id: Long)
+
+    @Upsert suspend fun savePhoto(photo: ProductPhoto)
+
     @Upsert suspend fun saveGoal(link: ShoppingProductGoal)
     @Upsert suspend fun save(collection: ShoppingCollection)
     @Delete suspend fun delete(collection: ShoppingCollection)

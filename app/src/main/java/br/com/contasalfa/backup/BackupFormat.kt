@@ -47,6 +47,7 @@ private val tables = listOf(
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
     BackupTable("checkout_records", 16, listOf("id")),
     BackupTable("shopping_collections", 19, listOf("id")),
+    BackupTable("shopping_product_photos", 21, listOf("productId")),
     BackupTable("shopping_product_goals", 20, listOf("productId")),
     BackupTable("shopping_collection_products", 19, listOf("collectionId", "productId")),
     BackupTable("checkout_products", 16, listOf("productId")),
@@ -202,6 +203,12 @@ internal fun validateManifest(
         it.getAsLong("productId") in productIds && it.getAsString("goalId") in reserveAccounts &&
             it.getAsString("goalId") != br.com.contasalfa.data.EMERGENCY_RESERVE_ID
     })
+    val photos = rows.getValue("shopping_product_photos")
+    require(photos.size <= br.com.contasalfa.data.PHOTO_COUNT_LIMIT)
+    photos.forEach {
+        require(it.getAsLong("productId") in productIds)
+        br.com.contasalfa.data.validateProductPhoto(requireNotNull(it.getAsString("jpeg")))
+    }
     validateCheckoutLinks(rows)
     val checkoutIds = rows.getValue("checkout_records").mapTo(hashSetOf()) { it.getAsString("id") }
     val reserveMovements = rows.getValue("reserve_movements")
@@ -343,7 +350,7 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 if (table.name == "transactions") transactionIds[oldId] = id
                 if (table.name == "shopping_items") shoppingIds[oldId] = id
             }
-        } else if (table.name in setOf("shopping_collection_products", "shopping_product_goals")) {
+        } else if (table.name in setOf("shopping_collection_products", "shopping_product_goals", "shopping_product_photos")) {
             backup.rows.getValue(table.name).forEach { input ->
                 val row = ContentValues(input)
                 row.put("productId", shoppingIds.getValue(row.getAsLong("productId")))
@@ -410,6 +417,10 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 else android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
             backup.rows.getValue(table.name).forEach { db.insert(table.name, strategy, it) }
         }
+    }
+    db.query("SELECT COUNT(*) FROM shopping_product_photos").use {
+        check(it.moveToFirst())
+        require(it.getInt(0) <= br.com.contasalfa.data.PHOTO_COUNT_LIMIT) { "A mesclagem excede o limite de fotos." }
     }
     db.query("""
         SELECT a.id FROM reserve_accounts a
