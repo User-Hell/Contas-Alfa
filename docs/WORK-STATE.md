@@ -30,6 +30,12 @@ O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/
 
 - O [CI 47195173552](https://github.com/User-Hell/Contas-Alfa/actions/runs/47195173552) aprovou 86/87 instrumentados em `1b7e571`. A falha foi a mesma Activity ausente no teste novo. O [CI 47196666664](https://github.com/User-Hell/Contas-Alfa/actions/runs/47196666664) aprovou compilação, unitários e 87/87 instrumentados após a correção, em `2e4d182`. Inclui troca e remoção de cartões, crédito de compra retroativa, orçamento da competência, custo contextual, teto de Meta e rascunho de recorte. Esta atualização documental aponta para esse SHA de código.
 
+## D10, D09 e Calendário após o checkpoint de Compras
+
+- D10: seleção temporal no gráfico, diferença mensal ou acumulada, contribuições por hipótese e pressão sobre o orçamento. D09: histórico calculado a partir das competências encerradas disponíveis, com evidência e filtros existentes. Calendário: filtros de receitas e vencimentos, seleção sincronizada e link para a Agenda.
+- O [CI 47199833572](https://github.com/User-Hell/Contas-Alfa/actions/runs/47199833572) aprovou compilação, unitários e 87/87 instrumentados em `37c85f4`. A falha de compilação de [47198829514](https://github.com/User-Hell/Contas-Alfa/actions/runs/47198829514) foi corrigida nesse SHA.
+- O histórico de Análises é derivado do recorte consultado. Persistência e sensibilidade permanecem abertas. Projeções no Calendário continuam representando compromissos em aberto, sem calcular saldo inicial. O Simulador continua com hipóteses genéricas de margem. Permanecem abertos os contratos por fonte, aquisição e antecipação e a invariância ampliada. Os testes novos desses três módulos são de domínio. A validação visual permanece aberta.
+
 ## Histórico da G1
 
 ## Checkpoint
