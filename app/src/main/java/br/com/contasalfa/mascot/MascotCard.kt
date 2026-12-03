@@ -40,7 +40,12 @@ internal fun MascotAvatar(
         else modifier).clip(CircleShape)
 
     val alignment = BiasAlignment(style.crop.horizontal / 100f, style.crop.vertical / 100f)
-    if (custom != null && custom.isFile && (style.reducedMotion || !android.animation.ValueAnimator.areAnimatorsEnabled())) {
+    val original = if (drawableId != 0) painterResource(drawableId) else null
+    if (custom == null || !custom.isFile) {
+        original?.let { Image(it, "Gojo", modifier = frame, contentScale = ContentScale.Crop) }
+        return
+    }
+    if (style.reducedMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
         val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, custom.path, custom.lastModified()) {
             value = null
             value = withContext(Dispatchers.IO) {
@@ -53,9 +58,10 @@ internal fun MascotAvatar(
                 android.graphics.BitmapFactory.decodeFile(custom.path, options)?.asImageBitmap()
             }
         }
-        image?.let { Image(it, "Kyu", frame, alignment = alignment, contentScale = ContentScale.Crop) }
-            ?: if (drawableId != 0) Image(painterResource(drawableId), "Kyu", frame, contentScale = ContentScale.Crop) else Unit
-    } else if (custom.isFile) {
+        val bitmap = image
+        if (bitmap != null) Image(bitmap, "Gojo", frame, alignment = alignment, contentScale = ContentScale.Crop)
+        else original?.let { Image(it, "Gojo", frame, contentScale = ContentScale.Crop) }
+    } else {
         val revision = custom.lastModified()
         val request = remember(custom.path, revision) {
             ImageRequest.Builder(context)
@@ -66,9 +72,7 @@ internal fun MascotAvatar(
         AsyncImage(
             model = request, contentDescription = "Gojo", modifier = frame, alignment = alignment,
             contentScale = ContentScale.Crop,
-            error = if (drawableId != 0) painterResource(drawableId) else null,
+            error = original,
         )
-    } else if (drawableId != 0) {
-        Image(painterResource(drawableId), "Gojo", modifier = frame, contentScale = ContentScale.Crop)
     }
 }
