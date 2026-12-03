@@ -279,3 +279,5 @@ Room 19 adiciona coleções UUID e associações muitos-para-muitos com exclusã
 Histórico de Compras usa lista virtualizada e decodificação, filtros e agregação em dispatcher de trabalho. Inclui busca por produto, estado, recortes de meses e barras do custo mensal das aquisições não estornadas. Registros incompatíveis são preservados e sinalizados sem interromper o histórico. Teste Android cobre snapshot válido e incompatibilidade. Restam gráficos e filtros contextuais adicionais do pacote. Aguardando CI consolidado.
 
 CI 47011315806: compilação e unitários aprovados, 64/66 instrumentados. Duas fixtures antigas montavam seus próprios bancos com a sequência de migração encerrada na versão 18. Registrada a passagem 18→19 nessas fixtures sem alterar asserções. Aguardar nova execução.
+
+[CI 47012534298](https://github.com/User-Hell/Contas-Alfa/actions/runs/47012534298) (8ed3b0b): compilação, unitários e OK (66 tests). Aprovados o remapeamento idempotente das coleções, a leitura resiliente do histórico e os dois upgrades legados. Os critérios restantes de D07/§16.13 e as intermitências anteriores continuam registrados.
