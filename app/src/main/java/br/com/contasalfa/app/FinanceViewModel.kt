@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import br.com.contasalfa.finance.TransactionSuggestions
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.tools.ToolSetting
@@ -252,8 +253,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionSuggestions())
 
     internal val scenarioReference = combine(today, financialMonthStart) { date, day -> date to day }
-        .flatMapLatest { (date, day) -> finance.observeScenarioReference(date, day).map<br.com.contasalfa.finance.ScenarioReference, br.com.contasalfa.finance.ScenarioReference?> { it }.onStart { emit(null) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .flatMapLatest { (date, day) ->
+            finance.observeScenarioReference(date, day)
+                .map<br.com.contasalfa.finance.ScenarioReference, br.com.contasalfa.finance.ScenarioReference?> { it }
+                .onStart { emit(null) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
 
     internal val projection = today.flatMapLatest(finance::observeProjection)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
