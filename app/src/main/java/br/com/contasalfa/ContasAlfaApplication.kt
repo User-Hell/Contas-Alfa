@@ -37,7 +37,11 @@ class ContasAlfaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (br.com.contasalfa.mascot.hasMascotRecovery(this)) {
-            runBlocking { br.com.contasalfa.mascot.recoverMascotDraft(this@ContasAlfaApplication) { preferencesRepository.committedKyuMedia() } }
+            try {
+                runBlocking { br.com.contasalfa.mascot.recoverMascotDraft(this@ContasAlfaApplication) { preferencesRepository.committedKyuMedia() } }
+            } catch (failure: Exception) {
+                android.util.Log.e("Arcanum", "Recuperação de mídia do Kyu pendente.", failure)
+            }
         }
         if (backups.hasInterruptedRestore()) {
             runBlocking { backups.recoverInterruptedRestore() }

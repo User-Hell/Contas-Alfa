@@ -46,7 +46,8 @@ internal suspend fun importMascotMedia(context: Context, expression: MascotExpre
             } else {
                 requireNotNull(BitmapFactory.decodeFile(temporary.path)).recycle()
             }
-            synchronized(mediaLock) {
+            mascotMediaMutex.withLock {
+                check(!hasMascotRecovery(context)) { "Recuperação de mídia pendente." }
                 val bytes = mascotMediaFiles(context).values.filterNot { it == target }.sumOf { it.length() }
                 require(bytes + temporary.length() <= KYU_MEDIA_BYTES)
                 val atomic = AtomicFile(target)
@@ -64,7 +65,6 @@ internal suspend fun importMascotMedia(context: Context, expression: MascotExpre
         }
     }
 
-private val mediaLock = Any()
 
 internal fun mascotMedia(context: Context, expression: MascotExpression, slot: Int = 0): File {
     val suffix = if (slot == 0) "" else "_$slot"
@@ -91,7 +91,7 @@ internal fun mascotLabel(expression: MascotExpression): String = when (expressio
     MascotExpression.HURT -> "Machucado"
 }
 
-private val draftMutex = Mutex()
+internal val mascotMediaMutex = Mutex()
 
 private fun recoveryDirectory(context: Context) = File(context.filesDir, "kyu-recovery")
 private fun recoveryFile(directory: File) = AtomicFile(File(directory, "journal.json"))
@@ -103,10 +103,10 @@ internal fun hasMascotRecovery(context: Context): Boolean {
 
 internal suspend fun recoverMascotDraft(context: Context, committed: suspend () -> String?) =
     withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
-        draftMutex.withLock { recoverMascotDraftLocked(context, committed) }
+        mascotMediaMutex.withLock { recoverMascotDraftLocked(context, committed) }
     }
 
-private suspend fun recoverMascotDraftLocked(context: Context, committed: suspend () -> String?) {
+internal suspend fun recoverMascotDraftLocked(context: Context, committed: suspend () -> String?) {
     if (!hasMascotRecovery(context)) return
     val directory = recoveryDirectory(context)
     val journal = recoveryFile(directory)
@@ -132,7 +132,7 @@ private suspend fun recoverMascotDraftLocked(context: Context, committed: suspen
 internal suspend fun applyMascotDraft(context: Context, draft: Context, expression: MascotExpression,
     removed: Set<Int>, committed: suspend () -> String?, saveSettings: suspend (String) -> Unit) =
     withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
-        draftMutex.withLock {
+        mascotMediaMutex.withLock {
             recoverMascotDraftLocked(context, committed)
             val files = (0 until KYU_MEDIA_SLOTS).filter { slot ->
                 slot in removed || mascotMedia(draft, expression, slot).isFile
@@ -193,3 +193,11 @@ private fun installMascotDraftFile(target: File, source: File?) {
         throw failure
     }
 }
+
+internal suspend fun removeMascotMedia(context: Context, expression: MascotExpression): Boolean =
+    withContext(Dispatchers.IO) {
+        mascotMediaMutex.withLock {
+            check(!hasMascotRecovery(context)) { "Recuperação de mídia pendente." }
+            mascotMedia(context, expression).delete()
+        }
+    }

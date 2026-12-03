@@ -9,6 +9,47 @@ import org.junit.Test
 import java.io.File
 
 class KyuMediaDraftTest {
+    @Test fun committedMediaSurvivesReopeningDataStore() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = createTempDir(prefix = "kyu-store-", directory = context.cacheDir)
+        fun area(name: String): Context = object : ContextWrapper(context) {
+            override fun getFilesDir() = File(root, name).apply { mkdirs() }
+        }
+        suspend fun open(action: suspend (br.com.contasalfa.data.PreferencesRepository) -> Unit) {
+            val job = kotlinx.coroutines.Job()
+            try {
+                val store = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
+                    scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + job)
+                ) { File(root, "kyu.preferences_pb") }
+                action(br.com.contasalfa.data.PreferencesRepository(store))
+            } finally {
+                job.cancel()
+                job.join()
+            }
+        }
+        val live = area("live")
+        val draft = area("draft")
+        val face = MascotExpression.CONFIDENT
+        try {
+            mascotMedia(live, face, 0).writeText("before")
+            mascotMedia(draft, face, 0).writeText("after")
+            open { prefs ->
+                assertTrue(runCatching {
+                    applyMascotDraft(live, draft, face, emptySet(), prefs::committedKyuMedia) { token ->
+                        prefs.savePhrases(face, KyuPhrases(PhraseMode.FIXED, listOf("nova"), 0), KyuMediaOptions(), token)
+                        throw AssertionError("interrupted after DataStore commit")
+                    }
+                }.isFailure)
+            }
+            open { prefs ->
+                assertNotNull(prefs.committedKyuMedia())
+                recoverMascotDraft(live, prefs::committedKyuMedia)
+                assertEquals("after", mascotMedia(live, face, 0).readText())
+                assertFalse(hasMascotRecovery(live))
+            }
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun restartRecoversUncommittedFilesAndKeepsCommittedFiles() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = createTempDir(prefix = "kyu-restart-", directory = context.cacheDir)

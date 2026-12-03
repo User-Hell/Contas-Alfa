@@ -25,7 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
+import br.com.contasalfa.mascot.mascotMediaMutex
+import br.com.contasalfa.mascot.recoverMascotDraftLocked
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -40,14 +41,13 @@ internal class BackupRepository(
     private val settings: PreferencesRepository,
     private val preparePlanning: suspend () -> Unit,
 ) {
-    private val mutex = Mutex()
     private val toolSettings = BackupToolSettings(context)
     private val recoveryFile = AtomicFile(File(context.filesDir, "restore-recovery.zip"))
 
     internal fun hasInterruptedRestore() = recoveryFile.baseFile.exists()
 
     internal suspend fun recoverInterruptedRestore() = withContext(Dispatchers.IO) {
-        mutex.withLock { recoverRestore() }
+        mascotMediaMutex.withLock { recoverRestore() }
     }
 
     private suspend fun recoverRestore() {
@@ -117,7 +117,8 @@ internal class BackupRepository(
     }
 
     internal suspend fun writeBackup(output: OutputStream) = withContext(Dispatchers.IO) {
-        mutex.withLock {
+        mascotMediaMutex.withLock {
+            recoverMascotDraftLocked(context) { settings.committedKyuMedia() }
             preparePlanning()
             val media = files.filterValues(File::isFile).mapValues { (_, file) ->
                 AtomicFile(file).openRead().use { it.readLimited(MAX_IMAGE) }
@@ -182,7 +183,8 @@ internal class BackupRepository(
     }
 
     suspend fun restore(backup: ValidatedBackup, replace: Boolean) = withContext(Dispatchers.IO) {
-        mutex.withLock {
+        mascotMediaMutex.withLock {
+            recoverMascotDraftLocked(context) { settings.committedKyuMedia() }
             withContext(NonCancellable) {
                 preparePlanning()
                 recoverRestore()

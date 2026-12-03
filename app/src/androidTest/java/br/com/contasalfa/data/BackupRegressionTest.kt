@@ -30,6 +30,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            val goal = ReserveAccount("deadline", "Meta", 50_000, 0, "HIGH", "ACTIVE", null,
+                desiredMonth = "2027-04")
+            dao.save(goal)
+            val archive = backups.readBackup(export(backups).inputStream())
+            db.openHelper.writableDatabase.execSQL("DELETE FROM reserve_accounts WHERE id = 'deadline'")
+            backups.restore(archive, replace = false)
+            assertEquals("2027-04", dao.account(goal.id)?.desiredMonth)
+            dao.save(goal.copy(desiredMonth = null))
+            backups.restore(archive, replace = true)
+            assertEquals("2027-04", dao.account(goal.id)?.desiredMonth)
+            val manifest = db.withTransaction { db.openHelper.readableDatabase.backupManifest(emptyMap()) }
+                .put("schema", 22)
+            manifest.getJSONObject("tables").getJSONArray("reserve_accounts").getJSONObject(0).remove("desiredMonth")
+            val bytes = ByteArrayOutputStream()
+            ZipOutputStream(bytes).use {
+                it.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                it.write(manifest.toString().toByteArray())
+                it.closeEntry()
+            }
+            backups.restore(backups.readBackup(bytes.toByteArray().inputStream()), replace = true)
+            assertNotNull(dao.account(goal.id))
+            assertNull(dao.account(goal.id)?.desiredMonth)
+        }
+    }
+
     @Test fun collectionMergeRemapsProductCollisionAndIsIdempotent() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val original = ShoppingItem("Produto da coleção", ListKind.SHOPPING, 500L, "Compras",

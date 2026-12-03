@@ -36,6 +36,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     var preview by rememberSaveable(expression) { mutableIntStateOf(initial.fixed) }
     var revision by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf(false) }
+    var applying by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var mediaDraft by rememberSaveable(expression) { mutableStateOf(initialMedia.encode()) }
     val media = decodeKyuMedia(mediaDraft) ?: initialMedia
@@ -47,17 +48,21 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     }
     fun staged(slot: Int) = mascotMedia(draftContext, expression, slot).takeIf { slot >= 0 && it.isFile && slot !in removed }
     fun discard() {
-        if (importing) return
+        if (importing || applying) return
         draftContext.filesDir.deleteRecursively()
         back()
     }
     androidx.activity.compose.BackHandler { discard() }
+    if (applying) {
+        FinanceScreen(title = mascotLabel(expression)) { CircularProgressIndicator() }
+        return
+    }
     val currentCrop = media.crops[slot] ?: AvatarCrop()
     fun crop(value: AvatarCrop) {
         mediaDraft = media.copy(crops = media.crops + (slot to value)).encode()
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+        if (uri != null && !applying) scope.launch {
             importing = true
             try {
                 importMascotMedia(draftContext, expression, uri, pendingSlot)
@@ -169,11 +174,14 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             if (lines.isEmpty()) Text("O Kyu usa o comentário original desta expressão.")
         }
         Button(enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
+            val phrases = KyuPhrases(mode, lines.map(String::trim), fixed)
+            val options = media.copy(crops = media.crops.toMap())
+            val removedSlots = removed.toSet()
+            applying = true
             scope.launch {
-                importing = true
                 try {
-                    applyMascotDraft(context, draftContext, expression, removed.toSet(), committed) { commit ->
-                        save(KyuPhrases(mode, lines.map(String::trim), fixed), media, commit)
+                    applyMascotDraft(context, draftContext, expression, removedSlots, committed) { commit ->
+                        save(phrases, options, commit)
                     }
                     draftContext.filesDir.deleteRecursively()
                     back()
@@ -182,7 +190,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 } catch (_: Exception) {
                     error = "Não foi possível salvar a expressão."
                 } finally {
-                    importing = false
+                    applying = false
                 }
             }
         }) { Text("Salvar expressão") }

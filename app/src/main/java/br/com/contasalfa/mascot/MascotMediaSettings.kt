@@ -76,7 +76,12 @@ internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? =
                 Text(mascotLabel(expression), modifier = Modifier.weight(1f))
                 if (mascotMedia(context, expression).exists()) {
                     TextButton(enabled = pending == null, onClick = {
-                        if (mascotMedia(context, expression).delete()) { revision++; message = "Arte original restaurada." }
+                        scope.launch {
+                            try {
+                                if (removeMascotMedia(context, expression)) { revision++; message = "Arte original restaurada." }
+                            } catch (failure: CancellationException) { throw failure }
+                            catch (_: Exception) { message = "Não foi possível restaurar a arte." }
+                        }
                     }) { Text("Restaurar") }
                 }
                 TextButton(enabled = pending == null, onClick = {

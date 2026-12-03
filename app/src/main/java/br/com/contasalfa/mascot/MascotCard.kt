@@ -36,7 +36,7 @@ internal fun MascotAvatar(
             else presentation.expression.drawableName
         context.resources.getIdentifier(name, "drawable", context.packageName)
     }
-    val custom = previewFile ?: style.slot.takeIf { it >= 0 }?.let { mascotMedia(context, presentation.expression, it) }
+    val custom = previewFile ?: style.slot.takeIf { it >= 0 && !hasMascotRecovery(context) }?.let { mascotMedia(context, presentation.expression, it) }
     val frame = (if (framed) modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(4.dp)
         else modifier).clip(CircleShape)
 
