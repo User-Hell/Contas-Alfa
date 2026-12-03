@@ -481,8 +481,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     }
 
                     composable(GENERAL_SIMULATOR_ROUTE) {
-                        val projection by model.projection.collectAsStateWithLifecycle()
-                        br.com.contasalfa.feature.GeneralSimulatorScreen(model.scenarioStore, projection, cards)
+                        val reference by model.scenarioReference.collectAsStateWithLifecycle()
+                        br.com.contasalfa.feature.GeneralSimulatorScreen(model.scenarioStore, reference, cards)
                     }
 
                     composable(HISTORY_ROUTE) {

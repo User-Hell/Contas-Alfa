@@ -49,7 +49,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
     }
 
     suspend fun backupSnapshot(): JSONObject = JSONObject()
-        .put("version", 2)
+        .put("version", 3)
         .put("items", encodeScenarios(scenarios.first()))
 
     // The backup coordinator holds scenarioWriteMutex from journal creation through commit or recovery.
@@ -65,7 +65,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
 }
 
 internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> {
-    require(payload.get("version") in setOf(1, 2)) { "Versão de cenários incompatível." }
+    require(payload.get("version") in setOf(1, 2, 3)) { "Versão de cenários incompatível." }
     return decodeScenarios(payload.getJSONArray("items")).also { scenarios ->
         require(scenarios.map { it.id }.distinct().size == scenarios.size) { "Cenário duplicado no backup." }
         scenarios.forEach { it.validate() }
@@ -83,6 +83,7 @@ private fun encodeScenarios(scenarios: List<FinancialScenario>) = JSONArray(scen
 
 private fun encode(scenario: FinancialScenario) = JSONObject()
         .put("id", scenario.id).put("name", scenario.name).put("captured", scenario.reference.capturedEpochDay)
+        .put("startDay", scenario.reference.startDay ?: JSONObject.NULL)
         .put("margins", JSONObject(scenario.reference.margins.mapKeys { it.key.toString() }
             .mapValues { it.value ?: JSONObject.NULL }))
         .put("changes", JSONArray(scenario.changes.map {
@@ -102,7 +103,7 @@ private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
         FinancialScenario(entry.getString("id"), entry.getString("name"),
             ScenarioReference(entry.requiredInteger("captured"), margins.keys().asSequence().associate { month ->
                 YearMonth.parse(month) to if (margins.isNull(month)) null else margins.requiredInteger(month)
-            }),
+            }, if (entry.isNull("startDay")) null else Math.toIntExact(entry.requiredInteger("startDay"))),
             List(changes.length()) {
                 val item = changes.getJSONObject(it)
                 val month = YearMonth.parse(item.getString("month"))

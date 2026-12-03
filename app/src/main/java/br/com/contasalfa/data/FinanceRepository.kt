@@ -106,6 +106,20 @@ class FinanceRepository internal constructor(
     fun observeSummary(month: YearMonth): Flow<MonthlySummary> =
         observeLedger(month).map { it.summary }
 
+    internal fun observeScenarioReference(today: LocalDate, startDay: Int) = observeFinancialState { state ->
+        val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
+        val first = current.plusMonths(1)
+        val totals = dao.projectionTotals(first.toString(), current.plusMonths(24).toString())
+        val margins = totals.associate { row ->
+            val month = YearMonth.parse(row.month)
+            val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
+            val ledger = state.ledger(row, startDay = startDay)
+            val calendar = state.calendarFor(period, ledger.transactions)
+            month to br.com.contasalfa.finance.scenarioPeriodMargin(state.budget(ledger.summary), calendar, false)
+        }
+        br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(), margins, startDay)
+    }
+
     internal fun observeProjection(today: LocalDate): Flow<ShoppingProjection> {
         val month = YearMonth.from(today)
         return observeFinancialState { state ->
@@ -275,6 +289,9 @@ private class FinanceRead(
     }
 
     fun budget(summary: MonthlySummary) = calculateMonthlyBudget(summary, today)
+
+    fun calendarFor(period: br.com.contasalfa.finance.FinancialMonth, entries: List<TransactionEntity>) =
+        financialCalendar(period.competence, entries, obligations, cards, today, period)
 
     suspend fun calendar(totals: BudgetTotals, startDay: Int): br.com.contasalfa.finance.FinancialCalendar {
         val month = YearMonth.parse(totals.month)

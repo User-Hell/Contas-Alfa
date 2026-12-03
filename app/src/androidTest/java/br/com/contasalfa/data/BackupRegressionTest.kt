@@ -468,7 +468,7 @@ class BackupRegressionTest {
             val savedPreferences = preferences.backupPreferences()
             val month = YearMonth.of(2027, 1)
             val scenario = FinancialScenario("scenario", "Original",
-                ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to null)),
+                ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to null), 25),
                 listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null),
                     ScenarioChange(month, "Aquisição", 0, purchase = ScenarioPurchase(month.atDay(1), 1_000, 200,
                         listOf(ScenarioCardPayment("sim-card", "Cartão simulado", 15, 5, 2,

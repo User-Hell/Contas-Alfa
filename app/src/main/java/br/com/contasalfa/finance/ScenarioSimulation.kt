@@ -1,8 +1,19 @@
 package br.com.contasalfa.finance
 
 import java.time.YearMonth
+import java.time.LocalDate
 
-internal data class ScenarioReference(val capturedEpochDay: Long, val margins: Map<YearMonth, Long?>)
+internal data class ScenarioReference(
+    val capturedEpochDay: Long,
+    val margins: Map<YearMonth, Long?>,
+    val startDay: Int? = null,
+) {
+    init { require(startDay == null || startDay in 1..31) }
+
+    fun competence(date: LocalDate): YearMonth = startDay?.let { financialCompetence(date, it) } ?: YearMonth.from(date)
+    fun firstDay(month: YearMonth): LocalDate = FinancialMonth(month, startDay ?: 1).start
+    fun matches(other: ScenarioReference): Boolean = startDay == other.startDay && margins == other.margins
+}
 internal data class ScenarioChange(
     val month: YearMonth,
     val description: String,
@@ -13,7 +24,7 @@ internal data class ScenarioChange(
 ) {
     init {
         require(lastMonth == null || lastMonth >= month)
-        require(purchase == null || (month == YearMonth.from(purchase.date) && lastMonth == month && deltaCents == 0L))
+        require(purchase == null || (lastMonth == month && deltaCents == 0L))
     }
 
     fun appliesTo(target: YearMonth): Boolean =
@@ -28,7 +39,7 @@ internal data class FinancialScenario(
 internal data class ScenarioMonth(val month: YearMonth, val originalCents: Long?, val simulatedCents: Long?)
 
 internal fun FinancialScenario.months(): List<ScenarioMonth> {
-    val enabled = changes.filter { it.enabled }.map { it to it.purchase?.monthlyCosts() }
+    val enabled = changes.filter { it.enabled }.map { it to it.purchase?.monthlyCosts(reference.startDay) }
     return reference.margins.toSortedMap().map { (month, margin) ->
         val simulated = margin?.let { original ->
             val delta = enabled.fold(0L) { sum, (change, costs) ->
@@ -50,7 +61,7 @@ internal data class ScenarioComparisonMonth(
 )
 
 internal fun FinancialScenario.compareWith(other: FinancialScenario): List<ScenarioComparisonMonth>? {
-    if (reference.margins != other.reference.margins) return null
+    if (!reference.matches(other.reference)) return null
     return months().zip(other.months()) { first, second ->
         ScenarioComparisonMonth(first.month, first.originalCents, first.simulatedCents, second.simulatedCents)
     }
@@ -85,7 +96,7 @@ internal fun List<ScenarioMonth>.scenarioPressure(): ScenarioPressure {
 
 internal fun FinancialScenario.contributions(months: List<YearMonth>): List<ScenarioContribution> =
     changes.filter { it.enabled }.mapNotNull { change ->
-        val costs = change.purchase?.monthlyCosts()
+        val costs = change.purchase?.monthlyCosts(reference.startDay)
         if (costs == null) {
             val occurrences = months.count(change::appliesTo)
             if (occurrences == 0) null

@@ -47,7 +47,9 @@ internal data class ScenarioPurchase(
             card.name.takeIf { quote.exposureByCard.getValue(card.cardId) > available }
         }
 
-    fun monthlyCosts() = schedule().groupingBy { it.month }
+    fun monthlyCosts(startDay: Int? = null) = schedule().groupingBy { payment ->
+        startDay?.let { financialCompetence(payment.due, it) } ?: payment.month
+    }
         .fold(0L) { total, payment -> Math.addExact(total, payment.cents) }
 }
 
@@ -65,8 +67,8 @@ internal fun FinancialScenario.comparePurchaseDates(
 ): List<ScenarioPurchaseDateImpact> {
     val baseline = months().associateBy { it.month }
     return dates.distinct().map { date ->
-        val costs = purchase.copy(date = date).monthlyCosts()
-        val start = YearMonth.from(date)
+        val costs = purchase.copy(date = date).monthlyCosts(reference.startDay)
+        val start = reference.competence(date)
         val end = maxOf(start, costs.keys.maxOrNull() ?: start)
         val period = generateSequence(start) { it.plusMonths(1) }.takeWhile { it <= end }.toList()
         val unknown = period.filter { baseline[it]?.simulatedCents == null }

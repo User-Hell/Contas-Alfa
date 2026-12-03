@@ -27,7 +27,6 @@ import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseMoney
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.YearMonth
 
 @Composable
 internal fun ScenarioPurchaseEditor(
@@ -48,7 +47,7 @@ internal fun ScenarioPurchaseEditor(
     }
     var description by rememberSaveable { mutableStateOf(old?.description.orEmpty()) }
     var date by rememberSaveable {
-        mutableStateOf((original?.date ?: baseline.reference.margins.keys.minOrNull()?.atDay(1))?.toString().orEmpty())
+        mutableStateOf((original?.date ?: baseline.reference.margins.keys.minOrNull()?.let(baseline.reference::firstDay))?.toString().orEmpty())
     }
     var price by rememberSaveable { mutableStateOf(original?.priceCents?.editorMoney().orEmpty()) }
     var cash by rememberSaveable { mutableStateOf(original?.cashCents?.editorMoney().orEmpty()) }
@@ -63,7 +62,7 @@ internal fun ScenarioPurchaseEditor(
     val candidate = remember(date, price, cash, fields, availableCards, baseline.reference) {
         runCatching {
             val purchaseDate = LocalDate.parse(date)
-            require(YearMonth.from(purchaseDate) in baseline.reference.margins)
+            require(baseline.reference.competence(purchaseDate) in baseline.reference.margins)
             val cost = requireNotNull(parseMoney(price))
             val components = fields.chunked(4).mapIndexed { index, row ->
                 val card = availableCards.first { it.cardId == row[0] }
@@ -131,7 +130,7 @@ internal fun ScenarioPurchaseEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(enabled = !busy && candidate != null, onClick = {
                 val purchase = checkNotNull(candidate).first
-                onSave(ScenarioChange(YearMonth.from(purchase.date), description.trim().ifBlank { "Aquisição" },
+                onSave(ScenarioChange(baseline.reference.competence(purchase.date), description.trim().ifBlank { "Aquisição" },
                     0, enabled = old?.enabled ?: true, purchase = purchase))
             }) { Text("Salvar aquisição simulada") }
             TextButton(enabled = !busy, onClick = onClose) { Text("Cancelar") }

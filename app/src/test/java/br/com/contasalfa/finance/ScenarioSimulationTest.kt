@@ -6,6 +6,24 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun financialCompetenceUsesActualCashDatesAndKeepsLegacyScenariosStable() {
+        val december = YearMonth.of(2026, 12)
+        val january = december.plusMonths(1)
+        val february = january.plusMonths(1)
+        val purchase = ScenarioPurchase(january.atDay(4), 1_100, 100, listOf(
+            ScenarioCardPayment("a", "A", 10, 3, 2, java.math.BigDecimal.ZERO, null, null),
+        ))
+        val margins = mapOf(december to 1_000L, january to 750L, february to 750L)
+        val change = ScenarioChange(december, "Compra", 0, purchase = purchase)
+        val scenario = FinancialScenario("s", "Teste", ScenarioReference(0, margins, 25), listOf(change))
+        assertEquals(mapOf(december to 100L, january to 500L, february to 500L), purchase.monthlyCosts(25))
+        assertEquals(mapOf(january to 600L, february to 500L), purchase.monthlyCosts())
+        assertEquals(listOf(900L, 250L, 250L), scenario.months().map { it.simulatedCents })
+        assertEquals(250L, scenario.copy(changes = emptyList()).comparePurchaseDates(purchase, listOf(purchase.date)).single().lowestMargin)
+        assertEquals(-100L, scenario.contributions(listOf(december)).single().cents)
+        assertNull(scenario.compareWith(scenario.copy(reference = scenario.reference.copy(startDay = null))))
+    }
+
     @Test fun mixedPurchaseUsesFrozenTermsAndChecksEveryMonthOfPayment() {
         val jan = YearMonth.of(2027, 1)
         val feb = jan.plusMonths(1)

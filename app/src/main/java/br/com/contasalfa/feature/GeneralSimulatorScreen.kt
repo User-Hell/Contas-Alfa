@@ -24,7 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingProjection?, cards: CardSnapshot = CardSnapshot()) {
+internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: ScenarioReference?, cards: CardSnapshot = CardSnapshot()) {
     val scenarios by store.scenarios.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -43,9 +43,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     var renamed by rememberSaveable { mutableStateOf("") }
     var purchaseIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val active = scenarios.find { it.id == selected }
-    fun reference() = projection?.let {
-        ScenarioReference(LocalDate.now().toEpochDay(), it.scenarioMargins())
-    }
     fun resetHypothesis() {
         editingIndex = null
         purchaseIndex = null
@@ -70,8 +67,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     FinanceScreen(title = "Simulador financeiro") {
         if (active == null) {
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome do cenário") }, singleLine = true)
-            TextButton(enabled = !busy && name.isNotBlank() && projection != null, onClick = {
-                val scenario = FinancialScenario(UUID.randomUUID().toString(), name.trim(), checkNotNull(reference()))
+            TextButton(enabled = !busy && name.isNotBlank() && currentReference != null, onClick = {
+                val scenario = FinancialScenario(UUID.randomUUID().toString(), name.trim(), checkNotNull(currentReference))
                 persist { store.save(scenario); selected = scenario.id; name = "" }
             }) { Text("Criar cenário") }
             scenarios.forEach { scenario ->
@@ -93,17 +90,20 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                 Text(active.name, style = MaterialTheme.typography.headlineSmall)
                 Text("Referência: ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
                     style = MaterialTheme.typography.labelMedium)
-                val current = reference()
-                if (current != null && current.margins != active.reference.margins) {
+                val current = currentReference
+                if (current != null && !current.matches(active.reference)) {
                     Text("Os dados atuais diferem da referência salva.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                val day = active.reference.startDay
+                Text(if (day == null) "Referência legada. Atualize para aplicar a competência financeira atual."
+                    else "Início da competência: dia $day.", style = MaterialTheme.typography.bodySmall)
                 Text("As hipóteses são salvas apenas neste cenário.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
-                TextButton(enabled = !busy && projection != null, onClick = {
-                    reference()?.let { fresh -> persist { store.save(active.copy(reference = fresh)) } }
+                TextButton(enabled = !busy && currentReference != null, onClick = {
+                    currentReference?.let { fresh -> persist { store.save(active.copy(reference = fresh)) } }
                 }) { Text("Atualizar referência") }
             }
             Row {
