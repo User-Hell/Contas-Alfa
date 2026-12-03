@@ -17,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +37,7 @@ import br.com.contasalfa.finance.CalendarEventType
 import br.com.contasalfa.finance.FinancialCalendar
 import br.com.contasalfa.finance.FinancialCalendarDay
 import br.com.contasalfa.finance.FinancialCalendarEvent
+import br.com.contasalfa.finance.dailyCashFlow
 import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
 import java.time.YearMonth
@@ -52,7 +55,9 @@ internal fun CalendarScreen(
     var selectedDate by rememberSaveable(month.toString(), period.startDay) {
         mutableStateOf((if (today in period) today else period.start).toString())
     }
-    var agenda by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    val agenda = view == 1
+    val flow = view == 2
     val weeks = calendar.weeks
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
@@ -65,10 +70,10 @@ internal fun CalendarScreen(
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
         }
-        AlfaSegments(listOf("Mês", "Agenda"), if (agenda) 1 else 0) { agenda = it == 1 }
+        AlfaSegments(listOf("Mês", "Agenda", "Fluxo"), view) { view = it }
         if (!agenda) SectionCard {
-            FinancialCalendarGrid(weeks, day.date, today) { selectedDate = it.toString() }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            CalendarGrid(weeks, day.date, today, realizedOnly = flow) { selectedDate = it.toString() }
+            if (!flow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CalendarLegend("Entradas recebidas", AlfaTokens.Income)
                     CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
@@ -78,6 +83,12 @@ internal fun CalendarScreen(
                     CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
                 }
             }
+        }
+        if (flow) {
+            val points = remember(days, today) {
+                dailyCashFlow(days.map { it.ledger }, today)
+            }
+            CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
         }
         if (agenda) {
             val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
@@ -93,16 +104,26 @@ internal fun CalendarScreen(
             val label = day.date.format(transactionDateFormat)
             Text("Dia $label", Modifier.testTag("calendar-selected-date"),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OverviewLine("Entradas recebidas", "", formatMoney(day.ledger.incomeCents))
-            OverviewLine("Pagamentos realizados", "", formatMoney(day.ledger.expenseCents))
-            if (day.events.isEmpty()) {
-                Text("Nenhum evento financeiro neste dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val events = if (flow) day.events.filter {
+                day.date <= today && (it.type == CalendarEventType.INCOME_RECEIVED || it.type == CalendarEventType.PAYMENT)
+            } else day.events
+            if (!flow || day.date <= today) {
+                OverviewLine("Entradas recebidas", "", formatMoney(day.ledger.incomeCents))
+                OverviewLine("Pagamentos realizados", "", formatMoney(day.ledger.expenseCents))
+            }
+            if (events.isEmpty()) {
+                val message = when {
+                    flow && day.date > today -> "Dia futuro sem movimentações observadas."
+                    flow -> "Nenhuma movimentação realizada neste dia."
+                    else -> "Nenhum evento financeiro neste dia."
+                }
+                Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                day.events.forEach { CalendarEventRow(it, onOpenEvent) }
+                events.forEach { CalendarEventRow(it, onOpenEvent) }
             }
             TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
         }
-        if (calendar.undated.isNotEmpty()) {
+        if (!flow && calendar.undated.isNotEmpty()) {
             SectionCard {
                 Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
                 calendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
@@ -150,14 +171,27 @@ private fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (Calend
 }
 
 @Composable
-private fun CalendarCell(day: FinancialCalendarDay, isSelected: Boolean, today: Boolean, onClick: () -> Unit) {
+private fun CalendarCell(
+    day: FinancialCalendarDay,
+    isSelected: Boolean,
+    today: Boolean,
+    realizedOnly: Boolean,
+    future: Boolean,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val markers = buildList {
-        if (day.ledger.incomeCents > 0) add(AlfaTokens.Income)
-        if (day.ledger.expenseCents > 0) add(colors.primary)
-        val scheduled = day.events.filter { it.type != CalendarEventType.PAYMENT && it.type != CalendarEventType.INCOME_RECEIVED }
-        if (scheduled.any { it.overdue }) add(colors.error)
-        if (scheduled.any { !it.overdue }) add(colors.tertiary)
+        if (!realizedOnly || !future) {
+            if (day.ledger.incomeCents > 0) add(AlfaTokens.Income)
+            if (day.ledger.expenseCents > 0) add(if (realizedOnly) colors.error else colors.primary)
+        }
+        if (!realizedOnly) {
+            val scheduled = day.events.filter {
+                it.type != CalendarEventType.PAYMENT && it.type != CalendarEventType.INCOME_RECEIVED
+            }
+            if (scheduled.any { it.overdue }) add(colors.error)
+            if (scheduled.any { !it.overdue }) add(colors.tertiary)
+        }
     }
     Surface(
         onClick = onClick,
@@ -165,7 +199,12 @@ private fun CalendarCell(day: FinancialCalendarDay, isSelected: Boolean, today: 
             .testTag("calendar-day-${day.date.dayOfMonth}")
             .semantics {
                 selected = isSelected
-                contentDescription = "${day.date.format(transactionDateFormat)}. ${day.events.size} eventos financeiros."
+                val detail = when {
+                    !realizedOnly -> "${day.events.size} eventos financeiros."
+                    future -> "Dia futuro."
+                    else -> "Entradas ${formatMoney(day.ledger.incomeCents)}. Saídas ${formatMoney(day.ledger.expenseCents)}."
+                }
+                contentDescription = "${day.date.format(transactionDateFormat)}. $detail"
             },
         shape = MaterialTheme.shapes.small,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -200,6 +239,15 @@ internal fun FinancialCalendarGrid(
     selected: LocalDate,
     today: LocalDate,
     onSelect: (LocalDate) -> Unit,
+) = CalendarGrid(weeks, selected, today, realizedOnly = false, onSelect = onSelect)
+
+@Composable
+private fun CalendarGrid(
+    weeks: List<List<FinancialCalendarDay?>>,
+    selected: LocalDate,
+    today: LocalDate,
+    realizedOnly: Boolean,
+    onSelect: (LocalDate) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { label ->
@@ -212,7 +260,7 @@ internal fun FinancialCalendarGrid(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { cell ->
                     Box(Modifier.weight(1f)) {
-                        if (cell != null) CalendarCell(cell, cell.date == selected, cell.date == today) {
+                        if (cell != null) CalendarCell(cell, cell.date == selected, cell.date == today, realizedOnly, cell.date > today) {
                             onSelect(cell.date)
                         }
                     }
