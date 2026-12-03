@@ -50,3 +50,17 @@ internal fun FinancialScenario.compareWith(other: FinancialScenario): List<Scena
         ScenarioComparisonMonth(first.month, first.originalCents, first.simulatedCents, second.simulatedCents)
     }
 }
+
+internal fun List<ScenarioMonth>.accumulatedScenarioMargins(): List<ScenarioMonth> {
+    var original: Long? = 0L
+    var simulated: Long? = 0L
+    fun total(previous: Long?, current: Long?): Long? {
+        if (previous == null || current == null) return null
+        return try { Math.addExact(previous, current) } catch (_: ArithmeticException) { null }
+    }
+    return map { month ->
+        original = total(original, month.originalCents)
+        simulated = total(simulated, month.simulatedCents)
+        ScenarioMonth(month.month, original, simulated)
+    }
+}

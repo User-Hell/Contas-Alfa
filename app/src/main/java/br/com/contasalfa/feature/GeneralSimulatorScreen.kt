@@ -189,11 +189,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
             }
             SectionCard {
                 Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
-                months.forEach { month ->
-                    OverviewLine(monthLabel(month.month),
-                        "Original: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}",
-                        month.simulatedCents?.let(::formatMoney) ?: "Sem referência")
-                }
+                ScenarioImpactChart(months)
             }
             val otherScenarios = scenarios.filter { it.id != active.id }
             if (otherScenarios.isNotEmpty()) {

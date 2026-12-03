@@ -6,6 +6,18 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun cumulativeImpactRetainsSignsAndStopsAtMissingReference() {
+        val first = YearMonth.of(2026, 12)
+        val months = listOf(
+            ScenarioMonth(first, 500L, 300L),
+            ScenarioMonth(first.plusMonths(1), -700L, -500L),
+            ScenarioMonth(first.plusMonths(2), null, null),
+            ScenarioMonth(first.plusMonths(3), 1_000L, 500L),
+        )
+        assertEquals(listOf(500L, -200L, null, null), months.accumulatedScenarioMargins().map { it.originalCents })
+        assertEquals(listOf(300L, -200L, null, null), months.accumulatedScenarioMargins().map { it.simulatedCents })
+    }
+
     @Test fun comparesOnlyScenariosWithEquivalentReferenceAndKeepsUnknownMargins() {
         val first = YearMonth.of(2026, 12)
         val next = first.plusMonths(1)
