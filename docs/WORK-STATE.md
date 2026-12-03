@@ -13,6 +13,12 @@ Base conferida em `99c97bb`. Os CIs [47131888647](https://github.com/User-Hell/C
 
 O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/runs/47147494299) em `6d6cbc9` aprovou compilação, testes unitários e 76/76 instrumentados na primeira tentativa. O novo teste de gestão de cenários executou com sucesso. O [CI incremental 47146385651](https://github.com/User-Hell/Contas-Alfa/actions/runs/47146385651) também aprovou compilação, unitários e 76/76 instrumentados em `53bd4da`. Nesta retomada não houve recorrência da falha de navegação. O histórico da intermitência permanece aberto. Sem merge ou publicação.
 
+## Recuperação das entregas locais
+
+- O [CI 47151885830](https://github.com/User-Hell/Contas-Alfa/actions/runs/47151885830), em `e13e07f`, aprovou unitários, compilação e 76/77 instrumentados. A falha ocorreu em `PurchaseSimulatorScreenTest.savedQuoteCanBeComparedWithoutChangingTheLedger`, que buscou “Simular compra” antes da emissão da lista. Em `ed7a595`, o teste aguarda o marcador de lista carregada. O [CI 47155055024](https://github.com/User-Hell/Contas-Alfa/actions/runs/47155055024) aprovou compilação, unitários e 77/77 instrumentados, incluindo backup de cenários e navegação da simulação de compra.
+- Recuperados os três lotes da sessão interrompida. D09 integra mapa diário e comparação por categoria entre competências encerradas, com abertura do Extrato contextual. Calendário integra Hábitos, Projeções, seletor 2×2 e concentração de valores em aberto. Compras valida exposição agregada no checkout e amplia os casos instrumentados de §16.13.
+- A compilação e a execução dos novos casos dependem do CI deste checkpoint. Permanecem abertos os critérios visuais, a escala de D09, a trajetória projetada no Calendário, os cenários pendentes de §16.13 e as hipóteses estruturadas, gráficos e invariância ampliada de D10.
+
 ## Histórico da G1
 
 ## Checkpoint

@@ -422,6 +422,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         }
                         if (data == null) Loading() else CalendarScreen(
                             month, data,
+                            shopping = model.shopping,
                             onMonthChange = { reportMonth = it.toString() },
                             onOpenDay = { date -> openExtract(month, fromReport = true, day = date) },
                             onOpenEvent = { source ->
@@ -450,7 +451,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         } else {
                             val previous = key(month) {
                                 remember(model, month) { model.analysisLedger(month.minusMonths(1)) }
-                                    .collectAsStateWithLifecycle(initialValue = null).value?.summary
+                                    .collectAsStateWithLifecycle(initialValue = null).value
                             }
                             val trend = key(month) {
                                 remember(model, month) { model.realizedTrend(month) }
@@ -460,7 +461,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 modifier = Modifier.testTag("analysis-screen"),
                                 trend = trend,
                                 summary = data.summary, transactions = data.transactions,
-                                previous = previous?.takeIf { it.month == month.minusMonths(1) },
+                                previous = previous?.summary?.takeIf { it.month == month.minusMonths(1) },
+                                previousTransactions = previous?.takeIf { it.summary.month == month.minusMonths(1) }?.transactions,
+                                onOpenSpendingDay = { day, category -> openExtract(month, category, fromReport = true, day = day) },
                                 onMonthChange = { reportMonth = it.toString() },
                                 maxMonth = maxOf(currentMonth, month),
                                 onOpenHistory = { openReport(month, HISTORY_ROUTE) },

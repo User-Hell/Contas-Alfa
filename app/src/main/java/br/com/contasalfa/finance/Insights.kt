@@ -20,6 +20,7 @@ internal data class MonthlyInsights(
     val recordedExpenses: Int,
     val unitemizedCreditCents: Long,
     val previousMonth: MonthlySummary?,
+    val dailySpending: List<InsightSpendingDay>,
 )
 
 internal fun monthlyInsights(
@@ -33,7 +34,9 @@ internal fun monthlyInsights(
     val days = (period.endExclusive.toEpochDay() - firstEpochDay).toInt()
     val incomeByWeek = LongArray((days + 6) / 7)
     val spendingByWeek = LongArray(incomeByWeek.size)
-    val expenses = mutableListOf<TransactionEntity>()
+    val expenses = linkedMapOf<String, CategorySpending>()
+    var expenseCount = 0
+    val daily = Array(days) { linkedMapOf<String, CategorySpending>() }
 
     for (item in transactions) {
         val dayOffset = item.dateEpochDay - firstEpochDay
@@ -43,19 +46,24 @@ internal fun monthlyInsights(
             TransactionType.INCOME -> incomeByWeek[week] += item.amountCents
             TransactionType.EXPENSE -> {
                 spendingByWeek[week] += item.amountCents
-                expenses.add(item)
+                expenses.addExpense(item)
+                expenseCount++
+                daily[dayOffset.toInt()].addExpense(item)
             }
         }
     }
 
     return MonthlyInsights(
-        categories = realizedExpenseCategories(expenses),
+        categories = expenses.sortedSpending(),
         weeklyFlow = incomeByWeek.indices.map { week ->
             WeeklyFlow(week * 7 + 1, minOf(week * 7 + 7, days), incomeByWeek[week], spendingByWeek[week])
         },
-        recordedExpenses = expenses.size,
+        recordedExpenses = expenseCount,
         unitemizedCreditCents = creditRemainder(summary.expectedCreditCents, summary.creditCents),
         previousMonth = previous?.takeIf { it.month == month.minusMonths(1) },
+        dailySpending = daily.mapIndexed { offset, categories ->
+            InsightSpendingDay(period.start.plusDays(offset.toLong()), categories.sortedSpending())
+        },
     )
 }
 
@@ -64,14 +72,22 @@ internal fun realizedExpenseCategories(transactions: List<TransactionEntity>): L
     val categories = mutableMapOf<String, CategorySpending>()
     transactions.forEach { item ->
         if (item.type == TransactionType.EXPENSE) {
-            val previous = categories[item.category]
-            categories[item.category] = CategorySpending(
-                item.category, (previous?.cents ?: 0L) + item.amountCents, (previous?.count ?: 0) + 1,
-            )
+            categories.addExpense(item)
         }
     }
-    return categories.values.sortedWith(compareByDescending<CategorySpending> { it.cents }.thenBy { it.category })
+    return categories.sortedSpending()
 }
+
+private fun MutableMap<String, CategorySpending>.addExpense(item: TransactionEntity) {
+    val previous = this[item.category]
+    this[item.category] = CategorySpending(
+        item.category, (previous?.cents ?: 0L) + item.amountCents, (previous?.count ?: 0) + 1,
+    )
+}
+
+private fun Map<String, CategorySpending>.sortedSpending(): List<CategorySpending> =
+    values.sortedWith(compareByDescending<CategorySpending> { it.cents }.thenBy { it.category })
+
 
 internal fun summaryFromRealizedLedger(month: YearMonth, transactions: List<TransactionEntity>): MonthlySummary {
     val start = month.atDay(1).toEpochDay()

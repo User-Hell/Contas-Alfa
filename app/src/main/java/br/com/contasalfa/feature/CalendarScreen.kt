@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.CalendarEventType
 import br.com.contasalfa.finance.FinancialCalendar
@@ -39,6 +42,7 @@ import br.com.contasalfa.finance.FinancialCalendarDay
 import br.com.contasalfa.finance.FinancialCalendarEvent
 import br.com.contasalfa.finance.dailyCashFlow
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.scheduleAmount
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -49,15 +53,20 @@ internal fun CalendarScreen(
     onMonthChange: (YearMonth) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
     onOpenEvent: (CalendarEventSource) -> Unit,
+    shopping: ShoppingRepository? = null,
 ) {
+    val habitState = rememberSaveableStateHolder()
     val today = LocalDate.now()
     val period = calendar.period
     var selectedDate by rememberSaveable(month.toString(), period.startDay) {
         mutableStateOf((if (today in period) today else period.start).toString())
     }
     var view by rememberSaveable { mutableIntStateOf(0) }
-    val agenda = view == 1
-    val flow = view == 2
+    var chronological by rememberSaveable { mutableStateOf(false) }
+    val agenda = view == 0 && chronological
+    val flow = view == 1
+    val habits = view == 2
+    val projections = view == 3
     val weeks = calendar.weeks
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
@@ -70,10 +79,29 @@ internal fun CalendarScreen(
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
         }
-        AlfaSegments(listOf("Mês", "Agenda", "Fluxo"), view) { view = it }
-        if (!agenda) SectionCard {
-            CalendarGrid(weeks, day.date, today, realizedOnly = flow) { selectedDate = it.toString() }
-            if (!flow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        CalendarModePicker(view) { view = it }
+        if (view == 0) {
+            AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
+        }
+        if (habits) {
+            if (shopping == null) Text("Histórico de aquisições indisponível.")
+            else habitState.SaveableStateProvider("calendar-habits") {
+                CalendarHabits(shopping, period.start, period.endExclusive, today, day.date) { values, metric, observed ->
+                    SectionCard {
+                        CalendarGrid(weeks, day.date, today, realizedOnly = false, habitMetric = metric,
+                            habitValues = values, habitsObserved = observed) { selectedDate = it.toString() }
+                        CalendarLegend("Intensidade relativa no recorte", MaterialTheme.colorScheme.tertiary)
+                    }
+                }
+            }
+        } else if (!agenda) SectionCard {
+            CalendarGrid(weeks, day.date, today, realizedOnly = flow, projections = projections) {
+                selectedDate = it.toString()
+            }
+            if (projections) {
+                CalendarLegend("Receitas previstas", AlfaTokens.Income)
+                CalendarLegend("Vencimentos em aberto", MaterialTheme.colorScheme.tertiary)
+            } else if (!flow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     CalendarLegend("Entradas recebidas", AlfaTokens.Income)
                     CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
@@ -90,7 +118,9 @@ internal fun CalendarScreen(
             }
             CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
         }
-        if (agenda) {
+        if (projections) {
+            CalendarProjections(calendar, day, { selectedDate = it.toString() }, onOpenEvent)
+        } else if (agenda) {
             val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
             if (eventDays.isEmpty()) Text("Nenhum evento financeiro neste mês.")
             eventDays.forEach { eventDay ->
@@ -100,7 +130,7 @@ internal fun CalendarScreen(
                     TextButton(onClick = { onOpenDay(eventDay.date) }) { Text("Ver extrato do dia") }
                 }
             }
-        } else SectionCard {
+        } else if (!habits) SectionCard {
             val label = day.date.format(transactionDateFormat)
             Text("Dia $label", Modifier.testTag("calendar-selected-date"),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -123,7 +153,7 @@ internal fun CalendarScreen(
             }
             TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
         }
-        if (!flow && calendar.undated.isNotEmpty()) {
+        if (view == 0 && calendar.undated.isNotEmpty()) {
             SectionCard {
                 Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
                 calendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
@@ -133,7 +163,23 @@ internal fun CalendarScreen(
 }
 
 @Composable
-private fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (CalendarEventSource) -> Unit) {
+private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
+    Column {
+        listOf(listOf("Agenda", "Fluxo financeiro"), listOf("Hábitos de consumo", "Projeções"))
+            .forEachIndexed { row, labels ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    labels.forEachIndexed { column, label ->
+                        val index = row * 2 + column
+                        FilterChip(selectedMode == index, { onSelect(index) }, { Text(label) },
+                            modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+    }
+}
+
+@Composable
+internal fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (CalendarEventSource) -> Unit) {
     val type = when (event.type) {
         CalendarEventType.EXPECTED_INCOME -> "Entrada prevista"
         CalendarEventType.INCOME_RECEIVED -> "Entrada recebida"
@@ -177,10 +223,19 @@ private fun CalendarCell(
     today: Boolean,
     realizedOnly: Boolean,
     future: Boolean,
+    projections: Boolean,
+    habitLabel: String?,
+    intensity: Float,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val markers = buildList {
+        if (habitLabel != null) return@buildList
+        if (projections) {
+            if (day.events.any { it.scheduleAmount().income > 0L }) add(AlfaTokens.Income)
+            if (day.events.any { it.scheduleAmount().due > 0L }) add(colors.tertiary)
+            return@buildList
+        }
         if (!realizedOnly || !future) {
             if (day.ledger.incomeCents > 0) add(AlfaTokens.Income)
             if (day.ledger.expenseCents > 0) add(if (realizedOnly) colors.error else colors.primary)
@@ -200,6 +255,8 @@ private fun CalendarCell(
             .semantics {
                 selected = isSelected
                 val detail = when {
+                    habitLabel != null -> habitLabel
+                    projections -> "Receitas previstas e vencimentos em aberto."
                     !realizedOnly -> "${day.events.size} eventos financeiros."
                     future -> "Dia futuro."
                     else -> "Entradas ${formatMoney(day.ledger.incomeCents)}. Saídas ${formatMoney(day.ledger.expenseCents)}."
@@ -207,7 +264,11 @@ private fun CalendarCell(
                 contentDescription = "${day.date.format(transactionDateFormat)}. $detail"
             },
         shape = MaterialTheme.shapes.small,
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        color = when {
+            isSelected -> colors.primaryContainer
+            intensity > 0f -> androidx.compose.ui.graphics.lerp(colors.surface, colors.tertiaryContainer, intensity)
+            else -> colors.surface
+        },
     ) {
         Column(
             Modifier.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -216,7 +277,9 @@ private fun CalendarCell(
             Text(day.date.dayOfMonth.toString(),
                 fontWeight = if (today || isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = if (today) colors.primary else colors.onSurface)
-            Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
+            if (habitLabel != null) {
+                Text(habitLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            } else Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
                 markers.forEach { color ->
                     Box(Modifier.padding(horizontal = 1.dp).size(3.dp).background(color, CircleShape))
                 }
@@ -226,7 +289,7 @@ private fun CalendarCell(
 }
 
 @Composable
-private fun CalendarLegend(label: String, color: androidx.compose.ui.graphics.Color) {
+internal fun CalendarLegend(label: String, color: androidx.compose.ui.graphics.Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(7.dp).background(color, CircleShape))
         Text(label, style = MaterialTheme.typography.labelSmall)
@@ -247,8 +310,13 @@ private fun CalendarGrid(
     selected: LocalDate,
     today: LocalDate,
     realizedOnly: Boolean,
+    projections: Boolean = false,
+    habitMetric: HabitMetric? = null,
+    habitValues: Map<LocalDate, Long> = emptyMap(),
+    habitsObserved: Boolean = false,
     onSelect: (LocalDate) -> Unit,
 ) {
+    val maxHabit = habitValues.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { label ->
             Text(label, Modifier.weight(1f), textAlign = TextAlign.Center,
@@ -260,8 +328,17 @@ private fun CalendarGrid(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { cell ->
                     Box(Modifier.weight(1f)) {
-                        if (cell != null) CalendarCell(cell, cell.date == selected, cell.date == today, realizedOnly, cell.date > today) {
-                            onSelect(cell.date)
+                        if (cell != null) {
+                            val future = cell.date > today
+                            val value = habitValues[cell.date] ?: 0L
+                            val label = when {
+                                habitMetric == null -> null
+                                future || !habitsObserved -> "—"
+                                habitMetric == HabitMetric.VALUE -> formatMoney(value)
+                                else -> value.toString()
+                            }
+                            CalendarCell(cell, cell.date == selected, cell.date == today, realizedOnly, future,
+                                projections, label, (value.toDouble() / maxHabit).toFloat()) { onSelect(cell.date) }
                         }
                     }
                 }

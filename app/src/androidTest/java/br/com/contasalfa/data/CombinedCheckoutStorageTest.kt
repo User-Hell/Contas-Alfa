@@ -200,6 +200,8 @@ class CombinedCheckoutStorageTest {
 
     @Test fun organizationalCheckoutKeepsSnapshotWithoutPostingAnyFinance() = runBlocking {
         withDatabase { db, repository, productId ->
+            val card = checkNotNull(db.cardsDao().card("card")).copy(limitCents = 1)
+            db.cardsDao().save(card)
             val command = command(productId).copy(recordFinances = false)
             val result = repository.confirmCheckout(command)
             assertEquals(result, repository.confirmCheckout(command))
@@ -213,6 +215,152 @@ class CombinedCheckoutStorageTest {
             assertTrue(db.financeDao().cashTransactions(command.date.toEpochDay(), command.date.plusDays(1).toEpochDay()).isEmpty())
             assertTrue(repository.reverseCheckoutForProduct(productId))
             assertEquals(ListStatus.CART, db.shoppingDao().find(productId)?.status)
+        }
+    }
+
+    @Test fun checkoutRejectsPausedGoalAndEmergencyReserveWithoutPartialWrites() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val reserves = db.reserveLedgerDao()
+            val day = LocalDate.now().toEpochDay()
+            val paused = ReserveAccount("paused", "Meta pausada", 10_000, 0, "MEDIUM", "PAUSED", null)
+            val emergency = paused.copy(id = EMERGENCY_RESERVE_ID, status = "ACTIVE")
+            reserves.save(paused)
+            reserves.save(emergency)
+            reserves.insert(listOf(
+                ReserveMovement("paused-seed", paused.id, day, 1_000),
+                ReserveMovement("reserve-seed", emergency.id, day, 1_000),
+            ))
+            val command = command(productId)
+
+            listOf(paused.id, emergency.id).forEach { accountId ->
+                val failure = runCatching {
+                    repository.confirmCheckout(command.copy(goalCents = mapOf(accountId to 900)))
+                }
+                assertTrue(failure.isFailure)
+                assertEquals(1_000L, reserves.balance(accountId))
+                assertNull(db.checkoutDao().record(command.id))
+                assertNull(db.checkoutDao().acquisitionOf(productId))
+                assertEquals(ListStatus.OPEN, db.shoppingDao().find(productId)?.status)
+                assertTrue(db.cardsDao().purchases().isEmpty())
+                assertTrue(db.financeDao().cashTransactions(day, day + 1).isEmpty())
+            }
+        }
+    }
+
+    @Test fun cashOnlyPostsOneExpenseWithAdjustmentsAndNoCardPurchase() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val command = command(productId).copy(
+                freightCents = 11,
+                discountCents = 2,
+                cashCents = 2_009,
+                cards = emptyList(),
+            )
+            val result = repository.confirmCheckout(command)
+
+            assertEquals(ListStatus.BOUGHT, db.shoppingDao().find(productId)?.status)
+            assertEquals(result.id, db.checkoutDao().acquisitionOf(productId))
+            assertTrue(result.cardPurchaseIds().isEmpty())
+            assertTrue(db.cardsDao().purchases().isEmpty())
+            val expense = db.financeDao().cashTransactions(
+                command.date.toEpochDay(), command.date.plusDays(1).toEpochDay(),
+            ).single()
+            assertEquals(result.cashExpenseId, expense.id)
+            assertEquals(2_009L, expense.amountCents)
+            assertEquals(2_009L, org.json.JSONObject(result.snapshot).getLong("totalCents"))
+        }
+    }
+
+    @Test fun cardOnlyPostsExactlyTheQuotedCentsInOneOrMultipleInvoices() = runBlocking {
+        for (installments in listOf(1, 3)) {
+            withDatabase { db, repository, productId ->
+                val day = LocalDate.of(2025, 2, 28)
+                val command = command(productId).copy(
+                    date = day,
+                    freightCents = 1,
+                    cashCents = 0,
+                    cards = listOf(CheckoutCardComponent("one", "card", 31, installments, BigDecimal.ZERO, null)),
+                )
+                val result = repository.confirmCheckout(command)
+                val purchase = db.cardsDao().purchases().single()
+                val parts = db.cardSnapshot().parts(purchase)
+
+                assertEquals(ListStatus.BOUGHT, db.shoppingDao().find(productId)?.status)
+                assertEquals(listOf(purchase.id), result.cardPurchaseIds().toList())
+                assertNull(result.cashExpenseId)
+                assertEquals(2_001L, purchase.totalCents)
+                assertEquals(List(installments) { YearMonth.from(day).plusMonths(it.toLong()) }, parts.map { it.month })
+                assertEquals(List(installments) { 2_001L / installments }, parts.map { it.cents })
+                assertTrue(db.financeDao().allCreditTransactions().isEmpty())
+                assertTrue(db.financeDao().cashTransactions(day.toEpochDay(), day.plusDays(1).toEpochDay()).isEmpty())
+            }
+        }
+    }
+
+    @Test fun twoCardsWithoutCashKeepSeparateInvoicesAndPayments() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val date = LocalDate.of(2025, 12, 31)
+            val first = checkNotNull(db.cardsDao().card("card"))
+            val second = BankCard("second", "Segundo cartão", 0, 30, 5, null)
+            db.cardsDao().save(second)
+            val command = command(productId).copy(
+                date = date,
+                cashCents = 0,
+                cards = listOf(
+                    CheckoutCardComponent("one", first.id, 31, 1, BigDecimal.ZERO, 700),
+                    CheckoutCardComponent("two", second.id, 30, 1, BigDecimal.ZERO, null),
+                ),
+            )
+            val result = repository.confirmCheckout(command)
+            assertNull(result.cashExpenseId)
+            assertEquals(2, result.cardPurchaseIds().size)
+            assertEquals(2_000L, org.json.JSONObject(result.snapshot).getLong("totalCents"))
+            assertTrue(db.financeDao().allCreditTransactions().isEmpty())
+            assertTrue(db.financeDao().cashTransactions(date.toEpochDay(), date.plusDays(1).toEpochDay()).isEmpty())
+
+            val december = YearMonth.from(date)
+            val january = december.plusMonths(1)
+            val cards = CardRepository(db)
+            cards.setPaid(first, december, true, LocalDate.of(2026, 1, 15))
+            cards.setPaid(second, january, true, LocalDate.of(2026, 2, 5))
+            val snapshot = db.cardSnapshot()
+            assertEquals(700L, snapshot.invoice(first, december).settlement.movements.single().cents)
+            assertEquals(1_300L, snapshot.invoice(second, january).settlement.movements.single().cents)
+            assertEquals(0L, snapshot.invoice(first, january).total)
+            assertEquals(0L, snapshot.invoice(second, december).total)
+            assertEquals(result, repository.confirmCheckout(command))
+            assertEquals(2, db.cardsDao().purchases().size)
+        }
+    }
+
+    @Test fun repeatedCardChecksAvailableLimitWithInterestBeforePostingAnyPart() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val command = command(productId)
+            val limited = checkNotNull(db.cardsDao().card("card")).copy(limitCents = 1_299)
+            db.cardsDao().save(limited)
+            val cards = CardRepository(db)
+            val previousDate = command.date.minusMonths(2).withDayOfMonth(1)
+            cards.purchase(limited.id, 400, 1, previousDate, "Fatura já paga", "Compras", purchaseId = "paid")
+            cards.setPaid(limited, YearMonth.from(previousDate), true, previousDate.plusDays(1))
+            cards.purchase(limited.id, 200, 1, command.date, "Em aberto", "Compras", purchaseId = "unpaid")
+            val purchasesBefore = db.cardsDao().purchases()
+            val draft = CheckoutDraft("cart", command.id, "{}")
+            repository.saveCheckoutDraft(draft)
+
+            val failure = runCatching { repository.confirmCheckout(command) }.exceptionOrNull()
+            assertEquals("Limite disponível insuficiente no cartão Cartão.", failure?.message)
+            assertEquals(purchasesBefore, db.cardsDao().purchases())
+            assertEquals(400L, db.cardSnapshot().invoice(limited, YearMonth.from(previousDate)).paidCents)
+            assertTrue(db.financeDao().cashTransactions(command.date.toEpochDay(), command.date.plusDays(1).toEpochDay()).isEmpty())
+            assertNull(db.checkoutDao().record(command.id))
+            assertNull(db.checkoutDao().acquisitionOf(productId))
+            assertEquals(ListStatus.OPEN, db.shoppingDao().find(productId)?.status)
+            assertEquals(draft, repository.checkoutDraft("cart"))
+
+            db.cardsDao().save(limited.copy(limitCents = 1_300))
+            val confirmed = repository.confirmCheckout(command)
+            assertEquals(1_100L, db.cardsDao().purchases().filter { it.id in confirmed.cardPurchaseIds() }.sumOf { it.totalCents })
+            assertEquals(1_000L, db.financeDao().findTransaction(checkNotNull(confirmed.cashExpenseId))?.amountCents)
+            assertNull(repository.checkoutDraft("cart"))
         }
     }
 

@@ -5,12 +5,22 @@ import androidx.room.withTransaction
 import br.com.contasalfa.finance.PurchasePayment
 import br.com.contasalfa.finance.CheckoutProduct
 import br.com.contasalfa.finance.GoalStatus
+import br.com.contasalfa.finance.creditExposure
 import br.com.contasalfa.finance.quoteCombinedCheckout
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
+
+internal fun CardSnapshot.checkoutLimitError(exposureByCard: Map<String, Long>): String? {
+    for (card in cards) {
+        val total = exposureByCard[card.id] ?: continue
+        val available = creditExposure(card).availableCents ?: continue
+        if (total > available) return "Limite disponível insuficiente no cartão ${card.name}."
+    }
+    return null
+}
 
 enum class ListKind(val label: String) { SHOPPING("Compras"), WISH("Desejos") }
 enum class ListPriority(val label: String) { LOW("Baixa"), MEDIUM("Média"), HIGH("Alta") }
@@ -162,6 +172,10 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
             command.freightCents, command.discountCents, command.cashCents,
             command.cards.map { it.copy(closingDay = bankCards.getValue(it.cardId).closeDay) }, command.date,
         )
+        if (command.recordFinances && bankCards.values.any { it.limitCents != null }) {
+            val limitError = database.cardSnapshot().checkoutLimitError(quote.exposureByCard)
+            require(limitError == null) { checkNotNull(limitError) }
+        }
         val description = products.joinToString(", ") { it.name }
         val category = products.map { it.category }.distinct().singleOrNull()?.ifBlank { "Compras" } ?: "Compras"
         val componentIds = mutableMapOf<String, String>()

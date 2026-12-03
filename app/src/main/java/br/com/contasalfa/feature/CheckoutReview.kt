@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
@@ -7,12 +8,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.data.*
 import br.com.contasalfa.finance.*
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -104,6 +107,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     }
     val preview = runCatching {
         val purchaseDate = requireNotNull(date)
+        require(purchaseDate <= LocalDate.now())
         val products = items.filter { selected[it.id] == true }.associate { it.id to requireNotNull(parseMoney(prices[it.id].orEmpty())) }
         val shipping = freight.zeroOrMoney()
         val rebate = discount.zeroOrMoney()
@@ -128,6 +132,9 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         require(withdrawals.values.fold(0L, Math::addExact) <= cashCents)
         CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, purchaseDate, record) to quote
     }.getOrNull()
+    val today = LocalDate.now()
+    val goalDateError = record && date != null && date != today && goalAmounts.values.any(String::isNotBlank)
+    val limitError = preview?.second?.takeIf { record }?.let { cards.checkoutLimitError(it.exposureByCard) }
 
     val selectedCount = items.count { selected[it.id] == true }
     val productsReady = selectedCount > 0 && items.filter { selected[it.id] == true }
@@ -195,8 +202,13 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 installments[id] = "1"
                 components.add(id)
             }) { Text("Adicionar cartão") }
-            CheckoutField("Data · AAAA-MM-DD", dateText, !busy) { dateText = it }
-            if (date == null) Text("Informe uma data válida.", color = MaterialTheme.colorScheme.error)
+            CheckoutDateField(dateText, date, !busy) { dateText = it }
+            val dateError = when {
+                date == null -> "Informe uma data válida."
+                date > today -> "A data da compra não pode ser futura."
+                else -> null
+            }
+            dateError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row {
                 Checkbox(record, { record = it }, enabled = !busy)
                 Text("Registrar nas finanças")
@@ -205,6 +217,9 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 CheckoutField("Usar da meta ${goal.account.name} (até ${formatMoney(goal.savedCents)})",
                     goalAmounts[goal.account.id].orEmpty(), !busy) { goalAmounts[goal.account.id] = it }
             }
+            if (goalDateError) Text("Use dinheiro de metas somente em compras com a data de hoje.",
+                color = MaterialTheme.colorScheme.error)
+            limitError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             preview?.second?.let { quote ->
                 Text("Total: ${formatMoney(quote.totalCents)}")
                 Text("À vista: ${formatMoney(quote.cashCents)} · Juros: ${formatMoney(quote.interestCents)}")
@@ -216,11 +231,40 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
           }
-          SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent && preview != null,
+          SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent &&
+              preview != null && limitError == null && !goalDateError,
               onClick = { preview?.first?.let(confirm) }) { Text("Confirmar compra") }
         }
     }
 
+}
+
+@Composable
+private fun CheckoutDateField(text: String, date: LocalDate?, enabled: Boolean, onChange: (String) -> Unit) {
+    val context = LocalContext.current
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = true,
+        label = { Text("Data · AAAA-MM-DD") },
+        trailingIcon = {
+            TextButton(enabled = enabled, onClick = {
+                val today = LocalDate.now()
+                val initial = date?.takeIf { it <= today } ?: today
+                val picker = DatePickerDialog(
+                    context,
+                    { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toString()) },
+                    initial.year,
+                    initial.monthValue - 1,
+                    initial.dayOfMonth,
+                )
+                picker.datePicker.maxDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                picker.show()
+            }) { Text("Calendário") }
+        },
+    )
 }
 
 private fun String.zeroOrMoney() = if (isBlank()) 0L else requireNotNull(parseMoney(this))

@@ -1,0 +1,37 @@
+package br.com.contasalfa.feature
+
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CalendarHabitsTest {
+    @Test
+    fun aggregatesDistinctActiveAcquisitionsByPurchaseDateAndAppliesSmallPurchaseLimit() {
+        val first = LocalDate.of(2024, 2, 27)
+        val today = first.plusDays(1)
+        val purchase = AcquisitionEntry("id", first, "Compra", 1250, false, false, emptyList())
+        val acquisitions = listOf(
+            purchase, purchase,
+            purchase.copy(id = "next", date = today, total = 1900),
+            purchase.copy(id = "large", date = today, total = 10000),
+            purchase.copy(id = "reversed", reversed = true),
+            purchase.copy(id = "future", date = today.plusDays(1)),
+        )
+        val habits = calendarHabits(acquisitions, first, first.plusDays(3), today, smallLimit = 2000)
+        assertEquals(3150L, habits.total.total)
+        assertEquals(2, habits.total.count)
+        assertEquals(1575L, habits.total.average)
+        assertEquals(2, habits.streak)
+        assertEquals(setOf(first, today), habits.days.keys)
+    }
+
+    @Test
+    fun averageRemainsUndefinedWithoutPurchases() {
+        val date = LocalDate.of(2024, 2, 29)
+        val habits = calendarHabits(emptyList(), date, date.plusDays(1), date, smallLimit = null)
+        assertEquals(0, habits.total.count)
+        assertEquals(0, habits.streak)
+        assertNull(habits.total.average)
+    }
+}

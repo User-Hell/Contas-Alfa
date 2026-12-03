@@ -44,6 +44,8 @@ import br.com.contasalfa.finance.CategorySpending
 import br.com.contasalfa.finance.FinancialMonth
 import br.com.contasalfa.finance.InsightSignal
 import br.com.contasalfa.finance.MonthlyInsights
+import br.com.contasalfa.finance.RecordedSpendingComparison
+import br.com.contasalfa.finance.recordedSpendingComparison
 import br.com.contasalfa.finance.insightTrendEvidence
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.WeeklyFlow
@@ -70,13 +72,20 @@ internal fun InsightsScreen(
     onOpenSimulator: () -> Unit = {},
     trend: List<br.com.contasalfa.finance.RealizedMonth> = emptyList(),
     modifier: Modifier = Modifier,
+    previousTransactions: List<TransactionEntity>? = null,
+    onOpenSpendingDay: (LocalDate, String) -> Unit = { _, category -> onOpenTransactions(category) },
 ) {
     val month = summary.month
     val today = LocalDate.now()
     val budget = calculateMonthlyBudget(summary, today)
-    val result = remember(summary, transactions, previous) { mutableStateOf<MonthlyInsights?>(null) }
+    val result = remember(summary, transactions, previous, previousTransactions, today) {
+        mutableStateOf<Pair<MonthlyInsights, RecordedSpendingComparison?>?>(null)
+    }
     LaunchedEffect(result) {
-        result.value = withContext(Dispatchers.Default) { monthlyInsights(summary, transactions, previous) }
+        result.value = withContext(Dispatchers.Default) {
+            val current = monthlyInsights(summary, transactions, previous)
+            current to recordedSpendingComparison(summary, current, previous, previousTransactions, today)
+        }
     }
     val trendEvidence = remember(month, summary.financialMonthStartDay, today, trend) {
         insightTrendEvidence(month, summary.financialMonthStartDay, today, trend)
@@ -116,7 +125,7 @@ internal fun InsightsScreen(
             if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
             TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
         }
-        val insights = result.value
+        val insights = result.value?.first
         if (insights == null) {
             Text("Calculando análises…", style = MaterialTheme.typography.bodyMedium)
             return@FinanceScreen
@@ -212,7 +221,7 @@ internal fun InsightsScreen(
             if (!visible) Text("Nenhum diagnóstico disponível neste recorte.")
         }
         if (trend.isNotEmpty()) RealizedTrend(trend)
-        AlfaSegments(listOf("Por categoria", "Por semana"), view) { view = it }
+        AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
         if (view == 0) {
             FinanceCard {
                 InsightHeading("Para onde foi o dinheiro")
@@ -266,7 +275,7 @@ internal fun InsightsScreen(
                     InsightAmount("Previsão da fatura sem detalhamento", insights.unitemizedCreditCents)
                 }
             }
-        } else {
+        } else if (view == 1) {
             FinanceCard {
                 InsightHeading("Entradas e saídas por semana")
                 val weeks = insights.weeklyFlow
@@ -280,6 +289,8 @@ internal fun InsightsScreen(
                     }
                 }
             }
+        } else {
+            InsightSpendingPatterns(insights, result.value?.second, onOpenSpendingDay)
         }
     }
 }
