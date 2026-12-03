@@ -43,6 +43,7 @@ import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.CategorySpending
 import br.com.contasalfa.finance.FinancialMonth
 import br.com.contasalfa.finance.InsightSignal
+import br.com.contasalfa.finance.InsightSensitivity
 import br.com.contasalfa.finance.MonthlyInsights
 import br.com.contasalfa.finance.RecordedSpendingComparison
 import br.com.contasalfa.finance.recordedSpendingComparison
@@ -73,6 +74,8 @@ internal fun InsightsScreen(
     trend: List<br.com.contasalfa.finance.RealizedMonth> = emptyList(),
     modifier: Modifier = Modifier,
     previousTransactions: List<TransactionEntity>? = null,
+    sensitivity: InsightSensitivity = InsightSensitivity(),
+    onSaveSensitivity: (InsightSensitivity) -> Unit = {},
     onOpenSpendingDay: (LocalDate, String) -> Unit = { _, category -> onOpenTransactions(category) },
 ) {
     val month = summary.month
@@ -87,8 +90,13 @@ internal fun InsightsScreen(
             current to recordedSpendingComparison(summary, current, previous, previousTransactions, today)
         }
     }
-    val evidenceHistory = remember(summary.financialMonthStartDay, today, trend) {
-        insightEvidenceHistory(trend, summary.financialMonthStartDay, today)
+    var configuringSensitivity by rememberSaveable { mutableStateOf(false) }
+    if (configuringSensitivity) InsightSensitivityDialog(sensitivity, { configuringSensitivity = false }) {
+        onSaveSensitivity(it)
+        configuringSensitivity = false
+    }
+    val evidenceHistory = remember(summary.financialMonthStartDay, today, trend, sensitivity) {
+        insightEvidenceHistory(trend, summary.financialMonthStartDay, today, sensitivity)
     }
     val trendEvidence = evidenceHistory.filter { it.months.last().month == month }
     var showEvidenceHistory by rememberSaveable { mutableStateOf(false) }
@@ -164,12 +172,16 @@ internal fun InsightsScreen(
             comparable?.let {
                 val paid = comparePaidSpending(budget, it, today)
                 val earlierBudget = calculateMonthlyBudget(it, today)
-                paid.differenceCents.takeIf { earlierBudget.receivedIncomeCents != 0L || paid.previousCents != 0L }
+                paid.differenceCents.takeIf {
+                    (earlierBudget.receivedIncomeCents != 0L || paid.previousCents != 0L) &&
+                        sensitivity.matches(paid.previousCents, budget.cashExpenseCents)
+                }
             },
             insights.categories,
         )
         FinanceCard {
             InsightHeading("Diagnóstico do mês")
+            TextButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade de crescimento") }
             AlfaSegments(listOf("Todos", "Atenção", "Oportunidades", "Positivos"), diagnosticFilter) {
                 diagnosticFilter = it
             }
@@ -390,6 +402,6 @@ private fun InsightBar(
 
 private fun InsightSignal.title() = when (this) {
     InsightSignal.REPEATED_DEFICIT -> "Déficit pelo segundo mês consecutivo"
-    InsightSignal.SPENDING_GROWTH -> "Saídas pagas subiram por dois meses seguidos"
+    InsightSignal.SPENDING_GROWTH -> "Crescimento consecutivo das saídas pagas"
     InsightSignal.DEFICIT_RECOVERY -> "Resultado voltou ao equilíbrio"
 }

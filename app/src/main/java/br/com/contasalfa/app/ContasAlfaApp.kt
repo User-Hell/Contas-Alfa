@@ -457,7 +457,12 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 remember(model, month) { model.realizedTrend(month) }
                                     .collectAsStateWithLifecycle(initialValue = emptyList()).value
                             }
+                            val sensitivity by model.insightSensitivity.collectAsStateWithLifecycle(
+                                initialValue = br.com.contasalfa.finance.InsightSensitivity(),
+                            )
                             InsightsScreen(
+                                sensitivity = sensitivity,
+                                onSaveSensitivity = model::setInsightSensitivity,
                                 modifier = Modifier.testTag("analysis-screen"),
                                 trend = trend,
                                 summary = data.summary, transactions = data.transactions,

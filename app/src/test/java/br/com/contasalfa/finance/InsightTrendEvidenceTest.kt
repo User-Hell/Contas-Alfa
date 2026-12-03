@@ -70,6 +70,18 @@ class InsightTrendEvidenceTest {
         assertEquals(history, insightEvidenceHistory(listOf(jan, feb, mar, may), 1, LocalDate.of(2026, 6, 1)))
     }
 
+    @Test fun sensitivityRequiresBothIncreasesAndConsecutiveCoveredCompetencies() {
+        val trend = listOf(sample(-3, 150, 100), sample(-2, 150, 110), sample(-1, 150, 121), sample(0, 150, 134))
+        val rule = InsightSensitivity(10, 1000, 4)
+        assertEquals(rule, InsightSensitivity.decode(rule.encode()))
+        assertEquals(listOf(InsightSignal.SPENDING_GROWTH), insightTrendEvidence(march, 1, april, trend, rule).map { it.signal })
+        assertTrue(insightTrendEvidence(march, 1, april, trend.drop(1), rule).isEmpty())
+        assertTrue(insightTrendEvidence(march, 1, april, trend, rule.copy(minimumGrowthCents = 11)).isEmpty())
+        assertTrue(insightTrendEvidence(march, 1, april, trend, rule.copy(minimumGrowthBasisPoints = 1001)).isEmpty())
+        assertTrue(!rule.matches(0, 1_000))
+        assertTrue(InsightSensitivity().matches(0, 1_000))
+    }
+
     @Test fun financialMonthMustBeClosedEvenAfterTheCivilMonthEnds() {
         val months = listOf(sample(-2, 50, 80), sample(-1, 60, 90), sample(0, 100, 50))
 

@@ -346,8 +346,11 @@ class BackupRegressionTest {
             val scopedDraft = draft.copy(draftKey = SCOPED_CART_DRAFT_ID.toString(), operationId = "scoped-operation")
             repository.saveCheckoutDraft(scopedDraft)
             preferences.setFinancialMonthStart(12)
+            val sensitivity = br.com.contasalfa.finance.InsightSensitivity(1000, 500, 4)
+            preferences.setInsightSensitivity(sensitivity)
             val backup = backups.readBackup(export(backups).inputStream())
             preferences.setFinancialMonthStart(1)
+            preferences.setInsightSensitivity(br.com.contasalfa.finance.InsightSensitivity())
             backups.restore(backup, replace = true)
             backups.restore(backup, replace = false)
             val restored = checkNotNull(repository.checkoutDraft("1"))
@@ -358,6 +361,7 @@ class BackupRegressionTest {
             assertEquals("10,", body.getJSONObject("prices").getString("1"))
             assertEquals("3,", body.getJSONObject("goalAmounts").getString("trip"))
             assertEquals(12, preferences.backupPreferences()["financial_month_start"])
+            assertEquals(sensitivity, preferences.insightSensitivity.first())
         }
     }
 

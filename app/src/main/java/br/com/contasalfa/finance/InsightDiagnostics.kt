@@ -2,6 +2,7 @@ package br.com.contasalfa.finance
 
 import java.time.LocalDate
 import java.time.YearMonth
+import java.math.BigInteger
 
 internal data class InsightDiagnostics(
     val realizedDeficit: Long?,
@@ -17,6 +18,40 @@ internal fun insightDiagnostics(balance: Long, spendingChange: Long?, categories
         increaseInPaidSpending = spendingChange?.takeIf { it > 0 },
     )
 
+internal const val INSIGHT_SENSITIVITY_KEY = "insight_sensitivity"
+
+internal data class InsightSensitivity(
+    val minimumGrowthCents: Long = 0L,
+    val minimumGrowthBasisPoints: Int = 0,
+    val growthMonths: Int = 3,
+) {
+    init {
+        require(minimumGrowthCents in 0..MAX_AMOUNT_CENTS)
+        require(minimumGrowthBasisPoints in 0..100_000)
+        require(growthMonths in 3..6)
+    }
+
+    fun matches(previous: Long, current: Long): Boolean {
+        if (previous < 0L || current <= previous) return false
+        val difference = current - previous
+        if (difference < minimumGrowthCents) return false
+        if (minimumGrowthBasisPoints == 0) return true
+        if (previous == 0L) return false
+        return BigInteger.valueOf(difference) * BigInteger.valueOf(10_000L) >=
+            BigInteger.valueOf(previous) * BigInteger.valueOf(minimumGrowthBasisPoints.toLong())
+    }
+
+    fun encode(): String = "$minimumGrowthCents|$minimumGrowthBasisPoints|$growthMonths"
+
+    companion object {
+        fun decode(encoded: String): InsightSensitivity? = runCatching {
+            val values = encoded.split('|')
+            require(values.size == 3)
+            InsightSensitivity(values[0].toLong(), values[1].toInt(), values[2].toInt())
+        }.getOrNull()
+    }
+}
+
 internal enum class InsightSignal { REPEATED_DEFICIT, SPENDING_GROWTH, DEFICIT_RECOVERY }
 
 internal data class InsightTrendEvidence(
@@ -30,9 +65,17 @@ internal fun insightTrendEvidence(
     financialMonthStartDay: Int,
     today: LocalDate,
     trend: List<RealizedMonth>,
+    sensitivity: InsightSensitivity = InsightSensitivity(),
+): List<InsightTrendEvidence> = insightTrendEvidence(month, financialMonthStartDay, today, trend.groupBy { it.month }, sensitivity)
+
+private fun insightTrendEvidence(
+    month: YearMonth,
+    financialMonthStartDay: Int,
+    today: LocalDate,
+    samples: Map<YearMonth, List<RealizedMonth>>,
+    sensitivity: InsightSensitivity,
 ): List<InsightTrendEvidence> {
     if (FinancialMonth(month, financialMonthStartDay).endExclusive > today) return emptyList()
-    val samples = trend.groupBy { it.month }
     fun coveredMonth(offset: Long): RealizedMonth? =
         samples[month.minusMonths(offset)]?.singleOrNull()?.takeIf {
             // Zero-activity aggregates do not establish whether a month is covered.
@@ -46,14 +89,14 @@ internal fun insightTrendEvidence(
         if (second.realBalanceCents < 0L && current.realBalanceCents < 0L) {
             add(InsightTrendEvidence(InsightSignal.REPEATED_DEFICIT, listOf(second, current)))
         }
-        if (first != null) {
-            val months = listOf(first, second, current)
-            if (first.cashExpenseCents < second.cashExpenseCents && second.cashExpenseCents < current.cashExpenseCents) {
-                add(InsightTrendEvidence(InsightSignal.SPENDING_GROWTH, months))
-            }
-            if (first.realBalanceCents < 0L && second.realBalanceCents < 0L && current.realBalanceCents >= 0L) {
-                add(InsightTrendEvidence(InsightSignal.DEFICIT_RECOVERY, months))
-            }
+        val growth = (sensitivity.growthMonths - 1 downTo 0).mapNotNull { coveredMonth(it.toLong()) }
+        if (growth.size == sensitivity.growthMonths && growth.zipWithNext().all { (a, b) ->
+                sensitivity.matches(a.cashExpenseCents, b.cashExpenseCents)
+            }) {
+            add(InsightTrendEvidence(InsightSignal.SPENDING_GROWTH, growth))
+        }
+        if (first != null && first.realBalanceCents < 0L && second.realBalanceCents < 0L && current.realBalanceCents >= 0L) {
+            add(InsightTrendEvidence(InsightSignal.DEFICIT_RECOVERY, listOf(first, second, current)))
         }
     }
 }
@@ -62,6 +105,10 @@ internal fun insightEvidenceHistory(
     trend: List<RealizedMonth>,
     financialMonthStartDay: Int,
     today: LocalDate,
-): List<InsightTrendEvidence> = trend.map { it.month }.distinct().sortedDescending().flatMap { month ->
-    insightTrendEvidence(month, financialMonthStartDay, today, trend)
+    sensitivity: InsightSensitivity = InsightSensitivity(),
+): List<InsightTrendEvidence> {
+    val samples = trend.groupBy { it.month }
+    return samples.keys.sortedDescending().flatMap { month ->
+        insightTrendEvidence(month, financialMonthStartDay, today, samples, sensitivity)
+    }
 }

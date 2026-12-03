@@ -147,6 +147,16 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[financialMonthKey] = day }
     }
 
+    private val insightSensitivityKey = stringPreferencesKey(br.com.contasalfa.finance.INSIGHT_SENSITIVITY_KEY)
+    internal val insightSensitivity = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { stored -> stored[insightSensitivityKey]?.let { br.com.contasalfa.finance.InsightSensitivity.decode(it) }
+            ?: br.com.contasalfa.finance.InsightSensitivity() }
+
+    internal suspend fun setInsightSensitivity(value: br.com.contasalfa.finance.InsightSensitivity) {
+        preferences.edit { it[insightSensitivityKey] = value.encode() }
+    }
+
     private val agendaListKey = booleanPreferencesKey("home_agenda_list")
     internal val agendaList = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -234,10 +244,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf("light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf(insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
+            val sensitivity = (values[insightSensitivityKey.name] as? String)
+                ?.let { br.com.contasalfa.finance.InsightSensitivity.decode(it) }
+            if (sensitivity != null && (replace || !stored.contains(insightSensitivityKey))) {
+                stored[insightSensitivityKey] = sensitivity.encode()
+            } else if (replace && sensitivity == null) stored.remove(insightSensitivityKey)
             val booleans = listOf(lightKey, mascotEnabledKey, privateHomeKey, agendaListKey, systemThemeKey, organizationKey, insightsKey, motionKey)
             booleans.forEach { key ->
                 val value = values[key.name] as Boolean?

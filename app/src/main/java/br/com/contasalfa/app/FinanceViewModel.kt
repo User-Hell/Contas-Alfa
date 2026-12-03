@@ -200,6 +200,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun monthSummary(month: YearMonth) = today.flatMapLatest { finance.observeSummary(month) }
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
     internal fun monthLedger(month: YearMonth) = analysisLedger(month)
+    internal val insightSensitivity = preferences.insightSensitivity
+
+    internal fun setInsightSensitivity(value: br.com.contasalfa.finance.InsightSensitivity) =
+        write(_settingsState, "Não foi possível salvar a sensibilidade de Análises.") { preferences.setInsightSensitivity(value) }
+
     internal fun realizedTrend(month: YearMonth) = financialMonthStart.flatMapLatest { day ->
         finance.realizedTrend(month, day)
     }
