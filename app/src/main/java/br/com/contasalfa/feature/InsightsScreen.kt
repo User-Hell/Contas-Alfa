@@ -61,6 +61,7 @@ internal fun InsightsScreen(
     onOpenTransactions: (category: String?) -> Unit,
     onOpenSimulator: () -> Unit = {},
     trend: List<br.com.contasalfa.finance.RealizedMonth> = emptyList(),
+    modifier: Modifier = Modifier,
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -69,7 +70,7 @@ internal fun InsightsScreen(
     var view by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
-    FinanceScreen(title = "Análises") {
+    FinanceScreen(title = "Análises", modifier = modifier) {
         InsightMonthPicker(month, maxMonth, onMonthChange)
         TextButton(onClick = onOpenSimulator) { Text("Simulador financeiro") }
         FinanceCard {

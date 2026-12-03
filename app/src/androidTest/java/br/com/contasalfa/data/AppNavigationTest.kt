@@ -29,7 +29,9 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
 
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
-        compose.waitUntil(10_000) { compose.onNodeWithText("Análises", substring = false).isDisplayed() }
+        compose.waitUntil(10_000) { compose.onNodeWithTag("analysis-screen").isDisplayed() }
+        compose.onNodeWithText("Análises", substring = false).assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Ver extrato do mês").performScrollTo().assertIsDisplayed().performClick()
         // The ledger composes the search field only after its data flow emits.
         compose.waitUntil(10_000) {

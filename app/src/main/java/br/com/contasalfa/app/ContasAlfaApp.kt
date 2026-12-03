@@ -440,15 +440,21 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
                         val data = remember(model, month) { model.analysisLedger(month) }
                             .collectAsStateWithLifecycle(initialValue = null).value
-                        val previous = remember(model, month) { model.analysisLedger(month.minusMonths(1)) }
-                            .collectAsStateWithLifecycle(initialValue = null).value?.summary
-                        if (data == null) {
-                            Loading()
+                        if (data?.summary?.month != month) {
+                            FinanceScreen(title = "Análises", modifier = Modifier.testTag("analysis-screen")) {
+                                Loading()
+                            }
                         } else {
+                            val previous = key(month) {
+                                remember(model, month) { model.analysisLedger(month.minusMonths(1)) }
+                                    .collectAsStateWithLifecycle(initialValue = null).value?.summary
+                            }
                             val trend = key(month) {
-                                remember(model, month) { model.realizedTrend(month) }.collectAsStateWithLifecycle(initialValue = emptyList()).value
+                                remember(model, month) { model.realizedTrend(month) }
+                                    .collectAsStateWithLifecycle(initialValue = emptyList()).value
                             }
                             InsightsScreen(
+                                modifier = Modifier.testTag("analysis-screen"),
                                 trend = trend,
                                 summary = data.summary, transactions = data.transactions,
                                 previous = previous?.takeIf { it.month == month.minusMonths(1) },
