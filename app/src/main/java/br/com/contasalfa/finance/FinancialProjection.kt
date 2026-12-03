@@ -48,6 +48,11 @@ internal class ShoppingProjection(
         return (1L..horizon.toLong()).map { period(month.plusMonths(it)) }
     }
 
+    fun scenarioMargins(): Map<YearMonth, Long?> = (1L..24L).associate { offset ->
+        val competence = month.plusMonths(offset)
+        competence to period(competence).freeMarginCents
+    }
+
     fun impact(quote: PurchaseQuote): List<PurchaseMonthImpact> {
         val margins = quote.impactByMonth.keys.mapNotNull { period ->
             period(period).freeMarginCents?.let { period to it }

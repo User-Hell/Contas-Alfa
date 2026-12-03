@@ -1,0 +1,147 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.data.CardSnapshot
+import br.com.contasalfa.finance.FinancialScenario
+import br.com.contasalfa.finance.ScenarioCardPayment
+import br.com.contasalfa.finance.ScenarioChange
+import br.com.contasalfa.finance.ScenarioPurchase
+import br.com.contasalfa.finance.comparePurchaseDates
+import br.com.contasalfa.finance.creditExposure
+import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.parseMoney
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
+
+@Composable
+internal fun ScenarioPurchaseEditor(
+    baseline: FinancialScenario,
+    old: ScenarioChange?,
+    cards: CardSnapshot,
+    busy: Boolean,
+    onClose: () -> Unit,
+    onSave: (ScenarioChange) -> Unit,
+) {
+    val original = old?.purchase
+    val availableCards = remember(original, cards) {
+        val frozen = original?.cards.orEmpty()
+        (frozen + cards.cards.map { card ->
+            ScenarioCardPayment(card.id, card.name, card.closeDay, card.dueDay, 1, BigDecimal.ZERO,
+                null, cards.creditExposure(card).availableCents)
+        }).distinctBy { it.cardId }
+    }
+    var description by rememberSaveable { mutableStateOf(old?.description.orEmpty()) }
+    var date by rememberSaveable {
+        mutableStateOf((original?.date ?: baseline.reference.margins.keys.minOrNull()?.atDay(1))?.toString().orEmpty())
+    }
+    var price by rememberSaveable { mutableStateOf(original?.priceCents?.editorMoney().orEmpty()) }
+    var cash by rememberSaveable { mutableStateOf(original?.cashCents?.editorMoney().orEmpty()) }
+    // Each component has four saveable fields: card identity, installments, interest and principal.
+    var fields by rememberSaveable {
+        mutableStateOf(ArrayList(original?.cards.orEmpty().flatMap { card ->
+            listOf(card.cardId, card.count.toString(), card.interest.toPlainString(), card.principalCents?.editorMoney().orEmpty())
+        }))
+    }
+    fun editField(index: Int, value: String) { fields = ArrayList(fields).apply { set(index, value) } }
+
+    val candidate = remember(date, price, cash, fields, availableCards, baseline.reference) {
+        runCatching {
+            val purchaseDate = LocalDate.parse(date)
+            require(YearMonth.from(purchaseDate) in baseline.reference.margins)
+            val cost = requireNotNull(parseMoney(price))
+            val components = fields.chunked(4).mapIndexed { index, row ->
+                val card = availableCards.first { it.cardId == row[0] }
+                card.copy(count = requireNotNull(row[1].toIntOrNull()),
+                    interest = row[2].replace(',', '.').ifBlank { "0" }.toBigDecimal(),
+                    principalCents = if (index == fields.size / 4 - 1) null else requireNotNull(parseMoney(row[3])))
+            }
+            val entry = if (components.isEmpty()) cost
+                else if (cash.isBlank()) 0L else requireNotNull(parseMoney(cash))
+            val purchase = ScenarioPurchase(purchaseDate, cost, entry, components)
+            purchase to purchase.quote()
+        }.getOrNull()
+    }
+    val alternatives = remember(candidate, baseline) {
+        candidate?.first?.let { purchase ->
+            try { baseline.comparePurchaseDates(purchase, (0L..2L).map(purchase.date::plusMonths)) }
+            catch (_: ArithmeticException) { emptyList() }
+        }.orEmpty()
+    }
+
+    SectionCard {
+        Text(if (old == null) "Simular aquisição" else "Editar aquisição", style = MaterialTheme.typography.titleMedium)
+        PurchaseHypothesisField("Descrição", description, !busy) { description = it }
+        PurchaseHypothesisField("Data da aquisição (AAAA-MM-DD)", date, !busy) { date = it }
+        PurchaseHypothesisField("Custo da compra", price, !busy) { price = it }
+        if (fields.isNotEmpty()) PurchaseHypothesisField("À vista", cash, !busy) { cash = it }
+        else Text("Pagamento à vista")
+        fields.chunked(4).forEachIndexed { index, row ->
+            val offset = index * 4
+            Text("Cartão ${index + 1}", style = MaterialTheme.typography.titleSmall)
+            availableCards.forEach { card ->
+                FilterChip(row[0] == card.cardId, { editField(offset, card.cardId) }, { Text(card.name) }, enabled = !busy)
+            }
+            if (offset + 4 < fields.size) {
+                PurchaseHypothesisField("Principal", row[3], !busy) { editField(offset + 3, it) }
+            } else Text("Principal restante")
+            PurchaseHypothesisField("Parcelas", row[1], !busy) { editField(offset + 1, it) }
+            PurchaseHypothesisField("Juros totais (%)", row[2], !busy) { editField(offset + 2, it) }
+            TextButton(enabled = !busy, onClick = {
+                fields = ArrayList(fields).apply { subList(offset, offset + 4).clear() }
+                if (fields.isEmpty()) cash = ""
+            }) { Text("Remover cartão") }
+        }
+        if (availableCards.isNotEmpty()) TextButton(enabled = !busy, onClick = {
+            fields = ArrayList(fields).apply { addAll(listOf(availableCards.first().cardId, "1", "", "")) }
+        }) { Text("Adicionar cartão") }
+        if (candidate != null) {
+            val (purchase, quote) = candidate
+            OverviewLine("Custo com juros", "", formatMoney(quote.totalCents))
+            purchase.schedule().forEach { payment ->
+                OverviewLine(payment.cardName ?: "À vista", payment.due.format(transactionDateFormat), formatMoney(payment.cents))
+            }
+            val warnings = purchase.creditWarnings(quote)
+            if (warnings.isNotEmpty()) Text("Acima do limite capturado em: ${warnings.joinToString()}.", color = MaterialTheme.colorScheme.error)
+            if (purchase.cards.isNotEmpty()) Text("Limite capturado por compra. As projeções não estimam mudanças futuras no crédito.")
+            if (alternatives.isNotEmpty()) {
+                Text("Menor margem durante o pagamento", style = MaterialTheme.typography.titleSmall)
+                alternatives.forEach { impact ->
+                    OverviewLine(impact.date.format(transactionDateFormat),
+                        if (impact.preexistingDeficit) "Déficit na base" else "",
+                        impact.lowestMargin?.let(::formatMoney) ?: "Base incompleta")
+                }
+            }
+        } else Text("Informe uma data da referência e valores que completem o custo.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(enabled = !busy && candidate != null, onClick = {
+                val purchase = checkNotNull(candidate).first
+                onSave(ScenarioChange(YearMonth.from(purchase.date), description.trim().ifBlank { "Aquisição" },
+                    0, enabled = old?.enabled ?: true, purchase = purchase))
+            }) { Text("Salvar aquisição simulada") }
+            TextButton(enabled = !busy, onClick = onClose) { Text("Cancelar") }
+        }
+    }
+}
+
+@Composable
+private fun PurchaseHypothesisField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
+    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true, label = { Text(label) })
+}
+
+private fun Long.editorMoney() = BigDecimal.valueOf(this, 2).toPlainString().replace('.', ',')

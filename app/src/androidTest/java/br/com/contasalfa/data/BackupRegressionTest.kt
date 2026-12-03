@@ -13,6 +13,8 @@ import br.com.contasalfa.backup.MANIFEST_ENTRY
 import br.com.contasalfa.backup.backupManifest
 import br.com.contasalfa.finance.FinancialScenario
 import br.com.contasalfa.finance.ScenarioChange
+import br.com.contasalfa.finance.ScenarioPurchase
+import br.com.contasalfa.finance.ScenarioCardPayment
 import br.com.contasalfa.finance.ScenarioReference
 import br.com.contasalfa.finance.PurchasePayment
 import br.com.contasalfa.finance.PurchaseTerms
@@ -463,7 +465,10 @@ class BackupRegressionTest {
             val month = YearMonth.of(2027, 1)
             val scenario = FinancialScenario("scenario", "Original",
                 ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to null)),
-                listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null)))
+                listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null),
+                    ScenarioChange(month, "Aquisição", 0, purchase = ScenarioPurchase(month.atDay(1), 1_000, 200,
+                        listOf(ScenarioCardPayment("sim-card", "Cartão simulado", 15, 5, 2,
+                            java.math.BigDecimal("10"), null, 2_000))))))
             val local = scenario.copy(id = "local", name = "Só local")
             scenarios.save(scenario)
             val archive = backups.readBackup(export(backups).inputStream())

@@ -6,6 +6,28 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun mixedPurchaseUsesFrozenTermsAndChecksEveryMonthOfPayment() {
+        val jan = YearMonth.of(2027, 1)
+        val feb = jan.plusMonths(1)
+        val mar = feb.plusMonths(1)
+        val purchase = ScenarioPurchase(jan.atEndOfMonth(), 1_000, 100, listOf(
+            ScenarioCardPayment("a", "A", 15, 5, 2, java.math.BigDecimal("10"), 400, 439),
+            ScenarioCardPayment("b", "B", 31, 15, 1, java.math.BigDecimal.ZERO, null, 500),
+        ))
+        val base = FinancialScenario("s", "Teste", ScenarioReference(0, mapOf(jan to 1_000L, feb to 500L, mar to 200L)))
+        val alternatives = base.comparePurchaseDates(purchase, listOf(purchase.date, purchase.date.plusMonths(1)))
+        assertEquals(mapOf(jan to 600L, feb to 220L, mar to 220L), purchase.monthlyCosts())
+        assertEquals(listOf("A"), purchase.creditWarnings())
+        assertEquals(mar.atDay(5), purchase.schedule().first { it.cardName == "A" }.due)
+        assertEquals(-20L, alternatives.first().lowestMargin)
+        assertNull(alternatives.last().lowestMargin)
+        assertEquals(listOf(mar.plusMonths(1)), alternatives.last().uncovered)
+        val scenario = base.copy(changes = listOf(ScenarioChange(jan, "Compra", 0, purchase = purchase)))
+        assertEquals(listOf(400L, 280L, -20L), scenario.months().map { it.simulatedCents })
+        assertEquals(-1_040L, scenario.contributions(listOf(jan, feb, mar)).single().cents)
+        assertEquals(base.months(), scenario.copy(changes = scenario.changes.map { it.copy(enabled = false) }).months())
+    }
+
     @Test fun pressureAndContributionsReconcileAcrossSelectedMonths() {
         val first = YearMonth.of(2026, 12)
         val next = first.plusMonths(1)

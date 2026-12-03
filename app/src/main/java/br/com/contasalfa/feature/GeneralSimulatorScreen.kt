@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.data.ScenarioStore
+import br.com.contasalfa.data.CardSnapshot
 import br.com.contasalfa.finance.*
 import java.time.LocalDate
 import java.time.YearMonth
@@ -23,7 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingProjection?) {
+internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingProjection?, cards: CardSnapshot = CardSnapshot()) {
     val scenarios by store.scenarios.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -40,12 +41,14 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     var action by rememberSaveable { mutableStateOf<String?>(null) }
     var comparisonId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamed by rememberSaveable { mutableStateOf("") }
+    var purchaseIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val active = scenarios.find { it.id == selected }
     fun reference() = projection?.let {
-        ScenarioReference(LocalDate.now().toEpochDay(), it.months(12).associate { month -> month.month to month.freeMarginCents })
+        ScenarioReference(LocalDate.now().toEpochDay(), it.scenarioMargins())
     }
     fun resetHypothesis() {
         editingIndex = null
+        purchaseIndex = null
         description = ""
         amount = ""
         expense = true
@@ -129,9 +132,27 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                     dismissButton = { TextButton(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
                 )
             }
-            val months = remember(active) { active.months() }
+            val months = remember(active) { active.months().take(12) }
             val editing = editingIndex?.let(active.changes::getOrNull)
-            if (months.isNotEmpty() || editing != null) {
+            val purchaseEditing = purchaseIndex
+            if (purchaseEditing != null) {
+                val old = active.changes.getOrNull(purchaseEditing)
+                val baseline = remember(active, purchaseEditing) {
+                    if (old == null) active else active.copy(
+                        changes = active.changes.filterIndexed { index, _ -> index != purchaseEditing },
+                    )
+                }
+                key(active.id, purchaseEditing) {
+                    ScenarioPurchaseEditor(baseline, old, cards, busy, { purchaseIndex = null }) { change ->
+                        val changes = if (old == null) active.changes + change
+                            else active.changes.mapIndexed { i, existing -> if (i == purchaseEditing) change else existing }
+                        persist { store.save(active.copy(changes = changes)); purchaseIndex = null }
+                    }
+                }
+            } else if (editing == null && months.isNotEmpty()) {
+                TextButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
+            }
+            if (purchaseEditing == null && (months.isNotEmpty() || editing != null)) {
                 val startInput = startMonth ?: months.firstOrNull()?.month?.toString().orEmpty()
                 val start = parseScenarioMonth(startInput)
                 val last = if (recurring && endMonth.isNotBlank()) parseScenarioMonth(endMonth) else null
@@ -209,7 +230,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                         if (comparison == null) {
                             Text("Os cenários têm referências diferentes. Atualize a referência de cada um para comparar sobre a mesma base.")
                         } else {
-                            comparison.forEach { month ->
+                            comparison.take(12).forEach { month ->
                                 Text(monthLabel(month.month), style = MaterialTheme.typography.titleSmall)
                                 Text("Base: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}")
                                 OverviewLine(active.name, "", month.firstCents?.let(::formatMoney) ?: "Sem referência")
@@ -228,11 +249,17 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                     }
                     Column {
                         Text(item.description, style = MaterialTheme.typography.titleSmall)
-                        Text("${formatMoney(item.deltaCents)} · $period")
+                        val amountCents = item.purchase?.quote()?.totalCents ?: item.deltaCents
+                        Text("${formatMoney(amountCents)} · $period")
                         Text(if (item.enabled) "Ativa" else "Desativada")
                     }
                     Row {
-                        TextButton(enabled = !busy, onClick = {
+                        TextButton(enabled = !busy && purchaseIndex == null, onClick = {
+                            if (item.purchase != null) {
+                                resetHypothesis()
+                                purchaseIndex = index
+                                return@TextButton
+                            }
                             editingIndex = index
                             startMonth = item.month.toString()
                             recurring = item.lastMonth != item.month
@@ -241,13 +268,13 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                             expense = item.deltaCents < 0
                             amount = formatBalance(kotlin.math.abs(item.deltaCents))
                         }) { Text("Editar") }
-                        TextButton(enabled = !busy && editingIndex == null, onClick = {
+                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null, onClick = {
                             val changes = active.changes.mapIndexed { i, change ->
                                 if (i == index) change.copy(enabled = !item.enabled) else change
                             }
                             persist { store.save(active.copy(changes = changes)) }
                         }) { Text(if (item.enabled) "Desativar" else "Ativar") }
-                        TextButton(enabled = !busy && editingIndex == null, onClick = {
+                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null, onClick = {
                             persist { store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index })) }
                         }) { Text("Remover") }
                     }

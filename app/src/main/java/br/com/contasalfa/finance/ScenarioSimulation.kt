@@ -9,9 +9,11 @@ internal data class ScenarioChange(
     val deltaCents: Long,
     val lastMonth: YearMonth? = month,
     val enabled: Boolean = true,
+    val purchase: ScenarioPurchase? = null,
 ) {
     init {
         require(lastMonth == null || lastMonth >= month)
+        require(purchase == null || (month == YearMonth.from(purchase.date) && lastMonth == month && deltaCents == 0L))
     }
 
     fun appliesTo(target: YearMonth): Boolean =
@@ -26,11 +28,14 @@ internal data class FinancialScenario(
 internal data class ScenarioMonth(val month: YearMonth, val originalCents: Long?, val simulatedCents: Long?)
 
 internal fun FinancialScenario.months(): List<ScenarioMonth> {
+    val enabled = changes.filter { it.enabled }.map { it to it.purchase?.monthlyCosts() }
     return reference.margins.toSortedMap().map { (month, margin) ->
         val simulated = margin?.let { original ->
-            val delta = changes.asSequence()
-                .filter { it.appliesTo(month) }
-                .fold(0L) { sum, change -> Math.addExact(sum, change.deltaCents) }
+            val delta = enabled.fold(0L) { sum, (change, costs) ->
+                val amount = if (costs != null) -costs.getOrDefault(month, 0L)
+                    else if (change.appliesTo(month)) change.deltaCents else 0L
+                Math.addExact(sum, amount)
+            }
             Math.addExact(original, delta)
         }
         ScenarioMonth(month, margin, simulated)
@@ -80,9 +85,15 @@ internal fun List<ScenarioMonth>.scenarioPressure(): ScenarioPressure {
 
 internal fun FinancialScenario.contributions(months: List<YearMonth>): List<ScenarioContribution> =
     changes.filter { it.enabled }.mapNotNull { change ->
-        val occurrences = months.count(change::appliesTo)
-        if (occurrences == 0) null
-        else ScenarioContribution(change.description, Math.multiplyExact(change.deltaCents, occurrences.toLong()))
+        val costs = change.purchase?.monthlyCosts()
+        if (costs == null) {
+            val occurrences = months.count(change::appliesTo)
+            if (occurrences == 0) null
+            else ScenarioContribution(change.description, Math.multiplyExact(change.deltaCents, occurrences.toLong()))
+        } else {
+            val amount = months.fold(0L) { sum, month -> Math.subtractExact(sum, costs.getOrDefault(month, 0L)) }
+            if (amount == 0L) null else ScenarioContribution(change.description, amount)
+        }
     }
 
 internal fun ScenarioMonth.impactCents(): Long? {

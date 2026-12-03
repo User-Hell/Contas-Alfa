@@ -9,6 +9,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import br.com.contasalfa.finance.FinancialScenario
 import br.com.contasalfa.finance.ScenarioChange
 import br.com.contasalfa.finance.ScenarioReference
+import br.com.contasalfa.finance.ScenarioPurchase
+import br.com.contasalfa.finance.ScenarioCardPayment
 import br.com.contasalfa.finance.months
 import java.time.LocalDate
 import java.time.YearMonth
@@ -47,7 +49,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
     }
 
     suspend fun backupSnapshot(): JSONObject = JSONObject()
-        .put("version", 1)
+        .put("version", 2)
         .put("items", encodeScenarios(scenarios.first()))
 
     // The backup coordinator holds scenarioWriteMutex from journal creation through commit or recovery.
@@ -63,7 +65,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
 }
 
 internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> {
-    require(payload.get("version") == 1) { "Versão de cenários incompatível." }
+    require(payload.get("version") in setOf(1, 2)) { "Versão de cenários incompatível." }
     return decodeScenarios(payload.getJSONArray("items")).also { scenarios ->
         require(scenarios.map { it.id }.distinct().size == scenarios.size) { "Cenário duplicado no backup." }
         scenarios.forEach { it.validate() }
@@ -73,6 +75,7 @@ internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> 
 private fun FinancialScenario.validate() {
     require(id.isNotBlank() && name.isNotBlank())
     LocalDate.ofEpochDay(reference.capturedEpochDay)
+    changes.forEach { it.purchase?.quote() }
     months()
 }
 
@@ -88,6 +91,7 @@ private fun encode(scenario: FinancialScenario) = JSONObject()
                 .put("cents", it.deltaCents)
                 .put("lastMonth", it.lastMonth?.toString() ?: JSONObject.NULL)
                 .put("enabled", it.enabled)
+                .put("purchase", it.purchase?.toJson())
         }))
 
 private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
@@ -108,7 +112,7 @@ private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
                     else -> YearMonth.parse(item.getString("lastMonth"))
                 }
                 ScenarioChange(month, item.getString("description"), item.requiredInteger("cents"),
-                    lastMonth, item.optBoolean("enabled", true))
+                    lastMonth, item.optBoolean("enabled", true), item.optJSONObject("purchase")?.scenarioPurchase())
             })
     }
 }
@@ -117,4 +121,26 @@ private fun JSONObject.requiredInteger(key: String): Long {
     val value = get(key)
     require(value is Int || value is Long) { "Valor de cenário inválido: $key." }
     return (value as Number).toLong()
+}
+
+private fun ScenarioPurchase.toJson() = JSONObject()
+    .put("date", date.toString()).put("price", priceCents).put("cash", cashCents)
+    .put("cards", JSONArray(cards.map { card ->
+        JSONObject().put("id", card.cardId).put("name", card.name).put("close", card.closingDay)
+            .put("due", card.dueDay).put("count", card.count).put("interest", card.interest.toPlainString())
+            .put("principal", card.principalCents ?: JSONObject.NULL)
+            .put("available", card.availableCents ?: JSONObject.NULL)
+    }))
+
+private fun JSONObject.scenarioPurchase(): ScenarioPurchase {
+    val cards = getJSONArray("cards")
+    return ScenarioPurchase(LocalDate.parse(getString("date")), requiredInteger("price"), requiredInteger("cash"),
+        List(cards.length()) { index ->
+            val card = cards.getJSONObject(index)
+            ScenarioCardPayment(card.getString("id"), card.getString("name"),
+                Math.toIntExact(card.requiredInteger("close")), Math.toIntExact(card.requiredInteger("due")),
+                Math.toIntExact(card.requiredInteger("count")), card.getString("interest").toBigDecimal(),
+                if (card.isNull("principal")) null else card.requiredInteger("principal"),
+                if (card.isNull("available")) null else card.requiredInteger("available"))
+        })
 }
