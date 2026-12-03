@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.CategorySpending
+import br.com.contasalfa.finance.FinancialMonth
+import br.com.contasalfa.finance.InsightSignal
+import br.com.contasalfa.finance.MonthlyInsights
+import br.com.contasalfa.finance.insightTrendEvidence
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.WeeklyFlow
 import br.com.contasalfa.finance.formatMoney
@@ -50,6 +55,8 @@ import br.com.contasalfa.finance.limitUsageRatio
 import java.time.LocalDate
 import br.com.contasalfa.finance.monthlyInsights
 import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun InsightsScreen(
@@ -67,7 +74,15 @@ internal fun InsightsScreen(
     val month = summary.month
     val today = LocalDate.now()
     val budget = calculateMonthlyBudget(summary, today)
-    val insights = remember(summary, transactions, previous) { monthlyInsights(summary, transactions, previous) }
+    val result = remember(summary, transactions, previous) { mutableStateOf<MonthlyInsights?>(null) }
+    LaunchedEffect(result) {
+        result.value = withContext(Dispatchers.Default) { monthlyInsights(summary, transactions, previous) }
+    }
+    val trendEvidence = remember(month, summary.financialMonthStartDay, today, trend) {
+        insightTrendEvidence(month, summary.financialMonthStartDay, today, trend)
+    }
+    var diagnosticFilter by rememberSaveable { mutableIntStateOf(0) }
+    var expandedSignal by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var view by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
@@ -101,6 +116,11 @@ internal fun InsightsScreen(
             if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
             TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
         }
+        val insights = result.value
+        if (insights == null) {
+            Text("Calculando análises…", style = MaterialTheme.typography.bodyMedium)
+            return@FinanceScreen
+        }
         FinanceCard {
             InsightHeading("Comparação mensal")
             val previousMonth = insights.previousMonth
@@ -122,26 +142,74 @@ internal fun InsightsScreen(
             TextButton(onClick = onOpenHistory) { Text("Abrir histórico") }
         }
 
-        val diagnostics = insightDiagnostics(budget.realBalanceCents,
-            insights.previousMonth?.let { comparePaidSpending(budget, it, today).differenceCents },
-            insights.categories)
+        val earlier = insights.previousMonth
+        val comparable = earlier?.takeIf {
+            it.financialMonthStartDay == summary.financialMonthStartDay &&
+                FinancialMonth(month, summary.financialMonthStartDay).endExclusive <= today
+        }
+        val diagnostics = insightDiagnostics(
+            budget.realBalanceCents,
+            comparable?.let {
+                val paid = comparePaidSpending(budget, it, today)
+                val earlierBudget = calculateMonthlyBudget(it, today)
+                paid.differenceCents.takeIf { earlierBudget.receivedIncomeCents != 0L || paid.previousCents != 0L }
+            },
+            insights.categories,
+        )
         FinanceCard {
             InsightHeading("Diagnóstico do mês")
-            diagnostics.realizedDeficit?.let {
-                InsightAmount("Déficit no resultado realizado", it)
+            AlfaSegments(listOf("Todos", "Atenção", "Oportunidades", "Positivos"), diagnosticFilter) {
+                diagnosticFilter = it
             }
-            diagnostics.largestCategory?.let { leading ->
-                InsightAmount("Maior categoria de saída · ${leading.category}", leading.cents)
-                TextButton(onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
+            var visible = false
+            if (diagnosticFilter == 0 || diagnosticFilter == 1) {
+                diagnostics.realizedDeficit?.let {
+                    visible = true
+                    InsightAmount("Déficit no resultado realizado", it)
+                }
+                diagnostics.increaseInPaidSpending?.let {
+                    visible = true
+                    InsightAmount("Aumento nas saídas pagas frente ao mês anterior", it)
+                }
             }
-            diagnostics.increaseInPaidSpending?.let {
-                InsightAmount("Aumento nas saídas pagas frente ao mês anterior", it)
-                if (month == maxMonth) Text("A competência atual pode estar em andamento.")
+            if (diagnosticFilter == 0 || diagnosticFilter == 2) {
+                diagnostics.largestCategory?.let { leading ->
+                    visible = true
+                    InsightAmount("Maior categoria de saída · ${leading.category}", leading.cents)
+                    TextButton(onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
+                }
             }
-            if (diagnostics.realizedDeficit == null && diagnostics.largestCategory == null &&
-                diagnostics.increaseInPaidSpending == null) {
-                Text("Nenhum diagnóstico disponível neste recorte.")
+            trendEvidence.forEach { evidence ->
+                val recovery = evidence.signal == InsightSignal.DEFICIT_RECOVERY
+                val evidenceFilter = if (recovery) 3 else 1
+                if (diagnosticFilter == 0 || diagnosticFilter == evidenceFilter) {
+                    visible = true
+                    val title = when (evidence.signal) {
+                        InsightSignal.REPEATED_DEFICIT -> "Déficit pelo segundo mês consecutivo"
+                        InsightSignal.SPENDING_GROWTH -> "Saídas pagas subiram por dois meses seguidos"
+                        InsightSignal.DEFICIT_RECOVERY -> "Resultado voltou ao equilíbrio"
+                    }
+                    val spending = evidence.signal == InsightSignal.SPENDING_GROWTH
+                    TextButton(onClick = {
+                        expandedSignal = evidence.signal.name.takeUnless { it == expandedSignal }
+                    }) { Text(title) }
+                    if (expandedSignal == evidence.signal.name) {
+                        Text(
+                            if (spending) "Saídas pagas em competências encerradas."
+                            else "Receitas recebidas menos saídas pagas em competências encerradas.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        evidence.months.forEach { sample ->
+                            InsightAmount(
+                                monthLabel(sample.month),
+                                if (spending) sample.cashExpenseCents else sample.realBalanceCents,
+                            )
+                        }
+                        TextButton(onClick = onOpenHistory) { Text("Ver histórico financeiro") }
+                    }
+                }
             }
+            if (!visible) Text("Nenhum diagnóstico disponível neste recorte.")
         }
         if (trend.isNotEmpty()) RealizedTrend(trend)
         AlfaSegments(listOf("Por categoria", "Por semana"), view) { view = it }
