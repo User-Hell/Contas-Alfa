@@ -22,6 +22,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun goalStatusActionsPreserveCashAndRejectArchivingAnAccountWithBalance() = runBlocking {
+        useRepositories { _, finance, _, reserves ->
+            val date = LocalDate.now()
+            val month = YearMonth.from(date)
+            finance.saveTransaction(TransactionEntity(10_000, "Receita", TransactionType.INCOME,
+                date.toEpochDay(), "Salário"), null, 1)
+            reserves.save(ReserveAccount("a", "Meta A", 10_000, 2_000, "HIGH", "ACTIVE", null))
+            reserves.move("deposit-status", date, mapOf("a" to 1_000L))
+            val ledger = finance.observeTransactions(month).first()
+            reserves.changeGoalStatus("a", GoalStatus.ACTIVE, GoalStatus.PAUSED)
+            assertTrue(runCatching { reserves.changeGoalStatus("a", GoalStatus.ACTIVE, GoalStatus.ARCHIVED) }.isFailure)
+            assertTrue(runCatching { reserves.changeGoalStatus("a", GoalStatus.PAUSED, GoalStatus.ARCHIVED) }.isFailure)
+            assertEquals(1_000L, reserves.state.first().single { it.account.id == "a" }.savedCents)
+            reserves.changeGoalStatus("a", GoalStatus.PAUSED, GoalStatus.ACTIVE)
+            reserves.move("withdrawal-status", date, mapOf("a" to -1_000L))
+            reserves.changeGoalStatus("a", GoalStatus.ACTIVE, GoalStatus.ARCHIVED)
+            val archived = reserves.state.first().single { it.account.id == "a" }
+            assertEquals("ARCHIVED", archived.account.status)
+            assertEquals(2_000L, archived.account.monthlyCents)
+            assertEquals(ledger, finance.observeTransactions(month).first())
+            assertEquals(2, reserves.history.first().size)
+        }
+    }
+
     @Test fun reserveBatchIsAtomicAndIdempotentAndDoesNotCreateExpenses() = runBlocking {
         useRepositories { _, finance, _, reserves ->
             val date = LocalDate.now()

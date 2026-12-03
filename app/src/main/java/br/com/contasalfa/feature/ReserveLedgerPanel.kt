@@ -69,6 +69,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
     var initialMovementDirection by rememberSaveable { mutableIntStateOf(0) }
+    var archiveGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     var goalMovementPicker by rememberSaveable { mutableStateOf(false) }
     var goalSort by rememberSaveable { mutableIntStateOf(0) }
     var distribute by rememberSaveable { mutableStateOf(false) }
@@ -106,6 +107,23 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         return
     }
     val goals = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }
+    archiveGoalId?.let { id ->
+        goals.firstOrNull { it.account.id == id }?.let { goal ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { if (!busy) archiveGoalId = null },
+                title = { Text("Arquivar meta?") },
+                text = { Text("${goal.account.name} continuará no histórico de metas.") },
+                confirmButton = {
+                    TextButton(enabled = !busy && goal.savedCents == 0L, onClick = {
+                        write({ archiveGoalId = null }) {
+                            repository.changeGoalStatus(id, GoalStatus.valueOf(goal.account.status), GoalStatus.ARCHIVED)
+                        }
+                    }) { Text("Arquivar") }
+                },
+                dismissButton = { TextButton(enabled = !busy, onClick = { archiveGoalId = null }) { Text("Cancelar") } },
+            )
+        }
+    }
     val visibleGoals = goals.filter {
         when (goalFilter) {
             0 -> it.account.status == GoalStatus.ACTIVE.name
@@ -173,6 +191,21 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     }
                     if (months > 12) Text("+${months - 12}", style = MaterialTheme.typography.labelMedium)
                 }
+            }
+        }
+        if (account.id != EMERGENCY_RESERVE_ID && detailId == account.id) {
+            val current = GoalStatus.valueOf(account.status)
+            val next = if (current == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
+            Row {
+                if (current != GoalStatus.COMPLETED) TextButton(enabled = !busy, onClick = {
+                    write { repository.changeGoalStatus(account.id, current, next) }
+                }) { Text(if (next == GoalStatus.PAUSED) "Pausar meta" else "Reativar meta") }
+                if (current != GoalStatus.ARCHIVED) TextButton(
+                    enabled = !busy && balance.savedCents == 0L, onClick = { archiveGoalId = account.id },
+                ) { Text("Arquivar meta") }
+            }
+            if (current != GoalStatus.ARCHIVED && balance.savedCents > 0L) {
+                Text("Retire o saldo antes de arquivar.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

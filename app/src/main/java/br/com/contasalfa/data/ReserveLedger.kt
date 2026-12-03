@@ -145,6 +145,13 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
             essentialMonthlyCents = if (existing?.essentialCosts != null) existing.essentialMonthlyCents else account.essentialMonthlyCents))
     }
 
+    suspend fun changeGoalStatus(id: String, expected: GoalStatus, target: GoalStatus) = database.withTransaction {
+        require(id != EMERGENCY_RESERVE_ID)
+        val account = requireNotNull(dao.account(id))
+        require(account.status == expected.name) { "A situação da meta mudou." }
+        save(account.copy(status = target.name))
+    }
+
     suspend fun move(operationId: String, date: LocalDate, amounts: Map<String, Long>) = database.withTransaction {
         require(operationId.isNotBlank() && amounts.isNotEmpty())
         require(amounts.values.all { it in -MAX_AMOUNT_CENTS..MAX_AMOUNT_CENTS && it != 0L })
