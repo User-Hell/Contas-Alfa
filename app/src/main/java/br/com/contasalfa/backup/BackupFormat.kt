@@ -47,6 +47,7 @@ private val tables = listOf(
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
     BackupTable("checkout_records", 16, listOf("id")),
     BackupTable("shopping_collections", 19, listOf("id")),
+    BackupTable("goal_photos", 22, listOf("goalId")),
     BackupTable("shopping_product_photos", 21, listOf("productId")),
     BackupTable("shopping_product_goals", 20, listOf("productId")),
     BackupTable("shopping_collection_products", 19, listOf("collectionId", "productId")),
@@ -207,6 +208,13 @@ internal fun validateManifest(
     require(photos.size <= br.com.contasalfa.data.PHOTO_COUNT_LIMIT)
     photos.forEach {
         require(it.getAsLong("productId") in productIds)
+        br.com.contasalfa.data.validateProductPhoto(requireNotNull(it.getAsString("jpeg")))
+    }
+    val goalPhotos = rows.getValue("goal_photos")
+    require(goalPhotos.size <= br.com.contasalfa.data.PHOTO_COUNT_LIMIT)
+    goalPhotos.forEach {
+        val goalId = it.getAsString("goalId")
+        require(goalId in reserveAccounts && goalId != br.com.contasalfa.data.EMERGENCY_RESERVE_ID)
         br.com.contasalfa.data.validateProductPhoto(requireNotNull(it.getAsString("jpeg")))
     }
     validateCheckoutLinks(rows)
@@ -417,6 +425,10 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 else android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
             backup.rows.getValue(table.name).forEach { db.insert(table.name, strategy, it) }
         }
+    }
+    db.query("SELECT COUNT(*) FROM goal_photos").use {
+        check(it.moveToFirst())
+        require(it.getInt(0) <= br.com.contasalfa.data.PHOTO_COUNT_LIMIT) { "A mesclagem excede o limite de fotos de Metas." }
     }
     db.query("SELECT COUNT(*) FROM shopping_product_photos").use {
         check(it.moveToFirst())

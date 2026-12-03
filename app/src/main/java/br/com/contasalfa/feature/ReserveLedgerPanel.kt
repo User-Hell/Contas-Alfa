@@ -1,5 +1,11 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import br.com.contasalfa.data.encodeProductPhoto
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.Brush
@@ -351,7 +357,33 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (detailId != null) {
         val detail = goals.firstOrNull { it.account.id == detailId }
         if (detail != null) {
-            SectionCard { AccountProgress(detail) }
+            val context = LocalContext.current
+            val photo by remember(repository, detailId) { repository.observeGoalPhoto(detailId) }
+                .collectAsStateWithLifecycle(null)
+            val bitmap = rememberProductBitmap(photo?.jpeg)
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                if (uri != null) write({}) {
+                    repository.setGoalPhoto(detailId, encodeProductPhoto(context.contentResolver, uri))
+                }
+            }
+            var removePhoto by rememberSaveable(detailId) { mutableStateOf(false) }
+            SectionCard {
+                bitmap?.let { Image(it, "Foto da meta", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Fit) }
+                TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                    Text(if (photo == null) "Adicionar foto da meta" else "Trocar foto da meta")
+                }
+                if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto da meta") }
+                AccountProgress(detail)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            if (removePhoto) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { removePhoto = false },
+                title = { Text("Remover foto da meta?") },
+                confirmButton = { TextButton(onClick = {
+                    write({ removePhoto = false }) { repository.setGoalPhoto(detailId, null) }
+                }) { Text("Remover foto") } },
+                dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } },
+            )
             ReserveEvolution("Evolução da meta", history, detailId, month, financialMonthStart)
             SectionCard {
                 Text("Planejamento", style = MaterialTheme.typography.titleMedium)

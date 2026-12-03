@@ -5,13 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 21
+internal const val DATABASE_SCHEMA = 22
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class, ProductPhoto::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class, ProductPhoto::class, GoalPhoto::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -224,5 +224,13 @@ internal val migrateFinance20To21 = object : Migration(20, 21) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS shopping_product_photos (
             productId INTEGER NOT NULL PRIMARY KEY, jpeg TEXT NOT NULL,
             FOREIGN KEY (productId) REFERENCES shopping_items(id) ON DELETE CASCADE)""")
+    }
+}
+
+internal val migrateFinance21To22 = object : Migration(21, 22) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS goal_photos (
+            goalId TEXT NOT NULL PRIMARY KEY, jpeg TEXT NOT NULL,
+            FOREIGN KEY (goalId) REFERENCES reserve_accounts(id) ON DELETE CASCADE)""")
     }
 }

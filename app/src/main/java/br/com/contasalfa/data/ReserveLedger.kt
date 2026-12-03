@@ -48,6 +48,17 @@ internal data class ReserveAccountBalance(val account: ReserveAccount, val saved
 
 @Dao
 internal interface ReserveLedgerDao {
+    @androidx.room.Query("SELECT * FROM goal_photos WHERE goalId = :id")
+    fun observePhoto(id: String): kotlinx.coroutines.flow.Flow<GoalPhoto?>
+
+    @androidx.room.Query("SELECT COUNT(*) FROM goal_photos WHERE goalId != :id")
+    suspend fun countOtherPhotos(id: String): Int
+
+    @androidx.room.Query("DELETE FROM goal_photos WHERE goalId = :id")
+    suspend fun deletePhoto(id: String)
+
+    @androidx.room.Upsert suspend fun savePhoto(photo: GoalPhoto)
+
     @Query("SELECT * FROM reserve_accounts ORDER BY name, id")
     suspend fun accounts(): List<ReserveAccount>
 
@@ -81,6 +92,19 @@ internal interface ReserveLedgerDao {
 
 internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase, private val finance: FinanceRepository) {
     private val dao = database.reserveLedgerDao()
+
+    fun observeGoalPhoto(id: String) = dao.observePhoto(id)
+
+    suspend fun setGoalPhoto(id: String, jpeg: String?) = database.withTransaction {
+        require(id != EMERGENCY_RESERVE_ID)
+        if (jpeg == null) dao.deletePhoto(id)
+        else {
+            validateProductPhoto(jpeg)
+            require(dao.countOtherPhotos(id) < PHOTO_COUNT_LIMIT)
+            dao.savePhoto(GoalPhoto(id, jpeg))
+        }
+    }
+
     val state = database.invalidationTracker.createFlow("reserve_accounts", "reserve_movements").map {
         database.withTransaction {
             val balances = dao.balances().associate { it.accountId to it.savedCents }

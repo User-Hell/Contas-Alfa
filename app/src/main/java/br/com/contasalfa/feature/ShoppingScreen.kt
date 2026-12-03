@@ -592,7 +592,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
 }
 
 @Composable
-private fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.ImageBitmap? {
+internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.ImageBitmap? {
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, jpeg) {
         value = null
         value = withContext(Dispatchers.Default) {

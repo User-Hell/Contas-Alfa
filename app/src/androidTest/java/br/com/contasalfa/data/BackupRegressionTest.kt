@@ -49,6 +49,7 @@ class BackupRegressionTest {
             try { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)) } finally { bitmap.recycle() }
             val jpeg = android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP)
             ShoppingRepository(db).setProductPhoto(1, jpeg)
+            db.reserveLedgerDao().savePhoto(GoalPhoto("goal", jpeg))
             val archive = backups.readBackup(export(backups).inputStream())
             db.shoppingDao().delete(original)
             db.shoppingDao().insert(original.copy(name = "Produto local"))
@@ -63,6 +64,7 @@ class BackupRegressionTest {
             assertNull(dao.observeGoal(1).first())
             assertEquals(ProductPhoto(remapped.id, jpeg), dao.observePhoto(remapped.id).first())
             assertNull(dao.observePhoto(1).first())
+            assertEquals(GoalPhoto("goal", jpeg), db.reserveLedgerDao().observePhoto("goal").first())
             assertEquals(setOf(CollectionProduct("first", remapped.id), CollectionProduct("second", remapped.id)),
                 dao.observeProducts().first().toSet())
             dao.delete(firstCollection)

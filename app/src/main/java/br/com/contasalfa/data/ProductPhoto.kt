@@ -52,3 +52,8 @@ internal suspend fun encodeProductPhoto(resolver: ContentResolver, uri: Uri): St
         bitmap.recycle()
     }
 }
+
+@Entity(tableName = "goal_photos", foreignKeys = [
+    ForeignKey(entity = ReserveAccount::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.CASCADE),
+])
+internal data class GoalPhoto(@PrimaryKey val goalId: String, val jpeg: String)
