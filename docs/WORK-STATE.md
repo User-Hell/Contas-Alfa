@@ -19,6 +19,12 @@ O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/
 - Recuperados os três lotes da sessão interrompida. D09 integra mapa diário e comparação por categoria entre competências encerradas, com abertura do Extrato contextual. Calendário integra Hábitos, Projeções, seletor 2×2 e concentração de valores em aberto. Compras valida exposição agregada no checkout e amplia os casos instrumentados de §16.13.
 - A compilação e a execução dos novos casos dependem do CI deste checkpoint. Permanecem abertos os critérios visuais, a escala de D09, a trajetória projetada no Calendário, os cenários pendentes de §16.13 e as hipóteses estruturadas, gráficos e invariância ampliada de D10.
 
+## Validação de c3b5daf e avanço D07
+
+- [CI 47189883573](https://github.com/User-Hell/Contas-Alfa/actions/runs/47189883573) e [CI 47190171296](https://github.com/User-Hell/Contas-Alfa/actions/runs/47190171296) aprovaram compilação, unitários e 82/82 instrumentados.
+- D07: recalcula cotação e residual na troca ou remoção de cartão, mostra faturas e vencimentos e avisa quando a fatura já possui pagamento. Mantém limite disponível atual para compra retroativa, com competência do cartão calculada na data informada. O contrato aprovado exige limite por cartão e fechamento histórico, sem definir reconstrução de limite histórico.
+- O resumo contextual passa a usar o custo efetivo dos produtos confirmados em checkout, incluindo juros rateados uma vez. O cálculo é organizacional. Regressões novas em [G1-COMPRAS-D07](G1-COMPRAS-D07.md), pendentes de CI neste commit.
+
 ## Histórico da G1
 
 ## Checkpoint

@@ -145,6 +145,9 @@ internal data class CardSnapshot(
     }
 }
 
+internal fun CardSnapshot.firstInvoiceWithPayments(card: BankCard, months: Iterable<YearMonth>): YearMonth? =
+    months.firstOrNull { month -> invoice(card, month).settlement.movements.isNotEmpty() }
+
 internal val cardTables = arrayOf("bank_cards", "card_purchases", "card_invoices", "monthly_payments", "obligation_payments")
 
 internal suspend fun ContasAlfaDatabase.cardSnapshot(
@@ -169,11 +172,9 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             val card = checkNotNull(dao.card(cardId))
             val first = cardFirstInvoice(date, card.closeDay)
             val snapshot = database.cardSnapshot()
-            repeat(count) { offset ->
-                val invoice = snapshot.invoice(card, first.plusMonths(offset.toLong()))
-                require(invoice.settlement.movements.isEmpty()) {
-                    "Estorne os pagamentos da fatura antes de incluir uma compra nesse período."
-                }
+            val months = (0 until count).map { first.plusMonths(it.toLong()) }
+            require(snapshot.firstInvoiceWithPayments(card, months) == null) {
+                "Estorne os pagamentos da fatura antes de incluir uma compra nesse período."
             }
             dao.save(CardPurchase(purchaseId, cardId, total, count, date.toEpochDay(),
                 first.toString(), description.trim(), category.trim()))

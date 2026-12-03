@@ -57,6 +57,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
+    val checkoutCosts by remember(repository) { repository.observeCheckoutCosts() }.collectAsStateWithLifecycle(emptyMap())
     val checkoutProducts by remember(repository) { repository.checkoutProductIds() }.collectAsStateWithLifecycle(emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -264,8 +265,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         item {
+            val costs = visible.associate { item ->
+                item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
+            }
             val sections = ListStatus.entries.map { status ->
-                status to visible.filter { it.status == status }.sumOf { it.price ?: 0L }
+                status to visible.filter { it.status == status }.sumOf { costs[it.id] ?: 0L }
             }
             val known = sections.sumOf { it.second }
             val colors = MaterialTheme.colorScheme
@@ -285,7 +289,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     }
                 }
                 sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
-                if (visible.any { it.price == null }) Text("Itens sem preço ficam fora do total.",
+                if (costs.values.any { it == null }) Text("Itens sem preço ficam fora do total.",
                     style = MaterialTheme.typography.bodySmall)
                 if (cart.isNotEmpty()) {
                     HorizontalDivider()

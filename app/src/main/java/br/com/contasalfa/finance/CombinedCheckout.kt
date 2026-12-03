@@ -25,6 +25,8 @@ internal data class CombinedCheckout(
     val principalCents: Long get() = productCosts.values.sum()
     val interestCents: Long get() = cards.sumOf { it.quote.additionalCostCents }
     val totalCents: Long get() = Math.addExact(principalCents, interestCents)
+    val productCostsWithInterest: Map<String, Long>
+        get() = checkoutEffectiveCosts(productCosts, interestCents)
     val exposureByCard: Map<String, Long>
         get() = cards.groupingBy { it.component.cardId }
             .fold(0L) { total, card -> Math.addExact(total, card.quote.totalCents) }
@@ -68,6 +70,11 @@ internal fun quoteCombinedCheckout(
     val discounts = allocateCheckoutCents(discountCents, grossByProduct)
     val costs = grossByProduct.mapValues { (id, price) -> price - discounts.getValue(id) }
     return CombinedCheckout(costs, cashCents, payments)
+}
+
+internal fun checkoutEffectiveCosts(principalByProduct: Map<String, Long>, interestCents: Long): Map<String, Long> {
+    val interest = allocateCheckoutCents(interestCents, principalByProduct)
+    return principalByProduct.mapValues { (id, principal) -> Math.addExact(principal, interest.getValue(id)) }
 }
 
 private fun allocateCheckoutCents(amount: Long, weights: Map<String, Long>): Map<String, Long> {

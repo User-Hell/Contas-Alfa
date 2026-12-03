@@ -7,6 +7,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -361,6 +362,77 @@ class CombinedCheckoutStorageTest {
             assertEquals(1_100L, db.cardsDao().purchases().filter { it.id in confirmed.cardPurchaseIds() }.sumOf { it.totalCents })
             assertEquals(1_000L, db.financeDao().findTransaction(checkNotNull(confirmed.cashExpenseId))?.amountCents)
             assertNull(repository.checkoutDraft("cart"))
+        }
+    }
+
+    @Test fun retroactiveCheckoutUsesCurrentOpenExposureAndRespectsInvoicePayments() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val card = checkNotNull(db.cardsDao().card("card")).copy(limitCents = 2_099)
+            db.cardsDao().save(card)
+            val cards = CardRepository(db)
+            val historicalDate = LocalDate.now().minusMonths(4).withDayOfMonth(1)
+            val newerDate = historicalDate.plusMonths(3)
+            cards.purchase(card.id, 100, 1, newerDate, "Em aberto", "Compras")
+            val command = command(productId).copy(date = historicalDate, cashCents = 0,
+                cards = listOf(CheckoutCardComponent("one", card.id, 31, 1, BigDecimal.ZERO, null)))
+
+            val limit = runCatching { repository.confirmCheckout(command) }.exceptionOrNull()
+            assertEquals("Limite disponível insuficiente no cartão Cartão.", limit?.message)
+            assertNull(db.checkoutDao().record(command.id))
+            cards.setPaid(card, YearMonth.from(newerDate), true, newerDate.plusDays(1))
+            cards.purchase(card.id, 50, 1, historicalDate, "Já faturada", "Compras")
+            cards.setPaid(card, YearMonth.from(historicalDate), true, historicalDate.plusDays(1))
+            assertTrue(runCatching { repository.confirmCheckout(command) }.exceptionOrNull()
+                ?.message.orEmpty().contains("Estorne os pagamentos"))
+            assertNull(db.checkoutDao().record(command.id))
+            val shifted = historicalDate.plusMonths(1)
+            val result = repository.confirmCheckout(command.copy(date = shifted))
+            val purchase = checkNotNull(db.cardsDao().purchase(result.cardPurchaseIds().single()))
+            assertEquals(shifted.toEpochDay(), purchase.dateEpochDay)
+            assertEquals(2_000L, db.cardSnapshot().invoice(card, YearMonth.from(shifted)).total)
+        }
+    }
+
+    @Test fun acquisitionCostAndMonthlyBudgetReconcileAcrossOverlappingCollections() = runBlocking {
+        withDatabase { db, repository, firstId ->
+            val secondId = 2L
+            val original = checkNotNull(db.shoppingDao().find(firstId))
+            db.shoppingDao().insert(original.copy(id = secondId, name = "Outro produto"))
+            val groups = db.shoppingCollectionDao()
+            groups.save(ShoppingCollection("a", "Projeto A"))
+            groups.save(ShoppingCollection("b", "Projeto B"))
+            groups.link(CollectionProduct("a", firstId))
+            groups.link(CollectionProduct("b", firstId))
+            groups.link(CollectionProduct("b", secondId))
+            val date = LocalDate.now().minusMonths(2).withDayOfMonth(1)
+            val month = YearMonth.from(date)
+            val finance = FinanceRepository(db)
+            val command = command(firstId).copy(date = date, products = mapOf(firstId to 1_000L, secondId to 1_000L),
+                cards = listOf(CheckoutCardComponent("one", "card", 31, 1, BigDecimal("10"), null)))
+            val result = repository.confirmCheckout(command)
+            val costs = repository.observeCheckoutCosts().first()
+            val memberships = groups.observeProducts().first()
+            val subtotals = memberships.groupBy { it.collectionId }.mapValues { (_, links) ->
+                links.sumOf { costs.getValue(it.productId) }
+            }
+            assertEquals(mapOf(firstId to 1_050L, secondId to 1_050L), costs)
+            assertEquals(mapOf("a" to 1_050L, "b" to 2_100L), subtotals)
+            assertEquals(2_100L, costs.values.sum())
+            assertEquals(costs, result.productEffectiveCosts())
+
+            val beforePayment = finance.observeLedger(month).first()
+            assertEquals(1_000L, beforePayment.summary.cashExpenseCents)
+            assertEquals(1_100L, beforePayment.summary.openOtherObligationsCents)
+            assertEquals(1_000L, beforePayment.transactions.single().amountCents)
+
+            val card = checkNotNull(db.cardsDao().card("card"))
+            CardRepository(db).setPaid(card, month, true, date.plusDays(1))
+            val afterPayment = finance.observeLedger(month).first()
+            assertEquals(0L, afterPayment.summary.openOtherObligationsCents)
+            assertEquals(1_100L, afterPayment.summary.cardRealizedCents)
+            assertEquals(2_100L, afterPayment.summary.cashExpenseCents)
+            assertEquals(listOf(1_000L, 1_100L), afterPayment.transactions.map { it.amountCents }.sorted())
+            assertEquals(costs, repository.observeCheckoutCosts().first())
         }
     }
 

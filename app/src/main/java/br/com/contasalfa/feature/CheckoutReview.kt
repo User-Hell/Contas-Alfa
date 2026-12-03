@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.data.*
@@ -133,6 +134,12 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, purchaseDate, record) to quote
     }.getOrNull()
     val today = LocalDate.now()
+    val blockedInvoice = preview?.second?.takeIf { record }?.cards?.firstNotNullOfOrNull { payment ->
+        val card = cards.cards.first { it.id == payment.component.cardId }
+        cards.firstInvoiceWithPayments(card, payment.quote.installments.map { it.month })?.let { month ->
+            "${card.name} · ${monthLabel(month)}: estorne os pagamentos da fatura antes de incluir a compra."
+        }
+    }
     val goalDateError = record && date != null && date != today && goalAmounts.values.any(String::isNotBlank)
     val limitError = preview?.second?.takeIf { record }?.let { cards.checkoutLimitError(it.exposureByCard) }
 
@@ -179,21 +186,35 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         } else {
           FinanceCard {
             Text("Pagamento", style = MaterialTheme.typography.titleLarge)
-            if (components.isNotEmpty()) CheckoutField("À vista", cash, !busy) { cash = it }
+            if (components.isEmpty()) {
+                Text("À vista")
+            } else {
+                CheckoutField("À vista (opcional)", cash, !busy) { cash = it }
+            }
             components.forEachIndexed { index, id ->
                 key(id) {
                     Text("Cartão ${index + 1}")
                     Column {
                         cards.cards.forEach { card ->
                             FilterChip(selectedCards[id] == card.id, { selectedCards[id] = card.id },
-                                label = { Text(card.name) }, enabled = !busy)
+                                label = { Text(card.name) }, enabled = !busy,
+                                modifier = Modifier.testTag("checkout-card-$index-${card.id}"))
                         }
                     }
                     if (index != components.lastIndex) CheckoutField("Principal", principals[id].orEmpty(), !busy) { principals[id] = it }
                     else Text("Principal restante")
                     CheckoutField("Parcelas", installments[id].orEmpty(), !busy) { installments[id] = it }
                     CheckoutField("Juros totais (%)", interests[id].orEmpty(), !busy) { interests[id] = it }
-                    TextButton(onClick = { components.remove(id) }, enabled = !busy) { Text("Remover cartão") }
+                    TextButton(onClick = {
+                        components.remove(id)
+                        selectedCards.remove(id)
+                        principals.remove(id)
+                        installments.remove(id)
+                        interests.remove(id)
+                        if (components.isEmpty()) cash = ""
+                    }, enabled = !busy, modifier = Modifier.testTag("checkout-remove-card-$index")) {
+                        Text("Remover cartão")
+                    }
                 }
             }
             TextButton(enabled = !busy && cards.cards.isNotEmpty(), onClick = {
@@ -219,20 +240,29 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
             if (goalDateError) Text("Use dinheiro de metas somente em compras com a data de hoje.",
                 color = MaterialTheme.colorScheme.error)
+            if (record && components.isNotEmpty() && date != null && date < today) {
+                Text("Compra retroativa: limite disponível atual e faturas da data informada.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             limitError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            blockedInvoice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             preview?.second?.let { quote ->
                 Text("Total: ${formatMoney(quote.totalCents)}")
                 Text("À vista: ${formatMoney(quote.cashCents)} · Juros: ${formatMoney(quote.interestCents)}")
                 quote.cards.forEach { payment ->
-                    val cardName = cards.cards.first { it.id == payment.component.cardId }.name
-                    Text("$cardName · ${payment.quote.installments.size} parcelas · ${formatMoney(payment.quote.totalCents)}")
+                    val card = cards.cards.first { it.id == payment.component.cardId }
+                    Text("${card.name} · ${payment.quote.installments.size} parcelas · ${formatMoney(payment.quote.totalCents)}")
+                    payment.quote.installments.forEach { installment ->
+                        val due = cardDue(installment.month, card.closeDay, card.dueDay)
+                        OverviewLine(monthLabel(installment.month), due.format(transactionDateFormat), formatMoney(installment.cents))
+                    }
                 }
             } ?: Text("Confira os produtos, valores e pagamentos.")
             if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
           }
           SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent &&
-              preview != null && limitError == null && !goalDateError,
+              preview != null && limitError == null && blockedInvoice == null && !goalDateError,
               onClick = { preview?.first?.let(confirm) }) { Text("Confirmar compra") }
         }
     }

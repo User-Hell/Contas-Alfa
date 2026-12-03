@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import org.json.JSONArray
 
 internal fun CardSnapshot.checkoutLimitError(exposureByCard: Map<String, Long>): String? {
@@ -127,6 +128,14 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
 
     internal fun observeAcquisitions() = database.checkoutDao().observeRecords()
 
+    internal fun observeCheckoutCosts() = observeAcquisitions().map { records ->
+        buildMap {
+            records.forEach { record ->
+                runCatching { record.productEffectiveCosts() }.getOrNull()?.let { putAll(it) }
+            }
+        }
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+
     internal suspend fun checkoutDraft(key: String) = database.checkoutDao().draft(key)
 
     internal suspend fun saveCheckoutDraft(draft: CheckoutDraft) = database.withTransaction {
@@ -205,10 +214,12 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
                 componentIds[payment.component.id] = id
             }
         }
+        val effectiveCosts = quote.productCostsWithInterest
         val snapshot = JSONObject().put("totalCents", quote.totalCents).put("principalCents", quote.principalCents)
             .put("products", JSONArray(products.map { item ->
                 JSONObject().put("id", item.id).put("name", item.name)
                     .put("costCents", quote.productCosts.getValue(item.id.toString()))
+                    .put("effectiveCostCents", effectiveCosts.getValue(item.id.toString()))
             }))
             .put("cards", JSONArray(quote.cards.map { payment ->
                 JSONObject().put("componentId", payment.component.id).put("cardId", payment.component.cardId)

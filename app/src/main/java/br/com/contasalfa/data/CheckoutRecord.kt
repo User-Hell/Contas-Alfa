@@ -91,3 +91,19 @@ internal fun CheckoutRecord.cardPurchaseIds(): List<String> {
         cards.getJSONObject(index).let { if (it.has("purchaseId")) it.getString("purchaseId") else null }
     }
 }
+
+internal fun CheckoutRecord.productEffectiveCosts(): Map<Long, Long> {
+    val data = org.json.JSONObject(snapshot)
+    if (data.has("reversedOn")) return emptyMap()
+    val products = data.getJSONArray("products")
+    val rows = (0 until products.length()).map(products::getJSONObject)
+    val weights = rows.associate { it.getLong("id").toString() to it.getLong("costCents") }
+    val legacy = if (rows.any { !it.has("effectiveCostCents") }) {
+        br.com.contasalfa.finance.checkoutEffectiveCosts(weights, data.getLong("totalCents") - weights.values.sum())
+    } else emptyMap()
+    return rows.associate { product ->
+        val id = product.getLong("id")
+        id to if (product.has("effectiveCostCents")) product.getLong("effectiveCostCents")
+            else legacy.getValue(id.toString())
+    }
+}
