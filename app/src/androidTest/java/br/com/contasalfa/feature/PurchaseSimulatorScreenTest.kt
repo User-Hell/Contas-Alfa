@@ -1,7 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -25,6 +27,39 @@ import org.junit.Test
 
 class PurchaseSimulatorScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun galleryShowsStoredPhotoAndRemovingItInDetailsClearsTheThumbnail() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val shopping = app.shoppingRepository
+        val name = "Produto com miniatura"
+        val item = runBlocking {
+            shopping.save(ShoppingItem(name, ListKind.WISH, 2400L, "", ListPriority.HIGH, "", "", ""))
+            shopping.items.first().single { it.name == name }
+        }
+        try {
+            val bitmap = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+            val bytes = java.io.ByteArrayOutputStream()
+            try { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bytes) } finally { bitmap.recycle() }
+            runBlocking { shopping.setProductPhoto(item.id, android.util.Base64.encodeToString(bytes.toByteArray(),
+                android.util.Base64.NO_WRAP)) }
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Listas", substring = false).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithContentDescription("Foto de $name").fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(name).performClick()
+            compose.onNodeWithText("Remover foto").performScrollTo().performClick()
+            compose.onNodeWithText("Remover foto do produto?").assertIsDisplayed()
+            compose.onNodeWithText("Remover foto").performClick()
+            compose.waitUntil(10_000) { runBlocking { shopping.observeProductPhoto(item.id).first() == null } }
+            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
+            compose.onAllNodesWithContentDescription("Foto de $name").assertCountEquals(0)
+        } finally {
+            runBlocking { shopping.delete(item) }
+        }
+    }
 
     @Test fun reviewingPaymentAndReturningLeavesTheCartAndLedgerIntact() {
         val app = compose.activity.application as ContasAlfaApplication
