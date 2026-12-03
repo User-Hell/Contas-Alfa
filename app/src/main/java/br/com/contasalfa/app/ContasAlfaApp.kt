@@ -576,7 +576,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val reduced = model.kyuReduceMotion.collectAsStateWithLifecycle().value || !ValueAnimator.areAnimatorsEnabled()
                         if (config == null || media == null) Loading() else br.com.contasalfa.mascot.KyuExpressionEditor(
                             expression, config, media, reduced, { nav.popBackStack() },
-                            { value, options -> model.savePhrases(expression, value, options) })
+                            model::committedKyuMedia, { value, options, commit -> model.savePhrases(expression, value, options, commit) })
                     }
 
                     composable(FIXED_CENTER_ROUTE) {

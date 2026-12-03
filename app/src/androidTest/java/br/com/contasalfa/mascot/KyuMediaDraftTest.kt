@@ -9,6 +9,44 @@ import org.junit.Test
 import java.io.File
 
 class KyuMediaDraftTest {
+    @Test fun restartRecoversUncommittedFilesAndKeepsCommittedFiles() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = createTempDir(prefix = "kyu-restart-", directory = context.cacheDir)
+        fun area(name: String): Context = object : ContextWrapper(context) {
+            override fun getFilesDir() = File(root, name).apply { mkdirs() }
+        }
+        val live = area("live")
+        val draft = area("draft")
+        val face = MascotExpression.CONFIDENT
+        try {
+            mascotMedia(live, face, 0).writeText("old")
+            mascotMedia(draft, face, 0).writeText("new")
+            var marker: String? = null
+            assertTrue(runCatching {
+                applyMascotDraft(live, draft, face, emptySet(), { marker }) { throw AssertionError("interrupted") }
+            }.isFailure)
+            assertTrue(hasMascotRecovery(live))
+            val original = File(File(live.filesDir, "kyu-recovery"), mascotMedia(live, face, 0).name)
+            val missing = File(root, "missing")
+            assertTrue(original.renameTo(missing))
+            assertTrue(runCatching { recoverMascotDraft(live) { marker } }.isFailure)
+            assertTrue(hasMascotRecovery(live))
+            assertTrue(missing.renameTo(original))
+            recoverMascotDraft(live) { marker }
+            assertEquals("old", mascotMedia(live, face, 0).readText())
+            assertFalse(hasMascotRecovery(live))
+            assertTrue(runCatching {
+                applyMascotDraft(live, draft, face, emptySet(), { marker }) { token ->
+                    marker = token
+                    throw AssertionError("interrupted after preference commit")
+                }
+            }.isFailure)
+            recoverMascotDraft(live) { marker }
+            assertEquals("new", mascotMedia(live, face, 0).readText())
+            assertFalse(hasMascotRecovery(live))
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun discardKeepsLiveFilesAndFailedSaveRestoresReplacementAndRemoval() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = createTempDir(prefix = "kyu-test-", directory = context.cacheDir)
@@ -26,11 +64,11 @@ class KyuMediaDraftTest {
             assertEquals("original", mascotMedia(live, face, 0).readText())
             mascotMedia(draft, face, 0).writeText("draft")
             assertTrue(runCatching {
-                applyMascotDraft(live, draft, face, setOf(1)) { error("save failed") }
+                applyMascotDraft(live, draft, face, setOf(1), { null }) { error("save failed") }
             }.isFailure)
             assertEquals("original", mascotMedia(live, face, 0).readText())
             assertEquals("second", mascotMedia(live, face, 1).readText())
-            applyMascotDraft(live, draft, face, setOf(1)) {}
+            applyMascotDraft(live, draft, face, setOf(1), { null }) {}
             assertEquals("draft", mascotMedia(live, face, 0).readText())
             assertFalse(mascotMedia(live, face, 1).exists())
         } finally { root.deleteRecursively() }

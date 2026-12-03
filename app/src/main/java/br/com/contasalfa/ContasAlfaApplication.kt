@@ -35,6 +35,9 @@ import br.com.contasalfa.data.PreferencesRepository
 class ContasAlfaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (br.com.contasalfa.mascot.hasMascotRecovery(this)) {
+            runBlocking { br.com.contasalfa.mascot.recoverMascotDraft(this@ContasAlfaApplication) { preferencesRepository.committedKyuMedia() } }
+        }
         if (backups.hasInterruptedRestore()) {
             runBlocking { backups.recoverInterruptedRestore() }
         }

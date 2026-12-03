@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhrases, initialMedia: KyuMediaOptions, reducedMotion: Boolean,
-    back: () -> Unit, save: suspend (KyuPhrases, KyuMediaOptions) -> Unit) {
+    back: () -> Unit, committed: suspend () -> String?, save: suspend (KyuPhrases, KyuMediaOptions, String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val draftId = rememberSaveable(expression) { java.util.UUID.randomUUID().toString() }
@@ -172,8 +172,8 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             scope.launch {
                 importing = true
                 try {
-                    applyMascotDraft(context, draftContext, expression, removed.toSet()) {
-                        save(KyuPhrases(mode, lines.map(String::trim), fixed), media)
+                    applyMascotDraft(context, draftContext, expression, removed.toSet(), committed) { commit ->
+                        save(KyuPhrases(mode, lines.map(String::trim), fixed), media, commit)
                     }
                     draftContext.filesDir.deleteRecursively()
                     back()

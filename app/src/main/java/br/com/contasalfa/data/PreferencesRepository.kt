@@ -49,11 +49,16 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { stored -> phraseKeys.mapValues { (_, key) -> stored[key]?.let(KyuPhrases::decode) ?: KyuPhrases() } }
 
-    internal suspend fun savePhrases(expression: MascotExpression, config: KyuPhrases, media: KyuMediaOptions? = null) {
+    private val kyuCommitKey = stringPreferencesKey("kyu_media_commit")
+    internal suspend fun committedKyuMedia(): String? = preferences.data.first()[kyuCommitKey]
+
+    internal suspend fun savePhrases(expression: MascotExpression, config: KyuPhrases, media: KyuMediaOptions? = null,
+        commit: String? = null) {
         val key = phraseKeys.getValue(expression)
         preferences.edit { stored ->
             if (config.lines.isEmpty()) stored.remove(key) else stored[key] = config.encode()
             media?.let { stored[mediaKeys.getValue(expression)] = it.encode() }
+            if (commit != null) stored[kyuCommitKey] = commit
         }
     }
 
