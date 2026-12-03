@@ -75,8 +75,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     internal val phraseSession = br.com.contasalfa.mascot.KyuPhraseSession()
     internal val kyuPhrases = preferences.kyuPhrases.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-    internal fun savePhrases(expression: br.com.contasalfa.mascot.MascotExpression, value: br.com.contasalfa.mascot.KyuPhrases, media: br.com.contasalfa.mascot.KyuMediaOptions) =
-        write(_settingsState, "Não foi possível salvar a expressão.") { preferences.savePhrases(expression, value, media) }
+    internal suspend fun savePhrases(expression: br.com.contasalfa.mascot.MascotExpression, value: br.com.contasalfa.mascot.KyuPhrases, media: br.com.contasalfa.mascot.KyuMediaOptions) =
+        preferences.savePhrases(expression, value, media)
 
     internal val agendaList = preferences.agendaList.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     internal fun setAgendaList(enabled: Boolean) =

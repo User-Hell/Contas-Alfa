@@ -87,3 +87,50 @@ internal fun mascotLabel(expression: MascotExpression): String = when (expressio
     MascotExpression.DISAPPOINTED -> "Decepcionado"
     MascotExpression.HURT -> "Machucado"
 }
+
+internal suspend fun applyMascotDraft(context: Context, draft: Context, expression: MascotExpression,
+    removed: Set<Int>, saveSettings: suspend () -> Unit) = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+    val files = (0 until KYU_MEDIA_SLOTS).mapNotNull { slot ->
+        val staged = mascotMedia(draft, expression, slot)
+        if (slot in removed || staged.isFile)
+            mascotMedia(context, expression, slot) to staged.takeUnless { slot in removed }
+        else null
+    }
+    val affected = files.map { it.first }.toSet()
+    require(mascotMediaFiles(context).values.filterNot { it in affected }.sumOf { it.length() } +
+        files.sumOf { it.second?.length() ?: 0L } <= KYU_MEDIA_BYTES)
+    val rollback = File(draft.filesDir, "rollback").apply { mkdirs() }
+    files.forEach { (target, _) ->
+        if (target.isFile) target.copyTo(File(rollback, target.name), overwrite = true)
+    }
+    try {
+        files.forEach { (target, source) -> installMascotDraftFile(target, source) }
+        saveSettings()
+    } catch (failure: Exception) {
+        files.forEach { (target, _) ->
+            runCatching {
+                installMascotDraftFile(target, File(rollback, target.name).takeIf { it.isFile })
+            }.exceptionOrNull()?.let(failure::addSuppressed)
+        }
+        throw failure
+    } finally {
+        rollback.deleteRecursively()
+    }
+}
+
+private fun installMascotDraftFile(target: File, source: File?) {
+    val atomic = AtomicFile(target)
+    if (source == null) {
+        atomic.delete()
+        check(!target.exists())
+        return
+    }
+    val output = atomic.startWrite()
+    try {
+        source.inputStream().use { it.copyTo(output) }
+        atomic.finishWrite(output)
+    } catch (failure: Exception) {
+        atomic.failWrite(output)
+        throw failure
+    }
+}

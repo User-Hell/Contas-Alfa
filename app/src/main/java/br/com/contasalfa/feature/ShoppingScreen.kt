@@ -148,16 +148,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     } else if (detail != null) {
         val photo by remember(repository, detail.id) { repository.observeProductPhoto(detail.id) }
             .collectAsStateWithLifecycle(null)
-        val jpeg = photo?.jpeg
-        val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, jpeg) {
-            value = null
-            value = withContext(Dispatchers.Default) {
-                jpeg?.let {
-                    val bytes = android.util.Base64.decode(it, android.util.Base64.NO_WRAP)
-                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                }
-            }
-        }
+        val bitmap = rememberProductBitmap(photo?.jpeg)
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) update {
                 repository.setProductPhoto(detail.id, encodeProductPhoto(context.contentResolver, uri))
@@ -367,7 +358,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         items(visible, key = { it.id }) { entry ->
-            ShoppingRow(entry, enabled = !busy, projection = projection, onOpen = { onProductDetailChanged(entry.id) },
+            ShoppingRow(repository, entry, enabled = !busy, projection = projection, onOpen = { onProductDetailChanged(entry.id) },
                 onSimulate = { simulationItemId = entry.id }) { status -> changeStatus(entry, status) }
         }
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }
@@ -474,9 +465,11 @@ private fun ShoppingListControls(
 }
 
 @Composable
-private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
+private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, enabled: Boolean,
     projection: br.com.contasalfa.finance.ShoppingProjection?, onOpen: () -> Unit, onSimulate: () -> Unit,
     onStatus: (ListStatus) -> Unit) {
+    val photo by remember(repository, entry.id) { repository.observeProductPhoto(entry.id) }.collectAsStateWithLifecycle(null)
+    val bitmap = rememberProductBitmap(photo?.jpeg)
     var menu by remember { mutableStateOf(false) }
     val estimate = projection.takeUnless { entry.status == ListStatus.BOUGHT }
     val price = entry.price
@@ -486,6 +479,7 @@ private fun ShoppingRow(entry: ShoppingItem, enabled: Boolean,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            bitmap?.let { Image(it, "Foto de ${entry.name}", Modifier.size(58.dp), contentScale = ContentScale.Crop) }
             Column(Modifier.weight(1f)) {
                 Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 if (entry.platform.isNotBlank()) Text(entry.platform, style = MaterialTheme.typography.bodySmall,
@@ -595,4 +589,18 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         },
         dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.ImageBitmap? {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, jpeg) {
+        value = null
+        value = withContext(Dispatchers.Default) {
+            jpeg?.let {
+                val bytes = android.util.Base64.decode(it, android.util.Base64.NO_WRAP)
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }
+        }
+    }
+    return bitmap
 }

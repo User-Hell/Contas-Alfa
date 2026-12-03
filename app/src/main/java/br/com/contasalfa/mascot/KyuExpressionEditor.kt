@@ -18,9 +18,17 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhrases, initialMedia: KyuMediaOptions, reducedMotion: Boolean,
-    back: () -> Unit, save: (KyuPhrases, KyuMediaOptions) -> Unit) {
+    back: () -> Unit, save: suspend (KyuPhrases, KyuMediaOptions) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val draftId = rememberSaveable(expression) { java.util.UUID.randomUUID().toString() }
+    val draftContext = remember(context, draftId) {
+        object : android.content.ContextWrapper(context) {
+            override fun getFilesDir(): java.io.File =
+                java.io.File(context.cacheDir, "kyu-drafts/$draftId").apply { mkdirs() }
+        }
+    }
+    var removed by rememberSaveable { mutableStateOf(ArrayList<Int>()) }
     var lines by rememberSaveable(expression) { mutableStateOf(ArrayList(initial.lines)) }
     var fixed by rememberSaveable(expression) { mutableIntStateOf(initial.fixed) }
     var mode by rememberSaveable(expression) { mutableStateOf(initial.mode) }
@@ -34,7 +42,16 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     var slot by rememberSaveable(expression) { mutableIntStateOf(initialMedia.fixedSlot) }
     var pendingSlot by rememberSaveable(expression) { mutableIntStateOf(0) }
     var removing by rememberSaveable { mutableStateOf(false) }
-    val slots = remember(revision, expression, context) { availableMascotSlots(context, expression) }
+    val slots = remember(revision, expression, context) { (availableMascotSlots(context, expression) + availableMascotSlots(draftContext, expression))
+            .distinct().sorted().filterNot { it in removed }
+    }
+    fun staged(slot: Int) = mascotMedia(draftContext, expression, slot).takeIf { slot >= 0 && it.isFile && slot !in removed }
+    fun discard() {
+        if (importing) return
+        draftContext.filesDir.deleteRecursively()
+        back()
+    }
+    androidx.activity.compose.BackHandler { discard() }
     val currentCrop = media.crops[slot] ?: AvatarCrop()
     fun crop(value: AvatarCrop) {
         mediaDraft = media.copy(crops = media.crops + (slot to value)).encode()
@@ -43,7 +60,8 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
         if (uri != null) scope.launch {
             importing = true
             try {
-                importMascotMedia(context, expression, uri, pendingSlot)
+                importMascotMedia(draftContext, expression, uri, pendingSlot)
+                removed = ArrayList(removed.filterNot { it == pendingSlot })
                 slot = pendingSlot
                 revision++
                 error = null
@@ -53,12 +71,12 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
         }
     }
     FinanceScreen(title = mascotLabel(expression)) {
-        TextButton(onClick = back) { Text("‹ Voltar") }
+        TextButton(onClick = ::discard, enabled = !importing) { Text("‹ Voltar") }
         FinanceCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 key(revision) {
                     MascotAvatar(MascotPresentation(expression, ""), Modifier.size(88.dp),
-                        style = AvatarStyle(slot, currentCrop, reducedMotion))
+                        style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
                 }
                 Text(lines.getOrNull(preview) ?: "Usar comentário original", Modifier.weight(1f))
             }
@@ -85,7 +103,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 key(revision, imageSlot) {
                                     MascotAvatar(MascotPresentation(expression, ""), Modifier.size(44.dp),
-                                        style = AvatarStyle(imageSlot, media.crops[imageSlot] ?: AvatarCrop(), true))
+                                        style = AvatarStyle(imageSlot, media.crops[imageSlot] ?: AvatarCrop(), true), previewFile = staged(imageSlot))
                                 }
                                 Text("Mídia ${imageSlot + 1}")
                             }
@@ -102,6 +120,10 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 if (media.mode == PhraseMode.FIXED) TextButton(onClick = {
                     mediaDraft = media.copy(fixedSlot = slot).encode()
                 }, enabled = media.fixedSlot != slot) { Text("Usar como imagem fixa") }
+                TextButton(enabled = !importing, onClick = {
+                    pendingSlot = slot
+                    picker.launch(arrayOf("image/*"))
+                }) { Text("Substituir mídia") }
                 Text("Enquadramento horizontal")
                 Slider(currentCrop.horizontal.toFloat(), { crop(currentCrop.copy(horizontal = it.toInt())) },
                     valueRange = -100f..100f)
@@ -114,11 +136,11 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
         }
         if (removing) AlertDialog(onDismissRequest = { removing = false }, title = { Text("Remover mídia?") },
             confirmButton = { TextButton(onClick = {
-                if (mascotMedia(context, expression, slot).delete()) {
-                    mediaDraft = media.copy(crops = media.crops - slot).encode()
-                    revision++
-                    slot = availableMascotSlots(context, expression).firstOrNull() ?: -1
-                } else error = "Não foi possível remover a mídia."
+                removed = ArrayList(removed + slot)
+                mediaDraft = media.copy(crops = media.crops - slot,
+                    fixedSlot = if (media.fixedSlot == slot) -1 else media.fixedSlot).encode()
+                revision++
+                slot = -1
                 removing = false
             }) { Text("Remover mídia") } },
             dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancelar") } })
@@ -146,9 +168,23 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             }) { Text("Adicionar frase") }
             if (lines.isEmpty()) Text("O Kyu usa o comentário original desta expressão.")
         }
-        Button(enabled = lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
-            save(KyuPhrases(mode, lines.map(String::trim), fixed), media)
-            back()
+        Button(enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
+            scope.launch {
+                importing = true
+                try {
+                    applyMascotDraft(context, draftContext, expression, removed.toSet()) {
+                        save(KyuPhrases(mode, lines.map(String::trim), fixed), media)
+                    }
+                    draftContext.filesDir.deleteRecursively()
+                    back()
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (_: Exception) {
+                    error = "Não foi possível salvar a expressão."
+                } finally {
+                    importing = false
+                }
+            }
         }) { Text("Salvar expressão") }
     }
 }
