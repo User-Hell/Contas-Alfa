@@ -385,7 +385,7 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                     return@draft
                 }
                 val key = requireNotNull(row.getAsString("draftKey"))
-                if (key != "-1") {
+                if (key != "-1" && key != br.com.contasalfa.data.SCOPED_CART_DRAFT_ID.toString()) {
                     val product = shoppingIds[key.toLong()] ?: return@draft
                     row.put("draftKey", product.toString())
                 }

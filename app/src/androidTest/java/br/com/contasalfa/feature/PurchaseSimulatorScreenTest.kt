@@ -127,6 +127,38 @@ class PurchaseSimulatorScreenTest {
         }
     }
 
+    @Test fun reviewingFilteredCartKeepsProductsOutsideTheScopeInTheCart() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val shopping = app.shoppingRepository
+        val month = YearMonth.now()
+        val names = listOf("Produto no recorte D07", "Produto fora do recorte D07")
+        val items = runBlocking {
+            names.forEachIndexed { index, name ->
+                shopping.save(ShoppingItem(name, ListKind.WISH, 2400L, "", ListPriority.HIGH,
+                    "Loja D07 ${index + 1}", "", "", status = ListStatus.CART), updateStatus = true)
+            }
+            shopping.items.first().filter { it.name in names }
+        }
+        val before = runBlocking { app.financeRepository.observeTransactions(month).first() }
+        try {
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Todas as lojas"))
+            compose.onNodeWithTag("shopping-store-Loja D07 1").performClick()
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar itens do recorte"))
+            compose.onNodeWithText("Revisar itens do recorte").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Itens do recorte selecionado").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText(names.first()).performScrollTo().assertIsDisplayed()
+            compose.onAllNodesWithText(names.last()).assertCountEquals(0)
+            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            assertEquals(listOf(ListStatus.CART, ListStatus.CART),
+                runBlocking { shopping.items.first().filter { it.name in names }.map { it.status } })
+            assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
+        } finally {
+            runBlocking { items.forEach { shopping.delete(it) } }
+        }
+    }
+
     @Test fun savedQuoteCanBeComparedWithoutChangingTheLedger() {
         val app = compose.activity.application as ContasAlfaApplication
         val shopping = app.shoppingRepository

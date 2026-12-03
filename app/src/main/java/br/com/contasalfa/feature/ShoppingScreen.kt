@@ -70,6 +70,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var acquisitionHistory by rememberSaveable { mutableStateOf(false) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var scopedCartIds by rememberSaveable { mutableStateOf(longArrayOf()) }
+    var platform by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var shareUnavailable by remember { mutableStateOf(false) }
@@ -83,9 +85,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val list = remember(records, scopedIds) { if (scopedIds == null) records else records.filter { it.id in scopedIds } }
     val categories = remember(list) { list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     val activeCategory = category?.takeIf { it in categories }
-    val visible = remember(list, filter, priorityFilter, activeCategory, query, sort) {
+    val platforms = remember(list) { list.map { it.platform }.distinct().sorted() }
+    val activePlatform = platform?.takeIf { it in platforms }
+    val visible = remember(list, filter, priorityFilter, activeCategory, activePlatform, query, sort) {
         filterShoppingItems(list, filter, activeCategory, query, sort)
-            .filter { priorityFilter == null || it.priority == priorityFilter }
+            .filter { (priorityFilter == null || it.priority == priorityFilter) &&
+                (activePlatform == null || it.platform == activePlatform) }
     }
     val cart = remember(records) { records.filter { it.status == ListStatus.CART } }
     val total = remember(cart) { cart.sumOf { it.price ?: 0L } }
@@ -129,12 +134,19 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         return
     }
     purchaseId?.let { id ->
-        val selected = if (id == -1L) cart else records.filter { it.id == id }
+        val selected = when (id) {
+            -1L -> cart
+            SCOPED_CART_DRAFT_ID -> cart.filter { it.id in scopedCartIds }
+            else -> records.filter { it.id == id }
+        }
         if (selected.isEmpty()) FinanceScreen(title = "Revisar compra") {
             TextButton(onClick = { purchaseId = null }) { Text("‹ Voltar") }
             if (loadedRecords == null) CircularProgressIndicator() else Text("Nenhum produto disponível para revisar.")
         } else key(id) {
-            CheckoutReview(repository, id.toString(), selected, busy, error, close = { if (!busy) purchaseId = null }) { command ->
+            CheckoutReview(repository, id.toString(), selected, busy, error,
+                close = { if (!busy) purchaseId = null },
+                scopeLabel = if (id == SCOPED_CART_DRAFT_ID) "Itens do recorte selecionado" else null,
+            ) { command ->
                 update({ purchaseId = null }) { repository.confirmCheckout(command) }
             }
         }
@@ -297,6 +309,14 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     monthlyBalance?.let { balance ->
                         OverviewLine("Sobra estimada após o carrinho", "", formatMoney(balance - total))
                     }
+                    val scopedCart = visible.filter { it.status == ListStatus.CART }
+                    if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
+                        OverviewLine("Carrinho no recorte", "", formatMoney(scopedCart.sumOf { it.price ?: 0L }))
+                        Button(enabled = !busy, onClick = {
+                            scopedCartIds = scopedCart.map { it.id }.toLongArray()
+                            purchaseId = SCOPED_CART_DRAFT_ID
+                        }) { Text("Revisar itens do recorte") }
+                    }
                     Button(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
                 }
             }
@@ -350,13 +370,22 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
+        if (platforms.size >= 2) item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(activePlatform == null, { platform = null }, { Text("Todas as lojas") })
+                platforms.forEach { store ->
+                    FilterChip(activePlatform == store, { platform = store.takeUnless { it == activePlatform } },
+                        { Text(store.ifBlank { "Sem loja" }) }, modifier = Modifier.testTag("shopping-store-$store"))
+                }
+            }
+        }
         if (visible.isEmpty()) item {
             FinanceCard {
                 Text(if (list.isEmpty()) "Sua lista está vazia" else "Nenhum item com esses filtros",
                     fontWeight = FontWeight.SemiBold)
                 if (list.isEmpty()) Text("Use + Novo item para adicionar o primeiro.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else TextButton(onClick = { query = ""; filter = null; priorityFilter = null; category = null }) {
+                else TextButton(onClick = { query = ""; filter = null; priorityFilter = null; category = null; platform = null }) {
                     Text("Limpar busca e filtros")
                 }
             }

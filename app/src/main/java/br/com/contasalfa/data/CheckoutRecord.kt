@@ -22,6 +22,8 @@ internal data class CheckoutProductLink(
     val checkoutId: String,
 )
 
+internal const val SCOPED_CART_DRAFT_ID = -2L
+
 @Entity(tableName = "checkout_drafts")
 internal data class CheckoutDraft(
     @PrimaryKey val draftKey: String,

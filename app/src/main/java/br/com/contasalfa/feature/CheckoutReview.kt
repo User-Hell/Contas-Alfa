@@ -24,13 +24,19 @@ import org.json.JSONObject
 
 @Composable
 internal fun CheckoutReview(repository: ShoppingRepository, draftKey: String, items: List<ShoppingItem>,
-    busy: Boolean, error: String?, close: () -> Unit, confirm: (CheckoutConfirmation) -> Unit) {
+    busy: Boolean, error: String?, close: () -> Unit, scopeLabel: String? = null,
+    confirm: (CheckoutConfirmation) -> Unit) {
     var loaded by remember(draftKey) { mutableStateOf(false) }
     var draft by remember(draftKey) { mutableStateOf<CheckoutDraft?>(null) }
     var loadFailed by remember(draftKey) { mutableStateOf(false) }
     LaunchedEffect(repository, draftKey) {
         try {
-            draft = repository.checkoutDraft(draftKey)
+            val stored = repository.checkoutDraft(draftKey)
+            draft = stored?.takeIf {
+                draftKey != SCOPED_CART_DRAFT_ID.toString() ||
+                    JSONObject(it.content).optJSONObject("prices")?.keys()?.asSequence()?.toSet() ==
+                    items.map { item -> item.id.toString() }.toSet()
+            }
             loaded = true
         } catch (failure: CancellationException) {
             throw failure
@@ -38,7 +44,7 @@ internal fun CheckoutReview(repository: ShoppingRepository, draftKey: String, it
             loadFailed = true
         }
     }
-    if (loaded) CheckoutReviewEditor(repository, draftKey, draft, items, busy, error, close, confirm)
+    if (loaded) CheckoutReviewEditor(repository, draftKey, draft, items, busy, error, close, scopeLabel, confirm)
     else {
         BackHandler(onBack = close)
         FinanceScreen(title = "Revisar compra") {
@@ -50,7 +56,7 @@ internal fun CheckoutReview(repository: ShoppingRepository, draftKey: String, it
 
 @Composable
 private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: String, draft: CheckoutDraft?, items: List<ShoppingItem>, busy: Boolean,
-    error: String?, close: () -> Unit, confirm: (CheckoutConfirmation) -> Unit) {
+    error: String?, close: () -> Unit, scopeLabel: String?, confirm: (CheckoutConfirmation) -> Unit) {
     val cards by remember(repository) { repository.checkoutCards() }.collectAsStateWithLifecycle(CardSnapshot())
     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
     val goalLinks by remember(repository) { repository.observeCheckoutGoalLinks() }
@@ -156,6 +162,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         if (!reviewingPayment) {
             FinanceCard {
                 Text("Sua próxima compra", style = MaterialTheme.typography.titleLarge)
+                scopeLabel?.let { Text(it) }
                 Text("$selectedCount de ${items.size} produtos selecionados")
                 preview?.second?.let { OverviewLine("Total cotado", "", formatMoney(it.totalCents)) }
                 TextButton(enabled = !busy, onClick = {
