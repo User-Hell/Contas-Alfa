@@ -30,6 +30,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun essentialCostsRoundTripPreservesItemsAndMonthlyTotal() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            dao.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 50_000, 0, "HIGH", "ACTIVE", null))
+            val entries = listOf(br.com.contasalfa.finance.EssentialCost("Aluguel", 100_000),
+                br.com.contasalfa.finance.EssentialCost("Energia", 12_500))
+            val repository = ReserveLedgerRepository(db, FinanceRepository(db))
+            repository.saveEssentialCosts(entries)
+            val archive = backups.readBackup(export(backups).inputStream())
+            repository.saveEssentialCosts(emptyList())
+            backups.restore(archive, replace = true)
+            val restored = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+            assertEquals(112_500L, restored.essentialMonthlyCents)
+            assertEquals(entries, decodeEssentialCosts(requireNotNull(restored.essentialCosts)))
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()

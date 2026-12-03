@@ -33,6 +33,7 @@ internal data class ReserveAccount(
     val essentialMonthlyCents: Long? = null,
     val temporaryMonthlyCents: Long? = null,
     val desiredMonth: String? = null,
+    val essentialCosts: String? = null,
 )
 
 @Entity(
@@ -94,6 +95,13 @@ internal interface ReserveLedgerDao {
 internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase, private val finance: FinanceRepository) {
     private val dao = database.reserveLedgerDao()
 
+    suspend fun saveEssentialCosts(costs: List<br.com.contasalfa.finance.EssentialCost>) = database.withTransaction {
+        val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+        val total = br.com.contasalfa.finance.essentialMonthlyTotal(costs)
+        dao.save(account.copy(essentialMonthlyCents = total.takeIf { it > 0 },
+            essentialCosts = encodeEssentialCosts(costs)))
+    }
+
     fun observeGoalPhoto(id: String) = dao.observePhoto(id)
 
     suspend fun setGoalPhoto(id: String, jpeg: String?) = database.withTransaction {
@@ -127,12 +135,14 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
             account.essentialMonthlyCents in 1..MAX_AMOUNT_CENTS)
         require(account.temporaryMonthlyCents == null || account.id == EMERGENCY_RESERVE_ID &&
             account.temporaryMonthlyCents in 0..MAX_AMOUNT_CENTS)
-        val reference = dao.account(account.id)?.referenceCents
+        val existing = dao.account(account.id)
+        val reference = existing?.referenceCents
         require(account.temporaryMonthlyCents == null || reference != null)
         account.desiredMonth?.let {
-            require(account.id != EMERGENCY_RESERVE_ID && YearMonth.parse(it).toString() == it)
+            require(account.id != EMERGENCY_RESERVE_ID && br.com.contasalfa.finance.isDesiredMonth(it))
         }
-        dao.save(account.copy(referenceCents = reference))
+        dao.save(account.copy(referenceCents = reference, essentialCosts = existing?.essentialCosts,
+            essentialMonthlyCents = if (existing?.essentialCosts != null) existing.essentialMonthlyCents else account.essentialMonthlyCents))
     }
 
     suspend fun move(operationId: String, date: LocalDate, amounts: Map<String, Long>) = database.withTransaction {

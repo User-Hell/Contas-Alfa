@@ -254,8 +254,13 @@ private fun validateRow(table: String, row: ContentValues) {
             require(row.getAsInteger("firstInstallment") == null || it == 1L)
         }
         "reserve_accounts" -> {
+            row.getAsString("essentialCosts")?.let { raw ->
+                val total = br.com.contasalfa.finance.essentialMonthlyTotal(br.com.contasalfa.data.decodeEssentialCosts(raw))
+                require(row.getAsString("id") == br.com.contasalfa.data.EMERGENCY_RESERVE_ID &&
+                    row.getAsLong("essentialMonthlyCents") == total.takeIf { it > 0 })
+            }
             row.getAsString("desiredMonth")?.let {
-                require(row.getAsString("id") != br.com.contasalfa.data.EMERGENCY_RESERVE_ID && YearMonth.parse(it).toString() == it)
+                require(row.getAsString("id") != br.com.contasalfa.data.EMERGENCY_RESERVE_ID && br.com.contasalfa.finance.isDesiredMonth(it))
             }
             require(row.getAsString("id").isNotBlank() && row.getAsString("name").isNotBlank())
             require(row.getAsLong("targetCents") in 1L..99_999_999_999L)

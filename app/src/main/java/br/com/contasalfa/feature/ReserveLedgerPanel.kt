@@ -64,6 +64,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     detailId: String? = null, onGoalDetails: (String) -> Unit = {}) {
     val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
+    var editingEssentials by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
     var initialMovementDirection by rememberSaveable { mutableIntStateOf(0) }
@@ -97,6 +98,12 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
 
     val history by repository.history.collectAsStateWithLifecycle(emptyList())
     val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
+    if (editingEssentials && reserve != null) {
+        EssentialCostsEditor(reserve.account, busy, error, { editingEssentials = false }) { costs ->
+            write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
+        }
+        return
+    }
     val goals = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }
     val visibleGoals = goals.filter {
         when (goalFilter) {
@@ -335,6 +342,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         SectionCard {
             Text("Seu custo essencial", style = MaterialTheme.typography.titleMedium)
+            account.essentialCosts?.let { br.com.contasalfa.data.decodeEssentialCosts(it) }.orEmpty().forEach {
+                OverviewLine(it.name, "", formatMoney(it.cents))
+            }
+            TextButton(onClick = { error = null; editingEssentials = true }) { Text("Editar despesas essenciais") }
             OverviewLine("Custo mensal", "", account.essentialMonthlyCents?.let(::formatMoney) ?: "Não definido")
             OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
             TextButton(onClick = { error = null; editorId = account.id }) { Text("Ajustar reserva") }
@@ -509,7 +520,7 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
     val targetCents = parseMoney(target)
     val monthlyCents = if (monthly.isBlank()) 0L else parseMoney(monthly)
     var deadline by rememberSaveable { mutableStateOf(current?.account?.desiredMonth.orEmpty()) }
-    val validDeadline = deadline.isBlank() || runCatching { YearMonth.parse(deadline).toString() == deadline }.getOrDefault(false)
+    val validDeadline = deadline.isBlank() || isDesiredMonth(deadline)
     var essentials by rememberSaveable { mutableStateOf(current?.account?.essentialMonthlyCents?.let(::moneyInput).orEmpty()) }
     var temporary by rememberSaveable { mutableStateOf(current?.account?.temporaryMonthlyCents?.let(::moneyInput).orEmpty()) }
     val essentialCents = parseMoney(essentials)
@@ -521,7 +532,7 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
         AlfaField(name, { name = it }, { Text("Nome") }, enabled = !busy, singleLine = true)
         SheetMoneyField(target, { target = it }, "Objetivo", !busy)
         SheetMoneyField(monthly, { monthly = it }, "Aporte mensal planejado", !busy)
-        if (emergency) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
+        if (emergency && current?.account?.essentialCosts == null) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
         if (recovering) SheetMoneyField(temporary, { temporary = it }, "Aporte temporário de recomposição", !busy)
         if (!emergency) {
             AlfaField(deadline, { deadline = it }, { Text("Prazo desejado · AAAA-MM (opcional)") }, enabled = !busy, singleLine = true)

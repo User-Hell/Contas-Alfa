@@ -319,3 +319,5 @@ CI 47044572372 e 47044668166: 71/72 instrumentados. A fixture antiga simulava su
 ### Revisão de recuperação, backup e edição do Kyu
 
 Falha ao recuperar o Kyu na inicialização preserva o diário e mantém o app acessível com arte original. Aplicação, importação, remoção, recuperação, escrita do backup e restauração compartilham uma trava; exportação/restauração esperam o diário ser resolvido antes de tocar nos arquivos. O editor captura frases, opções e remoções antes de suspender, e bloqueia controles durante a aplicação. Cobertura inclui DataStore reaberto e restauração efetiva do prazo por mesclagem e substituição, incluindo backup schema 22. Aguardando CI.
+
+Reserva: editor dedicado cadastra, altera e remove despesas essenciais mensais manuais. Room 24 mantém itens e total na mesma transação; o custo agregado legado aparece como um item inicial. Backup valida coerência e teste restaura itens e total após limpeza. Prazo de Metas usa validação compartilhada AAAA-MM entre editor, persistência e backup. Ainda faltam seleção de fontes automáticas e demais editores aprovados. Aguardando CI consolidado.
