@@ -20,7 +20,7 @@ internal fun decodeKyuMedia(raw: String): KyuMediaOptions? = runCatching {
     val parts = raw.split('|')
     require(parts.size == 3)
     val fixed = parts[1].toInt()
-    require(fixed in 0 until KYU_MEDIA_SLOTS)
+    require(fixed in -1 until KYU_MEDIA_SLOTS)
     val crops = mutableMapOf<Int, AvatarCrop>()
     if (parts[2].isNotEmpty()) parts[2].split(',').forEach { item ->
         val values = item.split(':').map(String::toInt)
@@ -43,6 +43,7 @@ internal class KyuMediaSession(private val random: Random = Random.Default) {
         val previous = last[expression]?.takeIf { it.first == options.mode }?.second
         val same = active == expression
         active = expression
+        if (options.mode == PhraseMode.FIXED && options.fixedSlot == -1) return -1
         if (slots.isEmpty()) {
             last.remove(expression)
             return 0

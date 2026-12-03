@@ -71,7 +71,7 @@ internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? =
             }
         }
         }
-        MascotExpression.entries.filter { mascotMedia(context, it).exists() }.forEach { expression ->
+        if (editExpression == null) MascotExpression.entries.filter { mascotMedia(context, it).exists() }.forEach { expression ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(mascotLabel(expression), modifier = Modifier.weight(1f))
                 if (mascotMedia(context, expression).exists()) {

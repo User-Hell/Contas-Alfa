@@ -55,7 +55,7 @@ internal fun ToolsButton(open: () -> Unit) {
 
 @Composable
 internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.com.contasalfa.app.AppTab,
-    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>, reducedMotion: Boolean,
+    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>, avatarStyle: br.com.contasalfa.mascot.AvatarStyle,
     setGroup: (Boolean, Boolean) -> Unit, openDestination: (String) -> Unit, onSettings: () -> Unit, available: Long?,
     close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
@@ -66,7 +66,7 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                mascot?.let { MascotAvatar(it, Modifier.size(48.dp), style = br.com.contasalfa.mascot.AvatarStyle(reducedMotion = reducedMotion)) }
+                mascot?.let { MascotAvatar(it, Modifier.size(48.dp), style = avatarStyle) }
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                     mascot?.let { Text(it.message, maxLines = 1, overflow = TextOverflow.Ellipsis,

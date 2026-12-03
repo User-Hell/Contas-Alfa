@@ -200,6 +200,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val showTools: () -> Unit = { coroutineScope.launch { drawer.open() } }
     val context = LocalContext.current
+    val mediaPreferences by model.kyuMedia.collectAsStateWithLifecycle()
+    val motion by model.kyuReduceMotion.collectAsStateWithLifecycle()
+    val avatarFor: (br.com.contasalfa.mascot.MascotExpression) -> br.com.contasalfa.mascot.AvatarStyle = { expression ->
+        val options = mediaPreferences[expression] ?: br.com.contasalfa.mascot.KyuMediaOptions()
+        val slots = br.com.contasalfa.mascot.availableMascotSlots(context, expression)
+        val slot = model.mediaSession.select(expression, options, slots)
+        br.com.contasalfa.mascot.AvatarStyle(slot, options.crops[slot] ?: br.com.contasalfa.mascot.AvatarCrop(),
+            motion || !ValueAnimator.areAnimatorsEnabled())
+    }
     var awaiting by rememberSaveable { mutableStateOf<String?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         awaiting?.let { if (granted) tools.setEnabled(ToolSetting.valueOf(it), true) }
@@ -245,7 +254,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     else -> route
                 },
                 groupStates = groups, setGroup = model::setDrawerGroup,
-                reducedMotion = model.kyuReduceMotion.collectAsStateWithLifecycle().value,
+                avatarStyle = drawerBudget?.mascot?.expression?.takeIf { mascotVisible }?.let(avatarFor)
+                    ?: br.com.contasalfa.mascot.AvatarStyle(reducedMotion = motion),
                 openDestination = { destination ->
                     coroutineScope.launch {
                         drawer.close()
@@ -315,17 +325,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 remember(model, overviewMonth) { model.monthCalendar(overviewMonth) }
                                     .collectAsStateWithLifecycle(initialValue = null).value
                             } else null
-                            val kyuMedia by model.kyuMedia.collectAsStateWithLifecycle()
-                            val motion by model.kyuReduceMotion.collectAsStateWithLifecycle()
                             val phrases by model.kyuPhrases.collectAsStateWithLifecycle()
                             HomeScreen(
-                                avatarFor = { expression ->
-                                    val options = kyuMedia[expression] ?: br.com.contasalfa.mascot.KyuMediaOptions()
-                                    val slots = br.com.contasalfa.mascot.availableMascotSlots(context, expression)
-                                    val slot = model.mediaSession.select(expression, options, slots)
-                                    br.com.contasalfa.mascot.AvatarStyle(slot, options.crops[slot] ?: br.com.contasalfa.mascot.AvatarCrop(),
-                                        motion || !ValueAnimator.areAnimatorsEnabled())
-                                },
+                                avatarFor = avatarFor,
                                 phraseFor = { presentation ->
                                     model.phraseSession.text(presentation, phrases[presentation.expression] ?: br.com.contasalfa.mascot.KyuPhrases())
                                 },

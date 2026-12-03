@@ -15,6 +15,9 @@ class KyuMediaSessionTest {
         assertEquals(0, session.select(MascotExpression.SERIOUS, ordered, emptyList()))
         assertEquals(3, session.select(expression, ordered, listOf(1, 3)))
         assertEquals(1, session.select(expression, KyuMediaOptions(fixedSlot = 3), listOf(1)))
+        val original = KyuMediaOptions(fixedSlot = -1)
+        assertEquals(original, decodeKyuMedia(original.encode()))
+        assertEquals(-1, session.select(expression, original, listOf(1, 3)))
     }
 
     @Test fun randomDoesNotRepeatAfterAChangeOfExpression() {

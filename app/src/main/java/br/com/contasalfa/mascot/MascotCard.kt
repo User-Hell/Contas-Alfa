@@ -35,12 +35,12 @@ internal fun MascotAvatar(
             else presentation.expression.drawableName
         context.resources.getIdentifier(name, "drawable", context.packageName)
     }
-    val custom = mascotMedia(context, presentation.expression, style.slot)
+    val custom = style.slot.takeIf { it >= 0 }?.let { mascotMedia(context, presentation.expression, it) }
     val frame = (if (framed) modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(4.dp)
         else modifier).clip(CircleShape)
 
     val alignment = BiasAlignment(style.crop.horizontal / 100f, style.crop.vertical / 100f)
-    if (custom.isFile && (style.reducedMotion || !android.animation.ValueAnimator.areAnimatorsEnabled())) {
+    if (custom != null && custom.isFile && (style.reducedMotion || !android.animation.ValueAnimator.areAnimatorsEnabled())) {
         val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, custom.path, custom.lastModified()) {
             value = null
             value = withContext(Dispatchers.IO) {

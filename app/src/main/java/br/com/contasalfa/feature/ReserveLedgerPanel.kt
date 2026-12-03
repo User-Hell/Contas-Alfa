@@ -133,9 +133,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         if (account.id == EMERGENCY_RESERVE_ID) {
             val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
+            val targetCoverage = reserveCoverageMonths(account.targetCents, account.essentialMonthlyCents)
             val months = reserveDesiredMonths(account.targetCents, account.essentialMonthlyCents)
             val covered = reserveCoveredWholeMonths(balance.savedCents, account.essentialMonthlyCents)
-            if (coverage == null || months == null || covered == null) {
+            if (coverage == null || targetCoverage == null || months == null || covered == null) {
                 Text("Informe o custo essencial mensal para calcular a autonomia.")
             } else {
                 HorizontalDivider()
@@ -146,8 +147,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                             style = MaterialTheme.typography.titleMedium)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("Período desejado", style = MaterialTheme.typography.labelMedium)
-                        Text("$months meses", style = MaterialTheme.typography.titleMedium)
+                        Text("Cobertura do objetivo", style = MaterialTheme.typography.labelMedium)
+                        Text(targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses", style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 val description = "$covered meses completos cobertos, objetivo de $months meses"

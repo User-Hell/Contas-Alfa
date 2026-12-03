@@ -71,6 +71,10 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             AlfaSegments(PhraseMode.entries.map { it.label }, media.mode.ordinal) {
                 mediaDraft = media.copy(mode = PhraseMode.entries[it]).encode()
             }
+            if (media.mode == PhraseMode.FIXED) FilterChip(media.fixedSlot == -1, {
+                mediaDraft = media.copy(fixedSlot = -1).encode()
+                slot = -1
+            }, { Text("Arte original") })
             slots.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { imageSlot ->
@@ -113,7 +117,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 if (mascotMedia(context, expression, slot).delete()) {
                     mediaDraft = media.copy(crops = media.crops - slot).encode()
                     revision++
-                    slot = availableMascotSlots(context, expression).firstOrNull() ?: 0
+                    slot = availableMascotSlots(context, expression).firstOrNull() ?: -1
                 } else error = "Não foi possível remover a mídia."
                 removing = false
             }) { Text("Remover mídia") } },
