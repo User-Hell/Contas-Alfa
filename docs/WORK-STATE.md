@@ -250,3 +250,10 @@ Reserva §24: cobertura mensal explícita no escudo, projeção de recomposiçã
 Kyu admite escolher a arte original em modo fixo sem apagar imagens importadas. A Home e o menu compartilham o seletor de mídia da sessão. A cobertura alvo da Reserva usa meses equivalentes decimais, enquanto os ícones representam meses inteiros. Aguardando o CI do bloco consolidado.
 
 [47002631957](https://github.com/User-Hell/Contas-Alfa/actions/runs/47002631957) (1eee5fc) parou na compilação: a opção de arte original usa arquivo nulo e o ramo animado ainda tratava o arquivo como obrigatório. O avatar agora resolve o fallback antes de entrar nos ramos estático ou animado. Validação do checkpoint consolidado pendente.
+
+### Validação do bloco de personalização, Metas e Reserva
+
+- [47002430062](https://github.com/User-Hell/Contas-Alfa/actions/runs/47002430062) (3f3914a): compilação e unitários aprovados; 63/63 instrumentados. Inclui o resumo de Metas e a trajetória de recomposição da Reserva.
+- [47003347882](https://github.com/User-Hell/Contas-Alfa/actions/runs/47003347882) (9e694fd): compilação e unitários aprovados; 63/63 instrumentados. Consolida Home, Aparência, Kyu, navegação, Metas e Reserva, com as regressões de navegação, privacidade, rolagem da Home, planejamento e ficha de produto. As causas anteriores de intermitência de navegação e recriação da ficha permanecem abertas. O resultado é de execução automatizada; aceite de fidelidade visual em Android permanece pendente.
+
+Critérios ainda abertos: variantes de indicadores e formatos da Home, prévia fiel e cobertura global de papéis semânticos, ajustes de acessibilidade visual e comportamento do Kyu; despesas essenciais por item, prazo/mídia/vínculos de Metas, edição dedicada de planejamento da Reserva; coleções, mídia, histórico e composições de revisão e checkout de Compras; evolução completa, diagnósticos e benchmarks de Análises, Calendário, hipóteses/gestão do Simulador, e itens transversais já registrados para Fixos, Cartões, Limites, Planejamento, Extrato e dados. Nenhuma publicação intermediária. D01–D12 mantidas.
