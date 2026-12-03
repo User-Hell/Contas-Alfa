@@ -467,9 +467,12 @@ class BackupRegressionTest {
             val official = snapshot(db)
             val savedPreferences = preferences.backupPreferences()
             val month = YearMonth.of(2027, 1)
+            val bill = br.com.contasalfa.finance.ScenarioBill("a:2027-02", "Fatura teste", month.plusMonths(1).atDay(26), 500)
+            val advance = br.com.contasalfa.finance.ScenarioAdvance(bill, month.atDay(26))
             val scenario = FinancialScenario("scenario", "Original",
-                ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to null), 25),
+                ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to 20_000L), 25, listOf(bill)),
                 listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null),
+                    ScenarioChange(month, "Antecipação", 0, advance = advance),
                     ScenarioChange(month, "Aquisição", 0, purchase = ScenarioPurchase(month.atDay(1), 1_000, 200,
                         listOf(ScenarioCardPayment("sim-card", "Cartão simulado", 15, 5, 2,
                             java.math.BigDecimal("10"), null, 2_000))))))

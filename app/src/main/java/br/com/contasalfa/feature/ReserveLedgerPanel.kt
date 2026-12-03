@@ -198,7 +198,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val next = if (current == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
             Row {
                 if (current != GoalStatus.COMPLETED) TextButton(enabled = !busy, onClick = {
-                    write { repository.changeGoalStatus(account.id, current, next) }
+                    write({}) { repository.changeGoalStatus(account.id, current, next) }
                 }) { Text(if (next == GoalStatus.PAUSED) "Pausar meta" else "Reativar meta") }
                 if (current != GoalStatus.ARCHIVED) TextButton(
                     enabled = !busy && balance.savedCents == 0L, onClick = { archiveGoalId = account.id },
