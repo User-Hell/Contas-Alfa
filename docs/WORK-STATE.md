@@ -24,9 +24,11 @@ O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/
 - [CI 47189883573](https://github.com/User-Hell/Contas-Alfa/actions/runs/47189883573) e [CI 47190171296](https://github.com/User-Hell/Contas-Alfa/actions/runs/47190171296) aprovaram compilação, unitários e 82/82 instrumentados.
 - D07: recalcula cotação e residual na troca ou remoção de cartão, mostra faturas e vencimentos e avisa quando a fatura já possui pagamento. Mantém limite disponível atual para compra retroativa, com competência do cartão calculada na data informada. O contrato aprovado exige limite por cartão e fechamento histórico, sem definir reconstrução de limite histórico.
 - D07: a revisão por loja ou outro filtro preserva os demais itens do carrinho. Rascunhos de recorte usam uma chave própria, remapeada em mesclagem.
-- O resumo contextual passa a usar o custo efetivo dos produtos confirmados em checkout, incluindo juros rateados uma vez. O cálculo é organizacional. Regressões novas em [G1-COMPRAS-D07](G1-COMPRAS-D07.md), pendentes de CI neste commit.
+- O resumo contextual passa a usar o custo efetivo dos produtos confirmados em checkout, incluindo juros rateados uma vez. O cálculo é organizacional. Evidências em [G1-COMPRAS-D07](G1-COMPRAS-D07.md).
 
 - Os CIs [47194565425](https://github.com/User-Hell/Contas-Alfa/actions/runs/47194565425) e [47194865122](https://github.com/User-Hell/Contas-Alfa/actions/runs/47194865122) passaram em unitários e compilação. Instrumentação em 83/85 e 85/86, respectivamente. O teste novo do editor tentava inicializar uma Activity ausente no manifesto. Passou a usar a MainActivity com conteúdo isolado. A falha adicional no primeiro CI foi em `AppNavigationTest`, com `SnapshotStateObserver` indicando acesso de threads diferentes. A execução seguinte passou nesse teste. A causa da intermitência de navegação segue aberta.
+
+- O [CI 47195173552](https://github.com/User-Hell/Contas-Alfa/actions/runs/47195173552) aprovou 86/87 instrumentados em `1b7e571`. A falha foi a mesma Activity ausente no teste novo. O [CI 47196666664](https://github.com/User-Hell/Contas-Alfa/actions/runs/47196666664) aprovou compilação, unitários e 87/87 instrumentados após a correção, em `2e4d182`. Inclui troca e remoção de cartões, crédito de compra retroativa, orçamento da competência, custo contextual, teto de Meta e rascunho de recorte. Esta atualização documental aponta para esse SHA de código.
 
 ## Histórico da G1
 
