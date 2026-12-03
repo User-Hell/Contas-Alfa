@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -138,7 +139,9 @@ class PurchaseSimulatorScreenTest {
         val before = runBlocking { app.financeRepository.observeTransactions(month).first() }
         try {
             compose.onNodeWithTag("tab-lists").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Listas").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().size == 1
+            }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Simular compra"))
             compose.onNodeWithText("Simular compra").performClick()
             compose.onNodeWithText("Nova condição").performScrollTo().performClick()
