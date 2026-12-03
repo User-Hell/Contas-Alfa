@@ -313,3 +313,5 @@ Kyu: diário persistente escrito antes de tocar nas mídias ativas; DataStore gr
 Metas têm prazo desejado opcional por mês (Room 23), exibido separado das estimativas e validado no backup. O prazo não agenda aportes nem altera a projeção. Permanecem abertos editor dedicado, comparação de prazo e despesas essenciais individualizadas da Reserva. Aguardando CI consolidado.
 
 CI 47044572372 e 47044668166: 71/72 instrumentados. A fixture antiga simulava sucesso sem gravar o novo marcador e, corretamente, a recuperação restaurava os arquivos antigos. O cenário de sucesso agora grava o marcador, e a aplicação verifica sua confirmação. Aguardando CI.
+
+[CI 47045886879](https://github.com/User-Hell/Contas-Alfa/actions/runs/47045886879), segunda tentativa em 1e6c1f2: compilação, unitários e OK (72 tests). A primeira tentativa parou na intermitência conhecida de descarte Compose (runDetachLifecycle) em AppNavigationTest; nenhuma asserção foi alterada. D07/§16.13, despesas essenciais individualizadas, editores dedicados, D09, Calendário e D10 continuam abertos.
