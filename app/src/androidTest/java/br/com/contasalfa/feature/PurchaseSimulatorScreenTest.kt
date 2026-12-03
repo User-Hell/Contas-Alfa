@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -44,7 +45,10 @@ class PurchaseSimulatorScreenTest {
             compose.onNodeWithText(name).performClick()
             compose.onNodeWithText("Adicionar ao carrinho").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Retirar do carrinho").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             compose.activityRule.scenario.recreate()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Detalhes do produto").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("tab-lists").assertIsSelected()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Retirar do carrinho").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Retirar do carrinho").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Adicionar ao carrinho").fetchSemanticsNodes().isNotEmpty() }

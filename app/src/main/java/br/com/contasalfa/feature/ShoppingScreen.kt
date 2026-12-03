@@ -45,7 +45,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
-    projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null) {
+    projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null,
+    detailId: Long?, onProductDetailChanged: (Long?) -> Unit) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
@@ -99,16 +100,17 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
     }
 
-    var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
     val detail = records.firstOrNull { it.id == detailId }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(loadedRecords, detailId) {
-        if (loadedRecords != null && detail == null) detailId = null
-    }
-    androidx.activity.compose.BackHandler(enabled = detail != null) { detailId = null }
-    if (detail != null) {
+    androidx.activity.compose.BackHandler(enabled = detailId != null) { onProductDetailChanged(null) }
+    if (detailId != null && detail == null) {
         FinanceScreen(title = "Detalhes do produto") {
-            TextButton(onClick = { detailId = null }) { Text("‹ Voltar") }
+            TextButton(onClick = { onProductDetailChanged(null) }) { Text("‹ Voltar") }
+            if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
+        }
+    } else if (detail != null) {
+        FinanceScreen(title = "Detalhes do produto") {
+            TextButton(onClick = { onProductDetailChanged(null) }) { Text("‹ Voltar") }
             FinanceCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -267,7 +269,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         items(visible, key = { it.id }) { entry ->
-            ShoppingRow(entry, enabled = !busy, projection = projection, onOpen = { detailId = entry.id },
+            ShoppingRow(entry, enabled = !busy, projection = projection, onOpen = { onProductDetailChanged(entry.id) },
                 onSimulate = { simulationItemId = entry.id }) { status -> changeStatus(entry, status) }
         }
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }

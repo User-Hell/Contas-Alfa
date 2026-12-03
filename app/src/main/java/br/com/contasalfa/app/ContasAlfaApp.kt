@@ -105,6 +105,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val overviewMonth = selectedMonth?.let(YearMonth::parse) ?: currentMonth
     val changeMonth: (YearMonth) -> Unit = { selectedMonth = it.toString() }
 
+    var shoppingDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var extractMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var dateFocus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -495,7 +496,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val projection = if (ToolSetting.PROJECTION in config.enabled) {
                             model.projection.collectAsStateWithLifecycle().value
                         } else null
-                        ShoppingScreen(model.shopping, currentBudget?.availability?.nowCents, projection, showTools)
+                        ShoppingScreen(model.shopping, currentBudget?.availability?.nowCents, projection, showTools,
+                            detailId = shoppingDetailId, onProductDetailChanged = { shoppingDetailId = it })
                     }
 
                     composable(CARDS_ROUTE) {
