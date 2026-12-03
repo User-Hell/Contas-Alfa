@@ -71,6 +71,8 @@ import br.com.contasalfa.feature.ReserveLedgerPanel
 import br.com.contasalfa.feature.FinanceScreen
 import br.com.contasalfa.feature.FixedCenter
 import br.com.contasalfa.feature.FIXED_CENTER_ROUTE
+import br.com.contasalfa.feature.FIXED_HISTORY_ROUTE
+import br.com.contasalfa.feature.FixedRealizationHistory
 import br.com.contasalfa.feature.ObligationPaymentSheet
 import br.com.contasalfa.feature.CardsScreen
 import br.com.contasalfa.feature.CardHomeTile
@@ -598,6 +600,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onAdd = { model.addCommitment(overviewMonth, it) },
                             onManage = manageFixed,
                             onPaid = markFixed,
+                            onHistory = { openDetail(FIXED_HISTORY_ROUTE) },
                             onLimits = {
                                 nav.popBackStack()
                                 openPlanning(limits = true)
@@ -605,6 +608,14 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             busy = state.saving,
                             error = state.error,
                         )
+                    }
+
+                    composable(FIXED_HISTORY_ROUTE) {
+                        val financialMonthStart by model.financialMonthStart.collectAsStateWithLifecycle()
+                        FixedRealizationHistory(overviewMonth.year, model::fixedRealizationHistory, { nav.popBackStack() }) { date ->
+                            openExtract(br.com.contasalfa.finance.financialCompetence(date, financialMonthStart),
+                                fromReport = true, day = date)
+                        }
                     }
 
                     listOf("financial-goals", "emergency-reserve").forEach { destination ->

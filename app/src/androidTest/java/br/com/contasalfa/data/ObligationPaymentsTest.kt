@@ -54,6 +54,32 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun fixedHistoryUsesPaymentYearAndUpdatesAfterReversal() = runBlocking {
+        useRepositories { planning, finance, _, _ ->
+            val previous = YearMonth.of(2025, 12)
+            val next = previous.plusMonths(1)
+            val due = planning.addFixed(previous, FixedDraft("Serviço", 1_000, false, 31, "", null, null, null))
+            val salary = planning.addFixed(next, FixedDraft("Receita", 5_000, true, 2, "", null, null, null))
+            planning.recordPayment(previous, due, 400, false, next.atDay(2))
+            planning.recordPayment(previous, due, 600, true, next.atDay(3))
+            planning.recordPayment(next, salary, 5_000, true, next.atDay(2))
+            assertTrue(planning.realizationHistory(2025).first().isEmpty())
+
+            val rows = planning.realizationHistory(2026).first()
+            val expense = br.com.contasalfa.finance.fixedHistoryTotals(rows, false, due)
+            assertEquals(1_000L, expense.total)
+            assertEquals(1_000L, expense.average)
+            assertEquals(listOf(600L, 400L), expense.byMonth.getValue(next).map { it.cents })
+            assertEquals(5_000L, br.com.contasalfa.finance.fixedHistoryTotals(rows, true, salary).total)
+            assertEquals(listOf(400L, 600L, 5_000L), finance.observeTransactions(next).first().map { it.amountCents }.sorted())
+
+            planning.revertPayment(previous, due, next.atDay(3))
+            val after = br.com.contasalfa.finance.fixedHistoryTotals(planning.realizationHistory(2026).first(), false, due)
+            assertEquals(400L, after.total)
+            assertEquals(listOf(400L, 5_000L), finance.observeTransactions(next).first().map { it.amountCents }.sorted())
+        }
+    }
+
     @Test fun annualFixedExpenseCommitsTheFullAmountOnlyInItsScheduledMonth() = runBlocking {
         useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)

@@ -205,6 +205,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun setInsightSensitivity(value: br.com.contasalfa.finance.InsightSensitivity) =
         write(_settingsState, "Não foi possível salvar a sensibilidade de Análises.") { preferences.setInsightSensitivity(value) }
 
+    internal fun fixedRealizationHistory(year: Int) = planning.realizationHistory(year)
+
     internal fun realizedTrend(month: YearMonth) = financialMonthStart.flatMapLatest { day ->
         finance.realizedTrend(month, day)
     }

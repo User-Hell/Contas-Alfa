@@ -82,6 +82,15 @@ internal class PlanningRepository(
         })
     }
 
+    fun realizationHistory(year: Int) = flow {
+        importOnce()
+        emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
+            database.withTransaction {
+                br.com.contasalfa.finance.fixedRealizations(database.obligations().fixedWithMovements(), year)
+            }
+        })
+    }
+
     suspend fun saveLimits(month: YearMonth, changes: List<CategoryLimitChange>) {
         importOnce()
         val period = month.toString()

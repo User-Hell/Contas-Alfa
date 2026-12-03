@@ -41,6 +41,7 @@ internal fun FixedCenter(
     onManage: (FixedCommitment) -> Unit,
     onPaid: (FixedCommitment, Boolean) -> Unit,
     onLimits: () -> Unit,
+    onHistory: () -> Unit,
     busy: Boolean,
     error: String?,
 ) {
@@ -69,6 +70,7 @@ internal fun FixedCenter(
                 modifier = Modifier.fillMaxWidth())
             OverviewLine("Pago", "${expenses.count { it.settled }} de ${expenses.size} contas", formatMoney(paid))
             OverviewLine("Em aberto", "", formatMoney(remaining))
+            TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
         }
         SectionCard {
             OverviewLine("Receitas recorrentes", "A receber", formatMoney(income.sumOf { it.remainingCents }))
