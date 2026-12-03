@@ -38,6 +38,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var action by rememberSaveable { mutableStateOf<String?>(null) }
+    var comparisonId by rememberSaveable { mutableStateOf<String?>(null) }
     var renamed by rememberSaveable { mutableStateOf("") }
     val active = scenarios.find { it.id == selected }
     fun reference() = projection?.let {
@@ -192,6 +193,33 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                     OverviewLine(monthLabel(month.month),
                         "Original: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}",
                         month.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+                }
+            }
+            val otherScenarios = scenarios.filter { it.id != active.id }
+            if (otherScenarios.isNotEmpty()) {
+                SectionCard {
+                    Text("Comparar cenários", style = MaterialTheme.typography.titleMedium)
+                    otherScenarios.forEach { other ->
+                        FilterChip(
+                            selected = comparisonId == other.id,
+                            onClick = { comparisonId = if (comparisonId == other.id) null else other.id },
+                            label = { Text(other.name) },
+                        )
+                    }
+                    val other = otherScenarios.firstOrNull { it.id == comparisonId }
+                    if (other != null) {
+                        val comparison = remember(active, other) { active.compareWith(other) }
+                        if (comparison == null) {
+                            Text("Os cenários têm referências diferentes. Atualize a referência de cada um para comparar sobre a mesma base.")
+                        } else {
+                            comparison.forEach { month ->
+                                Text(monthLabel(month.month), style = MaterialTheme.typography.titleSmall)
+                                Text("Base: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}")
+                                OverviewLine(active.name, "", month.firstCents?.let(::formatMoney) ?: "Sem referência")
+                                OverviewLine(other.name, "", month.secondCents?.let(::formatMoney) ?: "Sem referência")
+                            }
+                        }
+                    }
                 }
             }
             active.changes.forEachIndexed { index, item ->

@@ -36,3 +36,17 @@ internal fun FinancialScenario.months(): List<ScenarioMonth> {
         ScenarioMonth(month, margin, simulated)
     }
 }
+
+internal data class ScenarioComparisonMonth(
+    val month: YearMonth,
+    val originalCents: Long?,
+    val firstCents: Long?,
+    val secondCents: Long?,
+)
+
+internal fun FinancialScenario.compareWith(other: FinancialScenario): List<ScenarioComparisonMonth>? {
+    if (reference.margins != other.reference.margins) return null
+    return months().zip(other.months()) { first, second ->
+        ScenarioComparisonMonth(first.month, first.originalCents, first.simulatedCents, second.simulatedCents)
+    }
+}
