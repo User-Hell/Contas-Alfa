@@ -189,8 +189,9 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
             }
             SectionCard {
                 Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
-                ScenarioImpactChart(months)
+                ScenarioImpactChart(active, months)
             }
+            if (months.isNotEmpty()) ScenarioBudgetPressure(months)
             val otherScenarios = scenarios.filter { it.id != active.id }
             if (otherScenarios.isNotEmpty()) {
                 SectionCard {

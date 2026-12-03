@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,16 +19,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.finance.FinancialScenario
 import br.com.contasalfa.finance.ScenarioMonth
+import br.com.contasalfa.finance.contributions
+import br.com.contasalfa.finance.impactCents
+import br.com.contasalfa.finance.scenarioPressure
+import kotlin.math.roundToInt
 import br.com.contasalfa.finance.accumulatedScenarioMargins
 import br.com.contasalfa.finance.formatMoney
 
 @Composable
-internal fun ScenarioImpactChart(months: List<ScenarioMonth>) {
+internal fun ScenarioImpactChart(scenario: FinancialScenario, months: List<ScenarioMonth>) {
     if (months.isEmpty()) return
-    var accumulated by rememberSaveable { mutableStateOf(false) }
+    var accumulated by rememberSaveable(scenario.id) { mutableStateOf(false) }
+    var selectedMonth by rememberSaveable(scenario.id) { mutableStateOf(months.first().month.toString()) }
     val values = remember(months, accumulated) {
         if (accumulated) months.accumulatedScenarioMargins() else months
     }
@@ -37,6 +48,8 @@ internal fun ScenarioImpactChart(months: List<ScenarioMonth>) {
         Text("Soma das margens desde o início. Uma referência ausente interrompe a série acumulada.",
             style = MaterialTheme.typography.bodySmall)
     }
+    val selectedIndex = values.indexOfFirst { it.month.toString() == selectedMonth }.coerceAtLeast(0)
+    val selection = values[selectedIndex]
     val colors = MaterialTheme.colorScheme
     val samples = values.flatMap { listOfNotNull(it.originalCents, it.simulatedCents) }
     if (samples.isNotEmpty()) {
@@ -44,7 +57,16 @@ internal fun ScenarioImpactChart(months: List<ScenarioMonth>) {
             style = MaterialTheme.typography.bodySmall)
         val lower = minOf(0.0, samples.min().toDouble())
         val upper = maxOf(0.0, samples.max().toDouble())
-        Canvas(Modifier.fillMaxWidth().height(136.dp)) {
+        Canvas(
+            Modifier.fillMaxWidth().height(136.dp).pointerInput(values) {
+                detectTapGestures { point ->
+                    val pad = 6.dp.toPx()
+                    val width = (size.width - 2 * pad).coerceAtLeast(1f)
+                    val index = (((point.x - pad) / width) * values.lastIndex).roundToInt().coerceIn(0, values.lastIndex)
+                    selectedMonth = values[index].month.toString()
+                }
+            },
+        ) {
             val pad = 6.dp.toPx()
             val span = (upper - lower).coerceAtLeast(1.0)
             fun point(index: Int, cents: Long): Offset {
@@ -58,6 +80,21 @@ internal fun ScenarioImpactChart(months: List<ScenarioMonth>) {
             val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
             val original = values.mapIndexed { index, month -> month.originalCents?.let { point(index, it) } }
             val simulated = values.mapIndexed { index, month -> month.simulatedCents?.let { point(index, it) } }
+            val markerX = point(selectedIndex, 0L).x
+            drawLine(colors.outline, Offset(markerX, pad), Offset(markerX, size.height - pad))
+            for (index in 0 until values.lastIndex) {
+                val a = original[index] ?: continue
+                val b = original[index + 1] ?: continue
+                val c = simulated[index + 1] ?: continue
+                val d = simulated[index] ?: continue
+                drawPath(Path().apply {
+                    moveTo(a.x, a.y)
+                    lineTo(b.x, b.y)
+                    lineTo(c.x, c.y)
+                    lineTo(d.x, d.y)
+                    close()
+                }, colors.primary.copy(alpha = .14f))
+            }
             original.zipWithNext().forEach { (start, end) ->
                 if (start != null && end != null) drawLine(colors.secondary, start, end, 2.dp.toPx(), pathEffect = dash)
             }
@@ -68,9 +105,50 @@ internal fun ScenarioImpactChart(months: List<ScenarioMonth>) {
             simulated.filterNotNull().forEach { drawCircle(colors.primary, 2.dp.toPx(), it) }
         }
     }
-    values.forEach { month ->
-        OverviewLine(monthLabel(month.month),
-            "Original: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}",
-            month.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        values.forEachIndexed { index, month ->
+            FilterChip(index == selectedIndex, { selectedMonth = month.month.toString() }, { Text(monthLabel(month.month)) })
+        }
     }
+    OverviewLine("Margem original", "", selection.originalCents?.let(::formatMoney) ?: "Sem referência")
+    OverviewLine("Margem simulada", "", selection.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+    val impact = selection.impactCents()
+    OverviewLine(if (accumulated) "Diferença acumulada" else "Diferença no mês", "",
+        impact?.let(::signedScenarioMoney) ?: "Indisponível")
+    if (impact != null) {
+        val period = if (accumulated) values.take(selectedIndex + 1).map { it.month } else listOf(selection.month)
+        val contributions = remember(scenario, period) {
+            try { scenario.contributions(period) } catch (_: ArithmeticException) { null }
+        }
+        if (contributions == null) Text("Contribuições fora da faixa de cálculo.")
+        else contributions.forEach { item -> OverviewLine(item.description, "", signedScenarioMoney(item.cents)) }
+    }
+}
+
+@Composable
+internal fun ScenarioBudgetPressure(months: List<ScenarioMonth>) {
+    val pressure = remember(months) { months.scenarioPressure() }
+    SectionCard {
+        Text("Pressão sobre o orçamento", style = MaterialTheme.typography.titleMedium)
+        if (pressure.lowest == null) Text("Margem simulada indisponível no horizonte.")
+        else {
+            OverviewLine("Meses em déficit", "", pressure.deficitMonths.toString())
+            OverviewLine("Menor margem", monthLabel(pressure.lowest.month), formatMoney(checkNotNull(pressure.lowest.simulatedCents)))
+        }
+        if (pressure.missingMonths > 0) {
+            Text("${pressure.missingMonths} mês(es) sem referência", style = MaterialTheme.typography.bodySmall)
+        }
+        months.forEach { month ->
+            val cents = month.simulatedCents
+            OverviewLine(monthLabel(month.month), when {
+                cents == null -> ""
+                cents < 0L -> "Déficit"
+                else -> ""
+            }, cents?.let(::formatMoney) ?: "Sem referência")
+        }
+    }
+}
+
+private fun signedScenarioMoney(cents: Long) = (if (cents > 0L) "+" else "") + formatMoney(cents)
 }

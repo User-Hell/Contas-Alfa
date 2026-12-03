@@ -64,3 +64,29 @@ internal fun List<ScenarioMonth>.accumulatedScenarioMargins(): List<ScenarioMont
         ScenarioMonth(month.month, original, simulated)
     }
 }
+
+internal data class ScenarioContribution(val description: String, val cents: Long)
+
+internal data class ScenarioPressure(val deficitMonths: Int, val lowest: ScenarioMonth?, val missingMonths: Int)
+
+internal fun List<ScenarioMonth>.scenarioPressure(): ScenarioPressure {
+    val known = filter { it.simulatedCents != null }
+    return ScenarioPressure(
+        deficitMonths = known.count { requireNotNull(it.simulatedCents) < 0L },
+        lowest = known.minByOrNull { requireNotNull(it.simulatedCents) },
+        missingMonths = size - known.size,
+    )
+}
+
+internal fun FinancialScenario.contributions(months: List<YearMonth>): List<ScenarioContribution> =
+    changes.filter { it.enabled }.mapNotNull { change ->
+        val occurrences = months.count(change::appliesTo)
+        if (occurrences == 0) null
+        else ScenarioContribution(change.description, Math.multiplyExact(change.deltaCents, occurrences.toLong()))
+    }
+
+internal fun ScenarioMonth.impactCents(): Long? {
+    val original = originalCents ?: return null
+    val simulated = simulatedCents ?: return null
+    return try { Math.subtractExact(simulated, original) } catch (_: ArithmeticException) { null }
+}

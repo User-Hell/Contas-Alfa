@@ -6,6 +6,26 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun pressureAndContributionsReconcileAcrossSelectedMonths() {
+        val first = YearMonth.of(2026, 12)
+        val next = first.plusMonths(1)
+        val unknown = next.plusMonths(1)
+        val scenario = FinancialScenario("s", "Teste", ScenarioReference(0, mapOf(first to 500L, next to 100L, unknown to null)),
+            listOf(ScenarioChange(first, "Despesa mensal", -200L, lastMonth = null),
+                ScenarioChange(next, "Entrada pontual", 50L),
+                ScenarioChange(first, "Desativada", 999L, enabled = false)))
+        val months = scenario.months()
+        val pressure = months.scenarioPressure()
+        assertEquals(1, pressure.deficitMonths)
+        assertEquals(1, pressure.missingMonths)
+        assertEquals(next, pressure.lowest?.month)
+        assertEquals(-50L, pressure.lowest?.simulatedCents)
+        val interval = listOf(first, next)
+        assertEquals(listOf(-400L, 50L), scenario.contributions(interval).map { it.cents })
+        assertEquals(scenario.contributions(interval).sumOf { it.cents }, months.accumulatedScenarioMargins()[1].impactCents())
+        assertEquals(null, months.last().impactCents())
+    }
+
     @Test fun cumulativeImpactRetainsSignsAndStopsAtMissingReference() {
         val first = YearMonth.of(2026, 12)
         val months = listOf(
