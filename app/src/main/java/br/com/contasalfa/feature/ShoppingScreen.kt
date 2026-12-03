@@ -160,7 +160,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             confirmButton = { TextButton(onClick = {
                 removePhoto = false
                 update { repository.setProductPhoto(detail.id, null) }
-            }) { Text("Remover foto") } },
+            }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = "Detalhes do produto") {
             TextButton(onClick = { onProductDetailChanged(null) }) { Text("‹ Voltar") }

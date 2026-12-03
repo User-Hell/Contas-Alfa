@@ -303,3 +303,5 @@ Metas: detalhes permitem adicionar, trocar e remover foto. Room 22 conserva a m�
 ### D07 — regressão do checkout combinado
 
 Cobertura Android adicional para falha no segundo cartão após início da gravação, com preservação da fatura quitada, do rascunho e dos dados anteriores. Verifica também pagamento à vista e dois cartões com fechamentos distintos na virada do ano, proteção do estorno de uma fatura quitada e compra sem lançamento financeiro. Nenhuma regra financeira foi alterada. Validação no CI pendente; estes casos não encerram §16.13 nem o aceite visual.
+
+O CI 47040171320 compilou e aprovou unitários, com 67/68 instrumentados. O teste de mídia encontrou duas ações com rótulo igual na ficha e no diálogo. A confirmação agora tem rótulo próprio. Revalidação inclui também as regressões adicionais de checkout do commit 2caf35d.

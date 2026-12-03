@@ -51,7 +51,7 @@ class PurchaseSimulatorScreenTest {
             compose.onNodeWithText(name).performClick()
             compose.onNodeWithText("Remover foto").performScrollTo().performClick()
             compose.onNodeWithText("Remover foto do produto?").assertIsDisplayed()
-            compose.onNodeWithText("Remover foto").performClick()
+            compose.onNodeWithText("Confirmar remoção").performClick()
             compose.waitUntil(10_000) { runBlocking { shopping.observeProductPhoto(item.id).first() == null } }
             compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
