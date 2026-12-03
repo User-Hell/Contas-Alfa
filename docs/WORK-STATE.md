@@ -291,3 +291,5 @@ Room 20 adiciona ícone e cor às coleções e vínculo opcional de um produto a
 ### Fotos de produtos
 
 Room 21 armazena uma miniatura JPEG por produto. A ficha importa, troca ou remove a foto; nenhuma URI externa é necessária após a importação. Limites técnicos: 120 fotos e 64 KiB de texto codificado por foto, dentro do orçamento do manifesto. Restauração valida a miniatura e mesclagem reutiliza o mapa de IDs dos produtos, preservando a foto local em conflito. O teste de colisão cobre a foto e as fixtures recebem a migração 20→21. Galeria com fotos, mídia de Metas e cancelamento do editor do Kyu continuam abertos. Aguardando CI.
+
+[CI 47032409596](https://github.com/User-Hell/Contas-Alfa/actions/runs/47032409596) em c2e72d3: compilação, unitários e OK (66 tests), incluindo upgrades e foto após mesclagem com colisão de ID. As pendências de mídia e o registro de intermitências continuam abertos.
