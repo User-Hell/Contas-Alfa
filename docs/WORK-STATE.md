@@ -309,3 +309,5 @@ O CI 47040171320 compilou e aprovou unitários, com 67/68 instrumentados. O test
 [CI 47041329322](https://github.com/User-Hell/Contas-Alfa/actions/runs/47041329322) em c9522c8: compilação, unitários e OK (71 tests). Inclui galeria/remoção pela interface, migrações, mídia no backup, rollback do Kyu e regressões adicionais de checkout. Continuam abertos encerramento abrupto durante aplicação de mídia do Kyu, aceite visual e os critérios restantes de D07/§16.13.
 
 Kyu: diário persistente escrito antes de tocar nas mídias ativas; DataStore grava o identificador do commit na mesma edição das frases e opções. No início do app, um diário não confirmado restaura os arquivos anteriores; um diário confirmado mantém os novos. Falha de restauração preserva diário e cópias. Testes simulam interrupção antes/depois do commit e original temporariamente indisponível. Aguardando CI.
+
+Metas têm prazo desejado opcional por mês (Room 23), exibido separado das estimativas e validado no backup. O prazo não agenda aportes nem altera a projeção. Permanecem abertos editor dedicado, comparação de prazo e despesas essenciais individualizadas da Reserva. Aguardando CI consolidado.

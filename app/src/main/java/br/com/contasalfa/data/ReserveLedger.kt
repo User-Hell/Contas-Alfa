@@ -32,6 +32,7 @@ internal data class ReserveAccount(
     val referenceCents: Long?,
     val essentialMonthlyCents: Long? = null,
     val temporaryMonthlyCents: Long? = null,
+    val desiredMonth: String? = null,
 )
 
 @Entity(
@@ -128,6 +129,9 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
             account.temporaryMonthlyCents in 0..MAX_AMOUNT_CENTS)
         val reference = dao.account(account.id)?.referenceCents
         require(account.temporaryMonthlyCents == null || reference != null)
+        account.desiredMonth?.let {
+            require(account.id != EMERGENCY_RESERVE_ID && YearMonth.parse(it).toString() == it)
+        }
         dao.save(account.copy(referenceCents = reference))
     }
 

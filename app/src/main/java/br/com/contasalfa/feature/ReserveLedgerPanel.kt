@@ -475,6 +475,7 @@ private fun GoalPlanSummary(balance: ReserveAccountBalance, movements: List<br.c
         }, month, startDay)
     }
     val schedule = goalSchedule(account.targetCents, balance.savedCents, account.monthlyCents, entries)
+    OverviewLine("Prazo desejado", "", account.desiredMonth ?: "Sem prazo definido")
     OverviewLine("Guardar por mês", "", formatMoney(account.monthlyCents))
     if (account.status == GoalStatus.PAUSED.name || account.status == GoalStatus.ARCHIVED.name) {
         Text(if (account.status == GoalStatus.PAUSED.name) "Plano pausado" else "Meta arquivada")
@@ -507,6 +508,8 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
     var status by rememberSaveable { mutableStateOf(current?.account?.status ?: GoalStatus.ACTIVE.name) }
     val targetCents = parseMoney(target)
     val monthlyCents = if (monthly.isBlank()) 0L else parseMoney(monthly)
+    var deadline by rememberSaveable { mutableStateOf(current?.account?.desiredMonth.orEmpty()) }
+    val validDeadline = deadline.isBlank() || runCatching { YearMonth.parse(deadline).toString() == deadline }.getOrDefault(false)
     var essentials by rememberSaveable { mutableStateOf(current?.account?.essentialMonthlyCents?.let(::moneyInput).orEmpty()) }
     var temporary by rememberSaveable { mutableStateOf(current?.account?.temporaryMonthlyCents?.let(::moneyInput).orEmpty()) }
     val essentialCents = parseMoney(essentials)
@@ -521,6 +524,8 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
         if (emergency) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
         if (recovering) SheetMoneyField(temporary, { temporary = it }, "Aporte temporário de recomposição", !busy)
         if (!emergency) {
+            AlfaField(deadline, { deadline = it }, { Text("Prazo desejado · AAAA-MM (opcional)") }, enabled = !busy, singleLine = true)
+            if (!validDeadline) Text("Informe um mês válido no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
             AlfaSegments(listOf("Baixa", "Média", "Alta"), GoalPriority.valueOf(priority).ordinal) {
                 priority = GoalPriority.entries[it].name
             }
@@ -532,10 +537,11 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
-        SheetButton(enabled = !busy && validEssentials && validTemporary && name.isNotBlank() && targetCents != null && targetCents > 0 && monthlyCents != null,
+        SheetButton(enabled = !busy && validEssentials && validTemporary && validDeadline && name.isNotBlank() && targetCents != null && targetCents > 0 && monthlyCents != null,
             onClick = { save(ReserveAccount(id, name.trim(), checkNotNull(targetCents), checkNotNull(monthlyCents), priority, status, null,
                 essentialMonthlyCents = essentialCents.takeIf { emergency && essentials.isNotBlank() },
-                temporaryMonthlyCents = temporaryCents.takeIf { recovering && temporary.isNotBlank() })) }) {
+                temporaryMonthlyCents = temporaryCents.takeIf { recovering && temporary.isNotBlank() },
+                desiredMonth = deadline.takeIf { !emergency && it.isNotBlank() })) }) {
             Text("Salvar")
         }
     })

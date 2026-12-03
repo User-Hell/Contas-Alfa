@@ -42,7 +42,7 @@ class BackupRegressionTest {
             dao.save(secondCollection)
             dao.link(CollectionProduct("first", 1))
             dao.link(CollectionProduct("second", 1))
-            db.reserveLedgerDao().save(ReserveAccount("goal", "Meta", 50_000, 0, "HIGH", "ACTIVE", null))
+            db.reserveLedgerDao().save(ReserveAccount("goal", "Meta", 50_000, 0, "HIGH", "ACTIVE", null, desiredMonth = "2027-04"))
             ShoppingRepository(db).setProductGoal(1, "goal")
             val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
             val output = ByteArrayOutputStream()
@@ -64,6 +64,7 @@ class BackupRegressionTest {
             assertNull(dao.observeGoal(1).first())
             assertEquals(ProductPhoto(remapped.id, jpeg), dao.observePhoto(remapped.id).first())
             assertNull(dao.observePhoto(1).first())
+            assertEquals("2027-04", db.reserveLedgerDao().account("goal")?.desiredMonth)
             assertEquals(GoalPhoto("goal", jpeg), db.reserveLedgerDao().observePhoto("goal").first())
             assertEquals(setOf(CollectionProduct("first", remapped.id), CollectionProduct("second", remapped.id)),
                 dao.observeProducts().first().toSet())
