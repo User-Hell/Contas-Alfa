@@ -167,6 +167,7 @@ internal suspend fun applyMascotDraft(context: Context, draft: Context, expressi
             try {
                 files.forEach { (slot, source) -> installMascotDraftFile(mascotMedia(context, expression, slot), source) }
                 saveSettings(token)
+                check(committed() == token) { "O salvamento das preferências não foi confirmado." }
             } catch (failure: Exception) {
                 runCatching { recoverMascotDraftLocked(context, committed) }
                     .exceptionOrNull()?.let(failure::addSuppressed)

@@ -311,3 +311,5 @@ O CI 47040171320 compilou e aprovou unitários, com 67/68 instrumentados. O test
 Kyu: diário persistente escrito antes de tocar nas mídias ativas; DataStore grava o identificador do commit na mesma edição das frases e opções. No início do app, um diário não confirmado restaura os arquivos anteriores; um diário confirmado mantém os novos. Falha de restauração preserva diário e cópias. Testes simulam interrupção antes/depois do commit e original temporariamente indisponível. Aguardando CI.
 
 Metas têm prazo desejado opcional por mês (Room 23), exibido separado das estimativas e validado no backup. O prazo não agenda aportes nem altera a projeção. Permanecem abertos editor dedicado, comparação de prazo e despesas essenciais individualizadas da Reserva. Aguardando CI consolidado.
+
+CI 47044572372 e 47044668166: 71/72 instrumentados. A fixture antiga simulava sucesso sem gravar o novo marcador e, corretamente, a recuperação restaurava os arquivos antigos. O cenário de sucesso agora grava o marcador, e a aplicação verifica sua confirmação. Aguardando CI.

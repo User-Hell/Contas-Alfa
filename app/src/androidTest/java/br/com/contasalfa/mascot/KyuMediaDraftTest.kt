@@ -68,7 +68,8 @@ class KyuMediaDraftTest {
             }.isFailure)
             assertEquals("original", mascotMedia(live, face, 0).readText())
             assertEquals("second", mascotMedia(live, face, 1).readText())
-            applyMascotDraft(live, draft, face, setOf(1), { null }) {}
+            var marker: String? = null
+            applyMascotDraft(live, draft, face, setOf(1), { marker }) { marker = it }
             assertEquals("draft", mascotMedia(live, face, 0).readText())
             assertFalse(mascotMedia(live, face, 1).exists())
         } finally { root.deleteRecursively() }
