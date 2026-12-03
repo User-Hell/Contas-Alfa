@@ -10,6 +10,9 @@ import android.util.AtomicFile
 import androidx.room.withTransaction
 import br.com.contasalfa.data.ContasAlfaDatabase
 import br.com.contasalfa.data.PreferencesRepository
+import br.com.contasalfa.data.ScenarioStore
+import br.com.contasalfa.data.decodeScenarioBackup
+import br.com.contasalfa.data.scenarioWriteMutex
 import br.com.contasalfa.mascot.KYU_MEDIA_BYTES
 import br.com.contasalfa.mascot.mascotMediaFiles
 import java.io.ByteArrayOutputStream
@@ -39,15 +42,23 @@ internal class BackupRepository(
     private val context: Context,
     private val database: ContasAlfaDatabase,
     private val settings: PreferencesRepository,
+    private val scenarioStore: ScenarioStore,
     private val preparePlanning: suspend () -> Unit,
 ) {
+    constructor(
+        context: Context,
+        database: ContasAlfaDatabase,
+        settings: PreferencesRepository,
+        preparePlanning: suspend () -> Unit,
+    ) : this(context, database, settings, ScenarioStore(context), preparePlanning)
+
     private val toolSettings = BackupToolSettings(context)
     private val recoveryFile = AtomicFile(File(context.filesDir, "restore-recovery.zip"))
 
     internal fun hasInterruptedRestore() = recoveryFile.baseFile.exists()
 
     internal suspend fun recoverInterruptedRestore() = withContext(Dispatchers.IO) {
-        mascotMediaMutex.withLock { recoverRestore() }
+        mascotMediaMutex.withLock { scenarioWriteMutex.withLock { recoverRestore() } }
     }
 
     private suspend fun recoverRestore() {
@@ -65,6 +76,7 @@ internal class BackupRepository(
                 }
                 settings.restorePreferences(values("preferences"), replace = true)
                 toolSettings.restore(values("tools"), replace = true)
+                metadata.optJSONObject("scenarios")?.let { scenarioStore.restoreBackupLocked(decodeScenarioBackup(it), replace = true) }
                 files.forEach { (key, file) ->
                     writeImage(file, zip.getEntry(key)?.let { zip.checkedEntry(it, MAX_IMAGE) })
                 }
@@ -74,7 +86,7 @@ internal class BackupRepository(
         recoveryFile.delete()
     }
 
-    private fun saveRecovery(preferences: Map<String, Any>, tools: Map<String, Any>) {
+    private fun saveRecovery(preferences: Map<String, Any>, tools: Map<String, Any>, scenarios: JSONObject) {
         val output = recoveryFile.startWrite()
         try {
             ZipOutputStream(object : java.io.FilterOutputStream(output) {
@@ -83,7 +95,7 @@ internal class BackupRepository(
                 with(zip) {
                     putNextEntry(ZipEntry(MANIFEST_ENTRY))
                     write(JSONObject().put("preferences", JSONObject(preferences))
-                        .put("tools", JSONObject(tools)).toString().toByteArray(Charsets.UTF_8))
+                        .put("tools", JSONObject(tools)).put("scenarios", scenarios).toString().toByteArray(Charsets.UTF_8))
                     closeEntry()
                     files.filterValues(File::isFile).forEach { (key, file) ->
                         putNextEntry(ZipEntry(key))
@@ -126,7 +138,7 @@ internal class BackupRepository(
             require(media.values.sumOf { it.size.toLong() } <= KYU_MEDIA_BYTES) { "Limite de tamanho das mídias excedido." }
             val manifest = database.withTransaction {
                 database.openHelper.readableDatabase.backupManifest(settings.backupPreferences(), media, toolSettings.snapshot())
-            }.put("createdAt", Instant.now().toString())
+            }.put("createdAt", Instant.now().toString()).put("scenarios", scenarioStore.backupSnapshot())
             val json = manifest.toString().toByteArray(Charsets.UTF_8)
             require(json.size <= MAX_MANIFEST) { "Arquivo de dados muito grande." }
             ZipOutputStream(output).use { zip ->
@@ -185,36 +197,39 @@ internal class BackupRepository(
     suspend fun restore(backup: ValidatedBackup, replace: Boolean) = withContext(Dispatchers.IO) {
         mascotMediaMutex.withLock {
             recoverMascotDraftLocked(context) { settings.committedKyuMedia() }
-            withContext(NonCancellable) {
-                preparePlanning()
-                recoverRestore()
-                val mergedMediaBytes = files.entries.sumOf { (key, file) ->
-                    if (!replace && file.isFile) file.length() else backup.media[key]?.size?.toLong() ?: 0L
-                }
-                require(mergedMediaBytes <= KYU_MEDIA_BYTES) { "As mídias combinadas excedem o limite de 60 MB." }
-                val db = database.openHelper.writableDatabase
-                db.execSQL("CREATE TABLE IF NOT EXISTS restore_commit_marker (id INTEGER PRIMARY KEY)")
-                db.execSQL("DELETE FROM restore_commit_marker")
-                saveRecovery(settings.backupPreferences(), toolSettings.snapshot())
-                try {
-                    database.withTransaction {
-                        restoreTables(db, backup, replace)
-                        settings.restorePreferences(backup.preferences, replace)
-                        backup.toolPreferences?.let { toolSettings.restore(it, replace) }
-                        files.forEach { (key, file) ->
-                            val incoming = backup.media[key]
-                            if (replace || incoming != null && !file.exists()) writeImage(file, incoming)
-                        }
-                        db.execSQL("INSERT INTO restore_commit_marker VALUES (1)")
-                    }
-                } catch (error: Exception) {
-                    try { recoverRestore() }
-                    catch (failure: Exception) { error.addSuppressed(failure) }
-                    throw error
-                }
-                recoverRestore()
-            }
+            scenarioWriteMutex.withLock { restoreLocked(backup, replace) }
         }
+    }
+
+    private suspend fun restoreLocked(backup: ValidatedBackup, replace: Boolean) = withContext(NonCancellable) {
+        preparePlanning()
+        recoverRestore()
+        val mergedMediaBytes = files.entries.sumOf { (key, file) ->
+            if (!replace && file.isFile) file.length() else backup.media[key]?.size?.toLong() ?: 0L
+        }
+        require(mergedMediaBytes <= KYU_MEDIA_BYTES) { "As mídias combinadas excedem o limite de 60 MB." }
+        val db = database.openHelper.writableDatabase
+        db.execSQL("CREATE TABLE IF NOT EXISTS restore_commit_marker (id INTEGER PRIMARY KEY)")
+        db.execSQL("DELETE FROM restore_commit_marker")
+        saveRecovery(settings.backupPreferences(), toolSettings.snapshot(), scenarioStore.backupSnapshot())
+        try {
+            database.withTransaction {
+                restoreTables(db, backup, replace)
+                settings.restorePreferences(backup.preferences, replace)
+                backup.toolPreferences?.let { toolSettings.restore(it, replace) }
+                backup.scenarios?.let { scenarioStore.restoreBackupLocked(it, replace) }
+                files.forEach { (key, file) ->
+                    val incoming = backup.media[key]
+                    if (replace || incoming != null && !file.exists()) writeImage(file, incoming)
+                }
+                db.execSQL("INSERT INTO restore_commit_marker VALUES (1)")
+            }
+        } catch (error: Exception) {
+            try { recoverRestore() }
+            catch (failure: Exception) { error.addSuppressed(failure) }
+            throw error
+        }
+        recoverRestore()
     }
 
     private fun writeImage(file: File, bytes: ByteArray?) {

@@ -11,6 +11,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.backup.BackupRepository
 import br.com.contasalfa.backup.MANIFEST_ENTRY
 import br.com.contasalfa.backup.backupManifest
+import br.com.contasalfa.finance.FinancialScenario
+import br.com.contasalfa.finance.ScenarioChange
+import br.com.contasalfa.finance.ScenarioReference
 import br.com.contasalfa.finance.PurchasePayment
 import br.com.contasalfa.finance.PurchaseTerms
 import java.io.ByteArrayOutputStream
@@ -449,6 +452,50 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun scenarioBackupRoundTripAndMergePreserveOfficialRecords() = runBlocking {
+        usingBackupWithScenarios { backups, db, preferences, _, scenarios ->
+            seed(db)
+            val official = snapshot(db)
+            val savedPreferences = preferences.backupPreferences()
+            val month = YearMonth.of(2027, 1)
+            val scenario = FinancialScenario("scenario", "Original",
+                ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to null)),
+                listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null)))
+            val local = scenario.copy(id = "local", name = "Só local")
+            scenarios.save(scenario)
+            val archive = backups.readBackup(export(backups).inputStream())
+            assertEquals(listOf(scenario), archive.scenarios)
+
+            scenarios.delete(scenario.id)
+            scenarios.save(local)
+            repeat(2) { backups.restore(archive, replace = false) }
+            assertEquals(listOf(local, scenario), scenarios.scenarios.first())
+            scenarios.save(scenario.copy(name = "Editado localmente"))
+            backups.restore(archive, replace = false)
+            assertEquals("Editado localmente", scenarios.scenarios.first().single { it.id == scenario.id }.name)
+
+            backups.restore(archive, replace = true)
+            assertEquals(listOf(scenario), scenarios.scenarios.first())
+            val legacy = db.withTransaction { db.openHelper.readableDatabase.backupManifest(savedPreferences) }
+            val bytes = ByteArrayOutputStream()
+            ZipOutputStream(bytes).use {
+                it.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                it.write(legacy.toString().toByteArray())
+                it.closeEntry()
+            }
+            val older = backups.readBackup(bytes.toByteArray().inputStream())
+            assertNull(older.scenarios)
+            backups.restore(older, replace = true)
+            assertEquals(listOf(scenario), scenarios.scenarios.first())
+
+            scenarios.save(scenario.copy(name = "Modificado", changes = emptyList()))
+            scenarios.save(scenario.copy(id = "copy"))
+            scenarios.delete("copy")
+            assertEquals(official, snapshot(db))
+            assertEquals(savedPreferences, preferences.backupPreferences())
+        }
+    }
+
     private suspend fun export(backups: BackupRepository) = ByteArrayOutputStream().also { backups.writeBackup(it) }.toByteArray()
 
     private suspend fun snapshot(db: ContasAlfaDatabase) = db.withTransaction {
@@ -468,7 +515,12 @@ class BackupRegressionTest {
         sql.execSQL("INSERT INTO monthly_savings VALUES ('2026-11',60000,3000)")
     }
 
-    private suspend fun usingBackup(block: suspend (BackupRepository, ContasAlfaDatabase, PreferencesRepository, File) -> Unit) {
+    private suspend fun usingBackup(block: suspend (BackupRepository, ContasAlfaDatabase, PreferencesRepository, File) -> Unit) =
+        usingBackupWithScenarios { backups, db, preferences, temp, _ -> block(backups, db, preferences, temp) }
+
+    private suspend fun usingBackupWithScenarios(
+        block: suspend (BackupRepository, ContasAlfaDatabase, PreferencesRepository, File, ScenarioStore) -> Unit,
+    ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val temp = File(context.cacheDir, java.util.UUID.randomUUID().toString()).apply { mkdirs() }
         val wrapper = object : ContextWrapper(context) {
@@ -478,9 +530,12 @@ class BackupRegressionTest {
         val preferences = PreferencesRepository(PreferenceDataStoreFactory.create(scope = scope) {
             File(temp, "test.preferences_pb")
         })
+        val scenarios = ScenarioStore(PreferenceDataStoreFactory.create(scope = scope) {
+            File(temp, "test_scenarios.preferences_pb")
+        })
         val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
         try {
-            block(BackupRepository(wrapper, db, preferences) {}, db, preferences, temp)
+            block(BackupRepository(wrapper, db, preferences, scenarios) {}, db, preferences, temp, scenarios)
         } finally {
             db.close()
             scope.cancel()

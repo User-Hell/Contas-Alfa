@@ -10,6 +10,8 @@ import br.com.contasalfa.data.displayKey
 import br.com.contasalfa.data.decodeHomeDisplay
 import br.com.contasalfa.data.decodeHomeModules
 import android.content.ContentValues
+import br.com.contasalfa.data.decodeScenarioBackup
+import br.com.contasalfa.finance.FinancialScenario
 import android.database.Cursor
 import androidx.sqlite.db.SupportSQLiteDatabase
 import br.com.contasalfa.data.DATABASE_SCHEMA
@@ -73,6 +75,7 @@ internal data class ValidatedBackup(
     val media: Map<String, ByteArray>,
     val summary: BackupSummary,
     val toolPreferences: Map<String, Any>? = null,
+    val scenarios: List<FinancialScenario>? = null,
 )
 
 internal fun SupportSQLiteDatabase.backupManifest(
@@ -237,7 +240,8 @@ internal fun validateManifest(
             saved.get(key).also { require(isBackupToolSetting(key, it)) }
         }
     } else null
-    return ValidatedBackup(rows, restored, media, summary, tools)
+    val scenarios = if (manifest.has("scenarios")) decodeScenarioBackup(manifest.getJSONObject("scenarios")) else null
+    return ValidatedBackup(rows, restored, media, summary, tools, scenarios)
 }
 
 private fun validateRow(table: String, row: ContentValues) {
