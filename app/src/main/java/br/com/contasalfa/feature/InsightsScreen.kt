@@ -45,6 +45,7 @@ import br.com.contasalfa.finance.WeeklyFlow
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.comparePaidSpending
+import br.com.contasalfa.finance.insightDiagnostics
 import br.com.contasalfa.finance.limitUsageRatio
 import java.time.LocalDate
 import br.com.contasalfa.finance.monthlyInsights
@@ -121,6 +122,27 @@ internal fun InsightsScreen(
             TextButton(onClick = onOpenHistory) { Text("Abrir histórico") }
         }
 
+        val diagnostics = insightDiagnostics(budget.realBalanceCents,
+            insights.previousMonth?.let { comparePaidSpending(budget, it, today).differenceCents },
+            insights.categories)
+        FinanceCard {
+            InsightHeading("Diagnóstico do mês")
+            diagnostics.realizedDeficit?.let {
+                InsightAmount("Déficit no resultado realizado", it)
+            }
+            diagnostics.largestCategory?.let { leading ->
+                InsightAmount("Maior categoria de saída · ${leading.category}", leading.cents)
+                TextButton(onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
+            }
+            diagnostics.increaseInPaidSpending?.let {
+                InsightAmount("Aumento nas saídas pagas frente ao mês anterior", it)
+                if (month == maxMonth) Text("A competência atual pode estar em andamento.")
+            }
+            if (diagnostics.realizedDeficit == null && diagnostics.largestCategory == null &&
+                diagnostics.increaseInPaidSpending == null) {
+                Text("Nenhum diagnóstico disponível neste recorte.")
+            }
+        }
         if (trend.isNotEmpty()) RealizedTrend(trend)
         AlfaSegments(listOf("Por categoria", "Por semana"), view) { view = it }
         if (view == 0) {
