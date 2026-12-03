@@ -102,6 +102,18 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 
     val detail = records.firstOrNull { it.id == detailId }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    purchaseId?.let { id ->
+        val selected = if (id == -1L) cart else records.filter { it.id == id }
+        if (selected.isEmpty()) FinanceScreen(title = "Revisar compra") {
+            TextButton(onClick = { purchaseId = null }) { Text("‹ Voltar") }
+            if (loadedRecords == null) CircularProgressIndicator() else Text("Nenhum produto disponível para revisar.")
+        } else key(id) {
+            CheckoutReview(repository, id.toString(), selected, busy, error, close = { if (!busy) purchaseId = null }) { command ->
+                update({ purchaseId = null }) { repository.confirmCheckout(command) }
+            }
+        }
+        return
+    }
     androidx.activity.compose.BackHandler(enabled = detailId != null) { onProductDetailChanged(null) }
     if (detailId != null && detail == null) {
         FinanceScreen(title = "Detalhes do produto") {
@@ -314,14 +326,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             dismissButton = { TextButton(enabled = !busy, onClick = { reversalProductId = null }) { Text("Cancelar") } },
         )
     }
-    purchaseId?.let { id ->
-        val selected = if (id == -1L) cart else records.filter { it.id == id }
-        if (selected.isNotEmpty()) key(id) {
-            CheckoutReview(repository, id.toString(), selected, busy, error, close = { if (!busy) purchaseId = null }) { command ->
-                update({ purchaseId = null }) { repository.confirmCheckout(command) }
-            }
-        }
-    }
+
 }
 
 @Composable

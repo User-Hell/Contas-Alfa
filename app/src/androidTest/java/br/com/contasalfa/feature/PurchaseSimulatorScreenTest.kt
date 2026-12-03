@@ -26,6 +26,38 @@ import org.junit.Test
 class PurchaseSimulatorScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun reviewingPaymentAndReturningLeavesTheCartAndLedgerIntact() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val shopping = app.shoppingRepository
+        val month = YearMonth.now()
+        val item = runBlocking {
+            shopping.save(ShoppingItem("Produto para revisão", ListKind.WISH, 2400L, "", ListPriority.HIGH,
+                "", "", "", status = ListStatus.CART), updateStatus = true)
+            shopping.items.first().single { it.name == "Produto para revisão" }
+        }
+        val before = runBlocking { app.financeRepository.observeTransactions(month).first() }
+        fun await(label: String) = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(label, substring = false).fetchSemanticsNodes().size == 1
+        }
+        try {
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Revisar carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar carrinho"))
+            compose.onNodeWithText("Revisar carrinho").performClick()
+            await("Sua próxima compra")
+            compose.onNodeWithText("Continuar para pagamento").performScrollTo().performClick()
+            await("Confirmação da compra")
+            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            await("Sua próxima compra")
+            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            await("Revisar carrinho")
+            assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
+            assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
+        } finally {
+            runBlocking { shopping.delete(item) }
+        }
+    }
+
     @Test fun productDetailTogglesCartAndSurvivesRecreationWithoutPostingExpense() {
         val app = compose.activity.application as ContasAlfaApplication
         val shopping = app.shoppingRepository

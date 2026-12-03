@@ -1,8 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,9 +35,13 @@ internal fun CheckoutReview(repository: ShoppingRepository, draftKey: String, it
         }
     }
     if (loaded) CheckoutReviewEditor(repository, draftKey, draft, items, busy, error, close, confirm)
-    else ArcanumSheet(onDismissRequest = close, title = { Text("Revisar compra") }, text = {
-        Text(if (loadFailed) "Não foi possível abrir o rascunho." else "Carregando rascunho…")
-    }, confirmButton = { TextButton(onClick = close) { Text("Fechar") } })
+    else {
+        BackHandler(onBack = close)
+        FinanceScreen(title = "Revisar compra") {
+            TextButton(onClick = close) { Text("‹ Voltar") }
+            if (loadFailed) Text("Não foi possível abrir o rascunho.") else CircularProgressIndicator()
+        }
+    }
 }
 
 @Composable
@@ -66,15 +70,20 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val installments = remember { saved.stringState("installments") }
     val interests = remember { saved.stringState("interests") }
     val goalAmounts = remember { saved.stringState("goalAmounts") }
-    val date = rememberSaveable { saved.optString("date").ifBlank { LocalDate.now().toString() } }
-        .let(LocalDate::parse)
+    var dateText by rememberSaveable { mutableStateOf(saved.optString("date").ifBlank { LocalDate.now().toString() }) }
+    val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
+    var reviewingPayment by rememberSaveable { mutableStateOf(false) }
+    fun back() {
+        if (busy) return
+        if (reviewingPayment) reviewingPayment = false else close()
+    }
     var saveFailed by remember { mutableStateOf(false) }
     var savedContent by remember { mutableStateOf(draft?.content) }
     fun payload() = JSONObject()
         .put("selected", JSONObject(selected.entries.associate { it.key.toString() to it.value }))
         .put("prices", JSONObject(prices.entries.associate { it.key.toString() to it.value }))
         .put("freight", freight).put("discount", discount).put("cash", cash).put("record", record)
-        .put("date", date.toString()).put("components", JSONArray(components.toList()))
+        .put("date", date?.toString() ?: saved.optString("date").ifBlank { LocalDate.now().toString() }).put("components", JSONArray(components.toList()))
         .put("selectedCards", JSONObject(selectedCards.toMap())).put("principals", JSONObject(principals.toMap()))
         .put("installments", JSONObject(installments.toMap())).put("interests", JSONObject(interests.toMap()))
         .put("goalAmounts", JSONObject(goalAmounts.toMap())).toString()
@@ -93,6 +102,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         }
     }
     val preview = runCatching {
+        val purchaseDate = requireNotNull(date)
         val products = items.filter { selected[it.id] == true }.associate { it.id to requireNotNull(parseMoney(prices[it.id].orEmpty())) }
         val shipping = freight.zeroOrMoney()
         val rebate = discount.zeroOrMoney()
@@ -108,27 +118,59 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             Math.addExact(products.values.fold(0L, Math::addExact), shipping), rebate,
         ) else cash.zeroOrMoney()
         val quote = quoteCombinedCheckout(products.map { CheckoutProduct(it.key.toString(), it.value) },
-            shipping, rebate, cashCents, cardComponents, date)
+            shipping, rebate, cashCents, cardComponents, purchaseDate)
         val withdrawals = if (!record) emptyMap() else goalAmounts.filterValues { it.isNotBlank() }.mapValues { (id, amount) ->
             requireNotNull(parseMoney(amount)).also { cents ->
                 require(cents in 1..(goals.find { it.account.id == id }?.savedCents ?: 0L))
             }
         }
         require(withdrawals.values.fold(0L, Math::addExact) <= cashCents)
-        CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, date, record) to quote
+        CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, purchaseDate, record) to quote
     }.getOrNull()
 
-    ArcanumSheet(onDismissRequest = close, title = { Text("Revisar compra") }, text = {
-        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach { item ->
-                Row {
-                    Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
-                    Text(item.name)
+    val selectedCount = items.count { selected[it.id] == true }
+    val productsReady = selectedCount > 0 && items.filter { selected[it.id] == true }
+        .all { parseMoney(prices[it.id].orEmpty()) != null }
+    BackHandler { back() }
+    FinanceScreen(title = if (reviewingPayment) "Confirmação da compra" else "Revisar compra") {
+        TextButton(onClick = ::back, enabled = !busy) { Text("‹ Voltar") }
+        if (!reviewingPayment) {
+            FinanceCard {
+                Text("Sua próxima compra", style = MaterialTheme.typography.titleLarge)
+                Text("$selectedCount de ${items.size} produtos selecionados")
+                preview?.second?.let { OverviewLine("Total cotado", "", formatMoney(it.totalCents)) }
+                TextButton(enabled = !busy, onClick = {
+                    items.forEach { selected[it.id] = selectedCount != items.size }
+                }) {
+                    Text(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos")
                 }
-                if (selected[item.id] == true) CheckoutField("Preço", prices[item.id].orEmpty(), !busy) { prices[item.id] = it }
             }
-            CheckoutField("Frete", freight, !busy) { freight = it }
-            CheckoutField("Desconto", discount, !busy) { discount = it }
+            items.forEach { item ->
+                key(item.id) {
+                    FinanceCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                if (item.platform.isNotBlank()) Text(item.platform)
+                            }
+                        }
+                        if (selected[item.id] == true)
+                            CheckoutField("Preço", prices[item.id].orEmpty(), !busy) { prices[item.id] = it }
+                    }
+                }
+            }
+            FinanceCard {
+                Text("Ajustes da compra", style = MaterialTheme.typography.titleMedium)
+                CheckoutField("Frete", freight, !busy) { freight = it }
+                CheckoutField("Desconto", discount, !busy) { discount = it }
+            }
+            SheetButton(enabled = productsReady && !busy, onClick = { reviewingPayment = true }) {
+                Text("Continuar para pagamento")
+            }
+        } else {
+          FinanceCard {
+            Text("Pagamento", style = MaterialTheme.typography.titleLarge)
             if (components.isNotEmpty()) CheckoutField("À vista", cash, !busy) { cash = it }
             components.forEachIndexed { index, id ->
                 key(id) {
@@ -152,6 +194,8 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 installments[id] = "1"
                 components.add(id)
             }) { Text("Adicionar cartão") }
+            CheckoutField("Data · AAAA-MM-DD", dateText, !busy) { dateText = it }
+            if (date == null) Text("Informe uma data válida.", color = MaterialTheme.colorScheme.error)
             Row {
                 Checkbox(record, { record = it }, enabled = !busy)
                 Text("Registrar nas finanças")
@@ -170,12 +214,12 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             } ?: Text("Confira os produtos, valores e pagamentos.")
             if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+          }
+          SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent && preview != null,
+              onClick = { preview?.first?.let(confirm) }) { Text("Confirmar compra") }
         }
-    }, confirmButton = {
-        SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent && preview != null, onClick = { preview?.first?.let(confirm) }) {
-            Text("Confirmar compra")
-        }
-    }, dismissButton = { TextButton(onClick = close, enabled = !busy) { Text("Cancelar") } })
+    }
+
 }
 
 private fun String.zeroOrMoney() = if (isBlank()) 0L else requireNotNull(parseMoney(this))
