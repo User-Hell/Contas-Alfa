@@ -151,4 +151,3 @@ internal fun ScenarioBudgetPressure(months: List<ScenarioMonth>) {
 }
 
 private fun signedScenarioMoney(cents: Long) = (if (cents > 0L) "+" else "") + formatMoney(cents)
-}
