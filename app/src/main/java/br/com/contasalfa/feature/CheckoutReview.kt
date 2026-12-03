@@ -70,7 +70,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val installments = remember { saved.stringState("installments") }
     val interests = remember { saved.stringState("interests") }
     val goalAmounts = remember { saved.stringState("goalAmounts") }
-    var dateText by rememberSaveable { mutableStateOf(saved.optString("date").ifBlank { LocalDate.now().toString() }) }
+    var dateText by rememberSaveable { mutableStateOf(saved.optString("dateText", saved.optString("date").ifBlank { LocalDate.now().toString() })) }
     val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
     var reviewingPayment by rememberSaveable { mutableStateOf(false) }
     fun back() {
@@ -83,6 +83,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         .put("selected", JSONObject(selected.entries.associate { it.key.toString() to it.value }))
         .put("prices", JSONObject(prices.entries.associate { it.key.toString() to it.value }))
         .put("freight", freight).put("discount", discount).put("cash", cash).put("record", record)
+        .put("dateText", dateText)
         .put("date", date?.toString() ?: saved.optString("date").ifBlank { LocalDate.now().toString() }).put("components", JSONArray(components.toList()))
         .put("selectedCards", JSONObject(selectedCards.toMap())).put("principals", JSONObject(principals.toMap()))
         .put("installments", JSONObject(installments.toMap())).put("interests", JSONObject(interests.toMap()))

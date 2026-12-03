@@ -60,6 +60,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var sort by rememberSaveable { mutableStateOf(ShoppingSort.RECENT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var acquisitionHistory by rememberSaveable { mutableStateOf(false) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -102,6 +103,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 
     val detail = records.firstOrNull { it.id == detailId }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    if (acquisitionHistory) {
+        AcquisitionHistory(repository) { acquisitionHistory = false }
+        return
+    }
     purchaseId?.let { id ->
         val selected = if (id == -1L) cart else records.filter { it.id == id }
         if (selected.isEmpty()) FinanceScreen(title = "Revisar compra") {
@@ -225,6 +230,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Button(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
                 }
             }
+        }
+        item {
+            TextButton(onClick = { acquisitionHistory = true }) { Text("Histórico de aquisições") }
         }
         item {
             val statuses = listOf<ListStatus?>(null) + ListStatus.entries

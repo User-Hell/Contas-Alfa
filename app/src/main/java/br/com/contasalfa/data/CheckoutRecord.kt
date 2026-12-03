@@ -55,6 +55,9 @@ internal interface CheckoutDao {
     @Query("SELECT * FROM checkout_records")
     suspend fun records(): List<CheckoutRecord>
 
+    @Query("SELECT * FROM checkout_records")
+    fun observeRecords(): kotlinx.coroutines.flow.Flow<List<CheckoutRecord>>
+
     @Query("SELECT productId FROM checkout_products WHERE checkoutId = :id")
     suspend fun products(id: String): List<Long>
 

@@ -72,6 +72,8 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
 
     internal fun checkoutProductIds() = database.checkoutDao().observeProductIds()
 
+    internal fun observeAcquisitions() = database.checkoutDao().observeRecords()
+
     internal suspend fun checkoutDraft(key: String) = database.checkoutDao().draft(key)
 
     internal suspend fun saveCheckoutDraft(draft: CheckoutDraft) = database.withTransaction {
