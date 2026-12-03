@@ -275,3 +275,5 @@ O histórico consulta os snapshots persistidos de aquisições, incluindo opera�
 ### Compras — coleções
 
 Room 19 adiciona coleções UUID e associações muitos-para-muitos com exclusão em cascata somente dos vínculos. Galeria filtra a lista, a ficha vincula e desvincula produtos e o gerenciamento cria, renomeia e exclui coleções. Carrinho e aquisição continuam organizados por produto. Backup mantém identidade da coleção, valida referências e remapeia IDs de produto durante mesclagem. Teste cobre colisão, repetição e exclusão da coleção sem excluir produtos. Cores/ícones editáveis, mídia, vínculo explícito com Metas, filtros do histórico e cancelamento de mídia do Kyu permanecem abertos. Aguardando CI.
+
+Histórico de Compras usa lista virtualizada e decodificação, filtros e agregação em dispatcher de trabalho. Inclui busca por produto, estado, recortes de meses e barras do custo mensal das aquisições não estornadas. Registros incompatíveis são preservados e sinalizados sem interromper o histórico. Teste Android cobre snapshot válido e incompatibilidade. Restam gráficos e filtros contextuais adicionais do pacote. Aguardando CI consolidado.

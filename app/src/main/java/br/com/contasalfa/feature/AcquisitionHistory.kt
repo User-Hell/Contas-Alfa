@@ -1,69 +1,132 @@
 package br.com.contasalfa.feature
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.contasalfa.data.CheckoutRecord
 import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.finance.formatMoney
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.YearMonth
+
+internal data class AcquisitionEntry(
+    val id: String, val date: LocalDate, val title: String, val total: Long,
+    val reversed: Boolean, val recorded: Boolean, val details: List<Pair<String, String>>,
+)
+
+internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runCatching {
+    val request = JSONObject(record.request)
+    val snapshot = JSONObject(record.snapshot)
+    val products = snapshot.getJSONArray("products")
+    val names = (0 until products.length()).map { products.getJSONObject(it).getString("name") }
+    require(names.isNotEmpty())
+    val details = buildList {
+        for (i in names.indices)
+            add(names[i] to formatMoney(products.getJSONObject(i).getLong("costCents")))
+        add("Frete" to formatMoney(request.getLong("freightCents")))
+        add("Desconto" to formatMoney(request.getLong("discountCents")))
+        add("À vista" to formatMoney(request.getLong("cashCents")))
+        val cards = snapshot.getJSONArray("cards")
+        for (i in 0 until cards.length()) {
+            val card = cards.getJSONObject(i)
+            add("Componente no crédito ${i + 1}" to formatMoney(card.getLong("totalCents")))
+            val installments = card.getJSONArray("installments")
+            for (part in 0 until installments.length()) {
+                val row = installments.getJSONObject(part)
+                add("Parcela ${part + 1} · ${row.getString("month")}" to formatMoney(row.getLong("cents")))
+            }
+        }
+        if (snapshot.has("reversedOn")) add("Estorno" to snapshot.getString("reversedOn"))
+    }
+    AcquisitionEntry(record.id, LocalDate.parse(request.getString("date")), names.joinToString(", "),
+        snapshot.getLong("totalCents").also { require(it >= 0) },
+        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details)
+}.getOrNull()
+
+private data class HistoryData(val entries: List<AcquisitionEntry>, val incompatible: Int)
+private data class HistorySlice(val entries: List<AcquisitionEntry>, val months: List<Pair<YearMonth, Long>>)
 
 @Composable
 internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Unit) {
-    val records by remember(repository) { repository.observeAcquisitions() }.collectAsStateWithLifecycle(null)
+    val data by remember(repository) {
+        repository.observeAcquisitions().map { records ->
+            val decoded = records.mapNotNull(::decodeAcquisition)
+            HistoryData(decoded.sortedWith(compareByDescending<AcquisitionEntry> { it.date }.thenBy { it.id }),
+                records.size - decoded.size)
+        }.flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(null)
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
-    var reversedOnly by rememberSaveable { mutableStateOf(false) }
-    val entries = remember(records, reversedOnly) {
-        records.orEmpty().map { record -> Triple(record.id, JSONObject(record.request), JSONObject(record.snapshot)) }
-            .filter { !reversedOnly || it.third.has("reversedOn") }
-            .sortedWith(compareByDescending<Triple<String, JSONObject, JSONObject>> { it.second.getString("date") }
-                .thenBy { it.first })
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var months by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val result by produceState<HistorySlice?>(null, data, filter, months, query) {
+        value = withContext(Dispatchers.Default) {
+            val incoming = data ?: return@withContext null
+            val start = YearMonth.now().minusMonths(months.toLong() - 1)
+            val entries = incoming.entries.filter {
+                (months == 0 || YearMonth.from(it.date) >= start) &&
+                    when (filter) { 1 -> !it.reversed; 2 -> it.reversed; 3 -> !it.recorded; else -> true } &&
+                    it.title.contains(query.trim(), ignoreCase = true)
+            }
+            val series = entries.filterNot { it.reversed }.groupBy { YearMonth.from(it.date) }
+                .toSortedMap().entries.takeLastMonths()
+            HistorySlice(entries, series)
+        }
     }
     BackHandler(onBack = close)
-    FinanceScreen(title = "Histórico de aquisições") {
-        TextButton(onClick = close) { Text("‹ Voltar") }
-        FilterChip(reversedOnly, { reversedOnly = !reversedOnly }, { Text("Somente estornadas") })
-        if (records == null) CircularProgressIndicator()
-        else if (entries.isEmpty()) Text("Nenhuma aquisição neste recorte.")
-        entries.forEach { (id, request, snapshot) ->
-            key(id) {
-                FinanceCard {
-                    val date = LocalDate.parse(request.getString("date"))
-                    val products = snapshot.getJSONArray("products")
-                    val names = (0 until products.length()).joinToString(", ") {
-                        products.getJSONObject(it).getString("name")
-                    }
-                    val status = if (snapshot.has("reversedOn")) "Estornada" else if (request.getBoolean("recordFinances"))
-                        "Registrada nas finanças" else "Somente histórico"
-                    OverviewLine(names, "$date · $status", formatMoney(snapshot.getLong("totalCents")))
-                    TextButton(onClick = { expanded = id.takeUnless { it == expanded } }) {
-                        Text(if (expanded == id) "Recolher" else "Detalhar aquisição")
-                    }
-                    if (expanded == id) {
-                        for (i in 0 until products.length()) {
-                            val product = products.getJSONObject(i)
-                            OverviewLine(product.getString("name"), "", formatMoney(product.getLong("costCents")))
-                        }
-                        HorizontalDivider()
-                        OverviewLine("Frete", "", formatMoney(request.getLong("freightCents")))
-                        OverviewLine("Desconto", "", formatMoney(request.getLong("discountCents")))
-                        OverviewLine("À vista", "", formatMoney(request.getLong("cashCents")))
-                        val cards = snapshot.getJSONArray("cards")
-                        for (i in 0 until cards.length()) {
-                            val card = cards.getJSONObject(i)
-                            OverviewLine("Componente no crédito ${i + 1}", "", formatMoney(card.getLong("totalCents")))
-                            val installments = card.getJSONArray("installments")
-                            for (part in 0 until installments.length()) {
-                                val row = installments.getJSONObject(part)
-                                OverviewLine("Parcela ${part + 1}", row.getString("month"), formatMoney(row.getLong("cents")))
-                            }
-                        }
-                        if (snapshot.has("reversedOn")) Text("Estorno em ${snapshot.getString("reversedOn")}")
-                    }
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            TextButton(onClick = close) { Text("‹ Voltar") }
+            Text("Histórico de aquisições", style = MaterialTheme.typography.headlineMedium)
+        }
+        item {
+            OutlinedTextField(query, { query = it }, label = { Text("Buscar produto") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth())
+            val options = listOf(0, 3, 6, 12)
+            AlfaSegments(listOf("Tudo", "3 meses", "6 meses", "12 meses"), options.indexOf(months)) { months = options[it] }
+            AlfaSegments(listOf("Todas", "Ativas", "Estornadas", "Só histórico"), filter) { filter = it }
+        }
+        item {
+            val omitted = data?.incompatible ?: 0
+            if (omitted > 0) Text("$omitted registro(s) incompatível(is), preservados no backup.")
+            val slice = result
+            if (slice == null) CircularProgressIndicator()
+            else if (slice.entries.isEmpty()) Text("Nenhuma aquisição neste recorte.")
+            else if (slice.months.isNotEmpty()) FinanceCard {
+                Text("Custo de aquisições não estornadas por mês", style = MaterialTheme.typography.titleMedium)
+                val max = slice.months.maxOf { it.second }.coerceAtLeast(1)
+                slice.months.forEach { (month, cents) ->
+                    OverviewLine(month.toString(), "", formatMoney(cents))
+                    LinearProgressIndicator(progress = { (cents.toDouble() / max).toFloat() }, modifier = Modifier.fillMaxWidth())
                 }
+            }
+        }
+        items(result?.entries.orEmpty(), key = { it.id }) { entry ->
+            FinanceCard {
+                val status = if (entry.reversed) "Estornada" else if (entry.recorded) "Registrada nas finanças" else "Somente histórico"
+                OverviewLine(entry.title, "${entry.date} · $status", formatMoney(entry.total))
+                TextButton(onClick = { expanded = entry.id.takeUnless { it == expanded } }) {
+                    Text(if (expanded == entry.id) "Recolher" else "Detalhar aquisição")
+                }
+                if (expanded == entry.id) entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
             }
         }
     }
 }
+
+private fun Set<Map.Entry<YearMonth, List<AcquisitionEntry>>>.takeLastMonths(): List<Pair<YearMonth, Long>> =
+    toList().takeLast(12).map { (month, entries) ->
+        month to entries.fold(0L) { sum, entry -> sum + entry.total.coerceAtMost(Long.MAX_VALUE - sum) }
+    }
