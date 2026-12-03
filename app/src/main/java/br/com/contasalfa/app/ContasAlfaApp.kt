@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -440,7 +441,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
                         val data = remember(model, month) { model.analysisLedger(month) }
                             .collectAsStateWithLifecycle(initialValue = null).value
-                        if (data?.summary?.month != month) {
+                        if (data == null || data.summary.month != month) {
                             FinanceScreen(title = "Análises", modifier = Modifier.testTag("analysis-screen")) {
                                 Loading()
                             }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.Modifier
@@ -53,6 +59,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
     var initialMovementDirection by rememberSaveable { mutableIntStateOf(0) }
+    var goalMovementPicker by rememberSaveable { mutableStateOf(false) }
+    var goalSort by rememberSaveable { mutableIntStateOf(0) }
     var distribute by rememberSaveable { mutableStateOf(false) }
     var goalFilter by rememberSaveable { mutableIntStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
@@ -88,6 +96,21 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             2 -> it.account.status == GoalStatus.COMPLETED.name
             else -> true
         }
+    }
+
+    val orderedGoals = when (goalSort) {
+        1 -> visibleGoals.sortedByDescending { limitUsageRatio(it.savedCents, it.account.targetCents) }
+        2 -> visibleGoals.sortedByDescending { GoalPriority.valueOf(it.account.priority).ordinal }
+        else -> visibleGoals
+    }
+    val period = FinancialMonth(month, financialMonthStart)
+    val goalMoves = remember(history) { history.filter { it.accountId != EMERGENCY_RESERVE_ID } }
+    val activeGoals = goals.filter { it.account.status == GoalStatus.ACTIVE.name }
+    val movableGoals = goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
+    fun openMovement(id: String?, direction: Int) {
+        error = null
+        initialMovementDirection = direction
+        if (id == null) goalMovementPicker = true else movementId = id
     }
 
     @Composable
@@ -129,15 +152,40 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
 
     var selectedGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) SectionCard {
-        val activeGoals = goals.filter { it.account.status == GoalStatus.ACTIVE.name }
         val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
         val totals = selectedGoal?.let(::listOf) ?: goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
-        val saved = totals.sumOf { it.savedCents }
-        val target = totals.sumOf { it.account.targetCents }
-        Text(selectedGoal?.account?.name ?: "Total reservado para metas", style = MaterialTheme.typography.titleMedium)
-        Text(formatMoney(saved), style = MaterialTheme.typography.headlineMedium)
-        OverviewLine("Valor-alvo", "", formatMoney(target))
-        if (selectedGoal != null) TextButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
+        val summary = goalOverview(totals.map { it.savedCents to it.account.targetCents })
+        val included = totals.mapTo(mutableSetOf()) { it.account.id }
+        val net = remember(included, goalMoves, period) {
+            reserveMonthlyTotals(goalMoves.filter { it.accountId in included && LocalDate.ofEpochDay(it.epochDay) in period }
+                .map { it.cents }).net
+        }
+        val income = br.com.contasalfa.app.incomeAccent()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.Star, null, tint = roleColor(ColorRole.GOAL, MaterialTheme.colorScheme.primary))
+            Text(selectedGoal?.account?.name ?: "Total reservado para metas", Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium)
+            if (selectedGoal != null) TextButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Guardado", style = MaterialTheme.typography.labelMedium)
+                Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium)
+                Text("de ${formatMoney(summary.target)}")
+            }
+            Text("${summary.percent}%", color = income, style = MaterialTheme.typography.headlineSmall)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Valor restante", style = MaterialTheme.typography.labelMedium)
+                Text(formatMoney(summary.remaining), style = MaterialTheme.typography.titleMedium)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Guardado neste mês", style = MaterialTheme.typography.labelMedium)
+                Text(formatMoney(net), color = if (net > 0) income else MaterialTheme.colorScheme.onSurface)
+                Text("Líquido de retiradas", style = MaterialTheme.typography.labelSmall)
+            }
+        }
         if (activeGoals.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             activeGoals.forEach { goal ->
@@ -155,32 +203,66 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                             .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
                             Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
                         }
-                        Text("${(progress * 100).toInt()}%", color = colors.onSurface,
-                            style = MaterialTheme.typography.titleMedium)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Outlined.Star, null, Modifier.size(22.dp), tint = colors.onSurface)
+                            Text("${(progress * 100).toInt()}%", color = colors.onSurface,
+                                style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                     Text(goal.account.name, maxLines = 2, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f),
+                enabled = currentMonth && movableGoals.isNotEmpty()) { Text("Aportar") }
+            OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f),
+                enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { Text("Retirar") }
+        }
+        TextButton(enabled = currentMonth && activeGoals.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
+            onClick = { error = null; distribute = true }) { Text("Distribuir dinheiro") }
+    }
+    if (goalMovementPicker) {
+        val options = movableGoals.filter { initialMovementDirection == 0 || it.savedCents > 0L }
+        ArcanumSheet(onDismissRequest = { goalMovementPicker = false }, title = { Text("Escolher meta") }, text = {
+            options.forEach { goal ->
+                TextButton(onClick = {
+                    goalMovementPicker = false
+                    movementId = goal.account.id
+                }) { Text(goal.account.name) }
+            }
+        })
     }
     if (detailId == null && !emergencyOnly) SectionCard {
         Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("Ativas", "Todas", "Concluídas"), goalFilter) { goalFilter = it }
+        AlfaSegments(listOf("Nome", "Progresso", "Prioridade"), goalSort) { goalSort = it }
         if (visibleGoals.isEmpty()) Text("Nenhuma meta neste recorte.")
-        visibleGoals.forEach { balance ->
+        TextButton(onClick = { error = null; editorId = UUID.randomUUID().toString() }) { Text("Nova meta") }
+    }
+    if (detailId == null && !emergencyOnly) {
+        orderedGoals.forEach { balance ->
             key(balance.account.id) {
-                HorizontalDivider()
-                AccountProgress(balance)
-                TextButton(onClick = { onGoalDetails(balance.account.id) }) { Text("Ver detalhes") }
+                val account = balance.account
+                SectionCard {
+                    AccountProgress(balance)
+                    GoalPlanSummary(balance, goalMoves, month, financialMonthStart)
+                    TextButton(onClick = { onGoalDetails(account.id) }) { Text("Ver detalhes") }
+                }
             }
         }
-        TextButton(onClick = { error = null; editorId = UUID.randomUUID().toString() }) { Text("Nova meta") }
-        if (accounts.any { it.account.id != EMERGENCY_RESERVE_ID && it.account.status == GoalStatus.ACTIVE.name }) {
-            TextButton(enabled = currentMonth, onClick = { error = null; distribute = true }) { Text("Distribuir dinheiro") }
+        SectionCard {
+            Text("Atividade recente", style = MaterialTheme.typography.titleMedium)
+            if (goalMoves.isEmpty()) Text("Nenhum movimento registrado.")
+            goalMoves.take(3).forEach { movement ->
+                val goal = goals.firstOrNull { it.account.id == movement.accountId }
+                OverviewLine(goal?.account?.name.orEmpty(), LocalDate.ofEpochDay(movement.epochDay).toString(),
+                    formatMoney(movement.cents))
+            }
+            TextButton(onClick = { showHistory = true }) { Text("Ver tudo") }
         }
-        TextButton(onClick = { showHistory = true }) { Text("Histórico de movimentos") }
     }
-
 
     if (emergencyOnly) SectionCard {
         if (reserve == null) {
@@ -230,12 +312,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (detailId != null) {
         val detail = goals.firstOrNull { it.account.id == detailId }
         if (detail != null) {
-            val account = detail.account
             SectionCard { AccountProgress(detail) }
             ReserveEvolution("Evolução da meta", history, detailId, month, financialMonthStart)
             SectionCard {
                 Text("Planejamento", style = MaterialTheme.typography.titleMedium)
-                OverviewLine("Guardar por mês", "", formatMoney(account.monthlyCents))
+                GoalPlanSummary(detail, goalMoves, month, financialMonthStart)
                 TextButton(onClick = { error = null; editorId = detailId }) { Text("Ajustar planejamento") }
             }
             SectionCard {
@@ -275,16 +356,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
     if (showHistory) {
         val movements = history.filter { (it.accountId == EMERGENCY_RESERVE_ID) == emergencyOnly && (detailId == null || it.accountId == detailId) }
-        val completeMonths = (1L..3L).map { FinancialMonth(month.minusMonths(it), financialMonthStart) }
         val rhythmByGoal = remember(accounts, movements, month, financialMonthStart) {
             goals.filter { !emergencyOnly && (detailId == null || it.account.id == detailId) && it.account.status == GoalStatus.ACTIVE.name }
                 .associate { balance ->
-                    val entries = movements.filter { it.accountId == balance.account.id }
-                    val oldest = entries.minOfOrNull { LocalDate.ofEpochDay(it.epochDay) }
-                    val complete = completeMonths.filter { oldest != null && oldest < it.start }
-                    val net = complete.map { period ->
-                        reserveMonthlyTotals(entries.filter { LocalDate.ofEpochDay(it.epochDay) in period }.map { it.cents }).net
+                    val entries = movements.filter { it.accountId == balance.account.id }.map {
+                        LocalDate.ofEpochDay(it.epochDay) to it.cents
                     }
+                    val net = completeGoalPeriods(entries, month, financialMonthStart)
                     balance.account.id to (balance.account.name to goalContributionPace(balance.account.monthlyCents, net))
                 }
         }
@@ -314,6 +392,37 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         })
     }
+}
+
+@Composable
+private fun GoalPlanSummary(balance: ReserveAccountBalance, movements: List<br.com.contasalfa.data.ReserveMovement>,
+    month: YearMonth, startDay: Int) {
+    val account = balance.account
+    val entries = remember(movements, account.id, month, startDay) {
+        completeGoalPeriods(movements.filter { it.accountId == account.id }.map {
+            LocalDate.ofEpochDay(it.epochDay) to it.cents
+        }, month, startDay)
+    }
+    val schedule = goalSchedule(account.targetCents, balance.savedCents, account.monthlyCents, entries)
+    OverviewLine("Guardar por mês", "", formatMoney(account.monthlyCents))
+    if (account.status == GoalStatus.PAUSED.name || account.status == GoalStatus.ARCHIVED.name) {
+        Text(if (account.status == GoalStatus.PAUSED.name) "Plano pausado" else "Meta arquivada")
+        return
+    }
+    fun duration(months: Long): String = when (months) {
+        0L -> "Objetivo alcançado"
+        1L -> "1 mês"
+        else -> "$months meses"
+    }
+    OverviewLine("Pelo aporte planejado", "", schedule.planMonths?.let(::duration) ?: "Sem estimativa")
+    val pace = when (schedule.pace) {
+        GoalContributionPace.ABOVE -> "Acima do plano"
+        GoalContributionPace.ON_PLAN -> "Dentro do plano"
+        GoalContributionPace.BELOW -> "Abaixo do plano"
+        GoalContributionPace.NO_PLAN -> "Sem aporte planejado"
+        GoalContributionPace.INSUFFICIENT_HISTORY -> "Histórico insuficiente"
+    }
+    OverviewLine("Pelo ritmo atual", pace, schedule.actualMonths?.let(::duration) ?: "Sem previsão")
 }
 
 @Composable
