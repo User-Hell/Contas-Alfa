@@ -1,5 +1,20 @@
 # Estado do redesign do Arcanum
 
+## Retomada ativa da G1
+
+Base conferida em `99c97bb`. Os CIs [47131888647](https://github.com/User-Hell/Contas-Alfa/actions/runs/47131888647), [47132050238](https://github.com/User-Hell/Contas-Alfa/actions/runs/47132050238) e [47136246939](https://github.com/User-Hell/Contas-Alfa/actions/runs/47136246939) aprovaram compilação, unitários e 75/75 instrumentados, confirmados pelos logs. O segundo ficou verde na segunda tentativa após o timeout de navegação registrado abaixo. O pacote 93 foi recuperado e conferido pelo SHA-256 da supervisão. D01–D12 e §16.13 seguem vigentes.
+
+- D09: filtros e evidências de diagnósticos por competência encerrada, considerando lacunas. Agregação mensal fora da thread da interface. Pendem histórico, sensibilidade, visualizações e medição 1k/10k/100k.
+- Calendário: o modo Fluxo mostra degraus do razão realizado e sincroniza seleção no gráfico e na grade. Hábitos, projeção diária, concentração, filtros persistentes e seletor aprovado seguem abertos.
+- D10: hipóteses pontuais ou mensais, fim inclusivo ou sem fim, edição e ativação, alerta de divergência da referência e comparação em referências equivalentes. Os testes novos cobrem recorrência cruzando o ano, cópia independente, reabertura, nova referência, desativação, renomeação, exclusão e bases incompatíveis. Pendem hipóteses por fonte, compra/parcelas, corredor, versionamento e invariância integral sobre os dados oficiais, notificações e Kyu.
+- Reserva: as fontes elegíveis hoje são fixos de despesa recorrentes na competência e sem parcelas. A origem admite intervalos mensais a anuais, mas a vinculação usa o valor previsto integral da ocorrência e mantém o último valor salvo fora do recorte até atualização explícita. Consolidar com o contrato D06 como periodicidades distintas entram no custo mensal antes de alterar autonomia ou recomposição.
+- Backup: o teste de despesas essenciais cobre itens manuais e total em substituição. Falta fixture de vínculo por `fixedId` em substituição e mesclagem repetida, incluindo fonte indisponível. A mesclagem de Compras já exercita remapeamento de produto ligado a coleção e Meta, com repetição idempotente. Preservar a separação financeira dos vínculos.
+- A [matriz de aceite por módulo](G1-MATRIZ.md) distingue implementação, testes, aceite e pendências. As regressões de navegação, privacidade, rolagem da Home, Planejamento e ficha de produto permanecem sob acompanhamento.
+
+Checkpoint de código para CI consolidado: `8a595b6`. Resultado em validação. Sem merge ou publicação.
+
+## Histórico da G1
+
 ## Checkpoint
 
 - Branch `redesign/arcanum`, base de código `dca5353455d31673440ad25990053dd6640cd89b`.
