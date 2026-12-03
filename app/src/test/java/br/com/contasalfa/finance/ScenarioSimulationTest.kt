@@ -6,6 +6,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun advanceMovesOutstandingAmountOnceAndStopsApplyingWhenBillChanges() {
+        val december = YearMonth.of(2026, 12)
+        val january = december.plusMonths(1)
+        val bill = ScenarioBill("a:2027-01", "Fatura A", january.atDay(26), 300)
+        val reference = ScenarioReference(0, mapOf(december to 500L, january to 100L), 25, listOf(bill))
+        val advance = ScenarioAdvance(bill, january.atDay(5))
+        val change = ScenarioChange(december, "Antecipação", 0, advance = advance)
+        val scenario = FinancialScenario("s", "Teste", reference, listOf(change, change))
+        assertEquals(listOf(200L, 400L), scenario.months().map { it.simulatedCents })
+        assertEquals(-300L, scenario.contributions(listOf(december)).single().cents)
+        assertEquals(emptyList<ScenarioContribution>(), scenario.contributions(listOf(december, january)))
+        val refreshed = scenario.copy(reference = reference.copy(cardBills = listOf(bill.copy(cents = 200))))
+        assertEquals(listOf(500L, 100L), refreshed.months().map { it.simulatedCents })
+        assertNull(scenario.compareWith(refreshed))
+    }
+
     @Test fun financialCompetenceUsesActualCashDatesAndKeepsLegacyScenariosStable() {
         val december = YearMonth.of(2026, 12)
         val january = december.plusMonths(1)

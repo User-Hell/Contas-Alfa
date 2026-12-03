@@ -7,12 +7,16 @@ internal data class ScenarioReference(
     val capturedEpochDay: Long,
     val margins: Map<YearMonth, Long?>,
     val startDay: Int? = null,
+    val cardBills: List<ScenarioBill> = emptyList(),
 ) {
-    init { require(startDay == null || startDay in 1..31) }
+    init {
+        require(startDay == null || startDay in 1..31)
+        require(cardBills.map { it.id }.distinct().size == cardBills.size)
+    }
 
     fun competence(date: LocalDate): YearMonth = startDay?.let { financialCompetence(date, it) } ?: YearMonth.from(date)
     fun firstDay(month: YearMonth): LocalDate = FinancialMonth(month, startDay ?: 1).start
-    fun matches(other: ScenarioReference): Boolean = startDay == other.startDay && margins == other.margins
+    fun matches(other: ScenarioReference): Boolean = startDay == other.startDay && margins == other.margins && cardBills == other.cardBills
 }
 internal data class ScenarioChange(
     val month: YearMonth,
@@ -21,10 +25,12 @@ internal data class ScenarioChange(
     val lastMonth: YearMonth? = month,
     val enabled: Boolean = true,
     val purchase: ScenarioPurchase? = null,
+    val advance: ScenarioAdvance? = null,
 ) {
     init {
         require(lastMonth == null || lastMonth >= month)
-        require(purchase == null || (lastMonth == month && deltaCents == 0L))
+        require(purchase == null || (lastMonth == month && deltaCents == 0L && advance == null))
+        require(advance == null || (lastMonth == month && deltaCents == 0L))
     }
 
     fun appliesTo(target: YearMonth): Boolean =
@@ -39,11 +45,11 @@ internal data class FinancialScenario(
 internal data class ScenarioMonth(val month: YearMonth, val originalCents: Long?, val simulatedCents: Long?)
 
 internal fun FinancialScenario.months(): List<ScenarioMonth> {
-    val enabled = changes.filter { it.enabled }.map { it to it.purchase?.monthlyCosts(reference.startDay) }
+    val enabled = changes.activeFor(reference).map { it to it.scheduledImpact(reference) }
     return reference.margins.toSortedMap().map { (month, margin) ->
         val simulated = margin?.let { original ->
             val delta = enabled.fold(0L) { sum, (change, costs) ->
-                val amount = if (costs != null) -costs.getOrDefault(month, 0L)
+                val amount = if (costs != null) costs.getOrDefault(month, 0L)
                     else if (change.appliesTo(month)) change.deltaCents else 0L
                 Math.addExact(sum, amount)
             }
@@ -95,14 +101,14 @@ internal fun List<ScenarioMonth>.scenarioPressure(): ScenarioPressure {
 }
 
 internal fun FinancialScenario.contributions(months: List<YearMonth>): List<ScenarioContribution> =
-    changes.filter { it.enabled }.mapNotNull { change ->
-        val costs = change.purchase?.monthlyCosts(reference.startDay)
+    changes.activeFor(reference).mapNotNull { change ->
+        val costs = change.scheduledImpact(reference)
         if (costs == null) {
             val occurrences = months.count(change::appliesTo)
             if (occurrences == 0) null
             else ScenarioContribution(change.description, Math.multiplyExact(change.deltaCents, occurrences.toLong()))
         } else {
-            val amount = months.fold(0L) { sum, month -> Math.subtractExact(sum, costs.getOrDefault(month, 0L)) }
+            val amount = months.fold(0L) { sum, month -> Math.addExact(sum, costs.getOrDefault(month, 0L)) }
             if (amount == 0L) null else ScenarioContribution(change.description, amount)
         }
     }
@@ -111,4 +117,31 @@ internal fun ScenarioMonth.impactCents(): Long? {
     val original = originalCents ?: return null
     val simulated = simulatedCents ?: return null
     return try { Math.subtractExact(simulated, original) } catch (_: ArithmeticException) { null }
+}
+
+internal data class ScenarioBill(val id: String, val title: String, val due: LocalDate, val cents: Long) {
+    init { require(id.isNotBlank() && title.isNotBlank() && cents > 0L) }
+}
+
+internal data class ScenarioAdvance(val bill: ScenarioBill, val date: LocalDate) {
+    init { require(date < bill.due) }
+
+    fun applies(reference: ScenarioReference): Boolean =
+        bill in reference.cardBills && reference.margins[reference.competence(date)] != null &&
+            reference.margins[reference.competence(bill.due)] != null
+}
+
+private fun List<ScenarioChange>.activeFor(reference: ScenarioReference): List<ScenarioChange> {
+    val reserved = hashSetOf<String>()
+    return filter { change ->
+        change.enabled && (change.advance?.let { it.applies(reference) && reserved.add(it.bill.id) } ?: true)
+    }
+}
+
+private fun ScenarioChange.scheduledImpact(reference: ScenarioReference): Map<YearMonth, Long>? {
+    if (purchase != null) return purchase.monthlyCosts(reference.startDay).mapValues { -it.value }
+    val move = advance ?: return null
+    val target = reference.competence(move.date)
+    val origin = reference.competence(move.bill.due)
+    return if (target == origin) emptyMap() else mapOf(target to -move.bill.cents, origin to move.bill.cents)
 }

@@ -110,14 +110,29 @@ class FinanceRepository internal constructor(
         val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
         val first = current.plusMonths(1)
         val totals = dao.projectionTotals(first.toString(), current.plusMonths(24).toString())
+        val bills = mutableListOf<br.com.contasalfa.finance.ScenarioBill>()
         val margins = totals.associate { row ->
             val month = YearMonth.parse(row.month)
             val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
             val ledger = state.ledger(row, startDay = startDay)
             val calendar = state.calendarFor(period, ledger.transactions)
-            month to br.com.contasalfa.finance.scenarioPeriodMargin(state.budget(ledger.summary), calendar, false)
+            calendar.weeks.flatten().filterNotNull().flatMap { it.events }.forEach { event ->
+                val source = event.source
+                val due = event.date
+                val remaining = event.remainingCents
+                if (event.type == br.com.contasalfa.finance.CalendarEventType.INVOICE_DUE &&
+                    source is br.com.contasalfa.finance.CalendarEventSource.CardBill && due != null &&
+                    remaining != null && remaining > 0L
+                ) {
+                    bills += br.com.contasalfa.finance.ScenarioBill(
+                        "${source.cardId}:${source.month}", event.title, due, remaining,
+                    )
+                }
+            }
+            month to br.com.contasalfa.finance.scenarioPeriodMargin(state.budget(ledger.summary), calendar)
         }
-        br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(), margins, startDay)
+        br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(), margins, startDay,
+            bills.distinctBy { it.id }.sortedWith(compareBy({ it.due }, { it.id })))
     }
 
     internal fun observeProjection(today: LocalDate): Flow<ShoppingProjection> {

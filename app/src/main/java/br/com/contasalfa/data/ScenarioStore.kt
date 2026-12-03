@@ -9,6 +9,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import br.com.contasalfa.finance.FinancialScenario
 import br.com.contasalfa.finance.ScenarioChange
 import br.com.contasalfa.finance.ScenarioReference
+import br.com.contasalfa.finance.ScenarioAdvance
+import br.com.contasalfa.finance.ScenarioBill
 import br.com.contasalfa.finance.ScenarioPurchase
 import br.com.contasalfa.finance.ScenarioCardPayment
 import br.com.contasalfa.finance.months
@@ -49,7 +51,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
     }
 
     suspend fun backupSnapshot(): JSONObject = JSONObject()
-        .put("version", 3)
+        .put("version", 4)
         .put("items", encodeScenarios(scenarios.first()))
 
     // The backup coordinator holds scenarioWriteMutex from journal creation through commit or recovery.
@@ -65,7 +67,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
 }
 
 internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> {
-    require(payload.get("version") in setOf(1, 2, 3)) { "Versão de cenários incompatível." }
+    require(payload.get("version") in setOf(1, 2, 3, 4)) { "Versão de cenários incompatível." }
     return decodeScenarios(payload.getJSONArray("items")).also { scenarios ->
         require(scenarios.map { it.id }.distinct().size == scenarios.size) { "Cenário duplicado no backup." }
         scenarios.forEach { it.validate() }
@@ -84,6 +86,7 @@ private fun encodeScenarios(scenarios: List<FinancialScenario>) = JSONArray(scen
 private fun encode(scenario: FinancialScenario) = JSONObject()
         .put("id", scenario.id).put("name", scenario.name).put("captured", scenario.reference.capturedEpochDay)
         .put("startDay", scenario.reference.startDay ?: JSONObject.NULL)
+        .put("bills", JSONArray(scenario.reference.cardBills.map { it.toJson() }))
         .put("margins", JSONObject(scenario.reference.margins.mapKeys { it.key.toString() }
             .mapValues { it.value ?: JSONObject.NULL }))
         .put("changes", JSONArray(scenario.changes.map {
@@ -93,6 +96,7 @@ private fun encode(scenario: FinancialScenario) = JSONObject()
                 .put("lastMonth", it.lastMonth?.toString() ?: JSONObject.NULL)
                 .put("enabled", it.enabled)
                 .put("purchase", it.purchase?.toJson())
+                .put("advance", it.advance?.let { move -> JSONObject().put("date", move.date.toString()).put("bill", move.bill.toJson()) })
         }))
 
 private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
@@ -103,7 +107,8 @@ private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
         FinancialScenario(entry.getString("id"), entry.getString("name"),
             ScenarioReference(entry.requiredInteger("captured"), margins.keys().asSequence().associate { month ->
                 YearMonth.parse(month) to if (margins.isNull(month)) null else margins.requiredInteger(month)
-            }, if (entry.isNull("startDay")) null else Math.toIntExact(entry.requiredInteger("startDay"))),
+            }, if (entry.isNull("startDay")) null else Math.toIntExact(entry.requiredInteger("startDay")),
+                entry.optJSONArray("bills")?.let { bills -> List(bills.length()) { bills.getJSONObject(it).scenarioBill() } }.orEmpty()),
             List(changes.length()) {
                 val item = changes.getJSONObject(it)
                 val month = YearMonth.parse(item.getString("month"))
@@ -113,7 +118,10 @@ private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
                     else -> YearMonth.parse(item.getString("lastMonth"))
                 }
                 ScenarioChange(month, item.getString("description"), item.requiredInteger("cents"),
-                    lastMonth, item.optBoolean("enabled", true), item.optJSONObject("purchase")?.scenarioPurchase())
+                    lastMonth, item.optBoolean("enabled", true), item.optJSONObject("purchase")?.scenarioPurchase(),
+                    item.optJSONObject("advance")?.let { move ->
+                        ScenarioAdvance(move.getJSONObject("bill").scenarioBill(), LocalDate.parse(move.getString("date")))
+                    })
             })
     }
 }
@@ -145,3 +153,9 @@ private fun JSONObject.scenarioPurchase(): ScenarioPurchase {
                 if (card.isNull("available")) null else card.requiredInteger("available"))
         })
 }
+
+private fun ScenarioBill.toJson() = JSONObject().put("id", id).put("title", title)
+    .put("due", due.toString()).put("cents", cents)
+
+private fun JSONObject.scenarioBill() = ScenarioBill(getString("id"), getString("title"),
+    LocalDate.parse(getString("due")), requiredInteger("cents"))
