@@ -82,6 +82,28 @@ internal class PlanningRepository(
         })
     }
 
+    fun essentialFixedSources(month: YearMonth) = flow {
+        importOnce()
+        emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
+            database.withTransaction {
+                val snapshot = database.obligations()
+                val current = month.toString()
+                snapshot.fixed.asSequence().filter { item ->
+                    !item.income && item.firstInstallment == null && item.starts <= current &&
+                        (item.endsBefore == null || item.endsBefore > current)
+                }.mapNotNull { item ->
+                    val interval = item.intervalMonths ?: 1
+                    val upcoming = (0 until interval).asSequence().mapNotNull { offset ->
+                        snapshot.fixedAt(ObligationKey(month.plusMonths(offset.toLong()), item.id))
+                    }.firstOrNull { it.original > 0L }
+                    upcoming?.let {
+                        br.com.contasalfa.finance.EssentialFixedSource(item.id, item.name, it.original, interval)
+                    }?.takeIf { it.monthlyCents > 0L }
+                }.sortedWith(compareBy({ it.name }, { it.id })).toList()
+            }
+        })
+    }
+
     fun realizationHistory(year: Int) = flow {
         importOnce()
         emitAll(database.invalidationTracker.createFlow(*obligationTables).map {

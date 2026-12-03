@@ -17,3 +17,17 @@ internal fun compareGoalDeadline(current: java.time.YearMonth, desired: String?,
     val available = java.time.temporal.ChronoUnit.MONTHS.between(current, java.time.YearMonth.parse(desired))
     return months - available
 }
+
+internal data class EssentialFixedSource(
+    val id: String,
+    val name: String,
+    val occurrenceCents: Long,
+    val intervalMonths: Int,
+) {
+    val monthlyCents: Long = essentialMonthlyEquivalent(occurrenceCents, intervalMonths)
+}
+
+internal fun essentialMonthlyEquivalent(cents: Long, intervalMonths: Int): Long {
+    require(cents in 1..MAX_AMOUNT_CENTS && intervalMonths in fixedMonthlyIntervals)
+    return cents / intervalMonths + if ((cents % intervalMonths) * 2 >= intervalMonths) 1 else 0
+}

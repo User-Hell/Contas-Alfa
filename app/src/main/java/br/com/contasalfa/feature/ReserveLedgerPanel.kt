@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false,
-    essentialSources: List<br.com.contasalfa.data.FixedCommitment> = emptyList(),
+    essentialSources: List<br.com.contasalfa.finance.EssentialFixedSource> = emptyList(),
     detailId: String? = null, onGoalDetails: (String) -> Unit = {}) {
     val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())

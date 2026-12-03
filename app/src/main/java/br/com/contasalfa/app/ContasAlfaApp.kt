@@ -629,9 +629,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                         androidx.compose.material3.Text("‹ Voltar")
                                     }
                                     br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
+                                    val essentialSources = if (emergency) {
+                                        key(overviewMonth) {
+                                            remember(model, overviewMonth) { model.essentialFixedSources(overviewMonth) }
+                                                .collectAsStateWithLifecycle(initialValue = emptyList()).value
+                                        }
+                                    } else emptyList()
                                     ReserveLedgerPanel(model.reserveLedger,
                                         calculateMonthlyBudget(data.summary, LocalDate.now()), overviewMonth,
-                                        financialMonthStart, emergencyOnly = emergency, essentialSources = data.commitments,
+                                        financialMonthStart, emergencyOnly = emergency, essentialSources = essentialSources,
                                         onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
                                 }
                             }
