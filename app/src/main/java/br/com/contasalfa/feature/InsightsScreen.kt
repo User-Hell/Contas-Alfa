@@ -46,7 +46,7 @@ import br.com.contasalfa.finance.InsightSignal
 import br.com.contasalfa.finance.MonthlyInsights
 import br.com.contasalfa.finance.RecordedSpendingComparison
 import br.com.contasalfa.finance.recordedSpendingComparison
-import br.com.contasalfa.finance.insightTrendEvidence
+import br.com.contasalfa.finance.insightEvidenceHistory
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.WeeklyFlow
 import br.com.contasalfa.finance.formatMoney
@@ -87,9 +87,12 @@ internal fun InsightsScreen(
             current to recordedSpendingComparison(summary, current, previous, previousTransactions, today)
         }
     }
-    val trendEvidence = remember(month, summary.financialMonthStartDay, today, trend) {
-        insightTrendEvidence(month, summary.financialMonthStartDay, today, trend)
+    val evidenceHistory = remember(summary.financialMonthStartDay, today, trend) {
+        insightEvidenceHistory(trend, summary.financialMonthStartDay, today)
     }
+    val trendEvidence = evidenceHistory.filter { it.months.last().month == month }
+    var showEvidenceHistory by rememberSaveable { mutableStateOf(false) }
+    var expandedOccurrence by rememberSaveable { mutableStateOf<String?>(null) }
     var diagnosticFilter by rememberSaveable { mutableIntStateOf(0) }
     var expandedSignal by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var view by rememberSaveable { mutableIntStateOf(0) }
@@ -193,11 +196,7 @@ internal fun InsightsScreen(
                 val evidenceFilter = if (recovery) 3 else 1
                 if (diagnosticFilter == 0 || diagnosticFilter == evidenceFilter) {
                     visible = true
-                    val title = when (evidence.signal) {
-                        InsightSignal.REPEATED_DEFICIT -> "Déficit pelo segundo mês consecutivo"
-                        InsightSignal.SPENDING_GROWTH -> "Saídas pagas subiram por dois meses seguidos"
-                        InsightSignal.DEFICIT_RECOVERY -> "Resultado voltou ao equilíbrio"
-                    }
+                    val title = evidence.signal.title()
                     val spending = evidence.signal == InsightSignal.SPENDING_GROWTH
                     TextButton(onClick = {
                         expandedSignal = evidence.signal.name.takeUnless { it == expandedSignal }
@@ -219,6 +218,34 @@ internal fun InsightsScreen(
                 }
             }
             if (!visible) Text("Nenhum diagnóstico disponível neste recorte.")
+            TextButton(onClick = { showEvidenceHistory = !showEvidenceHistory }) {
+                Text(if (showEvidenceHistory) "Ocultar histórico de diagnósticos" else "Histórico de diagnósticos")
+            }
+            if (showEvidenceHistory) {
+                Text("Ocorrências calculadas a partir das competências encerradas disponíveis no gráfico.",
+                    style = MaterialTheme.typography.bodySmall)
+                val history = evidenceHistory.filter {
+                    diagnosticFilter == 0 ||
+                        diagnosticFilter == if (it.signal == InsightSignal.DEFICIT_RECOVERY) 3 else 1
+                }
+                if (history.isEmpty()) Text("Nenhuma ocorrência com evidência neste recorte.")
+                history.forEach { occurrence ->
+                    val competence = occurrence.months.last().month
+                    val key = "$competence:${occurrence.signal.name}"
+                    TextButton(onClick = { expandedOccurrence = key.takeUnless { it == expandedOccurrence } }) {
+                        Text("${monthLabel(competence)} · ${occurrence.signal.title()}")
+                    }
+                    if (expandedOccurrence == key) {
+                        val spending = occurrence.signal == InsightSignal.SPENDING_GROWTH
+                        occurrence.months.forEach { sample ->
+                            InsightAmount(monthLabel(sample.month), if (spending) sample.cashExpenseCents else sample.realBalanceCents)
+                        }
+                        if (competence != month) TextButton(onClick = { onMonthChange(competence) }) {
+                            Text("Abrir competência")
+                        }
+                    }
+                }
+            }
         }
         if (trend.isNotEmpty()) RealizedTrend(trend)
         AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
@@ -359,4 +386,10 @@ private fun InsightBar(
     val fraction = limitUsageRatio(value, scale).coerceIn(0f, 1f)
     LinearProgressIndicator(progress = { fraction }, color = color,
         modifier = Modifier.fillMaxWidth().height(5.dp).clearAndSetSemantics {})
+}
+
+private fun InsightSignal.title() = when (this) {
+    InsightSignal.REPEATED_DEFICIT -> "Déficit pelo segundo mês consecutivo"
+    InsightSignal.SPENDING_GROWTH -> "Saídas pagas subiram por dois meses seguidos"
+    InsightSignal.DEFICIT_RECOVERY -> "Resultado voltou ao equilíbrio"
 }

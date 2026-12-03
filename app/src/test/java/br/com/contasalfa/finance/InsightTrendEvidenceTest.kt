@@ -58,6 +58,18 @@ class InsightTrendEvidenceTest {
         }
     }
 
+    @Test fun occurrenceHistoryKeepsChronologyAndDoesNotResolveMissingMonths() {
+        val jan = sample(-2, 50, 80)
+        val feb = sample(-1, 50, 90)
+        val mar = sample(0, 100, 95)
+        val may = sample(2, 100, 50)
+        val history = insightEvidenceHistory(listOf(may, mar, jan, feb), 1, april)
+        assertEquals(listOf(march, march, feb.month), history.map { it.months.last().month })
+        assertEquals(listOf(InsightSignal.SPENDING_GROWTH, InsightSignal.DEFICIT_RECOVERY, InsightSignal.REPEATED_DEFICIT),
+            history.map { it.signal })
+        assertEquals(history, insightEvidenceHistory(listOf(jan, feb, mar, may), 1, LocalDate.of(2026, 6, 1)))
+    }
+
     @Test fun financialMonthMustBeClosedEvenAfterTheCivilMonthEnds() {
         val months = listOf(sample(-2, 50, 80), sample(-1, 60, 90), sample(0, 100, 50))
 

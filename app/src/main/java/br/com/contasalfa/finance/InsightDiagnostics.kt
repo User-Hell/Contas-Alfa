@@ -57,3 +57,11 @@ internal fun insightTrendEvidence(
         }
     }
 }
+
+internal fun insightEvidenceHistory(
+    trend: List<RealizedMonth>,
+    financialMonthStartDay: Int,
+    today: LocalDate,
+): List<InsightTrendEvidence> = trend.map { it.month }.distinct().sortedDescending().flatMap { month ->
+    insightTrendEvidence(month, financialMonthStartDay, today, trend)
+}
