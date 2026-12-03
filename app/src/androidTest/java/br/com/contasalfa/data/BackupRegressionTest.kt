@@ -30,6 +30,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun collectionMergeRemapsProductCollisionAndIsIdempotent() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val original = ShoppingItem("Produto da coleção", ListKind.SHOPPING, 500L, "Compras",
+                ListPriority.MEDIUM, "", "", "", id = 1)
+            db.shoppingDao().insert(original)
+            val dao = db.shoppingCollectionDao()
+            val firstCollection = ShoppingCollection("first", "Casa")
+            val secondCollection = ShoppingCollection("second", "Favoritos")
+            dao.save(firstCollection)
+            dao.save(secondCollection)
+            dao.link(CollectionProduct("first", 1))
+            dao.link(CollectionProduct("second", 1))
+            val archive = backups.readBackup(export(backups).inputStream())
+            db.shoppingDao().delete(original)
+            db.shoppingDao().insert(original.copy(name = "Produto local"))
+            backups.restore(archive, replace = false)
+            backups.restore(archive, replace = false)
+            val products = ShoppingRepository(db).items.first()
+            assertEquals(2, products.size)
+            val remapped = products.single { it.name == original.name }
+            assertNotEquals(1L, remapped.id)
+            assertEquals(setOf(CollectionProduct("first", remapped.id), CollectionProduct("second", remapped.id)),
+                dao.observeProducts().first().toSet())
+            dao.delete(firstCollection)
+            assertEquals(listOf(CollectionProduct("second", remapped.id)), dao.observeProducts().first())
+            assertEquals(2, ShoppingRepository(db).items.first().size)
+            assertTrue(db.checkoutDao().records().isEmpty())
+        }
+    }
+
     @Test fun restoresMultipleMascotImagesAndTheirIndependentOptions() = runBlocking {
         usingBackup { backups, _, settings, files ->
             val expression = br.com.contasalfa.mascot.MascotExpression.CONFIDENT

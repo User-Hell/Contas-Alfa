@@ -65,7 +65,14 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var shareUnavailable by remember { mutableStateOf(false) }
-    val list = records
+    val collections by repository.collections.collectAsStateWithLifecycle(emptyList())
+    val memberships by repository.collectionProducts.collectAsStateWithLifecycle(emptyList())
+    val membersByCollection = remember(memberships) { memberships.groupBy { it.collectionId } }
+    var collectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var managingCollections by rememberSaveable { mutableStateOf(false) }
+    val collection = collections.firstOrNull { it.id == collectionId }
+    val scopedIds = collection?.let { item -> membersByCollection[item.id].orEmpty().mapTo(hashSetOf()) { it.productId } }
+    val list = remember(records, scopedIds) { if (scopedIds == null) records else records.filter { it.id in scopedIds } }
     val categories = remember(list) { list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     val activeCategory = category?.takeIf { it in categories }
     val visible = remember(list, filter, priorityFilter, activeCategory, query, sort) {
@@ -103,6 +110,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 
     val detail = records.firstOrNull { it.id == detailId }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    if (managingCollections) {
+        CollectionManager(collections, memberships, busy, error, { managingCollections = false },
+            { id, name -> update { repository.saveCollection(id, name) } },
+            { item -> update { repository.deleteCollection(item) } })
+        return
+    }
     if (acquisitionHistory) {
         AcquisitionHistory(repository) { acquisitionHistory = false }
         return
@@ -164,6 +177,14 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
             FinanceCard {
                 Text("Informações", style = MaterialTheme.typography.titleMedium)
+                if (collections.isNotEmpty()) {
+                    Text("Coleções")
+                    collections.forEach { group ->
+                        val included = membersByCollection[group.id].orEmpty().any { it.productId == detail.id }
+                        FilterChip(included, { update { repository.setCollectionProduct(group.id, detail.id, !included) } },
+                            { Text(group.name) }, enabled = !busy)
+                    }
+                }
                 OverviewLine("Loja", "", detail.platform.ifBlank { "Sem loja" })
                 OverviewLine("Categoria", "", detail.category.ifBlank { "Sem categoria" })
                 if (detail.notes.isNotBlank()) Text(detail.notes)
@@ -232,6 +253,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         item {
+            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
+                { collectionId = it }, { managingCollections = true })
+            if (collection != null) Text("Filtrando: ${collection.name}")
             TextButton(onClick = { acquisitionHistory = true }) { Text("Histórico de aquisições") }
         }
         item {

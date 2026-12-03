@@ -46,6 +46,8 @@ private val tables = listOf(
     BackupTable("reserve_accounts", 15, listOf("id")),
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
     BackupTable("checkout_records", 16, listOf("id")),
+    BackupTable("shopping_collections", 19, listOf("id")),
+    BackupTable("shopping_collection_products", 19, listOf("collectionId", "productId")),
     BackupTable("checkout_products", 16, listOf("productId")),
     BackupTable("checkout_drafts", 18, listOf("draftKey")),
 )
@@ -187,6 +189,14 @@ internal fun validateManifest(
         require(revision.getAsLong("cents") > 0)
     }
     val reserveAccounts = rows.getValue("reserve_accounts").mapTo(hashSetOf()) { it.getAsString("id") }
+    val collectionIds = rows.getValue("shopping_collections").map { row ->
+        require(row.getAsString("name").orEmpty().let { it.isNotBlank() && it.length <= 80 })
+        requireNotNull(row.getAsString("id")).also { require(it.isNotBlank()) }
+    }.toSet()
+    val productIds = rows.getValue("shopping_items").map { it.getAsLong("id") }.toSet()
+    require(rows.getValue("shopping_collection_products").all {
+        it.getAsString("collectionId") in collectionIds && it.getAsLong("productId") in productIds
+    })
     validateCheckoutLinks(rows)
     val checkoutIds = rows.getValue("checkout_records").mapTo(hashSetOf()) { it.getAsString("id") }
     val reserveMovements = rows.getValue("reserve_movements")
@@ -327,6 +337,12 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 used.add(id)
                 if (table.name == "transactions") transactionIds[oldId] = id
                 if (table.name == "shopping_items") shoppingIds[oldId] = id
+            }
+        } else if (table.name == "shopping_collection_products") {
+            backup.rows.getValue(table.name).forEach { input ->
+                val row = ContentValues(input)
+                row.put("productId", shoppingIds.getValue(row.getAsLong("productId")))
+                db.insert(table.name, android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE, row)
             }
         } else if (table.name == "checkout_drafts") {
             backup.rows.getValue(table.name).forEach draft@{ input ->

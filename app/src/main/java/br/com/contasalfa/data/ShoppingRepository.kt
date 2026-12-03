@@ -72,6 +72,22 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
 
     internal fun checkoutProductIds() = database.checkoutDao().observeProductIds()
 
+    internal val collections = database.shoppingCollectionDao().observe()
+    internal val collectionProducts = database.shoppingCollectionDao().observeProducts()
+
+    internal suspend fun saveCollection(id: String?, name: String) {
+        require(name.isNotBlank() && name.trim().length <= 80)
+        database.shoppingCollectionDao().save(ShoppingCollection(id ?: UUID.randomUUID().toString(), name.trim()))
+    }
+
+    internal suspend fun deleteCollection(collection: ShoppingCollection) = database.shoppingCollectionDao().delete(collection)
+
+    internal suspend fun setCollectionProduct(collectionId: String, productId: Long, included: Boolean) {
+        val link = CollectionProduct(collectionId, productId)
+        val dao = database.shoppingCollectionDao()
+        if (included) dao.link(link) else dao.unlink(link)
+    }
+
     internal fun observeAcquisitions() = database.checkoutDao().observeRecords()
 
     internal suspend fun checkoutDraft(key: String) = database.checkoutDao().draft(key)

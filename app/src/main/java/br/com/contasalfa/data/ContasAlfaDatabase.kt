@@ -5,18 +5,19 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 18
+internal const val DATABASE_SCHEMA = 19
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
 )
 internal abstract class ContasAlfaDatabase : RoomDatabase() {
+    abstract fun shoppingCollectionDao(): ShoppingCollectionDao
     abstract fun checkoutDao(): CheckoutDao
     abstract fun reserveLedgerDao(): ReserveLedgerDao
     abstract fun cardsDao(): CardsDao
@@ -191,5 +192,17 @@ internal val migrateFinance17To18 = object : Migration(17, 18) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE reserve_accounts ADD COLUMN essentialMonthlyCents INTEGER")
         db.execSQL("ALTER TABLE reserve_accounts ADD COLUMN temporaryMonthlyCents INTEGER")
+    }
+}
+
+internal val migrateFinance18To19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS shopping_collections (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS shopping_collection_products (
+            collectionId TEXT NOT NULL, productId INTEGER NOT NULL,
+            PRIMARY KEY (collectionId, productId),
+            FOREIGN KEY (collectionId) REFERENCES shopping_collections(id) ON DELETE CASCADE,
+            FOREIGN KEY (productId) REFERENCES shopping_items(id) ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_collection_products_productId ON shopping_collection_products(productId)")
     }
 }
