@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false,
+    essentialSources: List<br.com.contasalfa.data.FixedCommitment> = emptyList(),
     detailId: String? = null, onGoalDetails: (String) -> Unit = {}) {
     val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
@@ -99,7 +100,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     val history by repository.history.collectAsStateWithLifecycle(emptyList())
     val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
     if (editingEssentials && reserve != null) {
-        EssentialCostsEditor(reserve.account, busy, error, { editingEssentials = false }) { costs ->
+        EssentialCostsEditor(reserve.account, essentialSources, busy, error, { editingEssentials = false }) { costs ->
             write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
         }
         return
@@ -506,6 +507,19 @@ private fun GoalPlanSummary(balance: ReserveAccountBalance, movements: List<br.c
         GoalContributionPace.INSUFFICIENT_HISTORY -> "Histórico insuficiente"
     }
     OverviewLine("Pelo ritmo atual", pace, schedule.actualMonths?.let(::duration) ?: "Sem previsão")
+    if (balance.savedCents < account.targetCents) {
+        fun comparison(delta: Long) = when {
+            delta == 0L -> "No prazo desejado"
+            delta < 0 -> "${-delta} mês(es) antes do prazo"
+            else -> "$delta mês(es) depois do prazo"
+        }
+        compareGoalDeadline(month, account.desiredMonth, schedule.planMonths)?.let {
+            OverviewLine("Plano × prazo", "", comparison(it))
+        }
+        compareGoalDeadline(month, account.desiredMonth, schedule.actualMonths)?.let {
+            OverviewLine("Ritmo × prazo", "", comparison(it))
+        }
+    }
 }
 
 @Composable

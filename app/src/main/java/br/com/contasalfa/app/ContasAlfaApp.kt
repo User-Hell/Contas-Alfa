@@ -612,7 +612,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
                                     ReserveLedgerPanel(model.reserveLedger,
                                         calculateMonthlyBudget(data.summary, LocalDate.now()), overviewMonth,
-                                        financialMonthStart, emergencyOnly = emergency,
+                                        financialMonthStart, emergencyOnly = emergency, essentialSources = data.commitments,
                                         onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
                                 }
                             }

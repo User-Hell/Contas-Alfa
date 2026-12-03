@@ -31,6 +31,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     var expense by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    var action by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamed by rememberSaveable { mutableStateOf("") }
     val active = scenarios.find { it.id == selected }
     fun reference() = projection?.let {
         ScenarioReference(LocalDate.now().toEpochDay(), it.months(12).associate { month -> month.month to month.freeMarginCents })
@@ -80,6 +82,32 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                 TextButton(enabled = !busy && projection != null, onClick = {
                     reference()?.let { fresh -> persist { store.save(active.copy(reference = fresh)) } }
                 }) { Text("Atualizar referência") }
+            }
+            Row {
+                TextButton(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
+                TextButton(enabled = !busy, onClick = { action = "delete" }) { Text("Excluir cenário") }
+            }
+            if (action != null) {
+                val deleting = action == "delete"
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { if (!busy) action = null },
+                    title = { Text(if (deleting) "Excluir cenário?" else "Renomear cenário") },
+                    text = {
+                        if (deleting) Text(active.name)
+                        else OutlinedTextField(renamed, { renamed = it }, label = { Text("Nome do cenário") }, singleLine = true)
+                    },
+                    confirmButton = {
+                        TextButton(enabled = !busy && (deleting || renamed.isNotBlank()), onClick = {
+                            val newName = renamed.trim()
+                            persist {
+                                if (deleting) { store.delete(active.id); selected = null }
+                                else store.save(active.copy(name = newName))
+                                action = null
+                            }
+                        }) { Text(if (deleting) "Excluir" else "Salvar nome") }
+                    },
+                    dismissButton = { TextButton(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
+                )
             }
             val months = active.months()
             val chosen = months.getOrNull(monthIndex)
