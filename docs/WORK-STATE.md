@@ -285,3 +285,5 @@ CI 47011315806: compilação e unitários aprovados, 64/66 instrumentados. Duas 
 CI 47013547205 em 277dc67: 65/66 instrumentados. O retorno do Extrato detalhado passou e o teste expirou na abertura de Histórico e fatura, linha 56. O Histórico agora exibe a rota enquanto carrega. O teste mantém 10 s para cada condição e verifica separadamente a chegada ao destino e a renderização da ação de lançamentos. A causa da recorrência anterior segue em aberto.
 
 Room 20 adiciona ícone e cor às coleções e vínculo opcional de um produto a uma Meta. O vínculo é organizacional e não seleciona nem movimenta recursos no checkout. Backup valida a referência e remapeia o produto durante mesclagem. O teste de colisão e mesclagem repetida cobre vínculo e estilo. Mídia de produtos e cancelamento de mídia do Kyu continuam pendentes. Aguardando CI.
+
+[CI 47017117960](https://github.com/User-Hell/Contas-Alfa/actions/runs/47017117960) em ad89e42: compilação, unitários e OK (66 tests). Passaram navegação do Histórico, upgrades legados e restauração/mesclagem dos vínculos de Compras. A recorrência anterior permanece documentada e sua causa não está conclusivamente isolada.
