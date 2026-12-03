@@ -1,0 +1,32 @@
+package br.com.contasalfa.finance
+
+import java.time.LocalDate
+import java.time.YearMonth
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CalendarTrajectoryTest {
+    @Test fun appliesOnlyRemainingScheduledCashOnKnownDates() {
+        val month = YearMonth.of(2027, 1)
+        val start = month.atDay(30)
+        val source = CalendarEventSource.Statement(month)
+        fun event(type: CalendarEventType, date: LocalDate?, remaining: Long, nested: Boolean = false) =
+            FinancialCalendarEvent(type, type.name, date, 500, source, remaining, includedInInvoice = nested)
+        fun day(date: LocalDate, vararg events: FinancialCalendarEvent) =
+            FinancialCalendarDay(CalendarDay(date, emptyList(), 0, 0), events.toList())
+        val calendar = FinancialCalendar(listOf(listOf(
+            day(start.minusDays(1), event(CalendarEventType.FIXED_DUE, start.minusDays(1), 120)),
+            day(start, event(CalendarEventType.EXPECTED_INCOME, start, 300),
+                event(CalendarEventType.INVOICE_DUE, start, 100), event(CalendarEventType.INSTALLMENT_DUE, start, 100, true)),
+            day(start.plusDays(1), event(CalendarEventType.FIXED_DUE, start.plusDays(1), 0),
+                event(CalendarEventType.PAYMENT, start.plusDays(1), 400)),
+        )), listOf(event(CalendarEventType.FIXED_DUE, null, 90)), FinancialMonth(month), CalendarProjectionBase(start, -50))
+        val trajectory = checkNotNull(calendar.projectedTrajectory())
+        assertEquals(listOf(CashFlowPoint(start, -50, 200), CashFlowPoint(start.plusDays(1), 150, 0)), trajectory.points)
+        assertEquals(120L, trajectory.pastDueCents)
+        assertEquals(1, trajectory.undatedCount)
+        assertNull(calendar.copy(projectionBase = null).projectedTrajectory())
+        assertEquals(700L, realizedUnreservedCash(1_000, 100, 200))
+    }
+}

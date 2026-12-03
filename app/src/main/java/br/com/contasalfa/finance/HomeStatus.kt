@@ -101,7 +101,7 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
         else -> summary.month.lengthOfMonth() - today.dayOfMonth + 1
     }
     val availability = spendingAvailability(
-        realBalance - committed - summary.savedCents - remainingSavings - summary.netReserveMovementCents,
+        realizedUnreservedCash(realBalance, summary.savedCents, summary.netReserveMovementCents) - committed - remainingSavings,
         summary.pendingIncomeCents, limitRemaining, daysLeft, summary.month == currentMonth,
     )
 
@@ -215,3 +215,6 @@ internal fun MonthlyBudget.forecastComponents(): List<Pair<ForecastComponent, Lo
     ForecastComponent.OPEN to -periodOpenObligationsCents,
     ForecastComponent.BALANCE to plannedBalanceCents,
 )
+
+internal fun realizedUnreservedCash(realized: Long, legacySaved: Long, netReserveMovement: Long): Long =
+    realized - legacySaved - netReserveMovement

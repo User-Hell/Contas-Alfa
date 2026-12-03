@@ -37,6 +37,7 @@ import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.finance.CalendarProjectionFilter
 import br.com.contasalfa.finance.projectedEvents
+import br.com.contasalfa.finance.projectedTrajectory
 import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.CalendarEventType
 import br.com.contasalfa.finance.FinancialCalendar
@@ -128,8 +129,9 @@ internal fun CalendarScreen(
             CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
         }
         if (projections) {
+            val trajectory = remember(calendar) { calendar.projectedTrajectory() }
             CalendarProjections(
-                filteredCalendar, day,
+                filteredCalendar, day, trajectory,
                 onSelect = { selectedDate = it.toString() },
                 onOpenAgenda = {
                     selectedDate = it.toString()

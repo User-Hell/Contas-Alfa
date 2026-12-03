@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.finance.CalendarConcentration
+import br.com.contasalfa.finance.CalendarTrajectory
 import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.FinancialCalendar
 import br.com.contasalfa.finance.FinancialCalendarDay
@@ -38,10 +39,17 @@ private val shortDate = DateTimeFormatter.ofPattern("dd/MM")
 internal fun CalendarProjections(
     calendar: FinancialCalendar,
     day: FinancialCalendarDay,
+    trajectory: CalendarTrajectory?,
     onSelect: (LocalDate) -> Unit,
     onOpenAgenda: (LocalDate) -> Unit,
     onOpenEvent: (CalendarEventSource) -> Unit,
 ) {
+    if (trajectory != null) {
+        CalendarCashFlow(trajectory.points, day.date, projection = trajectory, onSelect = onSelect)
+    } else SectionCard {
+        Text("Trajetória projetada", style = MaterialTheme.typography.titleMedium)
+        Text("O saldo de referência requer movimentações realizadas na competência atual.")
+    }
     val period = calendar.period
     val intervals = remember(calendar) {
         calendarConcentration(period.start, period.endExclusive,

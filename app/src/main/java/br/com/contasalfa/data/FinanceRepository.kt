@@ -279,7 +279,15 @@ private class FinanceRead(
     suspend fun calendar(totals: BudgetTotals, startDay: Int): br.com.contasalfa.finance.FinancialCalendar {
         val month = YearMonth.parse(totals.month)
         val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
-        return financialCalendar(month, ledger(totals, startDay = startDay).transactions, obligations, cards, today, period)
+        val ledger = ledger(totals, startDay = startDay)
+        val calendar = financialCalendar(month, ledger.transactions, obligations, cards, today, period)
+        if (today !in period) return calendar
+        val observed = calendar.weeks.flatten().filterNotNull().map { it.ledger }.filter { it.date <= today }
+        if (observed.none { it.entries.isNotEmpty() }) return calendar
+        val realized = br.com.contasalfa.finance.dailyCashFlow(observed, today).last().accumulatedCents
+        val reserved = reserves.netMovement(period.start.toEpochDay(), today.plusDays(1).toEpochDay())
+        val base = br.com.contasalfa.finance.realizedUnreservedCash(realized, ledger.summary.savedCents, reserved)
+        return calendar.copy(projectionBase = br.com.contasalfa.finance.CalendarProjectionBase(today, base))
     }
 
     suspend fun ledger(
