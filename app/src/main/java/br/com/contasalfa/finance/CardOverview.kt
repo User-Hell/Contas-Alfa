@@ -85,3 +85,15 @@ internal fun CardSnapshot.limitedCreditExposure(): CardCreditExposure? {
     if (exposures.isEmpty()) return null
     return CardCreditExposure(exposures.sumOf { it.usedCents }, exposures.sumOf { requireNotNull(it.limitCents) })
 }
+
+internal data class CardWalletEntry(val card: BankCard, val invoice: CardInvoice, val exposure: CardCreditExposure)
+
+internal data class CardWallet(val entries: List<CardWalletEntry>) {
+    val outstandingCents: Long = entries.sumOf { it.exposure.usedCents }
+    val invoiceRemainingCents: Long = entries.sumOf { it.invoice.remainingCents }
+    val configuredCards: Int = entries.count { it.exposure.availableCents != null }
+    val availableCents: Long? = if (configuredCards == 0) null else entries.sumOf { it.exposure.availableCents ?: 0L }
+}
+
+internal fun buildCardWallet(snapshot: CardSnapshot, month: YearMonth): CardWallet =
+    CardWallet(snapshot.cards.map { card -> CardWalletEntry(card, snapshot.invoice(card, month), snapshot.creditExposure(card)) })

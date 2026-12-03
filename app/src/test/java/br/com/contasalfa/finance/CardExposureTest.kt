@@ -10,6 +10,23 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CardExposureTest {
+    @Test fun walletDoesNotOffsetOneCardsOverageAgainstAnotherCardsAvailableLimit() {
+        val month = YearMonth.of(2027, 1)
+        val a = BankCard("a", "A", 0, 20, 25, 1_000)
+        val b = a.copy(id = "b", name = "B")
+        val noLimit = a.copy(id = "c", name = "C", limitCents = null)
+        val snapshot = CardSnapshot(listOf(a, b, noLimit), invoices = listOf(
+            SavedCardInvoice("a", month.toString(), 1_200, null, null),
+            SavedCardInvoice("b", month.toString(), 300, null, null),
+            SavedCardInvoice("c", month.plusMonths(1).toString(), 200, null, null),
+        ))
+        val wallet = buildCardWallet(snapshot, month)
+        assertEquals(1_700L, wallet.outstandingCents)
+        assertEquals(1_500L, wallet.invoiceRemainingCents)
+        assertEquals(700L, wallet.availableCents)
+        assertEquals(2, wallet.configuredCards)
+    }
+
     @Test fun historyIsScopedToTheCardAndYearAndPreservesZeroInvoices() {
         val card = BankCard("a", "A", 0, 20, 25, null)
         val other = card.copy(id = "b")

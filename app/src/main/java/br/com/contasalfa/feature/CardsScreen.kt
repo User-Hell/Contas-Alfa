@@ -69,6 +69,8 @@ internal fun CardsScreen(
     back: () -> Unit,
 ) {
     var selected by rememberSaveable(initialCardId) { mutableStateOf(initialCardId) }
+    var walletOrder by rememberSaveable { mutableIntStateOf(0) }
+    var showWallet by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var fixing by rememberSaveable { mutableStateOf(false) }
@@ -77,10 +79,20 @@ internal fun CardsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val feedback = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val card = data.cards.firstOrNull { it.id == selected } ?: data.cards.firstOrNull()
-    val invoice = card?.let { data.invoice(it, month) }
+    val wallet = remember(data, month) { br.com.contasalfa.finance.buildCardWallet(data, month) }
+    val ordered = remember(wallet, walletOrder) {
+        val byName = compareBy<br.com.contasalfa.finance.CardWalletEntry> { it.card.name.lowercase() }.thenBy { it.card.id }
+        when (walletOrder) {
+            1 -> wallet.entries.sortedWith(compareByDescending<br.com.contasalfa.finance.CardWalletEntry> { it.exposure.usedCents }.then(byName))
+            2 -> wallet.entries.sortedWith(compareByDescending<br.com.contasalfa.finance.CardWalletEntry> { it.exposure.availableCents }.then(byName))
+            else -> wallet.entries.sortedWith(byName)
+        }
+    }
+    val active = wallet.entries.firstOrNull { it.card.id == selected } ?: wallet.entries.firstOrNull()
+    val card = active?.card
+    val invoice = active?.invoice
+    val exposure = active?.exposure
     val today = LocalDate.now()
-    val exposure = remember(data, card) { card?.let(data::creditExposure) }
     val overdue = remember(data, today) { data.overdueInvoices(today) }
 
     fun write(action: suspend () -> Unit) {
@@ -126,12 +138,29 @@ internal fun CardsScreen(
                     Button(onClick = { form = "" }) { Text("Adicionar cartão") }
                 }
             } else {
+                FinanceCard {
+                    OverviewLine("Em aberto na carteira", "Inclui outras competências", formatMoney(wallet.outstandingCents))
+                    OverviewLine("Faturas no mês", monthLabel(month), formatMoney(wallet.invoiceRemainingCents))
+                    OverviewLine("Crédito disponível", "${wallet.configuredCards} de ${wallet.entries.size} cartões com limite",
+                        wallet.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
+                    TextButton(onClick = { showWallet = !showWallet }) {
+                        Text(if (showWallet) "Fechar detalhes da carteira" else "Detalhes da carteira")
+                    }
+                    if (showWallet) {
+                        AlfaSegments(listOf("Nome", "Em aberto", "Disponível"), walletOrder) { walletOrder = it }
+                        ordered.forEach { entry ->
+                            OverviewLine(entry.card.name, "Em aberto", formatMoney(entry.exposure.usedCents))
+                            OverviewLine("Disponível", "", entry.exposure.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
+                            TextButton(onClick = { selected = entry.card.id; tab = 0 }) { Text("Ver fatura de ${entry.card.name}") }
+                        }
+                    }
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    data.cards.forEach { item -> WalletCard(item, item.id == card.id) { selected = item.id } }
+                    ordered.forEach { entry -> WalletCard(entry.card, entry.card.id == card.id) { selected = entry.card.id } }
                 }
                 if (data.cards.size > 1) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-                        data.cards.forEach { item ->
+                        ordered.map { it.card }.forEach { item ->
                             Box(Modifier.size(if (item.id == card.id) 9.dp else 6.dp)
                                 .clip(AlfaTokens.Pill)
                                 .background(if (item.id == card.id) MaterialTheme.colorScheme.primary
