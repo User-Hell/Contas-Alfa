@@ -6,6 +6,7 @@ import br.com.contasalfa.finance.PurchasePayment
 import br.com.contasalfa.finance.CheckoutProduct
 import br.com.contasalfa.finance.GoalStatus
 import br.com.contasalfa.finance.creditExposure
+import br.com.contasalfa.finance.goalFundingCaps
 import br.com.contasalfa.finance.quoteCombinedCheckout
 import org.json.JSONObject
 import java.time.LocalDate
@@ -143,6 +144,9 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         if (checkout.record(draft.operationId) == null) checkout.saveDraft(draft)
     }
 
+    internal fun observeCheckoutGoalLinks() = database.shoppingCollectionDao().observeGoals()
+        .map { links -> links.associate { it.productId to it.goalId } }
+
     internal fun checkoutCards() = CardRepository(database).state
     internal fun checkoutGoals() = database.invalidationTracker.createFlow("reserve_accounts", "reserve_movements").map {
         database.withTransaction {
@@ -193,7 +197,14 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
             val reserves = database.reserveLedgerDao()
             require(command.goalCents.values.all { it > 0 })
             require(command.goalCents.values.fold(0L, Math::addExact) <= quote.cashCents)
+            val caps = if (command.goalCents.isEmpty()) emptyMap() else quote.goalFundingCaps(
+                database.shoppingCollectionDao().goalsForProducts(products.map { it.id })
+                    .associate { it.productId to it.goalId },
+            )
             val withdrawals = command.goalCents.toSortedMap().map { (id, cents) ->
+                require(cents <= caps.getOrDefault(id, 0L)) {
+                    "A retirada excede o custo dos produtos vinculados à meta."
+                }
                 val account = requireNotNull(reserves.account(id))
                 require(id != EMERGENCY_RESERVE_ID && account.status == GoalStatus.ACTIVE.name && cents <= reserves.balance(id)) {
                     "Saldo ou meta indisponível para esta compra."

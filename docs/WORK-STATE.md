@@ -23,6 +23,7 @@ O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/
 
 - [CI 47189883573](https://github.com/User-Hell/Contas-Alfa/actions/runs/47189883573) e [CI 47190171296](https://github.com/User-Hell/Contas-Alfa/actions/runs/47190171296) aprovaram compilação, unitários e 82/82 instrumentados.
 - D07: recalcula cotação e residual na troca ou remoção de cartão, mostra faturas e vencimentos e avisa quando a fatura já possui pagamento. Mantém limite disponível atual para compra retroativa, com competência do cartão calculada na data informada. O contrato aprovado exige limite por cartão e fechamento histórico, sem definir reconstrução de limite histórico.
+- D07: uso de saldo de Meta só cobre produtos selecionados e vinculados, com teto pela parte à vista e pelo saldo da Meta. Prévia e gravação usam a mesma regra.
 - O resumo contextual passa a usar o custo efetivo dos produtos confirmados em checkout, incluindo juros rateados uma vez. O cálculo é organizacional. Regressões novas em [G1-COMPRAS-D07](G1-COMPRAS-D07.md), pendentes de CI neste commit.
 
 ## Histórico da G1

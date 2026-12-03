@@ -53,6 +53,8 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     error: String?, close: () -> Unit, confirm: (CheckoutConfirmation) -> Unit) {
     val cards by remember(repository) { repository.checkoutCards() }.collectAsStateWithLifecycle(CardSnapshot())
     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
+    val goalLinks by remember(repository) { repository.observeCheckoutGoalLinks() }
+        .collectAsStateWithLifecycle(emptyMap())
     val saved = remember(draft) { draft?.let { JSONObject(it.content) } ?: JSONObject() }
     val operationId = rememberSaveable { draft?.operationId ?: UUID.randomUUID().toString() }
     val selected = remember { mutableStateMapOf<Long, Boolean>().apply { items.forEach { put(it.id, saved.optJSONObject("selected")?.optBoolean(it.id.toString(), false) ?: true) } } }
@@ -125,9 +127,11 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         ) else cash.zeroOrMoney()
         val quote = quoteCombinedCheckout(products.map { CheckoutProduct(it.key.toString(), it.value) },
             shipping, rebate, cashCents, cardComponents, purchaseDate)
+        val caps = quote.goalFundingCaps(goalLinks)
         val withdrawals = if (!record) emptyMap() else goalAmounts.filterValues { it.isNotBlank() }.mapValues { (id, amount) ->
             requireNotNull(parseMoney(amount)).also { cents ->
-                require(cents in 1..(goals.find { it.account.id == id }?.savedCents ?: 0L))
+                val balance = goals.find { it.account.id == id }?.savedCents ?: 0L
+                require(cents in 1..minOf(balance, caps.getOrDefault(id, 0L)))
             }
         }
         require(withdrawals.values.fold(0L, Math::addExact) <= cashCents)
@@ -234,9 +238,18 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 Checkbox(record, { record = it }, enabled = !busy)
                 Text("Registrar nas finanças")
             }
-            if (record) goals.forEach { goal ->
-                CheckoutField("Usar da meta ${goal.account.name} (até ${formatMoney(goal.savedCents)})",
-                    goalAmounts[goal.account.id].orEmpty(), !busy) { goalAmounts[goal.account.id] = it }
+            if (record) {
+                val linkedGoals = items.filter { selected[it.id] == true }.mapNotNull { goalLinks[it.id] }.toSet()
+                val eligible = goals.filter { it.account.id in linkedGoals }
+                eligible.forEach { goal ->
+                    CheckoutField("Usar da meta ${goal.account.name} (saldo ${formatMoney(goal.savedCents)})",
+                        goalAmounts[goal.account.id].orEmpty(), !busy) { goalAmounts[goal.account.id] = it }
+                }
+                if (goalAmounts.values.any { it.isNotBlank() }) {
+                    Text("A retirada respeita o saldo, o custo dos produtos vinculados e o valor à vista.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { goalAmounts.clear() }, enabled = !busy) { Text("Limpar valores de metas") }
+                }
             }
             if (goalDateError) Text("Use dinheiro de metas somente em compras com a data de hoje.",
                 color = MaterialTheme.colorScheme.error)

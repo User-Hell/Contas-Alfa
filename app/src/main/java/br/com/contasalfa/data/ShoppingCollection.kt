@@ -34,6 +34,12 @@ internal interface ShoppingCollectionDao {
     @Query("SELECT * FROM shopping_product_goals WHERE productId = :productId")
     fun observeGoal(productId: Long): Flow<ShoppingProductGoal?>
 
+    @Query("SELECT * FROM shopping_product_goals")
+    fun observeGoals(): Flow<List<ShoppingProductGoal>>
+
+    @Query("SELECT * FROM shopping_product_goals WHERE productId IN (:productIds)")
+    suspend fun goalsForProducts(productIds: List<Long>): List<ShoppingProductGoal>
+
     @Query("DELETE FROM shopping_product_goals WHERE productId = :productId")
     suspend fun clearGoal(productId: Long)
 

@@ -90,3 +90,10 @@ private fun allocateCheckoutCents(amount: Long, weights: Map<String, Long>): Map
         .thenBy { it.key }).take(remainder).forEach { (id, _) -> cents[id] = cents.getValue(id) + 1 }
     return cents
 }
+
+internal fun CombinedCheckout.goalFundingCaps(goalByProduct: Map<Long, String>): Map<String, Long> =
+    productCosts.entries.mapNotNull { (product, cents) ->
+        val goal = product.toLongOrNull()?.let(goalByProduct::get) ?: return@mapNotNull null
+        goal to cents
+    }.groupingBy { it.first }.fold(0L) { total, (_, cents) -> Math.addExact(total, cents) }
+        .mapValues { (_, cents) -> minOf(cents, cashCents) }

@@ -55,6 +55,7 @@ class CombinedCheckoutStorageTest {
         withDatabase { db, repository, productId ->
             val reserves = db.reserveLedgerDao()
             reserves.save(ReserveAccount("trip", "Viagem", 10_000, 0, "MEDIUM", "ACTIVE", null))
+            repository.setProductGoal(productId, "trip")
             reserves.insert(listOf(ReserveMovement("seed", "trip", LocalDate.now().toEpochDay(), 1_200)))
             val command = command(productId).copy(goalCents = mapOf("trip" to 900))
             val confirmed = repository.confirmCheckout(command)
@@ -98,6 +99,7 @@ class CombinedCheckoutStorageTest {
                 assertEquals(draft, repository.checkoutDraft("cart"))
                 val reserves = db.reserveLedgerDao()
                 reserves.save(ReserveAccount("trip", "Viagem", 10_000, 0, "MEDIUM", "ACTIVE", null))
+                repository.setProductGoal(command.products.keys.single(), "trip")
                 reserves.insert(listOf(ReserveMovement("seed", "trip", LocalDate.now().toEpochDay(), 500)))
                 assertTrue(runCatching { repository.confirmCheckout(command.copy(goalCents = mapOf("trip" to 501))) }.isFailure)
                 assertEquals(500L, reserves.balance("trip"))
@@ -234,6 +236,7 @@ class CombinedCheckoutStorageTest {
             val command = command(productId)
 
             listOf(paused.id, emergency.id).forEach { accountId ->
+                db.shoppingCollectionDao().saveGoal(ShoppingProductGoal(productId, accountId))
                 val failure = runCatching {
                     repository.confirmCheckout(command.copy(goalCents = mapOf(accountId to 900)))
                 }
@@ -362,6 +365,25 @@ class CombinedCheckoutStorageTest {
             assertEquals(1_100L, db.cardsDao().purchases().filter { it.id in confirmed.cardPurchaseIds() }.sumOf { it.totalCents })
             assertEquals(1_000L, db.financeDao().findTransaction(checkNotNull(confirmed.cashExpenseId))?.amountCents)
             assertNull(repository.checkoutDraft("cart"))
+        }
+    }
+
+    @Test fun goalCanFundOnlyItsLinkedProductsAndCashShare() = runBlocking {
+        withDatabase { db, repository, productId ->
+            val reserves = db.reserveLedgerDao()
+            val day = LocalDate.now().toEpochDay()
+            reserves.save(ReserveAccount("trip", "Viagem", 10_000, 0, "MEDIUM", "ACTIVE", null))
+            reserves.insert(listOf(ReserveMovement("seed", "trip", day, 2_000)))
+            val other = 2L
+            db.shoppingDao().insert(checkNotNull(db.shoppingDao().find(productId)).copy(id = other, name = "Outro"))
+            val mixed = command(productId).copy(products = mapOf(productId to 600L, other to 1_400L))
+            assertTrue(runCatching { repository.confirmCheckout(mixed.copy(goalCents = mapOf("trip" to 1))) }.isFailure)
+            repository.setProductGoal(productId, "trip")
+            assertTrue(runCatching { repository.confirmCheckout(mixed.copy(goalCents = mapOf("trip" to 601))) }.isFailure)
+            assertEquals(2_000L, reserves.balance("trip"))
+            assertNull(db.checkoutDao().record(mixed.id))
+            repository.confirmCheckout(mixed.copy(goalCents = mapOf("trip" to 600)))
+            assertEquals(1_400L, reserves.balance("trip"))
         }
     }
 
