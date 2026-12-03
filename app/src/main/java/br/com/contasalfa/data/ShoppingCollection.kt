@@ -4,7 +4,7 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "shopping_collections")
-internal data class ShoppingCollection(@PrimaryKey val id: String, val name: String)
+internal data class ShoppingCollection(@PrimaryKey val id: String, val name: String, val icon: String? = null, val tint: Int? = null)
 
 @Entity(tableName = "shopping_collection_products", primaryKeys = ["collectionId", "productId"],
     foreignKeys = [
@@ -12,6 +12,16 @@ internal data class ShoppingCollection(@PrimaryKey val id: String, val name: Str
         ForeignKey(entity = ShoppingItem::class, parentColumns = ["id"], childColumns = ["productId"], onDelete = ForeignKey.CASCADE),
     ], indices = [Index("productId")])
 internal data class CollectionProduct(val collectionId: String, val productId: Long)
+
+@Entity(tableName = "shopping_product_goals", foreignKeys = [
+    ForeignKey(entity = ShoppingItem::class, parentColumns = ["id"], childColumns = ["productId"], onDelete = ForeignKey.CASCADE),
+    ForeignKey(entity = ReserveAccount::class, parentColumns = ["id"], childColumns = ["goalId"], onDelete = ForeignKey.CASCADE),
+], indices = [Index("goalId")])
+internal data class ShoppingProductGoal(@PrimaryKey val productId: Long, val goalId: String)
+
+internal val collectionIcons = listOf("★", "◆", "⌂", "♡", "✓")
+internal val collectionTints = listOf(0xFF7659B7.toInt(), 0xFF166E9A.toInt(), 0xFF217858.toInt(),
+    0xFF943C61.toInt(), 0xFF9A591C.toInt(), 0xFF525D70.toInt())
 
 @Dao
 internal interface ShoppingCollectionDao {
@@ -21,6 +31,13 @@ internal interface ShoppingCollectionDao {
     @Query("SELECT * FROM shopping_collection_products")
     fun observeProducts(): Flow<List<CollectionProduct>>
 
+    @Query("SELECT * FROM shopping_product_goals WHERE productId = :productId")
+    fun observeGoal(productId: Long): Flow<ShoppingProductGoal?>
+
+    @Query("DELETE FROM shopping_product_goals WHERE productId = :productId")
+    suspend fun clearGoal(productId: Long)
+
+    @Upsert suspend fun saveGoal(link: ShoppingProductGoal)
     @Upsert suspend fun save(collection: ShoppingCollection)
     @Delete suspend fun delete(collection: ShoppingCollection)
     @Delete suspend fun unlink(link: CollectionProduct)

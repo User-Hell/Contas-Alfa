@@ -47,6 +47,7 @@ private val tables = listOf(
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
     BackupTable("checkout_records", 16, listOf("id")),
     BackupTable("shopping_collections", 19, listOf("id")),
+    BackupTable("shopping_product_goals", 20, listOf("productId")),
     BackupTable("shopping_collection_products", 19, listOf("collectionId", "productId")),
     BackupTable("checkout_products", 16, listOf("productId")),
     BackupTable("checkout_drafts", 18, listOf("draftKey")),
@@ -197,6 +198,10 @@ internal fun validateManifest(
     require(rows.getValue("shopping_collection_products").all {
         it.getAsString("collectionId") in collectionIds && it.getAsLong("productId") in productIds
     })
+    require(rows.getValue("shopping_product_goals").all {
+        it.getAsLong("productId") in productIds && it.getAsString("goalId") in reserveAccounts &&
+            it.getAsString("goalId") != br.com.contasalfa.data.EMERGENCY_RESERVE_ID
+    })
     validateCheckoutLinks(rows)
     val checkoutIds = rows.getValue("checkout_records").mapTo(hashSetOf()) { it.getAsString("id") }
     val reserveMovements = rows.getValue("reserve_movements")
@@ -338,7 +343,7 @@ internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, r
                 if (table.name == "transactions") transactionIds[oldId] = id
                 if (table.name == "shopping_items") shoppingIds[oldId] = id
             }
-        } else if (table.name == "shopping_collection_products") {
+        } else if (table.name in setOf("shopping_collection_products", "shopping_product_goals")) {
             backup.rows.getValue(table.name).forEach { input ->
                 val row = ContentValues(input)
                 row.put("productId", shoppingIds.getValue(row.getAsLong("productId")))

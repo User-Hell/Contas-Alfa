@@ -75,9 +75,11 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     internal val collections = database.shoppingCollectionDao().observe()
     internal val collectionProducts = database.shoppingCollectionDao().observeProducts()
 
-    internal suspend fun saveCollection(id: String?, name: String) {
+    internal suspend fun saveCollection(id: String?, name: String, icon: String? = null, tint: Int? = null) {
         require(name.isNotBlank() && name.trim().length <= 80)
-        database.shoppingCollectionDao().save(ShoppingCollection(id ?: UUID.randomUUID().toString(), name.trim()))
+        require(icon == null || icon in collectionIcons)
+        require(tint == null || tint in collectionTints)
+        database.shoppingCollectionDao().save(ShoppingCollection(id ?: UUID.randomUUID().toString(), name.trim(), icon, tint))
     }
 
     internal suspend fun deleteCollection(collection: ShoppingCollection) = database.shoppingCollectionDao().delete(collection)
@@ -86,6 +88,19 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         val link = CollectionProduct(collectionId, productId)
         val dao = database.shoppingCollectionDao()
         if (included) dao.link(link) else dao.unlink(link)
+    }
+
+    internal fun observeProductGoal(productId: Long) = database.shoppingCollectionDao().observeGoal(productId)
+
+    internal suspend fun setProductGoal(productId: Long, goalId: String?) = database.withTransaction {
+        val links = database.shoppingCollectionDao()
+        if (goalId == null) links.clearGoal(productId)
+        else {
+            require(goalId != EMERGENCY_RESERVE_ID)
+            val goal = requireNotNull(database.reserveLedgerDao().account(goalId))
+            require(goal.status != GoalStatus.ARCHIVED.name)
+            links.saveGoal(ShoppingProductGoal(productId, goalId))
+        }
     }
 
     internal fun observeAcquisitions() = database.checkoutDao().observeRecords()

@@ -112,7 +112,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     if (managingCollections) {
         CollectionManager(collections, memberships, busy, error, { managingCollections = false },
-            { id, name -> update { repository.saveCollection(id, name) } },
+            { id, name, icon, tint -> update { repository.saveCollection(id, name, icon, tint) } },
             { item -> update { repository.deleteCollection(item) } })
         return
     }
@@ -177,6 +177,21 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
             FinanceCard {
                 Text("Informações", style = MaterialTheme.typography.titleMedium)
+                val linkedGoal by remember(repository, detail.id) { repository.observeProductGoal(detail.id) }
+                    .collectAsStateWithLifecycle(null)
+                val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
+                Text("Meta vinculada")
+                if (goals.isEmpty() && linkedGoal == null) Text("Nenhuma meta disponível.")
+                goals.forEach { goal ->
+                    val id = goal.account.id
+                    val selected = linkedGoal?.goalId == id
+                    FilterChip(selected, { update { repository.setProductGoal(detail.id, id.takeUnless { selected }) } },
+                        { Text(goal.account.name) }, enabled = !busy)
+                    if (selected) OverviewLine("Guardado na meta", "", formatMoney(goal.savedCents))
+                }
+                if (linkedGoal != null) TextButton(enabled = !busy, onClick = {
+                    update { repository.setProductGoal(detail.id, null) }
+                }) { Text("Remover vínculo com meta") }
                 if (collections.isNotEmpty()) {
                     Text("Coleções")
                     collections.forEach { group ->

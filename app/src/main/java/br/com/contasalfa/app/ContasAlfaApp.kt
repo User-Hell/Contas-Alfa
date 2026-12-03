@@ -478,8 +478,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     composable(HISTORY_ROUTE) {
                         val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
                         val data = ledgerMonth(model, month)
-                        if (data == null) {
-                            Loading()
+                        if (data == null || data.summary.month != month) {
+                            FinanceScreen(title = "Histórico", modifier = Modifier.testTag("history-screen")) { Loading() }
                         } else {
                             val recent by model.recentMonths.collectAsStateWithLifecycle()
                             val statementState by model.settingsState.collectAsStateWithLifecycle()
@@ -490,6 +490,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             }
                             HistoryScreen(
                                 month, { reportMonth = it.toString() }, data.summary, data.transactions,
+                                modifier = Modifier.testTag("history-screen"),
                                 recentMonths = recent, onViewTransactions = { openExtract(month, fromReport = true) },
                                 onSaveStatement = { expected, recurring -> model.saveStatement(month, expected, recurring) },
                                 onStatementPaid = { model.setStatementPaid(month, it) },

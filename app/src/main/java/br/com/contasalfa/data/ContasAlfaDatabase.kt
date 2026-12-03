@@ -5,13 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 19
+internal const val DATABASE_SCHEMA = 20
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -204,5 +204,17 @@ internal val migrateFinance18To19 = object : Migration(18, 19) {
             FOREIGN KEY (collectionId) REFERENCES shopping_collections(id) ON DELETE CASCADE,
             FOREIGN KEY (productId) REFERENCES shopping_items(id) ON DELETE CASCADE)""")
         db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_collection_products_productId ON shopping_collection_products(productId)")
+    }
+}
+
+internal val migrateFinance19To20 = object : Migration(19, 20) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE shopping_collections ADD COLUMN icon TEXT")
+        db.execSQL("ALTER TABLE shopping_collections ADD COLUMN tint INTEGER")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS shopping_product_goals (
+            productId INTEGER NOT NULL PRIMARY KEY, goalId TEXT NOT NULL,
+            FOREIGN KEY (productId) REFERENCES shopping_items(id) ON DELETE CASCADE,
+            FOREIGN KEY (goalId) REFERENCES reserve_accounts(id) ON DELETE CASCADE)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_product_goals_goalId ON shopping_product_goals(goalId)")
     }
 }

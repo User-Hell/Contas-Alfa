@@ -281,3 +281,7 @@ Histórico de Compras usa lista virtualizada e decodificação, filtros e agrega
 CI 47011315806: compilação e unitários aprovados, 64/66 instrumentados. Duas fixtures antigas montavam seus próprios bancos com a sequência de migração encerrada na versão 18. Registrada a passagem 18→19 nessas fixtures sem alterar asserções. Aguardar nova execução.
 
 [CI 47012534298](https://github.com/User-Hell/Contas-Alfa/actions/runs/47012534298) (8ed3b0b): compilação, unitários e OK (66 tests). Aprovados o remapeamento idempotente das coleções, a leitura resiliente do histórico e os dois upgrades legados. Os critérios restantes de D07/§16.13 e as intermitências anteriores continuam registrados.
+
+CI 47013547205 em 277dc67: 65/66 instrumentados. O retorno do Extrato detalhado passou e o teste expirou na abertura de Histórico e fatura, linha 56. O Histórico agora exibe a rota enquanto carrega. O teste mantém 10 s para cada condição e verifica separadamente a chegada ao destino e a renderização da ação de lançamentos. A causa da recorrência anterior segue em aberto.
+
+Room 20 adiciona ícone e cor às coleções e vínculo opcional de um produto a uma Meta. O vínculo é organizacional e não seleciona nem movimenta recursos no checkout. Backup valida a referência e remapeia o produto durante mesclagem. O teste de colisão e mesclagem repetida cobre vínculo e estilo. Mídia de produtos e cancelamento de mídia do Kyu continuam pendentes. Aguardando CI.

@@ -8,6 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import br.com.contasalfa.data.collectionIcons
+import br.com.contasalfa.data.collectionTints
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.CollectionProduct
 import br.com.contasalfa.data.ShoppingCollection
@@ -25,7 +28,8 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
             key(group.id) {
                 FilterChip(selected == group.id, { select(group.id) }, {
                     Column(Modifier.padding(vertical = 8.dp)) {
-                        Text(group.name, maxLines = 2)
+                        Text("${group.icon?.plus(" ") ?: ""}${group.name}", maxLines = 2,
+                            color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
                         Text("${counts[group.id] ?: 0} produtos", style = MaterialTheme.typography.labelSmall)
                     }
                 })
@@ -36,21 +40,23 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
 
 @Composable
 internal fun CollectionManager(collections: List<ShoppingCollection>, links: List<CollectionProduct>,
-    busy: Boolean, error: String?, close: () -> Unit, save: (String?, String) -> Unit, delete: (ShoppingCollection) -> Unit) {
+    busy: Boolean, error: String?, close: () -> Unit, save: (String?, String, String?, Int?) -> Unit, delete: (ShoppingCollection) -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
+    var icon by rememberSaveable { mutableStateOf<String?>(null) }
+    var tint by rememberSaveable { mutableStateOf<Int?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = !busy, onBack = close)
     FinanceScreen(title = "Gerenciar coleções") {
         TextButton(onClick = close, enabled = !busy) { Text("‹ Voltar") }
-        Button(onClick = { editing = ""; name = "" }, enabled = !busy) { Text("Nova coleção") }
+        Button(onClick = { editing = ""; name = ""; icon = null; tint = null }, enabled = !busy) { Text("Nova coleção") }
         if (collections.isEmpty()) Text("Nenhuma coleção criada.")
         collections.forEach { group ->
             key(group.id) {
                 FinanceCard {
                     OverviewLine(group.name, "", "${links.count { it.collectionId == group.id }} produtos")
                     Row {
-                        TextButton(onClick = { editing = group.id; name = group.name }, enabled = !busy) { Text("Renomear") }
+                        TextButton(onClick = { editing = group.id; name = group.name; icon = group.icon; tint = group.tint }, enabled = !busy) { Text("Editar") }
                         TextButton(onClick = { removing = group.id }, enabled = !busy) { Text("Excluir coleção") }
                     }
                 }
@@ -61,9 +67,26 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     editing?.let { id ->
         AlertDialog(onDismissRequest = { editing = null },
             title = { Text(if (id.isEmpty()) "Nova coleção" else "Renomear coleção") },
-            text = { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Nome") }, singleLine = true) },
+            text = {
+                Column {
+                    OutlinedTextField(name, { name = it.take(80) }, label = { Text("Nome") }, singleLine = true)
+                    Text("Ícone")
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        collectionIcons.forEach { option ->
+                            FilterChip(icon == option, { icon = option.takeUnless { it == icon } }, { Text(option) })
+                        }
+                    }
+                    Text("Cor")
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        collectionTints.forEachIndexed { index, option ->
+                            FilterChip(tint == option, { tint = option.takeUnless { it == tint } },
+                                { Text("● ${index + 1}", color = Color(option)) })
+                        }
+                    }
+                }
+            },
             confirmButton = { TextButton(enabled = name.isNotBlank() && !busy, onClick = {
-                save(id.takeIf { it.isNotEmpty() }, name)
+                save(id.takeIf { it.isNotEmpty() }, name, icon, tint)
                 editing = null
             }) { Text("Salvar coleção") } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } })

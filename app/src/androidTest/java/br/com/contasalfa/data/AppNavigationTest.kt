@@ -53,7 +53,12 @@ class AppNavigationTest {
         compose.waitForIdle()
         compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
         compose.onNodeWithText("Histórico e fatura").assertIsDisplayed().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Histórico").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onNodeWithTag("history-screen").isDisplayed() }
+        compose.onNodeWithText("Histórico", substring = false).assertIsDisplayed()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Ver lançamentos do mês").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithText("Ver lançamentos do mês").performScrollTo().assertIsDisplayed()
 
         compose.waitForIdle()
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
