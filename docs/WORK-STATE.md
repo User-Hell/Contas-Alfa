@@ -269,3 +269,5 @@ Kyu: o pacote 93 deixa os limites exatos de armazenamento como decisão técnica
 ### Compras — histórico de aquisições e data em edição
 
 O histórico consulta os snapshots persistidos de aquisições, incluindo operações estornadas e compras sem lançamento. Mostra produtos, custos, ajustes e parcelas sem recalcular nem movimentar valores. O rascunho persiste a data digitada em campo próprio, inclusive vazia ou inválida, e mantém a data normalizada para compatibilidade. A confirmação exige data válida. A mesclagem preserva o novo campo e continua remapeando produtos nos mapas do rascunho. Coleções, mídia, vínculos explícitos com Metas e edição transacional de mídia do Kyu seguem em aberto. Aguardando CI.
+
+[CI 47008556880](https://github.com/User-Hell/Contas-Alfa/actions/runs/47008556880) em 07e4371: compilação e testes unitários aprovados, OK (64 tests). Teste de restauração e mesclagem cobre a data incompleta. As intermitências anteriores permanecem registradas. O histórico ainda precisa dos filtros e gráficos do pacote 93 e de aceite visual.
