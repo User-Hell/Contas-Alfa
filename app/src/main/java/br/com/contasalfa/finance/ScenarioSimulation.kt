@@ -3,7 +3,20 @@ package br.com.contasalfa.finance
 import java.time.YearMonth
 
 internal data class ScenarioReference(val capturedEpochDay: Long, val margins: Map<YearMonth, Long?>)
-internal data class ScenarioChange(val month: YearMonth, val description: String, val deltaCents: Long)
+internal data class ScenarioChange(
+    val month: YearMonth,
+    val description: String,
+    val deltaCents: Long,
+    val lastMonth: YearMonth? = month,
+    val enabled: Boolean = true,
+) {
+    init {
+        require(lastMonth == null || lastMonth >= month)
+    }
+
+    fun appliesTo(target: YearMonth): Boolean =
+        enabled && target >= month && (lastMonth == null || target <= lastMonth)
+}
 internal data class FinancialScenario(
     val id: String,
     val name: String,
@@ -13,8 +26,13 @@ internal data class FinancialScenario(
 internal data class ScenarioMonth(val month: YearMonth, val originalCents: Long?, val simulatedCents: Long?)
 
 internal fun FinancialScenario.months(): List<ScenarioMonth> {
-    val byMonth = changes.groupingBy { it.month }.fold(0L) { sum, change -> Math.addExact(sum, change.deltaCents) }
     return reference.margins.toSortedMap().map { (month, margin) ->
-        ScenarioMonth(month, margin, margin?.let { Math.addExact(it, byMonth[month] ?: 0L) })
+        val simulated = margin?.let { original ->
+            val delta = changes.asSequence()
+                .filter { it.appliesTo(month) }
+                .fold(0L) { sum, change -> Math.addExact(sum, change.deltaCents) }
+            Math.addExact(original, delta)
+        }
+        ScenarioMonth(month, margin, simulated)
     }
 }

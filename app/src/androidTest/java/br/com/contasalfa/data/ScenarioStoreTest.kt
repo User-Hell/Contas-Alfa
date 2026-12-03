@@ -33,4 +33,46 @@ class ScenarioStoreTest {
             store.delete(scenario.id)
         }
     }
+
+    @Test fun duplicateEditRefreshAndDeleteKeepTheOriginalScenarioIndependent() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ScenarioStore(context)
+        val december = YearMonth.of(2026, 12)
+        val january = december.plusMonths(1)
+        val february = december.plusMonths(2)
+        val march = december.plusMonths(3)
+        val reference = ScenarioReference(20_000, mapOf(
+            december to 10_000L, january to 12_000L, february to 0L, march to null,
+        ))
+        val original = FinancialScenario(UUID.randomUUID().toString(), "Original", reference, listOf(
+            ScenarioChange(december, "Despesa temporária", -3_000, lastMonth = january),
+            ScenarioChange(january, "Renda adicional", 2_000, lastMonth = null),
+            ScenarioChange(january, "Hipótese arquivada", -8_000, enabled = false),
+        ))
+        val copy = original.copy(id = UUID.randomUUID().toString(), name = "Cópia")
+        try {
+            store.save(original)
+            store.save(copy)
+            val refreshed = reference.copy(capturedEpochDay = 20_031,
+                margins = reference.margins + (january to 15_000L))
+            val edited = copy.copy(name = "Cópia revisada", reference = refreshed,
+                changes = copy.changes.mapIndexed { index, change ->
+                    if (index == 0) change.copy(enabled = false) else change
+                })
+            store.save(edited)
+            val reopened = ScenarioStore(context).scenarios.first().associateBy { it.id }
+            val reopenedOriginal = checkNotNull(reopened[original.id])
+            val reopenedCopy = checkNotNull(reopened[copy.id])
+            assertEquals(original, reopenedOriginal)
+            assertEquals(edited, reopenedCopy)
+            assertEquals(listOf(7_000L, 11_000L, 2_000L, null), reopenedOriginal.months().map { it.simulatedCents })
+            assertEquals(listOf(10_000L, 17_000L, 2_000L, null), reopenedCopy.months().map { it.simulatedCents })
+            store.delete(copy.id)
+            assertEquals(listOf(original), ScenarioStore(context).scenarios.first()
+                .filter { it.id == original.id || it.id == copy.id })
+        } finally {
+            store.delete(copy.id)
+            store.delete(original.id)
+        }
+    }
 }

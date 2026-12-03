@@ -1,8 +1,10 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.data.ScenarioStore
 import br.com.contasalfa.finance.*
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -27,7 +30,10 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var monthIndex by rememberSaveable { mutableIntStateOf(0) }
+    var startMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var endMonth by rememberSaveable { mutableStateOf("") }
+    var recurring by rememberSaveable { mutableStateOf(false) }
+    var editingIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var expense by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -36,6 +42,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
     val active = scenarios.find { it.id == selected }
     fun reference() = projection?.let {
         ScenarioReference(LocalDate.now().toEpochDay(), it.months(12).associate { month -> month.month to month.freeMarginCents })
+    }
+    fun resetHypothesis() {
+        editingIndex = null
+        description = ""
+        amount = ""
+        expense = true
+        startMonth = null
+        endMonth = ""
+        recurring = false
     }
     fun persist(action: suspend () -> Unit) {
         if (busy) return
@@ -61,10 +76,10 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                     Text("${scenario.changes.size} hipóteses · Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { selected = scenario.id; monthIndex = 0 }) { Text("Abrir") }
+                        TextButton(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
                         TextButton(enabled = !busy, onClick = {
                             val copy = scenario.copy(id = UUID.randomUUID().toString(), name = "${scenario.name} (cópia)")
-                            persist { store.save(copy); selected = copy.id; monthIndex = 0 }
+                            persist { store.save(copy); resetHypothesis(); selected = copy.id }
                         }) { Text("Duplicar") }
                     }
                 }
@@ -74,11 +89,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                 Text(active.name, style = MaterialTheme.typography.headlineSmall)
                 Text("Referência: ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
                     style = MaterialTheme.typography.labelMedium)
+                val current = reference()
+                if (current != null && current.margins != active.reference.margins) {
+                    Text("Os dados atuais diferem da referência salva.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("As hipóteses são salvas apenas neste cenário.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { selected = null }) { Text("Meus cenários") }
+                TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
                 TextButton(enabled = !busy && projection != null, onClick = {
                     reference()?.let { fresh -> persist { store.save(active.copy(reference = fresh)) } }
                 }) { Text("Atualizar referência") }
@@ -109,24 +128,63 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                     dismissButton = { TextButton(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
                 )
             }
-            val months = active.months()
-            val chosen = months.getOrNull(monthIndex)
-            if (chosen != null) {
-                Row {
-                    TextButton(enabled = monthIndex > 0, onClick = { monthIndex-- }) { Text("Anterior") }
-                    Text(chosen.month.toString())
-                    TextButton(enabled = monthIndex < months.lastIndex, onClick = { monthIndex++ }) { Text("Próximo") }
+            val months = remember(active) { active.months() }
+            val editing = editingIndex?.let(active.changes::getOrNull)
+            if (months.isNotEmpty() || editing != null) {
+                val startInput = startMonth ?: months.firstOrNull()?.month?.toString().orEmpty()
+                val start = parseScenarioMonth(startInput)
+                val last = if (recurring && endMonth.isNotBlank()) parseScenarioMonth(endMonth) else null
+                val invalidStart = start == null || (start !in active.reference.margins && start != editing?.month)
+                val invalidEnd = recurring && endMonth.isNotBlank() &&
+                    (last == null || start == null || last < start)
+                val cents = parseMoney(amount)
+                SectionCard {
+                    Text(if (editing == null) "Nova hipótese" else "Editar hipótese",
+                        style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!recurring, { recurring = false }, { Text("Pontual") }, enabled = !busy)
+                        FilterChip(recurring, { recurring = true }, { Text("Mensal") }, enabled = !busy)
+                    }
+                    OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(),
+                        label = { Text("Descrição (opcional)") }, singleLine = true, enabled = !busy)
+                    OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
+                        label = { Text("Valor") }, singleLine = true, enabled = !busy)
+                    TextButton(enabled = !busy, onClick = { expense = !expense }) {
+                        Text(if (expense) "Reduz a margem" else "Aumenta a margem")
+                    }
+                    OutlinedTextField(startInput, { startMonth = it }, Modifier.fillMaxWidth(),
+                        label = { Text("Início (AAAA-MM)") }, singleLine = true, enabled = !busy,
+                        isError = invalidStart,
+                        supportingText = if (invalidStart) {
+                            { Text("Informe um mês presente na referência.") }
+                        } else null)
+                    if (recurring) {
+                        OutlinedTextField(endMonth, { endMonth = it }, Modifier.fillMaxWidth(),
+                            label = { Text("Último mês (AAAA-MM)") }, singleLine = true, enabled = !busy,
+                            isError = invalidEnd,
+                            supportingText = { Text(if (invalidEnd) "Informe um mês a partir do início."
+                                else "Deixe vazio para repetir sem data final.") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(enabled = !busy && cents != null && !invalidStart && !invalidEnd, onClick = {
+                            val value = checkNotNull(cents)
+                            val first = checkNotNull(start)
+                            val change = ScenarioChange(
+                                first, description.trim().ifBlank { if (expense) "Despesa" else "Entrada" },
+                                if (expense) -value else value,
+                                if (recurring) last else first,
+                                editing?.enabled ?: true,
+                            )
+                            val index = editingIndex
+                            val changes = if (editing == null) active.changes + change
+                                else active.changes.mapIndexed { i, item -> if (i == index) change else item }
+                            persist { store.save(active.copy(changes = changes)); resetHypothesis() }
+                        }) { Text(if (editing == null) "Adicionar hipótese" else "Salvar hipótese") }
+                        if (editing != null) {
+                            TextButton(enabled = !busy, onClick = { resetHypothesis() }) { Text("Cancelar") }
+                        }
+                    }
                 }
-                OutlinedTextField(description, { description = it }, label = { Text("Hipótese") }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text("Valor") }, singleLine = true)
-                TextButton(onClick = { expense = !expense }) { Text(if (expense) "Reduz a margem" else "Aumenta a margem") }
-                val cents = parseMoney(amount)?.takeIf { it > 0 }
-                TextButton(enabled = !busy && cents != null, onClick = {
-                    val value = checkNotNull(cents)
-                    val change = ScenarioChange(chosen.month, description.ifBlank { if (expense) "Despesa" else "Entrada" },
-                        if (expense) -value else value)
-                    persist { store.save(active.copy(changes = active.changes + change)); amount = ""; description = "" }
-                }) { Text("Adicionar hipótese") }
             }
             SectionCard {
                 Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
@@ -137,11 +195,45 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, projection: ShoppingPr
                 }
             }
             active.changes.forEachIndexed { index, item ->
-                TextButton(enabled = !busy, onClick = {
-                    persist { store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index })) }
-                }) { Text("Remover ${item.description} · ${formatMoney(item.deltaCents)}") }
+                SectionCard {
+                    val period = when (item.lastMonth) {
+                        item.month -> monthLabel(item.month)
+                        null -> "Desde ${monthLabel(item.month)}"
+                        else -> "${monthLabel(item.month)} a ${monthLabel(item.lastMonth)}"
+                    }
+                    Column {
+                        Text(item.description, style = MaterialTheme.typography.titleSmall)
+                        Text("${formatMoney(item.deltaCents)} · $period")
+                        Text(if (item.enabled) "Ativa" else "Desativada")
+                    }
+                    Row {
+                        TextButton(enabled = !busy, onClick = {
+                            editingIndex = index
+                            startMonth = item.month.toString()
+                            recurring = item.lastMonth != item.month
+                            endMonth = if (recurring) item.lastMonth?.toString().orEmpty() else ""
+                            description = item.description
+                            expense = item.deltaCents < 0
+                            amount = formatBalance(kotlin.math.abs(item.deltaCents))
+                        }) { Text("Editar") }
+                        TextButton(enabled = !busy && editingIndex == null, onClick = {
+                            val changes = active.changes.mapIndexed { i, change ->
+                                if (i == index) change.copy(enabled = !item.enabled) else change
+                            }
+                            persist { store.save(active.copy(changes = changes)) }
+                        }) { Text(if (item.enabled) "Desativar" else "Ativar") }
+                        TextButton(enabled = !busy && editingIndex == null, onClick = {
+                            persist { store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index })) }
+                        }) { Text("Remover") }
+                    }
+                }
             }
         }
         if (error) Text("Não foi possível salvar o cenário.")
     }
+}
+
+private fun parseScenarioMonth(value: String): YearMonth? {
+    if (!Regex("[0-9]{4}-[0-9]{2}").matches(value)) return null
+    return runCatching { YearMonth.parse(value) }.getOrNull()
 }
