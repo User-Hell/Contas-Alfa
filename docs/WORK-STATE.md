@@ -11,7 +11,7 @@ Base conferida em `99c97bb`. Os CIs [47131888647](https://github.com/User-Hell/C
 - Backup: o teste de despesas essenciais cobre itens manuais e total em substituição. Falta fixture de vínculo por `fixedId` em substituição e mesclagem repetida, incluindo fonte indisponível. A mesclagem de Compras já exercita remapeamento de produto ligado a coleção e Meta, com repetição idempotente. Preservar a separação financeira dos vínculos.
 - A [matriz de aceite por módulo](G1-MATRIZ.md) distingue implementação, testes, aceite e pendências. As regressões de navegação, privacidade, rolagem da Home, Planejamento e ficha de produto permanecem sob acompanhamento.
 
-Checkpoint de código para CI consolidado: `8a595b6`. Resultado em validação. Sem merge ou publicação.
+O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/runs/47147494299) em `6d6cbc9` aprovou compilação, testes unitários e 76/76 instrumentados na primeira tentativa. O novo teste de gestão de cenários executou com sucesso. O [CI incremental 47146385651](https://github.com/User-Hell/Contas-Alfa/actions/runs/47146385651) também aprovou compilação, unitários e 76/76 instrumentados em `53bd4da`. Nesta retomada não houve recorrência da falha de navegação. O histórico da intermitência permanece aberto. Sem merge ou publicação.
 
 ## Histórico da G1
 
