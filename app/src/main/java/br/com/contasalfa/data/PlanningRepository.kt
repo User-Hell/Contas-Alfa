@@ -8,6 +8,8 @@ import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,8 +36,10 @@ internal class PlanningRepository(
 
     fun limits(month: YearMonth) = flow {
         importOnce()
-        emitAll(database.invalidationTracker.createFlow("category_limits", "category_limit_rules", "transactions").map {
-            database.withTransaction { resolvedCategoryLimits(dao, database.financeDao(), month) }
+        emitAll(preferences.financialMonthStart.flatMapLatest { startDay ->
+            database.invalidationTracker.createFlow("category_limits", "category_limit_rules", "transactions").map {
+                database.withTransaction { resolvedCategoryLimits(dao, database.financeDao(), month, startDay) }
+            }
         })
     }
 
@@ -58,9 +62,10 @@ internal class PlanningRepository(
         if (categories.isEmpty()) return 0
         importOnce()
         val destination = month.toString()
+        val startDay = preferences.financialMonthStart.first()
         val selected = categories.mapTo(hashSetOf(), ::limitCategoryKey)
         return database.withTransaction {
-            val occupied = resolvedCategoryLimits(dao, database.financeDao(), month).mapTo(hashSetOf()) { limitCategoryKey(it.name) }
+            val occupied = resolvedCategoryLimits(dao, database.financeDao(), month, startDay).mapTo(hashSetOf()) { limitCategoryKey(it.name) }
             val copies = dao.monthLimits(month.minusMonths(1).toString()).mapNotNull { limit ->
                 val key = limitCategoryKey(limit.name)
                 if (key in selected && occupied.add(key)) limit.copy(month = destination) else null

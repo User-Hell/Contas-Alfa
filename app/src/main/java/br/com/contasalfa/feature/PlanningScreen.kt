@@ -159,9 +159,19 @@ internal fun PlanningScreen(
             onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
         if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var limitOrder by rememberSaveable { mutableStateOf(0) }
         var selectedLimitName by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
-        val categoryUsage = remember(limits, transactions) {
-            limits.map { limit -> limit to categorySpending(transactions, limit.name) }
+        val categoryUsage = remember(limits, transactions, limitOrder) {
+            val usage = limits.map { limit -> limit to categorySpending(transactions, limit.name) }
+            when (limitOrder) {
+                1 -> usage.sortedWith(compareBy<Pair<CategoryLimit, br.com.contasalfa.finance.CategoryLimitSpending>> {
+                    it.first.cents - it.second.cents
+                }.thenBy { limitCategoryKey(it.first.name) })
+                2 -> usage.sortedWith(compareByDescending<Pair<CategoryLimit, br.com.contasalfa.finance.CategoryLimitSpending>> {
+                    limitUsageRatio(it.second.cents, it.first.cents)
+                }.thenBy { limitCategoryKey(it.first.name) })
+                else -> usage.sortedBy { limitCategoryKey(it.first.name) }
+            }
         }
         val selectedUsage = categoryUsage.firstOrNull { (limit, _) -> limit.name == selectedLimitName }
         val selectedLimit = selectedUsage?.first
@@ -260,6 +270,7 @@ internal fun PlanningScreen(
         }
         if (categoryUsage.isNotEmpty()) SectionCard {
             Text("Categorias", style = MaterialTheme.typography.titleMedium)
+            AlfaSegments(listOf("Nome", "Restante", "Uso"), limitOrder) { limitOrder = it }
             categoryUsage.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (limit, spending) ->

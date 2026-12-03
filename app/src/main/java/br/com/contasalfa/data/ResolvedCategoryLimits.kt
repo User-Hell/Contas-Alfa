@@ -1,12 +1,14 @@
 package br.com.contasalfa.data
 
 import br.com.contasalfa.finance.CategoryLimitPeriod
+import br.com.contasalfa.finance.FinancialMonth
+import br.com.contasalfa.finance.financialCompetence
 import br.com.contasalfa.finance.categoryLimitAllocations
 import br.com.contasalfa.finance.isCategorySpending
 import java.time.LocalDate
 import java.time.YearMonth
 
-internal suspend fun resolvedCategoryLimits(planning: PlanningDao, finance: FinanceDao, month: YearMonth): List<CategoryLimit> {
+internal suspend fun resolvedCategoryLimits(planning: PlanningDao, finance: FinanceDao, month: YearMonth, startDay: Int = 1): List<CategoryLimit> {
     val target = month.toString()
     val rules = planning.limitRulesThrough(target)
     if (rules.isEmpty()) return planning.monthLimits(target)
@@ -14,9 +16,9 @@ internal suspend fun resolvedCategoryLimits(planning: PlanningDao, finance: Fina
     val overrides = planning.limitOverrides(first.toString(), target)
         .filterNot { isUncategorized(it.name) }.groupBy { limitCategoryKey(it.name) }
     val spending = if (rules.any { it.carry }) {
-        finance.cashTransactions(first.atDay(1).toEpochDay(), month.atDay(1).toEpochDay())
+        finance.cashTransactions(FinancialMonth(first, startDay).start.toEpochDay(), FinancialMonth(month, startDay).start.toEpochDay())
             .asSequence().filter(TransactionEntity::isCategorySpending)
-            .groupingBy { YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay)) to limitCategoryKey(it.category) }
+            .groupingBy { financialCompetence(LocalDate.ofEpochDay(it.dateEpochDay), startDay) to limitCategoryKey(it.category) }
             .fold(0L) { cents, row -> cents + row.amountCents }
     } else emptyMap()
     val resolved = rules.groupBy { limitCategoryKey(it.name) }.mapNotNull { (key, timeline) ->

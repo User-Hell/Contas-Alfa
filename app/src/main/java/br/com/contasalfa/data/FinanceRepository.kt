@@ -377,7 +377,7 @@ private class FinanceRead(
                         if (st.due in today..end && st.remaining > parts.sumOf { it.second }) 1 else 0
                 }
         } else 0
-        val limits = resolvedCategoryLimits(planning, finance, month)
+        val limits = resolvedCategoryLimits(planning, finance, month, startDay)
         val usedByCategory = limits.map { categorySpending(posted, it.name).cents }
         val remainingByCategory = limits.zip(usedByCategory) { limit, used -> limit.cents - used }
         val nominalFixed = fixedOut.filter { it.item.firstInstallment == null }

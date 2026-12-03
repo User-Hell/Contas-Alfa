@@ -43,6 +43,31 @@ class PlanningCopyLimitsTest {
     }
 
     @Test
+    fun rolloverAndPlanningShareCustomCompetenceAfterPaymentCorrection() = runBlocking {
+        withStorage { database, preferences ->
+            preferences.setFinancialMonthStart(25)
+            val planning = PlanningRepository(database, preferences)
+            val finance = FinanceRepository(database)
+            val december = YearMonth.of(2025, 12)
+            val january = december.plusMonths(1)
+            planning.saveLimits(december, listOf(
+                CategoryLimitChange(null, "Mercado", 10_000, LimitIcon.GROCERIES, recurring = true, carry = true),
+            ))
+            fun expense(cents: Long, day: Int) = TransactionEntity(cents, "Compra", TransactionType.EXPENSE,
+                january.atDay(day).toEpochDay(), "Mercado")
+            val corrected = finance.saveTransaction(expense(3_000, 24), null, 1)
+            finance.saveTransaction(expense(2_000, 25), null, 1)
+            assertEquals(17_000L, planning.limits(january).first().single().cents)
+            assertEquals(17_000L, finance.observeLedger(january, 25).first().summary.limitCents)
+            assertEquals(2_000L, finance.observeLedger(january, 25).first().summary.categoryLimitUsedCents)
+            finance.saveTransaction(expense(4_000, 24).copy(id = corrected), null, 1)
+            assertEquals(16_000L, planning.limits(january).first().single().cents)
+            finance.deleteTransaction(corrected)
+            assertEquals(20_000L, finance.observeLedger(january, 25).first().summary.limitCents)
+        }
+    }
+
+    @Test
     fun copiesSelectedLimitsAcrossYearsKeepingExistingValuesAndIcons() = runBlocking {
         withPlanning { planning ->
             val december = YearMonth.of(2025, 12)
@@ -97,7 +122,10 @@ class PlanningCopyLimitsTest {
     private fun limit(name: String, amount: Long, icon: LimitIcon) =
         CategoryLimitChange(previous = null, name = name, cents = amount, icon = icon)
 
-    private suspend fun withPlanning(block: suspend (PlanningRepository) -> Unit) = withTimeout(30_000) {
+    private suspend fun withPlanning(block: suspend (PlanningRepository) -> Unit) =
+        withStorage { database, preferences -> block(PlanningRepository(database, preferences)) }
+
+    private suspend fun withStorage(block: suspend (ContasAlfaDatabase, PreferencesRepository) -> Unit) = withTimeout(30_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -105,7 +133,7 @@ class PlanningCopyLimitsTest {
             File(context.cacheDir, "${UUID.randomUUID()}.preferences_pb")
         })
         try {
-            block(PlanningRepository(database, preferences))
+            block(database, preferences)
         } finally {
             database.close()
             scope.cancel()
