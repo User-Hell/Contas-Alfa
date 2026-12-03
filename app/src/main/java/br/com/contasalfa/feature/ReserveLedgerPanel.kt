@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,8 +133,32 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         if (account.id == EMERGENCY_RESERVE_ID) {
             val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
-            Text(coverage?.let { "Autonomia: ${it.stripTrailingZeros().toPlainString().replace('.', ',')} meses" }
-                ?: "Autonomia: informe o custo essencial mensal")
+            val months = reserveDesiredMonths(account.targetCents, account.essentialMonthlyCents)
+            val covered = reserveCoveredWholeMonths(balance.savedCents, account.essentialMonthlyCents)
+            if (coverage == null || months == null || covered == null) {
+                Text("Informe o custo essencial mensal para calcular a autonomia.")
+            } else {
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Autonomia estimada", style = MaterialTheme.typography.labelMedium)
+                        Text(coverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Período desejado", style = MaterialTheme.typography.labelMedium)
+                        Text("$months meses", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                val description = "$covered meses completos cobertos, objetivo de $months meses"
+                Row(Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = description },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(months.coerceAtMost(12L).toInt()) { index ->
+                        ProtectionShield(if (index.toLong() < covered) 1f else 0f, Modifier.size(24.dp, 28.dp))
+                    }
+                    if (months > 12) Text("+${months - 12}", style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
@@ -274,6 +300,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     Text("Sua segurança financeira", style = MaterialTheme.typography.labelMedium)
                     Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium)
                     Text("Objetivo ${formatMoney(reserve.account.targetCents)}")
+                    Text("${goalOverview(listOf(reserve.savedCents to reserve.account.targetCents)).percent}% do objetivo")
                 }
                 ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents))
             }
@@ -295,6 +322,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 OverviewLine("Aporte vigente", "", formatMoney(monthly))
                 Text(months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
                     ?: "Sem previsão pelo aporte vigente")
+                ReserveRecoveryChart(replenishment.trajectory(reserve.savedCents, monthly))
                 TextButton(onClick = { error = null; editorId = account.id }) { Text("Ajustar recomposição") }
             }
         }
@@ -308,6 +336,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
 
     if (emergencyOnly && reserve != null) {
         ReserveEvolution("Evolução da proteção", history, reserve.account.id, month, financialMonthStart)
+        SectionCard {
+            Text("Movimentações recentes", style = MaterialTheme.typography.titleMedium)
+            val recent = history.filter { it.accountId == reserve.account.id }.take(3)
+            if (recent.isEmpty()) Text("Nenhum movimento registrado.")
+            recent.forEach { movement ->
+                OverviewLine(if (movement.cents > 0) "Aporte" else "Retirada",
+                    LocalDate.ofEpochDay(movement.epochDay).toString(), formatMoney(movement.cents))
+            }
+            TextButton(onClick = { showHistory = true }) { Text("Ver tudo") }
+        }
     }
     if (detailId != null) {
         val detail = goals.firstOrNull { it.account.id == detailId }

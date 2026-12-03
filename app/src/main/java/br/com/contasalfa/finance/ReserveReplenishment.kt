@@ -15,6 +15,18 @@ internal data class ReserveReplenishment(val referenceCents: Long) {
         return (deficit - 1) / monthlyContributionCents + 1
     }
 
+    fun trajectory(balanceCents: Long, monthlyContributionCents: Long): List<RecoveryPoint> {
+        val months = estimatedMonths(balanceCents, monthlyContributionCents) ?: return emptyList()
+        val first = RecoveryPoint(0, balanceCents)
+        if (months == 0L) return listOf(first)
+        val intervals = minOf(months, 6)
+        return listOf(first) + (1L..intervals).map { index ->
+            val month = (months / intervals) * index + (months % intervals) * index / intervals
+            val projected = if (month == months) referenceCents else balanceCents + monthlyContributionCents * month
+            RecoveryPoint(month, projected)
+        }
+    }
+
     fun deficitCents(reserveBalanceCents: Long): Long {
         require(reserveBalanceCents >= 0)
         return (referenceCents - reserveBalanceCents).coerceAtLeast(0)
@@ -55,3 +67,11 @@ internal fun reserveCoverageMonths(balanceCents: Long, essentialMonthlyCents: Lo
     return java.math.BigDecimal.valueOf(balanceCents)
         .divide(java.math.BigDecimal.valueOf(monthly), 2, java.math.RoundingMode.DOWN)
 }
+
+internal data class RecoveryPoint(val months: Long, val balanceCents: Long)
+
+internal fun reserveCoveredWholeMonths(balance: Long, essentials: Long?): Long? =
+    essentials?.takeIf { it > 0 }?.let { balance / it }
+
+internal fun reserveDesiredMonths(target: Long, essentials: Long?): Long? =
+    essentials?.takeIf { it > 0 }?.let { if (target > 0L) (target - 1) / it + 1 else 0L }

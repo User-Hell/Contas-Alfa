@@ -5,6 +5,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReserveReplenishmentTest {
+    @Test fun trajectoryKeepsPartialFinalContributionAndBoundsLongHorizons() {
+        val recovery = ReserveReplenishment(480_000)
+        assertEquals(listOf(RecoveryPoint(0, 300_000), RecoveryPoint(1, 390_000),
+            RecoveryPoint(2, 480_000)), recovery.trajectory(300_000, 90_000))
+        assertEquals(listOf(RecoveryPoint(0, 300_000), RecoveryPoint(1, 400_000),
+            RecoveryPoint(2, 480_000)), recovery.trajectory(300_000, 100_000))
+        assertEquals(emptyList<RecoveryPoint>(), recovery.trajectory(300_000, 0))
+        val long = ReserveReplenishment(Long.MAX_VALUE).trajectory(0, 1)
+        assertEquals(7, long.size)
+        assertEquals(RecoveryPoint(Long.MAX_VALUE, Long.MAX_VALUE), long.last())
+        assertEquals(3L, reserveCoveredWholeMonths(360_000, 120_000))
+        assertEquals(7L, reserveDesiredMonths(720_001, 120_000))
+        assertEquals(null, reserveCoveredWholeMonths(100, null))
+    }
+
     @Test fun forecastUsesCeilingAndDistinguishesNoContributionFromCompletion() {
         val replenishment = ReserveReplenishment(480_000)
         assertEquals(2L, replenishment.estimatedMonths(300_000, 90_000))

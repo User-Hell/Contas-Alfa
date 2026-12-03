@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,9 +27,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-internal fun ProtectionShield(progress: Float) {
+internal fun ProtectionShield(progress: Float, modifier: Modifier = Modifier.size(96.dp, 112.dp)) {
     val colors = MaterialTheme.colorScheme
-    Canvas(Modifier.size(96.dp, 112.dp)) {
+    Canvas(modifier) {
         withTransform({ scale(size.width / 100f, size.height / 116f, Offset.Zero) }) {
             val outline = Path().apply {
                 moveTo(50f, 4f)
@@ -107,5 +108,44 @@ internal fun ReserveEvolution(title: String, history: List<ReserveMovement>, acc
             }
             Text("Saldo reservado ao longo do tempo", style = MaterialTheme.typography.labelMedium)
         }
+    }
+}
+
+@Composable
+internal fun ReserveRecoveryChart(points: List<RecoveryPoint>) {
+    if (points.size < 2) return
+    val colors = MaterialTheme.colorScheme
+    val tint = roleColor(ColorRole.GOAL, colors.tertiary)
+    val low = points.first().balanceCents
+    val reference = points.last()
+    val description = points.joinToString { "Em ${it.months} meses, ${formatMoney(it.balanceCents)}" }
+    Text("Previsão de recuperação", style = MaterialTheme.typography.titleMedium)
+    Canvas(Modifier.fillMaxWidth().height(100.dp).semantics { contentDescription = description }) {
+        val inset = 6.dp.toPx()
+        val plotHeight = size.height - inset * 2
+        val plotWidth = size.width - inset * 2
+        val range = (reference.balanceCents.toDouble() - low).coerceAtLeast(1.0)
+        val positions = points.map { value ->
+            Offset(inset + (value.months.toDouble() / reference.months).toFloat() * plotWidth,
+                size.height - inset - ((value.balanceCents.toDouble() - low) / range).toFloat() * plotHeight)
+        }
+        val line = Path().apply {
+            moveTo(positions.first().x, positions.first().y)
+            positions.drop(1).forEach { lineTo(it.x, it.y) }
+        }
+        val fill = Path().apply {
+            addPath(line)
+            lineTo(positions.last().x, size.height - inset)
+            lineTo(positions.first().x, size.height - inset)
+            close()
+        }
+        drawLine(colors.outlineVariant, Offset(inset, inset), Offset(size.width - inset, inset))
+        drawPath(fill, Brush.verticalGradient(listOf(tint.copy(alpha = .25f), tint.copy(alpha = .02f))))
+        drawPath(line, tint, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 6f))))
+        positions.forEach { drawCircle(tint, 3.dp.toPx(), it) }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Saldo atual", style = MaterialTheme.typography.labelSmall)
+        Text(formatMoney(reference.balanceCents), style = MaterialTheme.typography.labelSmall)
     }
 }
