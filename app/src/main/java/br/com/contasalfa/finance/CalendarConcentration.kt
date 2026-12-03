@@ -41,3 +41,19 @@ internal fun calendarConcentration(
         CalendarConcentration(begin, end, rows)
     }.toList()
 }
+
+internal enum class CalendarProjectionFilter { ALL, INCOME, DUE }
+
+internal fun FinancialCalendar.projectedEvents(filter: CalendarProjectionFilter): FinancialCalendar {
+    fun visible(event: FinancialCalendarEvent): Boolean {
+        val amounts = event.scheduleAmount()
+        return when (filter) {
+            CalendarProjectionFilter.ALL -> amounts.income > 0L || amounts.due > 0L
+            CalendarProjectionFilter.INCOME -> amounts.income > 0L
+            CalendarProjectionFilter.DUE -> amounts.due > 0L
+        }
+    }
+    return copy(weeks = weeks.map { week ->
+        week.map { day -> day?.copy(events = day.events.filter(::visible)) }
+    }, undated = undated.filter(::visible))
+}

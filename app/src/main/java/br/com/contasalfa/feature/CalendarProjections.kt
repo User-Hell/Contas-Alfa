@@ -13,11 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +39,7 @@ internal fun CalendarProjections(
     calendar: FinancialCalendar,
     day: FinancialCalendarDay,
     onSelect: (LocalDate) -> Unit,
+    onOpenAgenda: (LocalDate) -> Unit,
     onOpenEvent: (CalendarEventSource) -> Unit,
 ) {
     val period = calendar.period
@@ -50,8 +47,8 @@ internal fun CalendarProjections(
         calendarConcentration(period.start, period.endExclusive,
             calendar.weeks.flatten().filterNotNull().flatMap { it.events })
     }
-    var active by rememberSaveable(period.start.toString()) { mutableIntStateOf(0) }
-    val selected = intervals[active.coerceIn(intervals.indices)]
+    val active = intervals.indexOfFirst { day.date in it.start..it.end }.coerceAtLeast(0)
+    val selected = intervals[active]
     val max = intervals.maxOf { maxOf(it.income, it.due) }.coerceAtLeast(1L).toDouble()
     val expenses = MaterialTheme.colorScheme.error
     val axis = MaterialTheme.colorScheme.outline
@@ -62,7 +59,7 @@ internal fun CalendarProjections(
             intervals.forEachIndexed { i, interval ->
                 val dates = "${interval.start.format(shortDate)} a ${interval.end.format(shortDate)}"
                 Surface(
-                    onClick = { active = i },
+                    onClick = { onSelect(interval.start) },
                     modifier = Modifier.weight(1f).semantics {
                         this.selected = i == active
                         contentDescription = "Semana ${i + 1}, $dates. Receitas ${formatMoney(interval.income)}. Vencimentos ${formatMoney(interval.due)}."
@@ -97,7 +94,7 @@ internal fun CalendarProjections(
             selected.income == 0L -> Text("Há vencimentos sem receitas previstas no intervalo. A diferença não expressa o saldo disponível.")
         }
         selected.events.mapNotNull { it.date }.distinct().forEach { date ->
-            TextButton(onClick = { onSelect(date) }) { Text("Ver ${date.format(transactionDateFormat)} na agenda") }
+            TextButton(onClick = { onOpenAgenda(date) }) { Text("Ver ${date.format(transactionDateFormat)} na agenda") }
         }
     }
     SectionCard {

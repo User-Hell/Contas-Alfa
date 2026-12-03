@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.ShoppingRepository
+import br.com.contasalfa.finance.CalendarProjectionFilter
+import br.com.contasalfa.finance.projectedEvents
 import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.CalendarEventType
 import br.com.contasalfa.finance.FinancialCalendar
@@ -67,7 +69,11 @@ internal fun CalendarScreen(
     val flow = view == 1
     val habits = view == 2
     val projections = view == 3
-    val weeks = calendar.weeks
+    var projectionFilter by rememberSaveable { mutableIntStateOf(0) }
+    val filteredCalendar = remember(calendar, projectionFilter) {
+        calendar.projectedEvents(CalendarProjectionFilter.entries[projectionFilter])
+    }
+    val weeks = if (projections) filteredCalendar.weeks else calendar.weeks
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
     FinanceScreen(title = "Calendário financeiro") {
@@ -82,6 +88,9 @@ internal fun CalendarScreen(
         CalendarModePicker(view) { view = it }
         if (view == 0) {
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
+        }
+        if (projections) {
+            AlfaSegments(listOf("Tudo", "Receitas", "Vencimentos"), projectionFilter) { projectionFilter = it }
         }
         if (habits) {
             if (shopping == null) Text("Histórico de aquisições indisponível.")
@@ -119,7 +128,16 @@ internal fun CalendarScreen(
             CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
         }
         if (projections) {
-            CalendarProjections(calendar, day, { selectedDate = it.toString() }, onOpenEvent)
+            CalendarProjections(
+                filteredCalendar, day,
+                onSelect = { selectedDate = it.toString() },
+                onOpenAgenda = {
+                    selectedDate = it.toString()
+                    chronological = false
+                    view = 0
+                },
+                onOpenEvent = onOpenEvent,
+            )
         } else if (agenda) {
             val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
             if (eventDays.isEmpty()) Text("Nenhum evento financeiro neste mês.")
