@@ -1,6 +1,25 @@
 # Estado do redesign do Arcanum
 
-## Retomada ativa da G1
+## Retomada a partir de e633d18
+
+- **Fixos** · `3a7eecd`: central de Assinaturas sobre a recorrência de Fixos, com classificação, equivalentes mensal e anual, próxima cobrança e gestão. Encerramento e retomada preservam as baixas. Restam os editores previstos no caderno.
+- **Cartões** · `129cc51` e `194a7c6`: antecipação real de parcela com desconto opcional e estorno. Origem e destino são protegidos quando há pagamentos ou ajustes registrados. A antecipação altera a distribuição entre faturas e preserva o razão até o pagamento. A efetivação para componentes vinculados a Compras depende da atualização atômica dos registros de checkout de §16.13.
+- **D10** · `427307c`: antecipação isolada por parcela da fatura oficial congelada. Bloqueia a combinação com outra antecipação da mesma parcela ou da fatura inteira. Backup v5 lê v1–v5. O teste cobre reabertura e preservação dos registros e preferências do fixture. Permanecem as hipóteses por outras fontes, revisões versionadas e invariância ampliada.
+- **Limites** · `a3a1598` e `194a7c6`: aviso no cruzamento do limiar configurado e em 100%, com deduplicação por categoria e competência e reinicialização da observação na restauração. Restam validação do dispositivo e menu da grade.
+- **Calendário, Reserva e backup** · `ad9f190` e `6dee8af`: filtros por fixo, fatura e parcela, com teste de reconciliação da composição diária e trajetória total explícita. Backup exercita restauração e mesclagem repetida da despesa essencial vinculada, inclusive com a fonte indisponível, e ida e volta de uma antecipação real antes do pagamento. Restam saldo de referência em mais períodos, Hábitos e fontes essenciais adicionais.
+- **D09** · `ad9f190` e `e1876e5`: arquivo local da primeira evidência por regra, competência e início configurado, com restauração e mesclagem idempotente. Outras regras e evolução dos diagnósticos seguem abertas. O benchmark Android usa dados sintéticos offline, consulta o razão persistido e calcula Análises cinco vezes por volume. Os tempos excluem a preparação dos dados e a renderização da tela. O heap é do processo ao final de cada volume.
+
+| Registros | Consulta do razão (ms) | Cálculo de Análises (ms) | Heap do processo (MiB) |
+|---:|---:|---:|---:|
+| 1.000 | 9–18 | 6–6 | 12 |
+| 10.000 | 38–89 | 9–24 | 8 |
+| 100.000 | 617–669 | 85–111 | 36 |
+
+O [CI consolidado 47254360115](https://github.com/User-Hell/Contas-Alfa/actions/runs/47254360115), em `194a7c6`, aprovou compilação, unitários e **99/99 instrumentados**. O [CI 47254189742](https://github.com/User-Hell/Contas-Alfa/actions/runs/47254189742), em `e1876e5`, também aprovou 99/99. O intermediário [47253905241](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253905241) falhou em dois testes de migração por registrarem o caminho somente até a v24. Após registrar v25 e v26 nessas montagens de teste, o [CI 47253997146](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253997146) aprovou 98/98. As migrações preservam os dados existentes.
+
+O [estado dos critérios](G1-MATRIZ.md) separa implementação pendente, verificação e aceite visual. Os portões do pacote 93 e §16.13 permanecem abertos.
+
+## Retomada inicial da G1
 
 Base conferida em `99c97bb`. Os CIs [47131888647](https://github.com/User-Hell/Contas-Alfa/actions/runs/47131888647), [47132050238](https://github.com/User-Hell/Contas-Alfa/actions/runs/47132050238) e [47136246939](https://github.com/User-Hell/Contas-Alfa/actions/runs/47136246939) aprovaram compilação, unitários e 75/75 instrumentados, confirmados pelos logs. O segundo ficou verde na segunda tentativa após o timeout de navegação registrado abaixo. O pacote 93 foi recuperado e conferido pelo SHA-256 da supervisão. D01–D12 e §16.13 seguem vigentes.
 
