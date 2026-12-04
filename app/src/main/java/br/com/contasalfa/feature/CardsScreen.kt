@@ -221,7 +221,7 @@ internal fun CardsScreen(
             ObligationPaymentSheet(
                 "Pagamento · ${invoice.card.name}", invoice.month, invoice.paidCents, invoice.remainingCents,
                 invoice.plannedCents, invoice.paid, busy, error, { paying = false },
-                onPayment = { amount, settled, date ->
+                onPayment = { amount, settled, date, _ ->
                     write { repository.recordPayment(invoice.card, invoice.month, amount, settled, date); paying = false }
                 },
                 payments = invoice.payments,

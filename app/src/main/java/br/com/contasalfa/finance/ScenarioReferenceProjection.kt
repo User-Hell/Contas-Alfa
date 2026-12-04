@@ -21,7 +21,7 @@ internal fun FinancialCalendarEvent.scenarioOfficialSource(month: YearMonth): Sc
     }
     val series = (source as? CalendarEventSource.Commitment)?.item?.takeIf {
         kind == ScenarioSourceType.INCOME || kind == ScenarioSourceType.FIXED
-    }?.let { "fixed:${it.id}" }
+    }?.let { "fixed:${it.seriesId}" }
     return ScenarioOfficialSource(key, title, kind, month, date, cents, series)
 }
 

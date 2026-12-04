@@ -28,7 +28,7 @@ internal fun ObligationPaymentSheet(
     busy: Boolean,
     error: String?,
     onClose: () -> Unit,
-    onPayment: (Long, Boolean, LocalDate) -> Unit,
+    onPayment: (Long, Boolean, LocalDate, String?) -> Unit,
     payments: List<ObligationPayment> = emptyList(),
     onReverse: ((LocalDate) -> Unit)? = null,
     onEditAmount: ((Long) -> Unit)? = null,
@@ -36,26 +36,35 @@ internal fun ObligationPaymentSheet(
     rateHistory: br.com.contasalfa.data.FixedRateHistory? = null,
     onCancelOccurrence: (() -> Unit)? = null,
     onEditEntry: (() -> Unit)? = null,
+    variableAmount: Boolean = false,
+    ruleNote: String? = null,
+    revisionAfter: YearMonth = competence,
+    allowPaymentNote: Boolean = false,
+    onEditAppearance: (() -> Unit)? = null,
+    fixedIncome: Boolean? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var futureChange by rememberSaveable { mutableStateOf(false) }
     var editingPayment by rememberSaveable { mutableStateOf(false) }
     var cancelOccurrence by rememberSaveable { mutableStateOf(false) }
     var closeObligation by rememberSaveable { mutableStateOf(true) }
-    var amountText by rememberSaveable { mutableStateOf(if (remainingCents > 0) moneyInput(remainingCents) else "") }
+    val suggested = if (remainingCents > 0 && !variableAmount) moneyInput(remainingCents) else ""
+    var amountText by rememberSaveable { mutableStateOf(suggested) }
+    var paymentNote by rememberSaveable { mutableStateOf("") }
     var plannedText by rememberSaveable { mutableStateOf(moneyInput(plannedCents)) }
     val today = LocalDate.now()
     var paymentDate by rememberSaveable { mutableStateOf(today.format(transactionDateFormat)) }
     val date = runCatching { LocalDate.parse(paymentDate, transactionDateFormat) }
         .getOrNull()?.takeIf { it.format(transactionDateFormat) == paymentDate }
-    val amount = if (closeObligation) parseSettlementMoney(amountText) else parseMoney(amountText)
+    val amount = if (closeObligation && !variableAmount) parseSettlementMoney(amountText) else parseMoney(amountText)
     val adjustedPlan = parseMoney(plannedText)
-    var firstAffected by rememberSaveable(competence) { mutableStateOf(competence.plusMonths(1).toString()) }
+    var firstAffected by rememberSaveable(revisionAfter.toString()) { mutableStateOf(revisionAfter.plusMonths(1).toString()) }
     val effectiveMonth = if (futureChange) runCatching { YearMonth.parse(firstAffected.trim()) }
-        .getOrNull()?.takeIf { it > competence } else null
+        .getOrNull()?.takeIf { it > revisionAfter } else null
     ArcanumSheet(onDismissRequest = { if (!busy) onClose() }, title = { Text(name) }, text = {
         Text("Competência · ${monthLabel(competence)}", style = MaterialTheme.typography.labelLarge)
-        OverviewLine("Previsto originalmente", "", formatMoney(plannedCents))
+        OverviewLine(if (variableAmount) "Estimativa original" else "Previsto originalmente", "", formatMoney(plannedCents))
+        ruleNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         OverviewLine("Já registrado", "", formatMoney(paidCents))
         OverviewLine("Em aberto", "", formatMoney(remainingCents))
         if (cancelOccurrence) {
@@ -65,14 +74,26 @@ internal fun ObligationPaymentSheet(
             if (futureChange) {
                 AlfaField(firstAffected, { firstAffected = it.take(7) }, { Text("Primeira competência · AAAA-MM") },
                     modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-                Text(if (effectiveMonth == null) "Informe uma competência posterior a ${monthLabel(competence)}."
+                Text(if (effectiveMonth == null) "Informe uma competência posterior a ${monthLabel(revisionAfter)}."
                     else "O reajuste preserva os valores já realizados.", style = MaterialTheme.typography.bodySmall)
             }
         } else if (!settled || editingPayment) {
             SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
             AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy && !editingPayment, singleLine = true)
+            if (allowPaymentNote) AlfaField(paymentNote, { paymentNote = it.take(500) },
+                label = { Text("Observação do movimento · opcional") }, modifier = Modifier.fillMaxWidth())
             AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1) { closeObligation = it == 0 }
+            if (fixedIncome != null && closeObligation && amount != null && date != null) {
+                val replaced = payments.firstOrNull { it.date == date }?.cents ?: 0L
+                val difference = br.com.contasalfa.data.fixedSettlementDifference(plannedCents, paidCents, replaced, amount)
+                if (difference != 0L) {
+                    val favorable = (difference > 0L) == fixedIncome
+                    val color = if (favorable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    Text("Diferença do previsto · ${if (difference > 0L) "+" else ""}${formatMoney(difference)}", color = color)
+                    Text("A diferença vale só para esta ocorrência.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (!editingPayment && payments.any { it.date == date }) {
                 Text("Já existe um movimento nesse dia. Salvar atualiza o registro existente.")
             }
@@ -90,6 +111,7 @@ internal fun ObligationPaymentSheet(
         }
         if (!editing && !editingPayment && !cancelOccurrence) {
             onEditEntry?.let { TextButton(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
+            onEditAppearance?.let { TextButton(onClick = it, enabled = !busy) { Text("Observação e aparência") } }
             rateHistory?.let { history ->
                 Text("Histórico de valores", style = MaterialTheme.typography.labelLarge)
                 history.rates.asReversed().forEach { (month, cents) ->
@@ -103,7 +125,9 @@ internal fun ObligationPaymentSheet(
             payments.sortedByDescending { it.date }.forEach { payment ->
                 val label = payment.date.format(transactionDateFormat)
                 OverviewLine(label, if (payment.settled) "Quitação" else "Parcial", formatMoney(payment.cents))
+                payment.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 TextButton(onClick = {
+                    paymentNote = payment.note.orEmpty()
                     editingPayment = true
                     paymentDate = label
                     amountText = moneyInput(payment.cents)
@@ -135,7 +159,7 @@ internal fun ObligationPaymentSheet(
         ) { Text("Salvar valor") }
         else if (!settled || editingPayment) SheetButton(
             enabled = !busy && amount != null && date != null && date <= today,
-            onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date) },
+            onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date, paymentNote.takeIf { allowPaymentNote }) },
         ) { Text(if (closeObligation) "Registrar quitação" else "Registrar parcial") }
     }, dismissButton = {
         TextButton(onClick = { when {
@@ -144,7 +168,8 @@ internal fun ObligationPaymentSheet(
             editingPayment -> {
                 editingPayment = false
                 paymentDate = today.format(transactionDateFormat)
-                amountText = if (remainingCents > 0) moneyInput(remainingCents) else ""
+                amountText = suggested
+                paymentNote = ""
                 closeObligation = true
             }
             else -> onClose()

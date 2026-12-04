@@ -386,7 +386,7 @@ private class FinanceRead(
         val first = period.start.toEpochDay()
         val last = period.endExclusive.toEpochDay()
         val posted = finance.cashTransactions(first, last)
-        val fixed = obligations.fixedAt(month)
+        val fixed = obligations.fixedForPeriod(period)
         val fixedCash = paidFixeds.flatMap { occurrence ->
             occurrence.settlement.movements.filter { it.cents > 0 && it.date in period }.map {
                 occurrence to paymentEntry(it, occurrence.item.name, occurrence.item.income,
@@ -404,7 +404,7 @@ private class FinanceRead(
         val invoices = invoicesByMonth[month].orEmpty()
         val fixedOut = fixed.filterNot { it.item.income }
         val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
-        val pastFixed = if (month == current) obligations.fixedThrough(month.minusMonths(1))
+        val pastFixed = if (month == current) obligations.priorFixed(period)
             .filter { !it.item.income && it.remaining > 0 }.sumOf { it.remaining } else 0L
         val pastStatements = if (month == current) obligations.priorStatementMonths(month)
             .sumOf { obligations.statement(it).remaining } else 0L
@@ -419,7 +419,8 @@ private class FinanceRead(
         val upcoming = if (month == current) {
             val end = today.plusDays(7)
             val through = YearMonth.from(end)
-            val soonFixed = obligations.fixedAt(month) + if (through > month) obligations.fixedAt(through) else emptyList()
+            val civil = YearMonth.from(today)
+            val soonFixed = obligations.fixedAt(civil) + if (through > civil) obligations.fixedAt(through) else emptyList()
             val months = if (through > month) listOf(month, through) else listOf(month)
             val soonStatements = months.map(obligations::statement)
             soonFixed.count { !it.item.income && it.remaining > 0 && (it.due ?: LocalDate.MIN) in today..end } +

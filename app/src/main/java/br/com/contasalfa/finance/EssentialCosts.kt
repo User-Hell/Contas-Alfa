@@ -25,8 +25,10 @@ internal data class EssentialFixedSource(
     val intervalMonths: Int,
     val historyMonths: Int? = null,
     val observedMonths: Int? = null,
+    val intervalDays: Int? = null,
 ) {
-    val monthlyCents: Long = essentialMonthlyEquivalent(occurrenceCents, intervalMonths)
+    val monthlyCents: Long = if (intervalDays == null) essentialMonthlyEquivalent(occurrenceCents, intervalMonths)
+        else (occurrenceCents * br.com.contasalfa.data.fixedOccurrencesPerYear(intervalMonths, intervalDays) + 6) / 12
 }
 
 private const val CATEGORY_SOURCE = "category-average:"

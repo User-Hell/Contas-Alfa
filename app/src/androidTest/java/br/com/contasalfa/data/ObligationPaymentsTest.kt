@@ -208,6 +208,59 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun weeklyOccurrencesInOneCivilMonthKeepSeparatePaymentsAndFinancialCompetence() = runBlocking {
+        useRepositories(startDay = 26) { planning, finance, _, _ ->
+            val first = LocalDate.of(2027, 1, 26)
+            val storedMonth = YearMonth.from(first)
+            val financialMonth = br.com.contasalfa.finance.FinancialMonth(storedMonth, 26)
+            val id = planning.addFixed(storedMonth, FixedDraft("Feira semanal", 2_000, false, null, "", null, null, null,
+                intervalDays = 7, firstDue = first, variableAmount = true, note = "Estimativa da feira"))
+            val rows = planning.commitments(storedMonth).first().filter { it.seriesId == id }
+            assertEquals(listOf(0L, 7L, 14L, 21L, 28L).map(first::plusDays).filter { it in financialMonth },
+                rows.map { it.due })
+            assertTrue(rows.all { it.displayCompetence == storedMonth && it.variableAmount })
+            assertEquals(rows.size, rows.map { it.id }.distinct().size)
+            val paidAt = LocalDate.of(2027, 2, 5)
+            val a = rows[0]
+            val b = rows[1]
+            assertTrue(runCatching { planning.setPaid(a.competence, a.id, true) }.isFailure)
+            repeat(2) { planning.recordPayment(a.competence, a.id, 2_300, true, paidAt, "Ajuste no caixa") }
+            planning.recordPayment(b.competence, b.id, 1_800, true, paidAt)
+            assertEquals(4_100L, finance.observeLedger(storedMonth, 26).first().transactions
+                .filter { it.description == "Feira semanal" }.sumOf { it.amountCents })
+            val completed = planning.commitments(storedMonth).first().filter { it.seriesId == id }
+            assertEquals("Ajuste no caixa", completed.first().payments.single().note)
+            planning.updateFixedAppearance(id, "Recorrência editada", LimitIcon.GROCERIES, 0x29936e)
+            val styled = planning.commitments(storedMonth).first().first { it.id == a.id }
+            assertEquals("Recorrência editada", styled.note)
+            assertEquals(LimitIcon.GROCERIES, styled.symbol)
+            assertEquals("Ajuste no caixa", styled.payments.single().note)
+            assertTrue(completed.drop(2).all { it.remainingCents == 2_000L })
+            planning.revertPayment(a.competence, a.id, paidAt)
+            val reopened = planning.commitments(storedMonth).first().filter { it.seriesId == id }
+            assertEquals(2_000L, reopened.first().remainingCents)
+            assertTrue(reopened[1].settled)
+            val next = storedMonth.plusMonths(1)
+            planning.reviseFutureAmount(next, id, 3_000, paidAt)
+            assertEquals(2_000L, planning.commitments(storedMonth).first()
+                .single { it.seriesId == id && it.due == LocalDate.of(2027, 2, 23) }.remainingCents)
+            assertEquals(3_000L, planning.commitments(next).first()
+                .single { it.seriesId == id && it.due == LocalDate.of(2027, 3, 2) }.remainingCents)
+        }
+    }
+
+    @Test fun fortnightlyAnchorCrossesTheYearAndVisitsLeapDay() = runBlocking {
+        useRepositories { planning, _, _, _ ->
+            val anchor = LocalDate.of(2023, 12, 21)
+            val id = planning.addFixed(YearMonth.from(anchor), FixedDraft("Receita quinzenal", 10_000, true,
+                null, "", null, null, null, intervalDays = 14, firstDue = anchor))
+            val jan = planning.commitments(YearMonth.of(2024, 1)).first().filter { it.seriesId == id }
+            val feb = planning.commitments(YearMonth.of(2024, 2)).first().filter { it.seriesId == id }
+            assertEquals(listOf(4, 18), jan.map { it.due?.dayOfMonth })
+            assertEquals(listOf(1, 15, 29), feb.map { it.due?.dayOfMonth })
+        }
+    }
+
     @Test fun scheduledRevisionUsesConfiguredCompetenceAndPreservesPreviousForecast() = runBlocking {
         useRepositories(startDay = 26) { planning, _, _, _ ->
             val date = LocalDate.of(2027, 2, 5)

@@ -82,8 +82,10 @@ internal class PlanningRepository(
 
     fun commitments(month: YearMonth) = flow {
         importOnce()
-        emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
-            database.withTransaction { database.obligations().commitments(month, LocalDate.now()) }
+        emitAll(preferences.financialMonthStart.flatMapLatest { day ->
+            database.invalidationTracker.createFlow(*obligationTables).map {
+                database.withTransaction { database.obligations().commitments(month, LocalDate.now(), day) }
+            }
         })
     }
 
@@ -98,11 +100,12 @@ internal class PlanningRepository(
                         (item.endsBefore == null || item.endsBefore > current)
                 }.mapNotNull { item ->
                     val interval = item.intervalMonths ?: 1
-                    val upcoming = (0 until interval).asSequence().mapNotNull { offset ->
-                        snapshot.fixedAt(ObligationKey(month.plusMonths(offset.toLong()), item.id))
+                    val upcoming = (0 until interval).asSequence().flatMap { offset ->
+                        snapshot.occurrenceKeys(item, month.plusMonths(offset.toLong())).mapNotNull(snapshot::fixedAt)
                     }.firstOrNull { it.original > 0L }
                     upcoming?.let {
-                        br.com.contasalfa.finance.EssentialFixedSource(item.id, item.name, it.original, interval)
+                        br.com.contasalfa.finance.EssentialFixedSource(item.id, item.name, it.original, interval,
+                            intervalDays = item.intervalDays)
                     }?.takeIf { it.monthlyCents > 0L }
                 }.sortedWith(compareBy({ it.name }, { it.id })).toList()
             }
@@ -164,8 +167,15 @@ internal class PlanningRepository(
         val first = draft.firstInstallment
         val total = draft.totalInstallments
         require((first == null && total == null) || (first != null && total != null && first in 1..total && total <= 120))
-        val start = draft.starts ?: month
-        require(start.year in 1..9989)
+        val firstDue = draft.firstDue
+        require((draft.intervalDays == null) == (firstDue == null))
+        require(draft.intervalDays == null || (draft.intervalDays in setOf(7, 14) && first == null &&
+            draft.intervalMonths == 1 && draft.dueDay == null))
+        val start = firstDue?.let(YearMonth::from) ?: draft.starts ?: month
+        require(start.year in 1..9989 && (draft.starts == null || draft.starts == start))
+        val note = draft.note?.trim()?.takeIf { it.isNotEmpty() }
+        require(note == null || note.length <= 500)
+        require(draft.colorRgb == null || draft.colorRgb in 0..0xffffff)
         val category = draft.category?.trim()?.takeIf { it.isNotEmpty() }
         require(category == null || category.length <= 80)
         val end = if (first != null && total != null) start.plusMonths((total - first + 1).toLong()) else null
@@ -173,7 +183,9 @@ internal class PlanningRepository(
         dao.addFixed(FixedItem(id, draft.name.trim(), draft.cents, draft.income,
             start.toString(), end?.toString(), draft.dueDay, draft.card.trim().ifEmpty { null },
             draft.method, first, total, category = category, intervalMonths = draft.intervalMonths.takeUnless { it == 1 },
-            subscription = true.takeIf { draft.subscription }))
+            subscription = true.takeIf { draft.subscription }, intervalDays = draft.intervalDays,
+            firstDueEpochDay = firstDue?.toEpochDay(), variableAmount = true.takeIf { draft.variableAmount }, note = note,
+            symbol = draft.symbol?.name, colorRgb = draft.colorRgb))
         return id
     }
 
@@ -182,6 +194,13 @@ internal class PlanningRepository(
         emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
             database.withTransaction { database.obligations().subscriptions(today) }
         })
+    }
+
+    suspend fun updateFixedAppearance(id: String, note: String, symbol: LimitIcon?, colorRgb: Int?) {
+        val cleanNote = note.trim().takeIf { it.isNotEmpty() }
+        require(cleanNote == null || cleanNote.length <= 500)
+        require(colorRgb == null || colorRgb in 0..0xffffff)
+        check(dao.updateFixedAppearance(id, cleanNote, symbol?.name, colorRgb) == 1)
     }
 
     suspend fun markSubscription(id: String, enabled: Boolean) = database.withTransaction {
@@ -197,18 +216,19 @@ internal class PlanningRepository(
             val cutoff = requireNotNull(item.endsBefore)
             require(item.subscription == true && !item.income && item.firstInstallment == null)
             val civil = YearMonth.from(today)
-            var month = YearMonth.parse(cutoff)
             val snapshot = database.obligations()
-            while (month < civil || (month == civil && item.dueDay?.let {
-                    civil.atDay(it.coerceAtMost(civil.lengthOfMonth())) < today
-                } == true)) {
-                if (br.com.contasalfa.finance.isScheduledFixedMonth(YearMonth.parse(item.starts), month, item.intervalMonths ?: 1)) {
-                    val key = ObligationKey(month, id)
-                    if (snapshot.history.marker(key) == null && snapshot.history.rows(key).isEmpty()) {
-                        dao.savePayment(MonthlyPayment(month.toString(), id, paid = false, overrideCents = 0))
-                    }
+            val months = generateSequence(YearMonth.parse(cutoff)) { it.plusMonths(1) }.takeWhile { it <= civil }
+            months.flatMap { month ->
+                if (item.intervalDays != null) {
+                    snapshot.occurrenceKeys(item, month).filter { checkNotNull(decodeDatedFixedOccurrence(it.id)).due < today }
+                } else {
+                    val due = br.com.contasalfa.finance.obligationDueDate(month, item.dueDay)
+                    val scheduled = br.com.contasalfa.finance.isScheduledFixedMonth(YearMonth.parse(item.starts), month, item.intervalMonths ?: 1)
+                    if (scheduled && (month < civil || (due != null && due < today))) sequenceOf(ObligationKey(month, id))
+                    else emptySequence()
                 }
-                month = month.plusMonths(1)
+            }.filter { snapshot.history.marker(it) == null && snapshot.history.rows(it).isEmpty() }.forEach { key ->
+                dao.savePayment(MonthlyPayment(key.period, key.id, paid = false, overrideCents = 0))
             }
             dao.restoreFixed(id, cutoff, null)
         }
@@ -219,15 +239,18 @@ internal class PlanningRepository(
         saveMonthlyPayment(database, month, id, paid)
     }
 
-    suspend fun recordPayment(month: YearMonth, id: String, cents: Long, settled: Boolean, date: LocalDate) {
+    suspend fun recordPayment(
+        month: YearMonth, id: String, cents: Long, settled: Boolean, date: LocalDate, note: String? = null,
+    ) {
         importOnce()
         database.withTransaction {
             val snapshot = database.obligations()
             val key = ObligationKey(month, id)
             val fixed = snapshot.fixedAt(key)
             if (fixed != null) {
+                require(fixed.item.variableAmount != true || cents > 0L)
                 dao.recordMovement(key, snapshot.history, fixed.settlement, fixed.amount, fixed.original,
-                    cents, settled, date)
+                    cents, settled, date, note)
             } else {
                 val statement = snapshot.statement(month)
                 val part = statement.parts.firstOrNull { it.key == key } ?: error("Obrigação indisponível.")
@@ -277,7 +300,8 @@ internal class PlanningRepository(
     }
 
     suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long, today: LocalDate = LocalDate.now()) {
-        val current = br.com.contasalfa.finance.financialCompetence(today, preferences.financialMonthStart.first())
+        val startDay = preferences.financialMonthStart.first()
+        val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
         require(cents in 1..MAX_AMOUNT_CENTS && month > current) {
             "Escolha uma competência posterior à atual."
         }
@@ -287,7 +311,10 @@ internal class PlanningRepository(
             val period = month.toString()
             require(item.firstInstallment == null && item.starts <= period &&
                 (item.endsBefore == null || period < item.endsBefore))
-            dao.saveFixedAmountRevision(FixedAmountRevision(id, period, cents))
+            val effective = if (item.intervalDays == null) null
+                else br.com.contasalfa.finance.FinancialMonth(month, startDay).start.toEpochDay()
+            require(effective == null || effective >= checkNotNull(item.firstDueEpochDay))
+            dao.saveFixedAmountRevision(FixedAmountRevision(id, period, cents, effective))
         }
     }
 
@@ -334,6 +361,7 @@ internal suspend fun saveMonthlyPayment(
                 original = bill.planned
             }
             fixed != null -> {
+                require(!paid || fixed.item.variableAmount != true) { "Informe o valor efetivo em Gerenciar." }
                 settlement = fixed.settlement
                 total = fixed.amount
                 original = fixed.original

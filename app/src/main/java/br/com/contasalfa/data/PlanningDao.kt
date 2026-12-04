@@ -100,6 +100,9 @@ internal interface PlanningDao {
     @Insert
     suspend fun addFixed(item: FixedItem)
 
+    @Query("UPDATE fixed_items SET note = :note, symbol = :symbol, colorRgb = :colorRgb WHERE id = :id")
+    suspend fun updateFixedAppearance(id: String, note: String?, symbol: String?, colorRgb: Int?): Int
+
     @Query("UPDATE fixed_items SET subscription = :enabled WHERE id = :id")
     suspend fun setSubscription(id: String, enabled: Boolean?)
 

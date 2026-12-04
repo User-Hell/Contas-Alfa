@@ -60,6 +60,8 @@ internal fun SubscriptionsScreen(
                 val expanded = opened == item.id
                 val subtitle = listOfNotNull(item.category, when {
                     item.endsBefore != null -> "Encerramento em ${monthLabel(item.endsBefore)}"
+                    item.intervalDays == 7 -> "Semanal"
+                    item.intervalDays == 14 -> "Quinzenal"
                     item.intervalMonths == 1 -> "Mensal"
                     else -> "A cada ${item.intervalMonths} meses"
                 }).joinToString(" · ")

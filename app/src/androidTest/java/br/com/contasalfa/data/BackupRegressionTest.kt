@@ -35,6 +35,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun recurringOccurrencesKeepTheirKeysAndNotesThroughReplaceAndRepeatedMerge() = runBlocking {
+        usingBackup { backups, db, preferences, _ ->
+            val planning = PlanningRepository(db, preferences)
+            val first = LocalDate.of(2027, 1, 3)
+            val month = YearMonth.from(first)
+            val id = planning.addFixed(month, FixedDraft("Semanal", 1_800, false, null, "", null, null, null,
+                intervalDays = 7, firstDue = first, variableAmount = true, note = "regra",
+                symbol = LimitIcon.HEALTH, colorRgb = 0x29936e))
+            val occurrence = planning.commitments(month).first().first { it.seriesId == id }
+            planning.recordPayment(occurrence.competence, occurrence.id, 2_100, true, first, "pagamento")
+            val archive = backups.readBackup(export(backups).inputStream())
+            backups.restore(archive, replace = true)
+            repeat(2) { backups.restore(archive, replace = false) }
+            val restored = planning.commitments(month).first().filter { it.seriesId == id }
+            assertEquals(occurrence.id, restored.first().id)
+            assertEquals(2_100L, restored.first().paidCents)
+            assertEquals("regra", restored.first().note)
+            assertEquals(LimitIcon.HEALTH, restored.first().symbol)
+            assertEquals(0x29936e, restored.first().colorRgb)
+            assertEquals("pagamento", restored.first().payments.single().note)
+            assertEquals(1, restored.count { it.settled })
+        }
+    }
+
     @Test fun cleansOnlyExpiredImportPreviewFiles() = runBlocking {
         usingBackup { backups, _, _, files ->
             val now = java.time.Instant.now()

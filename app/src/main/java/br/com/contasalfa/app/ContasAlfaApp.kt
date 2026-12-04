@@ -127,13 +127,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
     var selectedFixed by remember { mutableStateOf<FixedCommitment?>(null) }
+    var fixedAppearance by remember { mutableStateOf<FixedCommitment?>(null) }
     var selectedStatement by rememberSaveable { mutableStateOf<String?>(null) }
     val manageFixed: (FixedCommitment) -> Unit = { item ->
         model.clearPaymentError()
         selectedFixed = item
     }
     val markFixed: (FixedCommitment, Boolean) -> Unit = { item, paid ->
-        model.setCommitmentPaid(item.competence, item.id, paid)
+        if (paid && item.variableAmount) manageFixed(item)
+        else model.setCommitmentPaid(item.competence, item.id, paid)
     }
     val manageStatement: (YearMonth) -> Unit = { month ->
         model.clearPaymentError()
@@ -789,24 +791,41 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         val state by model.settingsState.collectAsStateWithLifecycle()
         val month = item.competence
         val close = { selectedFixed = null }
-        val rateHistory = key(item.id) {
-            remember(model, item.id) { model.fixedRateHistory(item.id) }
+        val rateHistory = key(item.seriesId) {
+            remember(model, item.seriesId) { model.fixedRateHistory(item.seriesId) }
                 .collectAsStateWithLifecycle(initialValue = null).value
         }
         ObligationPaymentSheet(
-            item.name, month, item.paidCents, item.remainingCents, item.plannedCents,
+            item.name, item.displayCompetence, item.paidCents, item.remainingCents, item.plannedCents,
             item.settled, state.saving, state.error, close,
-            onPayment = { amount, settled, date -> model.recordFixed(month, item.id, amount, settled, date, close) },
+            onPayment = { amount, settled, date, note -> model.recordFixed(month, item.id, amount, settled, date, note, close) },
+            variableAmount = item.variableAmount,
+            fixedIncome = item.income.takeIf { item.transactionId == null },
+            ruleNote = item.note,
+            revisionAfter = maxOf(currentMonth, item.starts.minusMonths(1)),
+            onEditAppearance = if (item.transactionId == null) ({
+                model.clearPaymentError()
+                selectedFixed = null
+                fixedAppearance = item
+            }) else null,
+            allowPaymentNote = item.transactionId == null,
             payments = item.payments,
             rateHistory = rateHistory,
             onReverse = { date -> model.reverseFixed(month, item.id, date, close) },
             onEditAmount = if (item.transactionId == null) ({ amount -> model.editFixed(month, item.id, amount, close) }) else null,
-            onReviseAmount = if (item.recurring && month == currentMonth) {
-                { firstMonth, amount -> model.reviseFixed(firstMonth, item.id, amount, close) }
+            onReviseAmount = if (item.recurring) {
+                { firstMonth, amount -> model.reviseFixed(firstMonth, item.seriesId, amount, close) }
             } else null,
             onCancelOccurrence = if (item.transactionId == null) ({ model.cancelFixed(month, item.id, close) }) else null,
             onEditEntry = item.transactionId?.let { id -> { close(); openEditor(id) } },
         )
+    }
+    fixedAppearance?.let { item ->
+        val state by model.settingsState.collectAsStateWithLifecycle()
+        val close = { fixedAppearance = null }
+        br.com.contasalfa.feature.FixedAppearanceEditor(item, state.saving, state.error, close) { note, icon, color ->
+            model.updateFixedAppearance(item.seriesId, note, icon, color, close)
+        }
     }
     selectedStatement?.let { selection ->
         val month = YearMonth.parse(selection)
@@ -818,7 +837,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             ObligationPaymentSheet(
                 "Fatura do cartão", month, it.paidCents, it.remainingCents, it.plannedCents,
                 it.settled, state.saving, state.error, close,
-                onPayment = { amount, settled, date -> model.recordStatement(month, amount, settled, date, close) },
+                onPayment = { amount, settled, date, _ -> model.recordStatement(month, amount, settled, date, close) },
                 payments = it.payments,
                 onReverse = { date -> model.reverseStatement(month, date, close) },
             )

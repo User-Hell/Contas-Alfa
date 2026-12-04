@@ -45,6 +45,12 @@ internal data class FixedItem(
     val category: String? = null,
     val intervalMonths: Int? = null,
     val subscription: Boolean? = null,
+    val intervalDays: Int? = null,
+    val firstDueEpochDay: Long? = null,
+    val variableAmount: Boolean? = null,
+    val note: String? = null,
+    val symbol: String? = null,
+    val colorRgb: Int? = null,
 )
 
 @Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])
@@ -66,6 +72,7 @@ internal data class ObligationPaymentRow(
     val cents: Long,
     val settled: Boolean,
     val plannedCents: Long,
+    val note: String? = null,
 )
 
 @Entity(tableName = "recurring_statements")
@@ -86,4 +93,6 @@ internal fun defaultLimitIcon(name: String): LimitIcon = when {
 }
 
 @Entity(tableName = "fixed_amount_revisions", primaryKeys = ["id", "month"])
-internal data class FixedAmountRevision(val id: String, val month: String, val cents: Long)
+internal data class FixedAmountRevision(val id: String, val month: String, val cents: Long,
+    val effectiveEpochDay: Long? = null,
+)
