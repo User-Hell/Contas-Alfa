@@ -1,0 +1,67 @@
+name: Recuperação dos schemas Room
+on:
+  push:
+    branches: [maintenance/room-schema-recovery]
+permissions:
+  contents: read
+jobs:
+  schema:
+    name: Room v${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - version: 26
+            checkpoint: f47e87d11dc443a7c8a26fdab465d7acfedbe9f5
+          - version: 25
+            checkpoint: 3a7eecd4f2472dfc0444e66f67e35c6e537f5372
+          - version: 24
+            checkpoint: 3ef1e2e9e887b28913e0f87efe878c0e13c133bd
+          - version: 23
+            checkpoint: aff6ee18e2fd6572fc7058d280ff5f8db1cfd0f4
+          - version: 22
+            checkpoint: e7f6045cb9176ed36bc140f21f7fbca14b97cba7
+          - version: 21
+            checkpoint: c2e72d3f9afefdd6b866ed4147fe19f9cb4bfad2
+          - version: 20
+            checkpoint: ad89e421a3535682d063e6604157718ae407c992
+          - version: 19
+            checkpoint: 1050cc06abc1a9a39356635d5cf73877b19beda1
+          - version: 18
+            checkpoint: 4a9e42ef28913dec73019e4317dcdfc364fc3d3e
+          - version: 17
+            checkpoint: 3d5477bdff0a1a8caca982126b10e8df19c16faa
+          - version: 16
+            checkpoint: 9e6b192a9fb9923c71361e11027377389ffc2be8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.checkpoint }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0'
+      - name: Exportar schema pelo Room KSP
+        env:
+          SCHEMA_VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/room-schema-ci.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=Room schema CI only'
+          export ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only
+          dir=app/schemas/br.com.contasalfa.data.ContasAlfaDatabase
+          rm -f "$dir/$SCHEMA_VERSION.json"
+          gradle -Parcanum.ciTestSigning=true :app:kspDebugKotlin -x :app:prepareReceiptModel
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["formatVersion"] == 1 and d["database"]["version"] == int(sys.argv[2])' "$dir/$SCHEMA_VERSION.json" "$SCHEMA_VERSION"
+          sha256sum "$dir/$SCHEMA_VERSION.json"
+          base64 -w 150 "$dir/$SCHEMA_VERSION.json" | sed 's/^/ROOM_SCHEMA_DATA /'
