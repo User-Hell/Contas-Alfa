@@ -39,7 +39,9 @@ internal data class FixedOccurrence(
             paidCents = settlement.paidCents, due = due, overdue = remaining > 0 && dueOrEnd < today,
             paymentDate = settlement.latest?.date, plannedCents = original, payments = settlement.payments(),
             recurring = item.firstInstallment == null && item.endsBefore == null, category = item.category,
-            seriesId = item.id, variableAmount = item.variableAmount == true, note = item.note)
+            seriesId = item.id, variableAmount = item.variableAmount == true, note = item.note,
+            symbol = item.symbol?.let { code -> LimitIcon.entries.firstOrNull { it.name == code } },
+            colorRgb = item.colorRgb)
     }
 }
 
@@ -149,8 +151,10 @@ internal class ObligationSnapshot(
             if (dated == null || dated.key != key || dated.due !in item.datesIn(key.month)) return null
         } else if (dated != null) return null
         val marker = history.marker(key)
-        val modelAmount = revisionsById[item.id].orEmpty().firstOrNull { it.month <= key.period }?.cents
-            ?: item.cents
+        val revisions = revisionsById[item.id].orEmpty()
+        val revision = if (dated == null) revisions.firstOrNull { it.month <= key.period }
+            else revisions.firstOrNull { it.effectiveEpochDay?.let { day -> day <= dated.due.toEpochDay() } == true }
+        val modelAmount = revision?.cents ?: item.cents
         val recordedPlan = history.rows(key).firstOrNull()?.data?.plannedCents ?: marker?.originalCents
         val amount = marker?.overrideCents ?: recordedPlan ?: modelAmount
         val legacyId = -(history.markerId(key) ?: 1L)

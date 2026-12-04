@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.lerp
 import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
+import br.com.contasalfa.data.LimitIcon
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import br.com.contasalfa.finance.formatMoney
@@ -92,7 +94,7 @@ internal fun FixedCard(
                 FixedPaymentRow(title, detail, item.settled, !busy, { paid ->
                     if (onMarkFixed != null) onMarkFixed(item, paid) else onPaid(item.id, paid)
                 }, onEnd = if (onEnd != null && installment == null && !item.overdue) ({ onEnd(item.seriesId) }) else null,
-                    overdue = item.overdue, onManagePayment = onManageFixed?.let { manage -> { manage(item) } })
+                    overdue = item.overdue, symbol = item.symbol, colorRgb = item.colorRgb, onManagePayment = onManageFixed?.let { manage -> { manage(item) } })
             }
         }
     }
@@ -104,17 +106,24 @@ internal fun FixedPaymentRow(
     onEnd: (() -> Unit)? = null,
     overdue: Boolean = false,
     onManagePayment: (() -> Unit)? = null,
+    symbol: LimitIcon? = null,
+    colorRgb: Int? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val settledColor = incomeAccent()
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (paid) lerp(colors.surface, settledColor, .09f) else colors.surfaceContainer,
+        color = when {
+            paid -> lerp(colors.surface, settledColor, .09f)
+            colorRgb != null -> lerp(colors.surface, Color(0xff000000.toInt() or colorRgb), .14f)
+            else -> colors.surfaceContainer
+        },
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            symbol?.let { LimitGlyph(it); Spacer(Modifier.width(8.dp)) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, fontWeight = FontWeight.SemiBold)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -157,6 +166,10 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
     var firstDueInput by rememberSaveable { mutableStateOf("") }
     var variableAmount by rememberSaveable { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf("") }
+    var iconName by rememberSaveable { mutableStateOf<String?>(null) }
+    var rgb by rememberSaveable { mutableStateOf<Int?>(null) }
+    var hue by rememberSaveable { mutableFloatStateOf(210f) }
+    val symbol = LimitIcon.entries.firstOrNull { it.name == iconName }
     var first by rememberSaveable { mutableStateOf("1") }
     var total by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf("") }
@@ -229,6 +242,32 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 }
                 AlfaField(note, { note = it.take(500) }, label = { Text("Observação · opcional") },
                     modifier = Modifier.fillMaxWidth())
+                Text("Aparência", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LimitIcon.entries.forEach { choice ->
+                        FilterChip(symbol == choice, { iconName = choice.name.takeUnless { it == iconName } },
+                            { Text(choice.label) }, leadingIcon = { LimitGlyph(choice) })
+                    }
+                }
+                val swatches = listOf("Azul" to 0x507bd6, "Roxo" to 0x805ad5, "Verde" to 0x29936e,
+                    "Rosa" to 0xcc608e, "Laranja" to 0xc67936, "Cinza" to 0x7b818c)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    swatches.forEach { (label, color) ->
+                        FilterChip(rgb == color, { rgb = color.takeUnless { it == rgb } }, { Text(label) })
+                    }
+                }
+                Text("Matiz personalizada")
+                Slider(hue, { selected ->
+                    hue = selected
+                    rgb = android.graphics.Color.HSVToColor(floatArrayOf(selected, .62f, .82f)) and 0xffffff
+                }, valueRange = 0f..359f)
+                Surface(color = rgb?.let { lerp(MaterialTheme.colorScheme.surface, Color(0xff000000.toInt() or it), .14f) }
+                    ?: MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        symbol?.let { LimitGlyph(it); Spacer(Modifier.width(8.dp)) }
+                        Text(name.ifBlank { "Prévia da recorrência" })
+                    }
+                }
                 if (!income) {
                     if (dueDay != null || intervalDays != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
                     Text("Pagamento", style = MaterialTheme.typography.labelLarge)
@@ -251,7 +290,8 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                         intervalMonths = if (installment || intervalDays != null) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex],
                         subscription = subscription && !income && !installment,
                         category = category.trim().ifEmpty { null }, starts = startMonth.takeIf { intervalDays == null },
-                        intervalDays = intervalDays, firstDue = firstDue, variableAmount = variableAmount, note = note))
+                        intervalDays = intervalDays, firstDue = firstDue, variableAmount = variableAmount, note = note,
+                        symbol = symbol, colorRgb = rgb))
                 },
                 enabled = name.isNotBlank() && value != null && scheduleValid && validStart &&
                     (income || dueDay == null && intervalDays == null || reminder.isBlank() ||

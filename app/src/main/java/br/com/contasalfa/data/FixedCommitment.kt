@@ -30,6 +30,8 @@ data class FixedCommitment(
     val displayCompetence: YearMonth = competence,
     val variableAmount: Boolean = false,
     val note: String? = null,
+    val symbol: LimitIcon? = null,
+    val colorRgb: Int? = null,
 )
 
 internal data class FixedRateHistory(
@@ -57,6 +59,8 @@ data class FixedDraft(
     val firstDue: LocalDate? = null,
     val variableAmount: Boolean = false,
     val note: String? = null,
+    val symbol: LimitIcon? = null,
+    val colorRgb: Int? = null,
 )
 
 internal data class FixedSubscription(

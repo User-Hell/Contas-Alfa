@@ -265,6 +265,9 @@ internal val migrateFinance26To27 = object : Migration(26, 27) {
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN firstDueEpochDay INTEGER")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN variableAmount INTEGER")
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN note TEXT")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN symbol TEXT")
+        db.execSQL("ALTER TABLE fixed_items ADD COLUMN colorRgb INTEGER")
         db.execSQL("ALTER TABLE obligation_payments ADD COLUMN note TEXT")
+        db.execSQL("ALTER TABLE fixed_amount_revisions ADD COLUMN effectiveEpochDay INTEGER")
     }
 }

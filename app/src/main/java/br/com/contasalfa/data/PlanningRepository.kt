@@ -175,6 +175,7 @@ internal class PlanningRepository(
         require(start.year in 1..9989 && (draft.starts == null || draft.starts == start))
         val note = draft.note?.trim()?.takeIf { it.isNotEmpty() }
         require(note == null || note.length <= 500)
+        require(draft.colorRgb == null || draft.colorRgb in 0..0xffffff)
         val category = draft.category?.trim()?.takeIf { it.isNotEmpty() }
         require(category == null || category.length <= 80)
         val end = if (first != null && total != null) start.plusMonths((total - first + 1).toLong()) else null
@@ -183,7 +184,8 @@ internal class PlanningRepository(
             start.toString(), end?.toString(), draft.dueDay, draft.card.trim().ifEmpty { null },
             draft.method, first, total, category = category, intervalMonths = draft.intervalMonths.takeUnless { it == 1 },
             subscription = true.takeIf { draft.subscription }, intervalDays = draft.intervalDays,
-            firstDueEpochDay = firstDue?.toEpochDay(), variableAmount = true.takeIf { draft.variableAmount }, note = note))
+            firstDueEpochDay = firstDue?.toEpochDay(), variableAmount = true.takeIf { draft.variableAmount }, note = note,
+            symbol = draft.symbol?.name, colorRgb = draft.colorRgb))
         return id
     }
 
@@ -291,7 +293,8 @@ internal class PlanningRepository(
     }
 
     suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long, today: LocalDate = LocalDate.now()) {
-        val current = br.com.contasalfa.finance.financialCompetence(today, preferences.financialMonthStart.first())
+        val startDay = preferences.financialMonthStart.first()
+        val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
         require(cents in 1..MAX_AMOUNT_CENTS && month > current) {
             "Escolha uma competência posterior à atual."
         }
@@ -301,7 +304,10 @@ internal class PlanningRepository(
             val period = month.toString()
             require(item.firstInstallment == null && item.starts <= period &&
                 (item.endsBefore == null || period < item.endsBefore))
-            dao.saveFixedAmountRevision(FixedAmountRevision(id, period, cents))
+            val effective = if (item.intervalDays == null) null
+                else br.com.contasalfa.finance.FinancialMonth(month, startDay).start.toEpochDay()
+            require(effective == null || effective >= checkNotNull(item.firstDueEpochDay))
+            dao.saveFixedAmountRevision(FixedAmountRevision(id, period, cents, effective))
         }
     }
 

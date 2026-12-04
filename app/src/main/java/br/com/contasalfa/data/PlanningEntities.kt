@@ -49,6 +49,8 @@ internal data class FixedItem(
     val firstDueEpochDay: Long? = null,
     val variableAmount: Boolean? = null,
     val note: String? = null,
+    val symbol: String? = null,
+    val colorRgb: Int? = null,
 )
 
 @Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])
@@ -91,4 +93,6 @@ internal fun defaultLimitIcon(name: String): LimitIcon = when {
 }
 
 @Entity(tableName = "fixed_amount_revisions", primaryKeys = ["id", "month"])
-internal data class FixedAmountRevision(val id: String, val month: String, val cents: Long)
+internal data class FixedAmountRevision(val id: String, val month: String, val cents: Long,
+    val effectiveEpochDay: Long? = null,
+)

@@ -209,11 +209,16 @@ internal fun validateManifest(
             }
         }
     }
-    val fixedById = fixed.associateBy { it.getAsString("id") }
     rows.getValue("fixed_amount_revisions").forEach { revision ->
         val item = requireNotNull(fixedById[revision.getAsString("id")])
         require(item.getAsInteger("firstInstallment") == null)
-        require(revision.getAsString("month") >= item.getAsString("starts"))
+        val effective = revision.getAsLong("effectiveEpochDay")
+        if (item.getAsInteger("intervalDays") == null) {
+            require(effective == null && revision.getAsString("month") >= item.getAsString("starts"))
+        } else {
+            require(effective != null && effective >= item.getAsLong("firstDueEpochDay") &&
+                YearMonth.from(LocalDate.ofEpochDay(effective)).toString() == revision.getAsString("month"))
+        }
         require(revision.getAsLong("cents") > 0)
     }
     val reserveAccounts = rows.getValue("reserve_accounts").mapTo(hashSetOf()) { it.getAsString("id") }
@@ -287,6 +292,8 @@ private fun validateRow(table: String, row: ContentValues) {
                     row.getAsInteger("dueDay") == null && (row.getAsInteger("intervalMonths") ?: 1) == 1)
             }
             row.getAsInteger("variableAmount")?.let { require(it in 0..1) }
+            row.getAsString("symbol")?.let { value -> require(br.com.contasalfa.data.LimitIcon.entries.any { it.name == value }) }
+            row.getAsInteger("colorRgb")?.let { require(it in 0..0xffffff) }
             row.getAsString("note")?.let { require(it.length <= 500) }
             row.getAsLong("intervalMonths")?.let {
                 require(it in br.com.contasalfa.finance.fixedMonthlyIntervals.map(Int::toLong))

@@ -109,7 +109,7 @@ internal fun FixedCenter(
                             formatMoney(if (item.settled) item.paidCents else item.remainingCents),
                         ).joinToString(" · ")
                         FixedPaymentRow(item.name, details, item.settled, !busy, { onPaid(item, it) },
-                            overdue = item.overdue, onManagePayment = { onManage(item) })
+                            overdue = item.overdue, onManagePayment = { onManage(item) }, symbol = item.symbol, colorRgb = item.colorRgb)
                         val expanded = expandedId == "${item.id}:${item.competence}"
                         TextButton(onClick = { expandedId = if (expanded) null else "${item.id}:${item.competence}" }) {
                             Text(if (expanded) "Recolher ${item.name}" else "Detalhes de ${item.name}")

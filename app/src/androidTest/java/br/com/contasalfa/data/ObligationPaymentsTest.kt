@@ -235,6 +235,12 @@ class ObligationPaymentsTest {
             val reopened = planning.commitments(storedMonth).first().filter { it.seriesId == id }
             assertEquals(2_000L, reopened.first().remainingCents)
             assertTrue(reopened[1].settled)
+            val next = storedMonth.plusMonths(1)
+            planning.reviseFutureAmount(next, id, 3_000, paidAt)
+            assertEquals(2_000L, planning.commitments(storedMonth).first()
+                .single { it.seriesId == id && it.due == LocalDate.of(2027, 2, 23) }.remainingCents)
+            assertEquals(3_000L, planning.commitments(next).first()
+                .single { it.seriesId == id && it.due == LocalDate.of(2027, 3, 2) }.remainingCents)
         }
     }
 
