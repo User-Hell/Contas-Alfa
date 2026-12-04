@@ -180,6 +180,37 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun installmentCostExpiresAtFinancialCompetenceAndPreservesConfirmedCoverage() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            val month = YearMonth.of(2027, 1)
+            val first = month.atDay(26)
+            db.planningDao().addFixed(FixedItem("installments", "Seguro", 1_200, false, month.toString(),
+                endsBefore = month.plusMonths(2).toString(), dueDay = 27, firstInstallment = 1, totalInstallments = 2))
+            dao.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 50_000, 0, "HIGH", "ACTIVE", null))
+            dao.insert(listOf(ReserveMovement("deposit", EMERGENCY_RESERVE_ID, first.toEpochDay(), 3_600)))
+            val finance = FinanceRepository(db)
+            val repository = ReserveLedgerRepository(db, finance) { 26 }
+            val source = finance.observeEssentialInstallments(month, 26).first().single()
+            assertEquals("installment:fixed:installments", source.id)
+            assertEquals(month.plusMonths(1).atDay(27), source.lastDue)
+            val cost = br.com.contasalfa.finance.EssentialCost(source.name, source.monthlyCents, source.id, source.lastDue)
+            repository.saveEssentialCosts(listOf(cost), first)
+            repository.saveEssentialCosts(listOf(cost), first)
+            val archive = backups.readBackup(export(backups).inputStream())
+            backups.restore(archive, replace = true)
+            repeat(2) { backups.restore(archive, replace = false) }
+            val saved = checkNotNull(dao.account(EMERGENCY_RESERVE_ID))
+            assertEquals(1_200L, saved.effectiveEssentialCost(br.com.contasalfa.finance.FinancialMonth(month.plusMonths(1), 26)))
+            assertNull(saved.effectiveEssentialCost(br.com.contasalfa.finance.FinancialMonth(month.plusMonths(2), 26)))
+            assertEquals(50_000L, saved.targetCents)
+            val confirmation = repository.costHistory.first().single()
+            assertEquals(first.toEpochDay(), confirmation.dateEpochDay)
+            assertEquals(1_200L, confirmation.costCents)
+            assertEquals(3_600L, confirmation.coverageBalanceCents)
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()

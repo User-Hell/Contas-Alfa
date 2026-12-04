@@ -232,8 +232,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         write(_settingsState, "Não foi possível salvar a sensibilidade de Análises.") { preferences.setInsightSensitivity(value) }
 
     internal fun essentialSources(month: YearMonth) = financialMonthStart.flatMapLatest { day ->
-        combine(planning.essentialFixedSources(month), finance.observeEssentialCategories(month, day)) { fixed, categories ->
-            (fixed + categories).filter { it.monthlyCents > 0L }
+        combine(planning.essentialFixedSources(month), finance.observeEssentialCategories(month, day),
+            finance.observeEssentialInstallments(month, day)) { fixed, categories, installments ->
+            (fixed + categories + installments).filter { it.monthlyCents > 0L }
         }
     }
 

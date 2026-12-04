@@ -52,6 +52,7 @@ import br.com.contasalfa.data.ReserveAccount
 import br.com.contasalfa.data.ReserveAccountBalance
 import br.com.contasalfa.data.ReserveLedgerRepository
 import br.com.contasalfa.data.freeReserveCash
+import br.com.contasalfa.data.effectiveEssentialCost
 import br.com.contasalfa.finance.*
 import java.time.LocalDate
 import java.time.YearMonth
@@ -99,10 +100,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    val period = FinancialMonth(month, financialMonthStart)
     val history by repository.history.collectAsStateWithLifecycle(emptyList())
     val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
     if (editingEssentials && reserve != null) {
-        EssentialCostsEditor(reserve.account, essentialSources, busy, error, { editingEssentials = false }) { costs ->
+        EssentialCostsEditor(reserve.account, essentialSources, period, busy, error, { editingEssentials = false }) { costs ->
             write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
         }
         return
@@ -138,7 +140,6 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         2 -> visibleGoals.sortedByDescending { GoalPriority.valueOf(it.account.priority).ordinal }
         else -> visibleGoals
     }
-    val period = FinancialMonth(month, financialMonthStart)
     val goalMoves = remember(history) { history.filter { it.accountId != EMERGENCY_RESERVE_ID } }
     val activeGoals = goals.filter { it.account.status == GoalStatus.ACTIVE.name }
     val movableGoals = goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
@@ -165,10 +166,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
         }
         if (account.id == EMERGENCY_RESERVE_ID) {
-            val coverage = reserveCoverageMonths(balance.savedCents, account.essentialMonthlyCents)
-            val targetCoverage = reserveCoverageMonths(account.targetCents, account.essentialMonthlyCents)
-            val months = reserveDesiredMonths(account.targetCents, account.essentialMonthlyCents)
-            val covered = reserveCoveredWholeMonths(balance.savedCents, account.essentialMonthlyCents)
+            val essentialCost = account.effectiveEssentialCost(period)
+            val coverage = reserveCoverageMonths(balance.savedCents, essentialCost)
+            val targetCoverage = reserveCoverageMonths(account.targetCents, essentialCost)
+            val months = reserveDesiredMonths(account.targetCents, essentialCost)
+            val covered = reserveCoveredWholeMonths(balance.savedCents, essentialCost)
             if (coverage == null || targetCoverage == null || months == null || covered == null) {
                 Text("Informe o custo essencial mensal para calcular a autonomia.")
             } else {
@@ -378,10 +380,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         SectionCard {
             Text("Seu custo essencial", style = MaterialTheme.typography.titleMedium)
             account.essentialCosts?.let { br.com.contasalfa.data.decodeEssentialCosts(it) }.orEmpty().forEach {
-                OverviewLine(it.name, "", formatMoney(it.cents))
+                OverviewLine(it.name, if (it.lastDue?.let { due -> due < period.start } == true) "Encerrada" else "", formatMoney(it.cents))
             }
             TextButton(onClick = { error = null; editingEssentials = true }) { Text("Editar despesas essenciais") }
-            OverviewLine("Custo mensal", "", account.essentialMonthlyCents?.let(::formatMoney) ?: "Não definido")
+            OverviewLine("Custo mensal", "", account.effectiveEssentialCost(period)?.let(::formatMoney) ?: "Não definido")
             OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
             TextButton(onClick = { error = null; focusedEditor = "target" }) { Text("Ajustar objetivo") }
             TextButton(onClick = { error = null; focusedEditor = "habitual" }) { Text("Ajustar aporte habitual") }
@@ -390,6 +392,23 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
 
     if (emergencyOnly && reserve != null) {
         ReserveEvolution("Evolução da proteção", history, reserve.account.id, month, financialMonthStart)
+        val confirmations by repository.costHistory.collectAsStateWithLifecycle(emptyList())
+        var showCostHistory by rememberSaveable { mutableStateOf(false) }
+        if (confirmations.isNotEmpty()) SectionCard {
+            Text("Histórico de custos essenciais", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { showCostHistory = !showCostHistory }) {
+                Text(if (showCostHistory) "Recolher histórico" else "Ver confirmações")
+            }
+            if (showCostHistory) confirmations.forEach { confirmation ->
+                val autonomy = reserveCoverageMonths(confirmation.coverageBalanceCents, confirmation.costCents)
+                val coverage = autonomy?.stripTrailingZeros()?.toPlainString()?.replace('.', ',')
+                OverviewLine(
+                    LocalDate.ofEpochDay(confirmation.dateEpochDay).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                    coverage?.let { "$it meses de cobertura na confirmação" } ?: "Cobertura indisponível",
+                    formatMoney(confirmation.costCents),
+                )
+            }
+        }
         SectionCard {
             Text("Movimentações recentes", style = MaterialTheme.typography.titleMedium)
             val recent = history.filter { it.accountId == reserve.account.id }.take(3)
