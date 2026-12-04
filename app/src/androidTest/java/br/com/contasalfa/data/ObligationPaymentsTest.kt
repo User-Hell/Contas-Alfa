@@ -214,7 +214,7 @@ class ObligationPaymentsTest {
             val closed = YearMonth.of(2026, 12)
             val current = YearMonth.of(2027, 1)
             val future = YearMonth.of(2027, 2)
-            val id = planning.addFixed(closed, "Internet", 8_000, false)
+            val id = planning.addFixed(closed, FixedDraft("Internet", 8_000, false, 15, "", null, null, null))
             assertTrue(runCatching { planning.reviseFutureAmount(current, id, 9_000, date) }.isFailure)
             planning.reviseFutureAmount(future, id, 9_000, date)
             assertEquals(8_000L, planning.commitments(closed).first().single { it.id == id }.cents)

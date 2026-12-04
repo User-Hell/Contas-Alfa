@@ -85,7 +85,7 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
                 checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter(Charsets.UTF_8).use {
                     it.appendLine("Arcanum · Diagnóstico local")
                     it.appendLine("Android API ${android.os.Build.VERSION.SDK_INT}")
-                    report.forEach(it::appendLine)
+                    report.forEach { line -> it.appendLine(line) }
                 }
             }
             diagnostic = null
