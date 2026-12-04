@@ -21,7 +21,7 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 
 ## Banco e migrações
 
-`data/ContasAlfaDatabase.kt` usa o esquema 26 e Room 2.8.4. A aplicação registra as migrações consecutivas de 1 a 26 em `ContasAlfaApplication.kt`. A cobertura dos JSONs em `app/schemas/` e sua proveniência ficam em [Schemas Room](ROOM-SCHEMAS.md).
+`data/ContasAlfaDatabase.kt` usa o esquema 27 e Room 2.8.4. A aplicação registra as migrações consecutivas de 1 a 27 em `ContasAlfaApplication.kt`. A cobertura dos JSONs em `app/schemas/` e sua proveniência ficam em [Schemas Room](ROOM-SCHEMAS.md).
 
 | Estruturas | Papel |
 | --- | --- |
@@ -32,6 +32,8 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 | `shopping_items`, `purchase_simulations` | Listas, simulações salvas e vínculos de conversão |
 | `monthly_closing_plans` | Primeira captura por competência, inserção que ignora conflito. Migração 10 → 11. |
 | `fixed_amount_revisions` | Reajustes por identificador e mês efetivo. Migração 11 → 12. |
+
+Recorrências semanais e quinzenais registram a data âncora e usam chaves de ocorrência derivadas da série e da data prevista. Razão e calendário preservam o dia efetivo, ainda que a competência configurada inclua datas de um mês civil vizinho.
 
 ## Persistência de cenários e checkout
 

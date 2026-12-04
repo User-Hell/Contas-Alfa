@@ -16,7 +16,7 @@ Inventário por leitura de `redesign/arcanum`, checkpoint funcional `a3f1e78`. C
 | Listas | Compras, carrinho, revisão e checkout combinado, desejos, coleções, galeria e histórico de aquisições | `feature/ShoppingScreen.kt` |
 | Simulador | Cenários isolados com referências versionadas, hipóteses vinculadas e comparação. Compras tem simulador próprio e conversão explícita | `feature/GeneralSimulatorScreen.kt`, `feature/PurchaseSimulatorSheet.kt` |
 | Planejar | Plano do mês, editor, distribuição, carrossel de objetivos e atalhos. Limites tem menu por categoria | `feature/PlanningScreen.kt`, `feature/FinancialProjectionCard.kt`, `feature/CategoryLimitDialogs.kt` |
-| Fixos | Central de recorrências, Assinaturas, histórico, gestão de ocorrência e estorno | `feature/FixedCenter.kt`, `feature/SubscriptionsScreen.kt` |
+| Fixos | Central de recorrências, Assinaturas, histórico, baixa variável e estorno. Cadastro semanal/quinzenal com data âncora e editor de observação, ícone e cor | `feature/FixedCenter.kt`, `feature/SubscriptionsScreen.kt` |
 | Metas e Reserva | Destinos próprios, aportes e retiradas, planejamento e despesas essenciais | `feature/ReserveLedgerPanel.kt`, `feature/EssentialCostsEditor.kt` |
 | Cartões | Carteira, faturas, histórico, pagamentos, antecipação e estorno de parcelas | `feature/CardsScreen.kt` |
 | Novo lançamento e edição | Folhas de entrada, pagar/receber, datas, descrição, categoria, parcelamento, sugestão/frequentes e leitura local de recibo | `feature/TransactionEditorScreen.kt`, `feature/ReceiptScanner.kt` |

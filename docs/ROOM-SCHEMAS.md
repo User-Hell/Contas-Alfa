@@ -1,6 +1,6 @@
 # Schemas Room
 
-O esquema registrado pelo aplicativo é 26. O código versionado e as migrações em `ContasAlfaDatabase.kt`, registradas em `ContasAlfaApplication.kt`, determinam o contrato de persistência. As exportações do compilador ficam em [app/schemas](../app/schemas/br.com.contasalfa.data.ContasAlfaDatabase).
+O esquema registrado pelo aplicativo é 27. O código versionado e as migrações em `ContasAlfaDatabase.kt`, registradas em `ContasAlfaApplication.kt`, determinam o contrato de persistência. As exportações do compilador ficam em [app/schemas](../app/schemas/br.com.contasalfa.data.ContasAlfaDatabase).
 
 ## Proveniência
 
@@ -23,6 +23,12 @@ Cada versão recuperada saiu de um checkout isolado do commit da tabela pelo Roo
 | 26 | [`f47e87d1`](https://github.com/User-Hell/Contas-Alfa/commit/f47e87d11dc443a7c8a26fdab465d7acfedbe9f5) | [KSP](https://github.com/User-Hell/Contas-Alfa/actions/runs/47376387306/job/145192490394) | `7178df21774cf5c919745395ef6318dc0537be5a5c2e1f8827471ec34588649c` |
 
 A recuperação se limita a 16–26. O Git ainda não contém JSONs exportados de 1–8. O [CI do checkpoint funcional](https://github.com/User-Hell/Contas-Alfa/actions/runs/47263174236) já exercitou os casos de migração existentes, inclusive os bancos legados de versões 4 e 9. O job KSP valida a geração dos JSONs. A cobertura de cada origem legada depende dos seus próprios testes de migração.
+
+## Schema 27 de Fixos
+
+O schema 27 foi exportado no [CI dirigido 47409980076](https://github.com/User-Hell/Contas-Alfa/actions/runs/47409980076) e versionado junto com as alterações de `b6aeaf1`. O workflow técnico ficou na branch `maintenance/fixos-room27`. SHA-256 do JSON: `25bd9f94322be6536de7274f2c0b2139117ab353df05fce424b09834d5756670`.
+
+A migração 26→27 adiciona colunas opcionais a `fixed_items`, `obligation_payments` e `fixed_amount_revisions`. O JSON no Git coincide com o exportado pelo compilador. Uma execução em SQLite criou o esquema 26, aplicou o SQL da migração e comparou o formato das 27 tabelas com o esquema 27, preservando os registros de recorrência, baixa e reajuste sem preencher os novos campos. No Android, os fixtures de migração percorrem de 4 e 9 até 27 e a regressão de backup confirma a restauração das novas ocorrências.
 
 ## Quando o esquema mudar
 

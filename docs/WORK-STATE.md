@@ -3,39 +3,26 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum) |
-| Checkpoint funcional | `6336fbf`. Base desta retomada `2e3813f`. |
-| Workspace | Pasta de trabalho sem checkout Git. Nenhum patch local não consolidado encontrado nessa pasta. A branch foi atualizada com verificação do HEAD remoto. |
-| Fase | G1 em andamento. Aceite integral dos 14 módulos permanece aberto. Publicação vigente em [Progresso](PROGRESSO.md). |
+| Checkpoint funcional | `b6aeaf1`. Base desta retomada `44c9edc`. |
+| Workspace | Pasta de trabalho inspecionada sem checkout Git nem patches locais de código. |
+| Fase | G1, bloco de Fixos. Aceite integral dos 14 módulos em aberto. [Publicação vigente](PROGRESSO.md) |
 
-## Persistência
+## Fixos e persistência
 
-- Room 2.8.4, esquema 26, sem alteração nesta retomada. As exportações 9–26 estão versionadas. [Proveniência Room](ROOM-SCHEMAS.md)
-- O manifesto ZIP continua no formato 2. O payload dos cenários passa a v7, com leitura de v1–v7 e registro das ocorrências de uma hipótese por vigência. O formato de sensibilidade de Análises lê a representação anterior. As exportações CSV e PDF usam o recorte do Extrato. O relatório técnico TXT contém apenas o status local, sem dados de lançamentos.
+- Semanal e quinzenal com data âncora explícita e ocorrência identificada pela série e pela data prevista. Mantêm a chave civil persistida e agrupam a previsão pela competência configurada. Pagamentos na mesma data em duas cobranças continuam distintos. Os modelos mensais e seus identificadores foram preservados.
+- Valor variável exige valor efetivo na baixa. Reajustes futuros têm início explícito e a diferença de uma quitação não altera a previsão seguinte. Cadastro e edição oferecem observação, ícone e cor. As observações de movimentos seguem associadas ao pagamento. Assinaturas de 7/14 dias usam equivalentes estimados de 52/26 cobranças por ano, com vencimentos calculados pelo calendário real.
+- Room 2.8.4 no esquema 27, com as exportações 9–27. Colunas novas são opcionais na migração 26→27. Manifesto ZIP formato 2 e cenários v7. A restauração valida a identidade das ocorrências datadas e aceita backups anteriores. [Proveniência Room](ROOM-SCHEMAS.md)
 
-## Entregas validadas
+## Validação
 
-| Área | Commits | Entrega |
-|---|---|---|
-| D10 | `3e46e65`, `601b05c`, `f70091a` | Vigência sobre ocorrências da referência congelada e hipóteses para limites do dia a dia e economia planejada. O teste de invariância inclui projeção, orçamento, razão, limiares e registros do fixture. |
-| Compras / §16.13 | `601b05c` | O ajuste de fatura ativo protege o estorno. Depois de removê-lo, o checkout pode ser estornado se não houver pagamentos ou ajustes ativos. |
-| Fixos | `9dfc3e6`, `6336fbf` | Reajuste em competência futura selecionável, com autorização pelo início financeiro e preservação das previsões anteriores. |
-| D09 e Calendário | `a49935d`, `f70091a` | Sensibilidade de déficit/recuperação e erosão de margem configurável. Atalhos entre Análises e Hábitos compartilham competência. |
-| D12 | `ea9dfb8`, `a49935d`, `01427be` | PDF paginado do recorte atual, diagnóstico local exportável e limpeza seletiva de prévias antigas. |
+- [CI consolidado 47411581479](https://github.com/User-Hell/Contas-Alfa/actions/runs/47411581479) em `b6aeaf1`: compilação debug e androidTest, 129 unitários aprovados e **111/111 instrumentados**.
+- [CI dirigido 47409980076](https://github.com/User-Hell/Contas-Alfa/actions/runs/47409980076): 47/47 instrumentados nos conjuntos de migração, pagamentos e backup. A compilação inicial em [47408929064](https://github.com/User-Hell/Contas-Alfa/actions/runs/47408929064) encontrou uma declaração duplicada na validação ZIP e a chamada de Cartões com a assinatura antiga do editor. Corrigidas antes de consolidar o código.
 
-## Validação e riscos
+## Pendências e ordem de retomada
 
-- [CI 47404463706](https://github.com/User-Hell/Contas-Alfa/actions/runs/47404463706), `6336fbf`: compilação debug e androidTest aprovadas, 129 unitários aprovados nos logs e **108/108 instrumentados**. O checkpoint financeiro [47401999373](https://github.com/User-Hell/Contas-Alfa/actions/runs/47401999373) passou com 105/105. O checkpoint de sensibilidade e PDF [47402777109](https://github.com/User-Hell/Contas-Alfa/actions/runs/47402777109) passou com 106/106.
-- Os CIs [47402333575](https://github.com/User-Hell/Contas-Alfa/actions/runs/47402333575) e [47403172449](https://github.com/User-Hell/Contas-Alfa/actions/runs/47403172449) encontraram falhas de compilação distintas. O PDF fechava `PdfDocument` com uma API Kotlin incompatível, corrigida em `a49935d`. O teste de Fixos chamava a sobrecarga sem retorno de ID, corrigida em `6336fbf`. O mesmo erro de Fixos reapareceu nos CIs dos commits intermediários, anteriores à correção.
+1. Fixos: falta a regra de troca de âncora ou periodicidade de séries já movimentadas, especialmente com cobranças futuras já pagas. A implementação conserva o calendário cadastrado e oferece ajuste de valor por ocorrência ou por vigência. A edição direta de calendário fica em aberto até definir a transição entre as regras e o destino dos movimentos futuros. Conferir formulários, filtros integrados e lembretes por ocorrência em dispositivo.
+2. Reserva: fontes parceladas, deduplicação com médias de categoria, término e histórico de custo e cobertura. Em seguida, D10, integração Planejar/Limites, D09, Calendário e D12, nessa ordem. [Matriz vigente](G1-MATRIZ.md)
+3. Continuam abertas a correção de Compras pela interface e após recriação, a invariância de D10 sobre Kyu, notificações e falhas/reinício, a navegação Compose e o backup SAF com revogação ou interrupção. [Histórico de evidências](WORK-HISTORY.md) e [Compras §16.13](G1-COMPRAS-D07.md)
+4. Desempenho de Análises ainda requer base persistente, consultas frias e aquecidas, renderização e memória. O benchmark anterior usou Room em memória, sem renderização. No PDF faltam descrições extensas, paginação em cenários extremos, valores grandes e reconciliação com o recorte na interface. A consolidação visual do pacote 93 vem depois das funcionalidades.
 
-- A validação Android permanece aberta para intermitência Compose/`SnapshotStateObserver`, entrega de notificações com processo recriado ou ausente e backup com permissão SAF revogada ou interrupção. Os sintomas e CIs anteriores estão no [WORK-HISTORY](WORK-HISTORY.md).
-- O benchmark D09 existente usa Room em memória e exclui renderização. Medir tela completa, base persistente, consultas frias e quentes e memória antes do aceite.
-- A invariância exercitada em D10 cobre o estado e os indicadores do fixture. Seguem abertos arco/humor do Kyu, entrega de notificações e as combinações de reinício e falha previstas em §17.5.1.
-
-## Próximas ações
-
-1. Completar fontes individuais de Metas, a participação explícita da Reserva e o corredor de cenários em D10. Exercitar correção financeira de Compras pela interface e durante recriação.
-2. Fechar recorrências semanais/quinzenais e editores de Fixos, origem parcelada e histórico de custos da Reserva e integração de Planejar com Limites.
-3. Completar diagnósticos restantes de D09, saldo de referência e filtros de Hábitos no Calendário. Validar navegação entre as telas.
-4. Concluir gestão de dados por escopo, validar exportações, SAF e recuperação. Depois, executar consolidação visual e acessibilidade do pacote 93, instalação limpa e atualização assinada sobre a release anterior.
-
-A [autorização G1](G1-AUTHORIZATION.md), a [matriz vigente](G1-MATRIZ.md) e a [matriz de Compras](G1-COMPRAS-D07.md) mantêm os critérios aprovados. O estado operacional anterior foi arquivado no [WORK-HISTORY](WORK-HISTORY.md).
+A [autorização G1](G1-AUTHORIZATION.md) reúne D01–D12 e a precedência do pacote 93. O estado anterior está no [WORK-HISTORY](WORK-HISTORY.md).
