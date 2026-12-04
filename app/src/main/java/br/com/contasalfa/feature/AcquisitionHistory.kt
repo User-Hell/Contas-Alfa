@@ -27,6 +27,7 @@ import java.time.YearMonth
 internal data class AcquisitionEntry(
     val id: String, val date: LocalDate, val title: String, val total: Long,
     val reversed: Boolean, val recorded: Boolean, val details: List<Pair<String, String>>,
+    val categoryTotals: Map<String, Long> = emptyMap(),
 )
 
 internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runCatching {
@@ -36,12 +37,17 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     val names = (0 until products.length()).map { products.getJSONObject(it).getString("name") }
     require(names.isNotEmpty())
     val discount = snapshot.checkoutAdvanceDiscount()
-    val costs = if (discount == 0L) emptyMap() else record.productEffectiveCosts(includeReversed = true)
+    val hasIds = (0 until products.length()).all { products.getJSONObject(it).has("id") }
+    val costs = if (hasIds) record.productEffectiveCosts(includeReversed = true) else emptyMap()
+    val categories = if (hasIds) (0 until products.length()).map(products::getJSONObject)
+        .groupingBy { it.optString("category").trim().ifBlank { "Sem categoria" } }
+        .fold(0L) { sum, product -> Math.addExact(sum, costs.getValue(product.getLong("id"))) }
+        else emptyMap()
     val details = buildList {
         for (i in names.indices) {
             val product = products.getJSONObject(i)
-            val amount = if (discount == 0L) product.optLong("effectiveCostCents", product.getLong("costCents"))
-                else costs.getValue(product.getLong("id"))
+            val amount = if (hasIds) costs.getValue(product.getLong("id"))
+                else product.optLong("effectiveCostCents", product.getLong("costCents"))
             add(names[i] to formatMoney(amount))
         }
         add("Frete" to formatMoney(request.getLong("freightCents")))
@@ -71,7 +77,7 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     }
     AcquisitionEntry(record.id, LocalDate.parse(request.getString("date")), names.joinToString(", "),
         (snapshot.getLong("totalCents") - discount).also { require(it >= 0) },
-        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details)
+        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details, categories)
 }.getOrNull()
 
 private data class HistoryData(val entries: List<AcquisitionEntry>, val incompatible: Int)

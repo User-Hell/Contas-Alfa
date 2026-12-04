@@ -59,6 +59,8 @@ internal fun CalendarScreen(
     shopping: ShoppingRepository? = null,
     savedProjectionFilter: CalendarProjectionFilter? = null,
     onProjectionFilter: (CalendarProjectionFilter) -> Unit = {},
+    habitCategory: String? = null,
+    onHabitCategory: (String?) -> Unit = {},
 ) {
     val habitState = rememberSaveableStateHolder()
     val today = LocalDate.now()
@@ -116,7 +118,7 @@ internal fun CalendarScreen(
         if (habits) {
             if (shopping == null) Text("Histórico de aquisições indisponível.")
             else habitState.SaveableStateProvider("calendar-habits") {
-                CalendarHabits(shopping, period.start, period.endExclusive, today, day.date) { values, metric, observed ->
+                CalendarHabits(shopping, period.start, period.endExclusive, today, day.date, habitCategory, onHabitCategory) { values, metric, observed ->
                     SectionCard {
                         CalendarGrid(weeks, day.date, today, realizedOnly = false, habitMetric = metric,
                             habitValues = values, habitsObserved = observed) { selectedDate = it.toString() }

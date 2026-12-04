@@ -434,6 +434,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             shopping = model.shopping,
                             savedProjectionFilter = projectionFilter,
                             onProjectionFilter = model::setCalendarProjectionFilter,
+                            habitCategory = model.habitCategory.collectAsStateWithLifecycle(initialValue = null).value,
+                            onHabitCategory = model::setHabitCategory,
                             onMonthChange = { reportMonth = it.toString() },
                             onOpenDay = { date -> openExtract(month, fromReport = true, day = date) },
                             onOpenEvent = { source ->

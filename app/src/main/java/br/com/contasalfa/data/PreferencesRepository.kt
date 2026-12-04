@@ -147,6 +147,14 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[financialMonthKey] = day }
     }
 
+    private val habitCategoryKey = stringPreferencesKey("calendar_habit_category")
+    internal val habitCategory = preferences.data.map { it[habitCategoryKey] }
+
+    internal suspend fun setHabitCategory(value: String?) {
+        require(value == null || value.isNotBlank() && value.length <= 240)
+        preferences.edit { if (value == null) it.remove(habitCategoryKey) else it[habitCategoryKey] = value }
+    }
+
     private val calendarProjectionFilterKey = stringPreferencesKey("calendar_projection_filter")
     internal val calendarProjectionFilter = preferences.data.map {
         it[calendarProjectionFilterKey]?.let { saved ->
@@ -283,10 +291,13 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf(insightHistoryKey.name, calendarProjectionFilterKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf(insightHistoryKey.name, habitCategoryKey.name, calendarProjectionFilterKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
+            val habitCategory = (values[habitCategoryKey.name] as? String)?.takeIf { it.isNotBlank() && it.length <= 240 }
+            if (habitCategory != null && (replace || !stored.contains(habitCategoryKey))) stored[habitCategoryKey] = habitCategory
+            else if (replace && habitCategory == null) stored.remove(habitCategoryKey)
             val calendarFilter = (values[calendarProjectionFilterKey.name] as? String)?.takeIf { saved ->
                 br.com.contasalfa.finance.CalendarProjectionFilter.entries.any { it.name == saved }
             }

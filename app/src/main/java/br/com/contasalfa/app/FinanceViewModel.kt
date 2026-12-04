@@ -205,6 +205,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun setCalendarProjectionFilter(filter: br.com.contasalfa.finance.CalendarProjectionFilter) =
         write(_settingsState, "Não foi possível salvar o filtro do Calendário.") { preferences.setCalendarProjectionFilter(filter) }
 
+    internal val habitCategory = preferences.habitCategory
+    internal fun setHabitCategory(category: String?) =
+        write(_settingsState, "Não foi possível salvar a categoria de Hábitos.") { preferences.setHabitCategory(category) }
+
     internal val limitPresentation = preferences.limitPresentation
     internal fun setLimitPresentation(name: String, presentation: br.com.contasalfa.data.LimitPresentation?) =
         write(_settingsState, "Não foi possível salvar a apresentação do limite.") { preferences.setLimitPresentation(name, presentation) }

@@ -228,7 +228,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         val effectiveCosts = quote.productCostsWithInterest
         val snapshot = JSONObject().put("totalCents", quote.totalCents).put("principalCents", quote.principalCents)
             .put("products", JSONArray(products.map { item ->
-                JSONObject().put("id", item.id).put("name", item.name)
+                JSONObject().put("id", item.id).put("name", item.name).put("category", item.category)
                     .put("costCents", quote.productCosts.getValue(item.id.toString()))
                     .put("effectiveCostCents", effectiveCosts.getValue(item.id.toString()))
             }))
