@@ -38,7 +38,7 @@ internal data class FixedOccurrence(
             details = details, dueDay = dueDay, competence = key.month, remainingCents = remaining,
             paidCents = settlement.paidCents, due = due, overdue = remaining > 0 && dueOrEnd < today,
             paymentDate = settlement.latest?.date, plannedCents = original, payments = settlement.payments(),
-            recurring = item.firstInstallment == null && item.endsBefore == null)
+            recurring = item.firstInstallment == null && item.endsBefore == null, category = item.category)
     }
 }
 

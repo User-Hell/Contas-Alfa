@@ -105,7 +105,7 @@ internal fun FixedCenter(
                 group.forEach { item ->
                     key(item.id, item.competence) {
                         val details = listOfNotNull(
-                            item.due?.format(transactionDateFormat), item.details.takeIf { it.isNotBlank() },
+                            item.category, item.due?.format(transactionDateFormat), item.details.takeIf { it.isNotBlank() },
                             formatMoney(if (item.settled) item.paidCents else item.remainingCents),
                         ).joinToString(" · ")
                         FixedPaymentRow(item.name, details, item.settled, !busy, { onPaid(item, it) },

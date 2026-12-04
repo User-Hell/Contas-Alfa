@@ -164,11 +164,15 @@ internal class PlanningRepository(
         val first = draft.firstInstallment
         val total = draft.totalInstallments
         require((first == null && total == null) || (first != null && total != null && first in 1..total && total <= 120))
-        val end = if (first != null && total != null) month.plusMonths((total - first + 1).toLong()) else null
+        val start = draft.starts ?: month
+        require(start.year in 1..9989)
+        val category = draft.category?.trim()?.takeIf { it.isNotEmpty() }
+        require(category == null || category.length <= 80)
+        val end = if (first != null && total != null) start.plusMonths((total - first + 1).toLong()) else null
         val id = UUID.randomUUID().toString()
         dao.addFixed(FixedItem(id, draft.name.trim(), draft.cents, draft.income,
-            month.toString(), end?.toString(), draft.dueDay, draft.card.trim().ifEmpty { null },
-            draft.method, first, total, intervalMonths = draft.intervalMonths.takeUnless { it == 1 },
+            start.toString(), end?.toString(), draft.dueDay, draft.card.trim().ifEmpty { null },
+            draft.method, first, total, category = category, intervalMonths = draft.intervalMonths.takeUnless { it == 1 },
             subscription = true.takeIf { draft.subscription }))
         return id
     }

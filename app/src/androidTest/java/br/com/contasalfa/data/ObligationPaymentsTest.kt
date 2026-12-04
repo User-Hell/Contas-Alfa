@@ -208,6 +208,19 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun newCommitmentUsesExplicitStartAndKeepsItsCategoryAcrossOccurrences() = runBlocking {
+        useRepositories { planning, _, _, _ ->
+            val displayedMonth = YearMonth.now().plusMonths(3)
+            val start = displayedMonth.plusMonths(1)
+            val id = planning.addFixed(displayedMonth, FixedDraft("Internet", 8_000, false, 15, "", null, null, null,
+                intervalMonths = 2, category = " Casa ", starts = start))
+            assertTrue(planning.commitments(displayedMonth).first().none { it.id == id })
+            assertEquals("Casa", planning.commitments(start).first().single { it.id == id }.category)
+            assertTrue(planning.commitments(start.plusMonths(1)).first().none { it.id == id })
+            assertEquals(8_000L, planning.commitments(start.plusMonths(2)).first().single { it.id == id }.cents)
+        }
+    }
+
     @Test fun annualFixedExpenseCommitsTheFullAmountOnlyInItsScheduledMonth() = runBlocking {
         useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)

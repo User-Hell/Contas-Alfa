@@ -25,6 +25,7 @@ data class FixedCommitment(
     val payments: List<ObligationPayment> = emptyList(),
     val transactionId: Long? = null,
     val recurring: Boolean = false,
+    val category: String? = null,
 )
 
 internal data class FixedRateHistory(
@@ -46,6 +47,8 @@ data class FixedDraft(
     val reminderDays: Int? = null,
     val intervalMonths: Int = 1,
     val subscription: Boolean = false,
+    val category: String? = null,
+    val starts: YearMonth? = null,
 )
 
 internal data class FixedSubscription(

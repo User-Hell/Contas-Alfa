@@ -158,12 +158,16 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
     var total by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var starts by rememberSaveable { mutableStateOf("") }
     var card by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf<Int?>(null) }
     val value = parseMoney(amount)
     val firstNumber = first.toIntOrNull()
     val totalNumber = total.toIntOrNull()
     val dueDay = day.toIntOrNull()
+    val startMonth = runCatching { java.time.YearMonth.parse(starts.trim()) }.getOrNull()
+    val validStart = starts.isBlank() || startMonth?.year?.let { it in 1..9989 } == true
     val scheduleValid = !installment ||
         (firstNumber != null && totalNumber != null && totalNumber <= 120 && firstNumber in 1..totalNumber)
     ArcanumSheet(
@@ -173,7 +177,9 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
             AlfaSegments(listOf("Gasto", "Receita"), if (income) 1 else 0) { income = it == 1 }
             AlfaField(name, { name = it }, label = { Text("Nome") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-            SheetMoneyField(amount, { amount = it }, "Valor")
+            SheetMoneyField(amount, { amount = it }, "Valor previsto")
+            AlfaField(category, { category = it.take(80) }, label = { Text("Categoria · opcional") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (!income && !installment) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(subscription, { subscription = it })
                 Text("Assinatura")
@@ -198,6 +204,9 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                             }
                     }
                 }
+                AlfaField(starts, { starts = it.take(7) }, label = { Text("Início (AAAA-MM) · opcional") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (!validStart) Text("Informe uma competência no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
                 FixedNumberField(day, { day = it }, "Dia do mês · opcional")
                 if (!income) {
                     if (dueDay != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
@@ -219,9 +228,10 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                         firstNumber.takeIf { installment }, totalNumber.takeIf { installment },
                         reminder.toIntOrNull().takeIf { !income && dueDay != null },
                         intervalMonths = if (installment) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex],
-                        subscription = subscription && !income && !installment))
+                        subscription = subscription && !income && !installment,
+                        category = category.trim().ifEmpty { null }, starts = startMonth))
                 },
-                enabled = name.isNotBlank() && value != null && scheduleValid &&
+                enabled = name.isNotBlank() && value != null && scheduleValid && validStart &&
                     (income || dueDay == null || reminder.isBlank() || reminder.toIntOrNull()?.let { it in 0..30 } == true) && (day.isBlank() || dueDay != null && dueDay in 1..31),
             ) { Text("Salvar fixo") }
         },
