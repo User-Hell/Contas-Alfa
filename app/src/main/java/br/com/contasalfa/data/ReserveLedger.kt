@@ -92,7 +92,11 @@ internal interface ReserveLedgerDao {
     suspend fun insert(movements: List<ReserveMovement>)
 }
 
-internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase, private val finance: FinanceRepository) {
+internal class ReserveLedgerRepository(
+    private val database: ContasAlfaDatabase,
+    private val finance: FinanceRepository,
+    private val financialMonthStart: suspend () -> Int = { 1 },
+) {
     private val dao = database.reserveLedgerDao()
 
     suspend fun saveEssentialCosts(costs: List<br.com.contasalfa.finance.EssentialCost>) = database.withTransaction {
@@ -165,7 +169,7 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
 
         require(date == LocalDate.now()) { "Só é possível registrar o movimento na data atual." }
         val total = amounts.values.fold(0L, Math::addExact)
-        if (total > 0) require(total <= freeReserveCash(finance.budgetForReserveMovement(date))) {
+        if (total > 0) require(total <= freeReserveCash(finance.budgetForReserveMovement(date, financialMonthStart()))) {
             "Saldo livre insuficiente para este aporte."
         }
         for ((id, cents) in amounts) {

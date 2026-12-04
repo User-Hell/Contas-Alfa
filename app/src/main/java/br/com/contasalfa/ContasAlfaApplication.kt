@@ -61,8 +61,10 @@ class ContasAlfaApplication : Application() {
     internal val financeTools by lazy { br.com.contasalfa.tools.FinanceTools(this) }
     internal val cardRepository by lazy { CardRepository(database) }
     val shoppingRepository by lazy { ShoppingRepository(database) }
-    internal val reserveLedger by lazy { br.com.contasalfa.data.ReserveLedgerRepository(database, financeRepository) }
-    val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) { preferencesRepository.financialMonthStart.first() } }
+    internal val reserveLedger by lazy { br.com.contasalfa.data.ReserveLedgerRepository(database, financeRepository) {
+        preferencesRepository.financialMonthStart.first()
+    } }
+    val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) }
     internal val planningRepository by lazy { PlanningRepository(database, preferencesRepository) }
     internal val backups by lazy { BackupRepository(this, database, preferencesRepository, planningRepository::importOnce) }
 

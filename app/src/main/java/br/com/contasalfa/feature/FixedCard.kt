@@ -146,10 +146,10 @@ internal fun FixedPaymentRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FixedDialog(onClose: () -> Unit, onSave: (FixedDraft) -> Unit) {
+internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, onSave: (FixedDraft) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
-    var income by rememberSaveable { mutableStateOf(false) }
+    var income by rememberSaveable { mutableStateOf(initialIncome) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var installment by rememberSaveable { mutableStateOf(false) }
     var intervalIndex by rememberSaveable { mutableStateOf(0) }

@@ -35,7 +35,6 @@ internal data class MonthlyLedger(
 class FinanceRepository internal constructor(
     private val database: ContasAlfaDatabase,
     private val preparePlanning: suspend () -> Unit = {},
-    private val reserveFinancialMonthStart: suspend () -> Int = { 1 },
 ) {
     private val dao = database.financeDao()
 
@@ -73,8 +72,7 @@ class FinanceRepository internal constructor(
         }
     }
 
-    internal suspend fun budgetForReserveMovement(today: LocalDate): br.com.contasalfa.finance.MonthlyBudget {
-        val startDay = reserveFinancialMonthStart()
+    internal suspend fun budgetForReserveMovement(today: LocalDate, startDay: Int): br.com.contasalfa.finance.MonthlyBudget {
         val month = br.com.contasalfa.finance.financialCompetence(today, startDay)
         val obligations = database.obligations()
         val state = FinanceRead(dao, database.planningDao(), obligations,
@@ -279,6 +277,11 @@ class FinanceRepository internal constructor(
         require(target == null || target in 1..MAX_AMOUNT_CENTS)
         require(saved in 0..MAX_AMOUNT_CENTS)
         dao.saveSavings(MonthlySavings(month.toString(), target, saved))
+    }
+
+    internal suspend fun setSavingsTarget(month: YearMonth, target: Long?) = database.withTransaction {
+        val saved = dao.monthTotals(month.toString()).savedCents
+        setSavings(month, target, saved)
     }
 
     suspend fun setBudget(month: YearMonth, limitCents: Long?) {

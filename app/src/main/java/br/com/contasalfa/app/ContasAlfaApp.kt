@@ -71,6 +71,8 @@ import br.com.contasalfa.feature.ReserveLedgerPanel
 import br.com.contasalfa.feature.FinanceScreen
 import br.com.contasalfa.feature.FixedCenter
 import br.com.contasalfa.feature.FIXED_CENTER_ROUTE
+import br.com.contasalfa.feature.PLAN_EDITOR_ROUTE
+import br.com.contasalfa.feature.PlanEditor
 import br.com.contasalfa.feature.FIXED_HISTORY_ROUTE
 import br.com.contasalfa.feature.FixedRealizationHistory
 import br.com.contasalfa.feature.ObligationPaymentSheet
@@ -138,7 +140,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
             in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -382,6 +384,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
                                 onTools = showTools,
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
+                                onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
                                 onDueTool = { openDetail(ToolPage.DUE.route) },
                                 upcoming = due,
                                 onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
@@ -587,6 +590,22 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         if (config == null || media == null) Loading() else br.com.contasalfa.mascot.KyuExpressionEditor(
                             expression, config, media, reduced, { nav.popBackStack() },
                             model::committedKyuMedia, { value, options, commit -> model.savePhrases(expression, value, options, commit) })
+                    }
+
+                    composable(PLAN_EDITOR_ROUTE) {
+                        val data = planningMonth(model, overviewMonth)
+                        val state by model.settingsState.collectAsStateWithLifecycle()
+                        if (data == null) Loading() else PlanEditor(
+                            data.summary, data.commitments, state.saving, state.error,
+                            onBack = { nav.popBackStack() },
+                            onAddIncome = { draft -> model.addCommitment(overviewMonth, draft) },
+                            onIncome = manageFixed,
+                            onFixed = { openDetail(FIXED_CENTER_ROUTE) },
+                            onCards = { openDetail(CARDS_ROUTE) },
+                            onLimits = { openPlanning(limits = true) },
+                            onGoals = { openDetail("financial-goals") },
+                            onSave = { target -> model.saveSavingsTarget(overviewMonth, target) { nav.popBackStack() } },
+                        )
                     }
 
                     composable(FIXED_CENTER_ROUTE) {

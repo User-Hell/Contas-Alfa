@@ -341,6 +341,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     internal val reserveLedger get() = getApplication<ContasAlfaApplication>().reserveLedger
 
+    internal fun saveSavingsTarget(month: YearMonth, target: Long?, done: () -> Unit) =
+        write(_settingsState, "Não foi possível salvar o planejamento.", done) { finance.setSavingsTarget(month, target) }
+
     fun saveSavings(month: YearMonth, target: Long?, saved: Long) {
         write(_settingsState, "Não foi possível salvar a reserva.") {
             finance.setSavings(month, target, saved)

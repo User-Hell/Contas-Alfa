@@ -22,6 +22,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun editingThePlanTargetPreservesTheSavedAmountAndLedger() = runBlocking {
+        useRepositories { _, finance, _, _ ->
+            val month = YearMonth.now()
+            finance.setSavings(month, 3_000, 700)
+            val before = finance.observeTransactions(month).first()
+            finance.setSavingsTarget(month, 5_000)
+            val revised = finance.observeSummary(month).first()
+            assertEquals(5_000L, revised.savingsTargetCents)
+            assertEquals(700L, revised.savedCents)
+            assertEquals(before, finance.observeTransactions(month).first())
+            finance.setSavingsTarget(month, null)
+            assertEquals(700L, finance.observeSummary(month).first().savedCents)
+        }
+    }
+
     @Test fun contributionUsesOnlyCashInsideTheConfiguredCompetence() = runBlocking {
         val today = LocalDate.now()
         val month = br.com.contasalfa.finance.financialCompetence(today, 31)
@@ -31,12 +46,12 @@ class ObligationPaymentsTest {
                 TransactionEntity(amount, "Receita", TransactionType.INCOME, date.toEpochDay(), "Salário")
             finance.saveTransaction(receipt(20_000, opening.minusDays(1)), null, 1)
             reserves.save(ReserveAccount("competence-goal", "Meta", 30_000, 0, "HIGH", "ACTIVE", null))
-            assertEquals(0L, freeReserveCash(finance.budgetForReserveMovement(today)))
+            assertEquals(0L, freeReserveCash(finance.budgetForReserveMovement(today, 31)))
             assertTrue(runCatching { reserves.move("blocked", today, mapOf("competence-goal" to 1L)) }.isFailure)
             finance.saveTransaction(receipt(10_000, opening), null, 1)
-            assertEquals(10_000L, freeReserveCash(finance.budgetForReserveMovement(today)))
+            assertEquals(10_000L, freeReserveCash(finance.budgetForReserveMovement(today, 31)))
             reserves.move("allowed", today, mapOf("competence-goal" to 10_000L))
-            assertEquals(0L, freeReserveCash(finance.budgetForReserveMovement(today)))
+            assertEquals(0L, freeReserveCash(finance.budgetForReserveMovement(today, 31)))
             assertTrue(runCatching { reserves.move("blocked-again", today, mapOf("competence-goal" to 1L)) }.isFailure)
             assertEquals(10_000L, reserves.state.first().single().savedCents)
         }
@@ -300,8 +315,8 @@ class ObligationPaymentsTest {
         try {
             val planning = PlanningRepository(db, prefs)
             prefs.setFinancialMonthStart(startDay)
-            val finance = FinanceRepository(db, planning::importOnce) { prefs.financialMonthStart.first() }
-            block(planning, finance, CardRepository(db), ReserveLedgerRepository(db, finance))
+            val finance = FinanceRepository(db, planning::importOnce)
+            block(planning, finance, CardRepository(db), ReserveLedgerRepository(db, finance) { prefs.financialMonthStart.first() })
         } finally {
             db.close()
             scope.cancel()

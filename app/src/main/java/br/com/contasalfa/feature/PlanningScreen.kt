@@ -74,6 +74,7 @@ internal fun PlanningScreen(
     projection: ShoppingProjection? = null,
     onGoals: (() -> Unit)? = null,
     onReserve: (() -> Unit)? = null,
+    onAdjustPlan: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
@@ -119,7 +120,7 @@ internal fun PlanningScreen(
                 Column(Modifier.weight(1f)) {
                     Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
                     Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = { scrollScope.launch { planPosition.bringIntoView() } }) { Text("Ajustar plano") }
+                    TextButton(onClick = onAdjustPlan ?: { scrollScope.launch { planPosition.bringIntoView() } }) { Text("Ajustar plano") }
                 }
                 if (budget.plannedIncomeCents > 0) {
                     val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
