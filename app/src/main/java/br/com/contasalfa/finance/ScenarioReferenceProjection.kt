@@ -1,6 +1,26 @@
 package br.com.contasalfa.finance
 
 import br.com.contasalfa.data.TransactionType
+import java.time.YearMonth
+
+internal fun FinancialCalendarEvent.scenarioOfficialSource(month: YearMonth): ScenarioOfficialSource? {
+    val amount = scheduleAmount()
+    val kind = when (type) {
+        CalendarEventType.EXPECTED_INCOME -> ScenarioSourceType.INCOME
+        CalendarEventType.FIXED_DUE -> ScenarioSourceType.FIXED
+        CalendarEventType.INSTALLMENT_DUE -> ScenarioSourceType.INSTALLMENT
+        CalendarEventType.INVOICE_DUE -> ScenarioSourceType.STATEMENT
+        else -> return null
+    }
+    val cents = if (kind.isIncome) amount.income else amount.due
+    if (cents !in 1..MAX_AMOUNT_CENTS) return null
+    val key = when (val origin = source) {
+        is CalendarEventSource.Commitment -> "fixed:${origin.item.id}:${origin.item.competence}"
+        is CalendarEventSource.Statement -> "statement:${origin.month}"
+        else -> return null
+    }
+    return ScenarioOfficialSource(key, title, kind, month, date, cents)
+}
 
 internal fun scenarioPeriodMargin(
     budget: MonthlyBudget,

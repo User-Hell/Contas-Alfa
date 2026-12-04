@@ -34,6 +34,35 @@ class ScenarioStoreTest {
         }
     }
 
+    @Test fun officialAdjustmentPausesOnChangeAndResumesOnRestoredRevision() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ScenarioStore(context)
+        val month = YearMonth.of(2027, 1)
+        val expense = br.com.contasalfa.finance.ScenarioOfficialSource("fixo:1", "Internet",
+            br.com.contasalfa.finance.ScenarioSourceType.FIXED, month, month.atDay(15), 1_000)
+        val reference = ScenarioReference(20_000, mapOf(month to 9_000L), 1, officialSources = listOf(expense))
+        val hypothesis = ScenarioChange(month, "Internet", 0, officialChange =
+            br.com.contasalfa.finance.ScenarioOfficialChange(expense, 800))
+        val initial = FinancialScenario(UUID.randomUUID().toString(), "Plano", reference, listOf(hypothesis, hypothesis))
+        try {
+            store.save(initial)
+            assertEquals(listOf(9_200L), initial.months().map { it.simulatedCents })
+            val updated = reference.copy(capturedEpochDay = 20_010, officialSources = listOf(expense.copy(cents = 1_200)))
+            store.reviseReference(initial.id, updated)
+            store.reviseReference(initial.id, updated)
+            val archived = decodeScenarioBackup(store.backupSnapshot()).single { it.id == initial.id }
+            assertEquals(2, archived.referenceVersion)
+            assertEquals(listOf(reference), archived.previousReferences)
+            assertEquals(listOf(9_000L), archived.months().map { it.simulatedCents })
+            store.reviseReference(initial.id, archived.previousReferences.single())
+            val restored = ScenarioStore(context).scenarios.first().single { it.id == initial.id }
+            assertEquals(3, restored.referenceVersion)
+            assertEquals(listOf(9_200L), restored.months().map { it.simulatedCents })
+        } finally {
+            store.delete(initial.id)
+        }
+    }
+
     @Test fun duplicateEditRefreshAndDeleteKeepTheOriginalScenarioIndependent() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = ScenarioStore(context)

@@ -10,6 +10,7 @@ import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.closeMonth
 import br.com.contasalfa.finance.planForClosing
 import br.com.contasalfa.finance.financialCalendar
+import br.com.contasalfa.finance.scenarioOfficialSource
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
@@ -125,12 +126,15 @@ class FinanceRepository internal constructor(
         val first = current.plusMonths(1)
         val totals = dao.projectionTotals(first.toString(), current.plusMonths(24).toString())
         val bills = mutableListOf<br.com.contasalfa.finance.ScenarioBill>()
+        val sources = mutableListOf<br.com.contasalfa.finance.ScenarioOfficialSource>()
         val margins = totals.associate { row ->
             val month = YearMonth.parse(row.month)
             val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
             val ledger = state.ledger(row, startDay = startDay)
             val calendar = state.calendarFor(period, ledger.transactions)
-            calendar.weeks.flatten().filterNotNull().flatMap { it.events }.forEach { event ->
+            val events = calendar.weeks.flatten().filterNotNull().flatMap { it.events } + calendar.undated
+            events.forEach { event ->
+                event.scenarioOfficialSource(month)?.let(sources::add)
                 val source = event.source
                 val due = event.date
                 val remaining = event.remainingCents
@@ -146,7 +150,8 @@ class FinanceRepository internal constructor(
             month to br.com.contasalfa.finance.scenarioPeriodMargin(state.budget(ledger.summary), calendar)
         }
         br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(), margins, startDay,
-            bills.distinctBy { it.id }.sortedWith(compareBy({ it.due }, { it.id })))
+            bills.distinctBy { it.id }.sortedWith(compareBy({ it.due }, { it.id })),
+            sources.distinctBy { it.id }.sortedWith(compareBy({ it.month }, { it.id })))
     }
 
     internal fun observeProjection(today: LocalDate): Flow<ShoppingProjection> {

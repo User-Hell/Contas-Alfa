@@ -43,11 +43,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
     var renamed by rememberSaveable { mutableStateOf("") }
     var purchaseIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var advanceIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var sourceIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var shownRevision by rememberSaveable(selected) { mutableStateOf<Int?>(null) }
+    var revisionsExpanded by rememberSaveable(selected) { mutableStateOf(false) }
     val active = scenarios.find { it.id == selected }
     fun resetHypothesis() {
         editingIndex = null
         purchaseIndex = null
         advanceIndex = null
+        sourceIndex = null
         description = ""
         amount = ""
         expense = true
@@ -90,7 +94,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
         } else {
             SectionCard {
                 Text(active.name, style = MaterialTheme.typography.headlineSmall)
-                Text("Referência: ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
+                Text("Referência v${active.referenceVersion} · ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
                     style = MaterialTheme.typography.labelMedium)
                 val current = currentReference
                 if (current != null && !current.matches(active.reference)) {
@@ -105,8 +109,31 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
                 TextButton(enabled = !busy && currentReference != null, onClick = {
-                    currentReference?.let { fresh -> persist { store.save(active.copy(reference = fresh)) } }
+                    currentReference?.let { fresh -> persist { store.reviseReference(active.id, fresh) } }
                 }) { Text("Atualizar referência") }
+            }
+            if (active.previousReferences.isNotEmpty()) {
+                SectionCard {
+                    TextButton(onClick = { revisionsExpanded = !revisionsExpanded }) { Text("Revisões da referência") }
+                    if (revisionsExpanded) {
+                        active.previousReferences.forEachIndexed { index, reference ->
+                            TextButton(onClick = { shownRevision = index }) {
+                                Text("v${index + 1} · ${LocalDate.ofEpochDay(reference.capturedEpochDay).format(transactionDateFormat)}")
+                            }
+                        }
+                    }
+                    shownRevision?.let { index ->
+                        active.previousReferences.getOrNull(index)?.let { reference ->
+                            Text("Margem da referência v${index + 1}")
+                            reference.margins.toSortedMap().entries.take(12).forEach { (month, margin) ->
+                                Text("${monthLabel(month)} · ${margin?.let(::formatMoney) ?: "Sem base"}")
+                            }
+                            TextButton(enabled = !busy, onClick = {
+                                persist { store.reviseReference(active.id, reference); shownRevision = null }
+                            }) { Text("Usar como nova revisão") }
+                        }
+                    }
+                }
             }
             Row {
                 TextButton(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
@@ -138,7 +165,19 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             val editing = editingIndex?.let(active.changes::getOrNull)
             val purchaseEditing = purchaseIndex
             val advanceEditing = advanceIndex
-            if (advanceEditing != null) {
+            val sourceEditing = sourceIndex
+            if (sourceEditing != null) {
+                val old = active.changes.getOrNull(sourceEditing)
+                val taken = active.changes.filterIndexed { index, change -> index != sourceEditing && change.enabled }
+                    .mapNotNull { it.officialChange?.source?.id }.toSet()
+                key(active.id, sourceEditing) {
+                    ScenarioSourceEditor(active.reference, old, taken, busy, { sourceIndex = null }) { change ->
+                        val changes = if (old == null) active.changes + change
+                            else active.changes.mapIndexed { i, existing -> if (i == sourceEditing) change else existing }
+                        persist { store.save(active.copy(changes = changes)); sourceIndex = null }
+                    }
+                }
+            } else if (advanceEditing != null) {
                 val old = active.changes.getOrNull(advanceEditing)
                 val taken = active.changes.filterIndexed { index, change -> index != advanceEditing && change.enabled }
                     .mapNotNull { it.advance }
@@ -165,11 +204,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             } else if (editing == null && months.isNotEmpty()) {
                 TextButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
+                if (active.reference.officialSources.isNotEmpty()) {
+                    TextButton(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
+                }
                 if (active.reference.cardBills.isNotEmpty()) {
                     TextButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
                 }
             }
-            if (purchaseEditing == null && advanceEditing == null && (months.isNotEmpty() || editing != null)) {
+            if (purchaseEditing == null && advanceEditing == null && sourceEditing == null &&
+                (months.isNotEmpty() || editing != null)) {
                 val startInput = startMonth ?: months.firstOrNull()?.month?.toString().orEmpty()
                 val start = parseScenarioMonth(startInput)
                 val last = if (recurring && endMonth.isNotBlank()) parseScenarioMonth(endMonth) else null
@@ -263,16 +306,23 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                     Column {
                         Text(item.description, style = MaterialTheme.typography.titleSmall)
-                        val amountCents = item.purchase?.quote()?.totalCents ?: item.advance?.cents ?: item.deltaCents
+                        val amountCents = item.purchase?.quote()?.totalCents ?: item.advance?.cents
+                            ?: item.officialChange?.impactCents ?: item.deltaCents
                         Text("${formatMoney(amountCents)} · $period")
                         Text(when {
                             !item.enabled -> "Desativada"
                             item.advance?.applies(active.reference) == false -> "Fatura mudou ou ficou fora da referência"
+                            item.officialChange?.applies(active.reference) == false -> "Fonte mudou ou ficou fora da referência"
                             else -> "Ativa"
                         })
                     }
                     Row {
-                        TextButton(enabled = !busy && purchaseIndex == null && advanceIndex == null, onClick = {
+                        TextButton(enabled = !busy && purchaseIndex == null && advanceIndex == null && sourceIndex == null, onClick = {
+                            if (item.officialChange != null) {
+                                resetHypothesis()
+                                sourceIndex = index
+                                return@TextButton
+                            }
                             if (item.advance != null) {
                                 resetHypothesis()
                                 advanceIndex = index
@@ -295,15 +345,19 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             active.changes.withIndex().any { (otherIndex, other) ->
                                 otherIndex != index && other.enabled && other.advance?.let(move::conflictsWith) == true
                             }
-                        } ?: false
-                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null && advanceIndex == null &&
-                            (item.enabled || !collides), onClick = {
+                        } ?: active.changes.withIndex().any { (otherIndex, other) ->
+                            otherIndex != index && other.enabled && other.officialChange != null &&
+                                other.officialChange.source.id == item.officialChange?.source?.id
+                        }
+                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null &&
+                            advanceIndex == null && sourceIndex == null && (item.enabled || !collides), onClick = {
                             val changes = active.changes.mapIndexed { i, change ->
                                 if (i == index) change.copy(enabled = !item.enabled) else change
                             }
                             persist { store.save(active.copy(changes = changes)) }
                         }) { Text(if (item.enabled) "Desativar" else "Ativar") }
-                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null && advanceIndex == null, onClick = {
+                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null &&
+                            advanceIndex == null && sourceIndex == null, onClick = {
                             persist { store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index })) }
                         }) { Text("Remover") }
                     }
