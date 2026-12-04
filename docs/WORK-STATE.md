@@ -1,5 +1,20 @@
 # Estado do redesign do Arcanum
 
+## Retomada a partir de a67c2f4
+
+- **Cartões e Compras** · `07c67b6`, `b20bf80`, `367a3c1`: antecipar e estornar uma parcela atualiza o componente vinculado e o checkout no mesmo commit Room. Os valores originais permanecem no histórico. O custo atual é reconciliado em centavos entre produtos, inclusive após remapeamento. A proteção de pagamentos e ajustes é mantida. A leitura de históricos legados sem ID de produto foi restabelecida.
+- **D10** · `99ac144` e `b20bf80`: referências anteriores permanecem consultáveis e podem ser aplicadas como nova revisão. As hipóteses por ocorrência ajustam receitas previstas e elevam compromissos sem apagar valores confirmados. A troca de origem orçada pausa a hipótese até edição ou reativação da referência compatível. O backup de cenários v6 mantém leitura de v1–v5. Seguem abertas as fontes remanescentes, a vigência por fonte e a prova de invariância ampliada.
+- **Limites e D09** · `9b5a3da` e `a3f1e78`: observação independente da tela, com rotina periódica. Limites reutiliza a referência anterior se valor, início da competência e limiar são compatíveis. Sem referência anterior, estabelece a linha de base. A rotina D09 registra diagnósticos de competências encerradas no histórico. Permanecem a validação da entrega em Android, demais regras e estados de diagnóstico.
+- **Planejar, Fixos e Reserva** · `2370b44`, `a744c5e` e `c33fc86`: carrossel de objetivos, atalhos e menu de Limites, categoria e início explícito no cadastro de Fixos, médias essenciais de categoria em janelas de 3, 6 e 12 competências fechadas. A média divide somente pelas competências com movimentação; a fonte exclui pagamentos gerenciados e lançamentos de grupos de crédito. O valor confirmado pode ser ajustado. Restam periodicidades e editores de Fixos, origem parcelada da Reserva e histórico de custo.
+- **Calendário** · `658cbb9`: categoria gravada no checkout, composição diária de Hábitos e filtro durável incluído no backup. Registros sem categoria confirmada permanecem em Sem categoria. Restam o saldo de referência e os filtros e acessos restantes.
+- **D12** · `ba8c9f3`: frequência diária, semanal ou mensal, retenção dos arquivos automáticos cuja pasta, URI e nome foram registrados pelo aplicativo, histórico local e diagnóstico SQLite. O ZIP é validado antes de remover cópias antigas. Cópias anteriores sem registro de propriedade são preservadas. Pendem testes em SAF com revogação, interrupção, retenção real e aceite visual.
+
+O benchmark anterior de D09 mediu consulta e agregação sobre Room **em memória**. Os valores de heap são observações pontuais do processo no emulador. Tela completa, Room persistente, cenários fria/quente e perfil de memória continuam abertos.
+
+O [CI consolidado 47263174236](https://github.com/User-Hell/Contas-Alfa/actions/runs/47263174236) em `a3f1e78` aprovou compilação, testes unitários e **104/104 instrumentados**. A regressão do histórico sem ID apareceu no [CI 47261112407](https://github.com/User-Hell/Contas-Alfa/actions/runs/47261112407), junto com a intermitência de visibilidade no histórico da navegação. O caso legado voltou a passar em `367a3c1` no [CI 47262477700](https://github.com/User-Hell/Contas-Alfa/actions/runs/47262477700), com 102/102. O [CI 47262634778](https://github.com/User-Hell/Contas-Alfa/actions/runs/47262634778) aprovou 103/103 no checkpoint de Fixos. O histórico de intermitência de navegação permanece aberto.
+
+A [matriz de critérios](G1-MATRIZ.md) mantém implementação e aceite em colunas distintas. Os portões do pacote 93 e §16.13 seguem abertos.
+
 ## Retomada a partir de e633d18
 
 - **Fixos** · `3a7eecd`: central de Assinaturas sobre a recorrência de Fixos, com classificação, equivalentes mensal e anual, próxima cobrança e gestão. Encerramento e retomada preservam as baixas. Restam os editores previstos no caderno.
@@ -7,7 +22,7 @@
 - **D10** · `427307c`: antecipação isolada por parcela da fatura oficial congelada. Bloqueia a combinação com outra antecipação da mesma parcela ou da fatura inteira. Backup v5 lê v1–v5. O teste cobre reabertura e preservação dos registros e preferências do fixture. Permanecem as hipóteses por outras fontes, revisões versionadas e invariância ampliada.
 - **Limites** · `a3a1598` e `194a7c6`: aviso no cruzamento do limiar configurado e em 100%, com deduplicação por categoria e competência e reinicialização da observação na restauração. Restam validação do dispositivo e menu da grade.
 - **Calendário, Reserva e backup** · `ad9f190` e `6dee8af`: filtros por fixo, fatura e parcela, com teste de reconciliação da composição diária e trajetória total explícita. Backup exercita restauração e mesclagem repetida da despesa essencial vinculada, inclusive com a fonte indisponível, e ida e volta de uma antecipação real antes do pagamento. Restam saldo de referência em mais períodos, Hábitos e fontes essenciais adicionais.
-- **D09** · `ad9f190` e `e1876e5`: arquivo local da primeira evidência por regra, competência e início configurado, com restauração e mesclagem idempotente. Outras regras e evolução dos diagnósticos seguem abertas. O benchmark Android usa dados sintéticos offline, consulta o razão persistido e calcula Análises cinco vezes por volume. Os tempos excluem a preparação dos dados e a renderização da tela. O heap é do processo ao final de cada volume.
+- **D09** · `ad9f190` e `e1876e5`: arquivo local da primeira evidência por regra, competência e início configurado, com restauração e mesclagem idempotente. Outras regras e evolução dos diagnósticos seguem abertas. O benchmark Android usa dados sintéticos offline, consulta o razão em Room em memória e calcula Análises cinco vezes por volume. Os tempos excluem a preparação dos dados e a renderização da tela. O heap é do processo ao final de cada volume.
 
 | Registros | Consulta do razão (ms) | Cálculo de Análises (ms) | Heap do processo (MiB) |
 |---:|---:|---:|---:|
