@@ -242,12 +242,9 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             require(it == move) { "Esta parcela já tem uma antecipação." }
             return@withTransaction
         }
-        require(database.checkoutDao().records().none { id in it.cardPurchaseIds() }) {
-            "A parcela pertence a uma aquisição registrada em Compras."
-        }
         val card = requireNotNull(dao.card(purchase.cardId))
         database.cardSnapshot().previewCardAdvance(card, purchase, move, today)
-        dao.save(purchase.copy(advancedParts = encodeCardAdvances(existing + move)))
+        saveAdvance(purchase.copy(advancedParts = encodeCardAdvances(existing + move)))
     }
 
     suspend fun reverseAdvance(id: String, index: Int) = database.withTransaction {
@@ -257,7 +254,15 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         val card = requireNotNull(dao.card(purchase.cardId))
         val original = purchase.start.plusMonths(index.toLong() - 1)
         database.cardSnapshot().requireInvoicesEditable(card, listOf(original, move.destination))
-        dao.save(purchase.copy(advancedParts = encodeCardAdvances(advances.filterNot { it.index == index })))
+        saveAdvance(purchase.copy(advancedParts = encodeCardAdvances(advances.filterNot { it.index == index })))
+    }
+
+    private suspend fun saveAdvance(purchase: CardPurchase) {
+        val checkout = database.checkoutDao()
+        val records = checkout.records().filter { purchase.id in it.cardPurchaseIds() }
+        check(records.size <= 1)
+        dao.save(purchase)
+        records.singleOrNull()?.let { checkout.update(it.withCardAdvances(purchase)) }
     }
 
     suspend fun stop(id: String, cutoff: YearMonth, status: String): (suspend () -> Unit)? =

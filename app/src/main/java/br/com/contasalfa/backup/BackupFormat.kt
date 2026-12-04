@@ -1,5 +1,6 @@
 package br.com.contasalfa.backup
 
+import br.com.contasalfa.data.checkoutCardAdvances
 import br.com.contasalfa.mascot.phraseKey
 import br.com.contasalfa.mascot.mediaKey
 import br.com.contasalfa.mascot.decodeKyuMedia
@@ -536,8 +537,17 @@ private fun validateCheckoutLinks(rows: Map<String, List<ContentValues>>) {
                 val purchaseId = component.getString("purchaseId")
                 val purchase = requireNotNull(purchases[purchaseId])
                 require(usedPurchases.add(purchaseId) && purchase.getAsString("cardId") == component.getString("cardId") &&
-                    purchase.getAsLong("totalCents") == component.getLong("totalCents"))
+                    purchase.getAsLong("totalCents") == component.getLong("totalCents") &&
+                    purchase.getAsString("advancedParts") ==
+                    component.takeIf { it.has("advancedParts") }?.getString("advancedParts"))
+                component.checkoutCardAdvances()
+            } else {
+                require(!component.has("advancedParts"))
             }
+        }
+        if ((0 until cards.length()).any { cards.getJSONObject(it).has("advancedParts") }) {
+            val indexes = (0 until items.length()).map { items.getJSONObject(it).getInt("advanceAllocationIndex") }
+            require(indexes.sorted() == (0 until items.length()).toList())
         }
     }
 }

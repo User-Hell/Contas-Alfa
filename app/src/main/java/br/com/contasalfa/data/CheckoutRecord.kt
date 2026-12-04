@@ -5,7 +5,12 @@ import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import br.com.contasalfa.finance.CardAdvance
 import br.com.contasalfa.finance.CheckoutCardComponent
+import br.com.contasalfa.finance.checkoutEffectiveCosts
+import br.com.contasalfa.finance.decodeCardAdvances
+import org.json.JSONObject
+import java.time.YearMonth
 import java.time.LocalDate
 
 @Entity(tableName = "checkout_records")
@@ -94,18 +99,58 @@ internal fun CheckoutRecord.cardPurchaseIds(): List<String> {
     }
 }
 
-internal fun CheckoutRecord.productEffectiveCosts(): Map<Long, Long> {
+internal fun CheckoutRecord.withCardAdvances(purchase: CardPurchase): CheckoutRecord {
+    val data = JSONObject(snapshot)
+    check(!data.has("reversedOn"))
+    val cards = data.getJSONArray("cards")
+    val component = (0 until cards.length()).map(cards::getJSONObject)
+        .single { it.optString("purchaseId") == purchase.id }
+    if (purchase.advancedParts == null) component.remove("advancedParts")
+    else component.put("advancedParts", purchase.advancedParts)
+    val active = (0 until cards.length()).any { cards.getJSONObject(it).has("advancedParts") }
+    val products = data.getJSONArray("products")
+    repeat(products.length()) { index ->
+        val product = products.getJSONObject(index)
+        if (!active) product.remove("advanceAllocationIndex")
+        else if (!product.has("advanceAllocationIndex")) product.put("advanceAllocationIndex", index)
+    }
+    return copy(snapshot = data.toString())
+}
+
+internal fun JSONObject.checkoutCardAdvances(): List<CardAdvance> {
+    if (!has("advancedParts")) return emptyList()
+    val parts = getJSONArray("installments")
+    return decodeCardAdvances(getString("advancedParts"), YearMonth.parse(parts.getJSONObject(0).getString("month")),
+        parts.length(), getLong("totalCents"))
+}
+
+internal fun JSONObject.checkoutAdvanceDiscount(): Long {
+    val cards = getJSONArray("cards")
+    return (0 until cards.length()).sumOf {
+        cards.getJSONObject(it).checkoutCardAdvances().sumOf(CardAdvance::discountCents)
+    }
+}
+
+internal fun CheckoutRecord.productEffectiveCosts(): Map<Long, Long> = productEffectiveCosts(includeReversed = false)
+
+internal fun CheckoutRecord.productEffectiveCosts(includeReversed: Boolean): Map<Long, Long> {
     val data = org.json.JSONObject(snapshot)
-    if (data.has("reversedOn")) return emptyMap()
+    if (!includeReversed && data.has("reversedOn")) return emptyMap()
     val products = data.getJSONArray("products")
     val rows = (0 until products.length()).map(products::getJSONObject)
     val weights = rows.associate { it.getLong("id").toString() to it.getLong("costCents") }
     val legacy = if (rows.any { !it.has("effectiveCostCents") }) {
         br.com.contasalfa.finance.checkoutEffectiveCosts(weights, data.getLong("totalCents") - weights.values.sum())
     } else emptyMap()
-    return rows.associate { product ->
-        val id = product.getLong("id")
-        id to if (product.has("effectiveCostCents")) product.getLong("effectiveCostCents")
-            else legacy.getValue(id.toString())
+    val quoted = rows.map { product ->
+        if (product.has("effectiveCostCents")) product.getLong("effectiveCostCents")
+        else legacy.getValue(product.getLong("id").toString())
     }
+    val discount = data.checkoutAdvanceDiscount()
+    if (discount == 0L) return rows.mapIndexed { index, product -> product.getLong("id") to quoted[index] }.toMap()
+    // The saved order survives product ID remapping in backup merges.
+    val keys = rows.map { it.getInt("advanceAllocationIndex").toString() }
+    require(keys.distinct().size == rows.size)
+    val current = checkoutEffectiveCosts(keys.zip(quoted).toMap(), -discount)
+    return rows.mapIndexed { index, product -> product.getLong("id") to current.getValue(keys[index]) }.toMap()
 }

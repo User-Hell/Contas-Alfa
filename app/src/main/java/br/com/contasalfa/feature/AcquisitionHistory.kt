@@ -18,6 +18,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
+import br.com.contasalfa.data.checkoutAdvanceDiscount
+import br.com.contasalfa.data.checkoutCardAdvances
+import br.com.contasalfa.data.productEffectiveCosts
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -32,26 +35,38 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     val products = snapshot.getJSONArray("products")
     val names = (0 until products.length()).map { products.getJSONObject(it).getString("name") }
     require(names.isNotEmpty())
+    val costs = record.productEffectiveCosts(includeReversed = true)
+    val discount = snapshot.checkoutAdvanceDiscount()
     val details = buildList {
         for (i in names.indices)
-            add(names[i] to formatMoney(products.getJSONObject(i).getLong("costCents")))
+            add(names[i] to formatMoney(costs.getValue(products.getJSONObject(i).getLong("id"))))
         add("Frete" to formatMoney(request.getLong("freightCents")))
         add("Desconto" to formatMoney(request.getLong("discountCents")))
         add("À vista" to formatMoney(request.getLong("cashCents")))
+        if (discount > 0) {
+            add("Total na confirmação" to formatMoney(snapshot.getLong("totalCents")))
+            add("Desconto por antecipação" to formatMoney(discount))
+        }
         val cards = snapshot.getJSONArray("cards")
         for (i in 0 until cards.length()) {
             val card = cards.getJSONObject(i)
-            add("Componente no crédito ${i + 1}" to formatMoney(card.getLong("totalCents")))
+            val advances = card.checkoutCardAdvances().associateBy { it.index }
+            val total = card.getLong("totalCents") - advances.values.sumOf { it.discountCents }
+            add("Componente no crédito ${i + 1}" to formatMoney(total))
             val installments = card.getJSONArray("installments")
             for (part in 0 until installments.length()) {
                 val row = installments.getJSONObject(part)
-                add("Parcela ${part + 1} · ${row.getString("month")}" to formatMoney(row.getLong("cents")))
+                val advance = advances[part + 1]
+                val month = advance?.destination?.toString() ?: row.getString("month")
+                val cents = row.getLong("cents") - (advance?.discountCents ?: 0L)
+                add("Parcela ${part + 1} · $month" to formatMoney(cents))
+                if (advance != null) add("Data original da parcela ${part + 1}" to row.getString("month"))
             }
         }
         if (snapshot.has("reversedOn")) add("Estorno" to snapshot.getString("reversedOn"))
     }
     AcquisitionEntry(record.id, LocalDate.parse(request.getString("date")), names.joinToString(", "),
-        snapshot.getLong("totalCents").also { require(it >= 0) },
+        (snapshot.getLong("totalCents") - discount).also { require(it >= 0) },
         snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details)
 }.getOrNull()
 

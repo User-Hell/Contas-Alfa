@@ -458,6 +458,48 @@ class CombinedCheckoutStorageTest {
         }
     }
 
+    @Test fun advancesCheckoutPartAtomicallyAndReconcilesCostsUntilReversal() = runBlocking {
+        withDatabase { db, repository, firstId ->
+            val secondId = 2L
+            val item = checkNotNull(db.shoppingDao().find(firstId))
+            db.shoppingDao().update(item.copy(status = ListStatus.CART))
+            db.shoppingDao().insert(item.copy(id = secondId, name = "Outro", status = ListStatus.CART))
+            val today = LocalDate.now().withDayOfMonth(1)
+            val month = YearMonth.from(today)
+            val command = command(firstId).copy(date = today, products = mapOf(firstId to 1_000L, secondId to 1_000L))
+            val confirmed = repository.confirmCheckout(command)
+            val purchaseId = confirmed.cardPurchaseIds().first()
+            val card = checkNotNull(db.cardsDao().card("card"))
+            val cards = CardRepository(db)
+            val move = br.com.contasalfa.finance.CardAdvance(2, month, 37L)
+            repeat(2) { cards.advance(purchaseId, move, today) }
+            val adjusted = checkNotNull(db.checkoutDao().record(command.id))
+            assertEquals(confirmed.request, adjusted.request)
+            assertEquals(2_063L, repository.observeCheckoutCosts().first().values.sum())
+            assertEquals(813L, db.cardSnapshot().invoice(card, month).total)
+            assertEquals(250L, db.cardSnapshot().invoice(card, month.plusMonths(1)).total)
+            assertEquals(1_000L, db.financeDao().findTransaction(checkNotNull(adjusted.cashExpenseId))?.amountCents)
+            assertEquals(adjusted, repository.confirmCheckout(command))
+
+            cards.setPaid(card, month, true, today)
+            assertTrue(runCatching { cards.reverseAdvance(purchaseId, 2) }.isFailure)
+            assertTrue(runCatching { repository.reverseCheckoutForProduct(firstId) }.isFailure)
+            assertEquals(adjusted, db.checkoutDao().record(command.id))
+            cards.setPaid(card, month, false, today)
+
+            repeat(2) { cards.reverseAdvance(purchaseId, 2) }
+            assertEquals(confirmed.productEffectiveCosts(), repository.observeCheckoutCosts().first())
+            assertEquals(550L, db.cardSnapshot().invoice(card, month.plusMonths(1)).total)
+
+            cards.advance(purchaseId, move, today)
+            assertTrue(repository.reverseCheckoutForProduct(firstId))
+            assertTrue(db.cardsDao().purchases().isEmpty())
+            assertTrue(repository.observeCheckoutCosts().first().isEmpty())
+            val historical = checkNotNull(db.checkoutDao().record(command.id))
+            assertEquals(2_063L, historical.productEffectiveCosts(includeReversed = true).values.sum())
+        }
+    }
+
     private fun command(productId: Long) = CheckoutConfirmation(
         id = "checkout",
         products = mapOf(productId to 2_000L),

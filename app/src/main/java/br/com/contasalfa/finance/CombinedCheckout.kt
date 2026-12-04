@@ -73,8 +73,12 @@ internal fun quoteCombinedCheckout(
 }
 
 internal fun checkoutEffectiveCosts(principalByProduct: Map<String, Long>, interestCents: Long): Map<String, Long> {
-    val interest = allocateCheckoutCents(interestCents, principalByProduct)
-    return principalByProduct.mapValues { (id, principal) -> Math.addExact(principal, interest.getValue(id)) }
+    require(interestCents >= -principalByProduct.values.sum())
+    val allocation = allocateCheckoutCents(kotlin.math.abs(interestCents), principalByProduct)
+    return principalByProduct.mapValues { (id, principal) ->
+        val change = allocation.getValue(id)
+        Math.addExact(principal, if (interestCents < 0) -change else change)
+    }
 }
 
 private fun allocateCheckoutCents(amount: Long, weights: Map<String, Long>): Map<String, Long> {
