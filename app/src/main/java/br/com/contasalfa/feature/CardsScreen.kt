@@ -402,7 +402,7 @@ private fun InstallmentList(
         pendingStatus = status
         pendingId = purchase.id
     }
-    fun isActive(purchase: CardPurchase) = purchase.stoppedAs == null && purchase.end > month
+    fun isActive(purchase: CardPurchase) = purchase.stoppedAs == null && data.parts(purchase).any { it.month > month }
     val purchases = data.purchases.filter { purchase ->
         purchase.cardId == card.id && purchase.count > 1 &&
             (filter == 1 || isActive(purchase) == (filter == 0))

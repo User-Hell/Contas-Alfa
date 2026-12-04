@@ -114,7 +114,7 @@ internal data class CardSnapshot(
         purchase.stopMonth == null || part.month.toString() < purchase.stopMonth ||
             invoiceIndex[purchase.cardId to part.month.toString()]?.paidEpochDay != null ||
             paymentHistory.rows(invoicePaymentKey(purchase.cardId, part.month)).isNotEmpty()
-        }
+        }.sortedWith(compareBy(CardPart::month, CardPart::index))
     }
 
     fun invoice(card: BankCard, month: YearMonth) = CardInvoice(card, month, invoiceIndex[card.id to month.toString()],

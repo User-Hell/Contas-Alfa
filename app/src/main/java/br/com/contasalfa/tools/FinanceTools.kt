@@ -96,7 +96,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     fun refreshAfterRestore() {
         settings.value = readSettings()
         val manager = app.getSystemService(NotificationManager::class.java)
-        manager.activeNotifications.filter { it.tag == "plan" || it.tag == "payments" }.forEach {
+        manager.activeNotifications.filter { it.tag == "plan" || it.tag == "payments" || it.tag == "limits" }.forEach {
             manager.cancel(it.tag, it.id)
         }
         schedule()
