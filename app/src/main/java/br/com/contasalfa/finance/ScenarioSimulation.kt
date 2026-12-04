@@ -70,10 +70,13 @@ internal data class ScenarioOfficialSource(
     val cents: Long,
 ) {
     init { require(id.isNotBlank() && title.isNotBlank() && cents in 1..MAX_AMOUNT_CENTS) }
+
+    fun accepts(value: Long): Boolean = value in 0..MAX_AMOUNT_CENTS &&
+        value != cents && (type.isIncome || value > cents)
 }
 
 internal data class ScenarioOfficialChange(val source: ScenarioOfficialSource, val remainingCents: Long) {
-    init { require(remainingCents in 0..MAX_AMOUNT_CENTS && remainingCents != source.cents) }
+    init { require(source.accepts(remainingCents)) }
 
     fun applies(reference: ScenarioReference): Boolean =
         source in reference.officialSources && reference.margins[source.month] != null

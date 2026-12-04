@@ -438,6 +438,30 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun checkoutAdvanceSurvivesBackupAndRestoresItsQuotedCostOnUndo() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val shopping = ShoppingRepository(db)
+            val today = LocalDate.now().withDayOfMonth(1)
+            val month = java.time.YearMonth.from(today)
+            db.cardsDao().save(BankCard("advance-card", "Cartão", 0, 31, 15, null))
+            db.shoppingDao().insert(ShoppingItem("Compra", ListKind.SHOPPING, 1_000, "Compras",
+                ListPriority.MEDIUM, "", "", "", id = 1))
+            val component = br.com.contasalfa.finance.CheckoutCardComponent("part", "advance-card", 31, 2,
+                java.math.BigDecimal.ZERO, null)
+            val original = shopping.confirmCheckout(CheckoutConfirmation("advance-backup", mapOf(1L to 1_000L), 0, 0, 0,
+                listOf(component), emptyMap(), today, true))
+            val purchase = original.cardPurchaseIds().single()
+            val cards = CardRepository(db)
+            cards.advance(purchase, br.com.contasalfa.finance.CardAdvance(2, month, 25), today)
+            val archive = backups.readBackup(export(backups).inputStream())
+            backups.restore(archive, replace = true)
+            repeat(2) { backups.restore(archive, replace = false) }
+            assertEquals(mapOf(1L to 975L), shopping.observeCheckoutCosts().first())
+            cards.reverseAdvance(purchase, 2)
+            assertEquals(original.productEffectiveCosts(), shopping.observeCheckoutCosts().first())
+        }
+    }
+
     @Test fun checkoutMergeRemapsBothIdsAndReversedHistorySurvivesProductDeletion() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val shopping = ShoppingRepository(db)

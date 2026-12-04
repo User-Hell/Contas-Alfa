@@ -42,11 +42,11 @@ class ScenarioStoreTest {
             br.com.contasalfa.finance.ScenarioSourceType.FIXED, month, month.atDay(15), 1_000)
         val reference = ScenarioReference(20_000, mapOf(month to 9_000L), 1, officialSources = listOf(expense))
         val hypothesis = ScenarioChange(month, "Internet", 0, officialChange =
-            br.com.contasalfa.finance.ScenarioOfficialChange(expense, 800))
+            br.com.contasalfa.finance.ScenarioOfficialChange(expense, 1_200))
         val initial = FinancialScenario(UUID.randomUUID().toString(), "Plano", reference, listOf(hypothesis, hypothesis))
         try {
             store.save(initial)
-            assertEquals(listOf(9_200L), initial.months().map { it.simulatedCents })
+            assertEquals(listOf(8_800L), initial.months().map { it.simulatedCents })
             val updated = reference.copy(capturedEpochDay = 20_010, officialSources = listOf(expense.copy(cents = 1_200)))
             store.reviseReference(initial.id, updated)
             store.reviseReference(initial.id, updated)
@@ -57,7 +57,7 @@ class ScenarioStoreTest {
             store.reviseReference(initial.id, archived.previousReferences.single())
             val restored = ScenarioStore(context).scenarios.first().single { it.id == initial.id }
             assertEquals(3, restored.referenceVersion)
-            assertEquals(listOf(9_200L), restored.months().map { it.simulatedCents })
+            assertEquals(listOf(8_800L), restored.months().map { it.simulatedCents })
         } finally {
             store.delete(initial.id)
         }

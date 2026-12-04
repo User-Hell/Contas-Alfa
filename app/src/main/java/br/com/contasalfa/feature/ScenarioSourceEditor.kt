@@ -41,7 +41,7 @@ internal fun ScenarioSourceEditor(
     val cents = parseSettlementMoney(amount)
     SectionCard {
         Text("Ajustar fonte oficial")
-        Text("Valor em aberto na competência selecionada. Use zero para retirar a previsão do cenário.")
+        Text("Altere a receita prevista ou simule aumento de um compromisso. Zero representa perda integral da receita.")
         Box {
             TextButton(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
                 Text(selected?.let { "${it.title} · ${monthLabel(it.month)}" } ?: "Escolher previsão da referência")
@@ -63,7 +63,7 @@ internal fun ScenarioSourceEditor(
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
             label = { Text("Novo valor em aberto") }, singleLine = true, enabled = !busy)
         Row {
-            TextButton(enabled = !busy && selected != null && cents != null && cents != selected.cents, onClick = {
+            TextButton(enabled = !busy && selected != null && cents != null && selected.accepts(cents), onClick = {
                 val source = checkNotNull(selected)
                 val adjustment = ScenarioOfficialChange(source, checkNotNull(cents))
                 save(ScenarioChange(source.month, source.title, 0, enabled = previous?.enabled ?: true,
