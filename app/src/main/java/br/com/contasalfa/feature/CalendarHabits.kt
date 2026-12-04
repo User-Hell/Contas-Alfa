@@ -86,6 +86,7 @@ internal fun CalendarHabits(
     selected: LocalDate,
     category: String?,
     onCategory: (String?) -> Unit,
+    onOpenDiagnostics: (() -> Unit)?,
     grid: @Composable (Map<LocalDate, Long>, HabitMetric, Boolean) -> Unit,
 ) {
     val acquisitions by remember(repository) {
@@ -123,6 +124,7 @@ internal fun CalendarHabits(
     SectionCard {
         Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
         Text("Aquisições registradas em Compras, na data da aquisição.")
+        onOpenDiagnostics?.let { TextButton(onClick = it) { Text("Explorar diagnósticos desta competência") } }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             HabitMetric.entries.take(2).forEach { option ->
                 androidx.compose.material3.FilterChip(

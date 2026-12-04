@@ -586,15 +586,27 @@ class BackupRegressionTest {
     @Test fun scenarioBackupRoundTripAndMergePreserveOfficialRecords() = runBlocking {
         usingBackupWithScenarios { backups, db, preferences, _, scenarios ->
             seed(db)
+            val month = YearMonth.of(2027, 1)
+            preferences.setFinancialMonthStart(25)
+            preferences.setLimitPresentation("Compras", LimitPresentation(null, 80))
+            val planning = PlanningRepository(db, preferences)
+            planning.addFixed(month, FixedDraft("Receita do cenário", 40_000, true, 26, "", null, null, null))
+            planning.saveLimits(month, listOf(CategoryLimitChange(null, "Compras", 8_000,
+                br.com.contasalfa.data.defaultLimitIcon("Compras"), recurring = true)))
+            val finance = FinanceRepository(db)
+            finance.setSavingsTarget(month.plusMonths(1), 3_000)
             val official = snapshot(db)
             val savedPreferences = preferences.backupPreferences()
-            val month = YearMonth.of(2027, 1)
-            val finance = FinanceRepository(db)
             val date = month.atDay(25)
             val officialReference = finance.observeScenarioReference(date, 25).first()
             val officialBudget = br.com.contasalfa.finance.calculateMonthlyBudget(finance.observeSummary(month).first(), date)
             val officialLedger = finance.observeLedger(month, 25).first()
             val officialWarnings = finance.observeLimitWarnings(month, 25, preferences.limitPresentation.first()).first()
+            assertTrue(officialWarnings.isNotEmpty())
+            assertTrue(officialReference.margins.values.any { it != null })
+            assertTrue(officialReference.officialSources.any {
+                it.type == br.com.contasalfa.finance.ScenarioSourceType.SAVINGS_PLAN
+            })
             val bill = br.com.contasalfa.finance.ScenarioBill("a:2027-02", "Fatura teste", month.plusMonths(1).atDay(26), 500,
                 listOf(br.com.contasalfa.finance.ScenarioBillPart("purchase:2", "Parcela teste", 300)))
             val advance = br.com.contasalfa.finance.ScenarioAdvance(bill, month.atDay(26), "purchase:2")

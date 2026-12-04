@@ -72,6 +72,7 @@ internal fun InsightsScreen(
     onOpenHistory: () -> Unit,
     onOpenTransactions: (category: String?) -> Unit,
     onOpenSimulator: () -> Unit = {},
+    onOpenCalendarHabits: (() -> Unit)? = null,
     trend: List<br.com.contasalfa.finance.RealizedMonth> = emptyList(),
     modifier: Modifier = Modifier,
     previousTransactions: List<TransactionEntity>? = null,
@@ -120,6 +121,7 @@ internal fun InsightsScreen(
     FinanceScreen(title = "Análises", modifier = modifier) {
         InsightMonthPicker(month, maxMonth, onMonthChange)
         TextButton(onClick = onOpenSimulator) { Text("Simulador financeiro") }
+        onOpenCalendarHabits?.let { TextButton(onClick = it) { Text("Ver hábitos no Calendário") } }
         FinanceCard {
             InsightHeading("Resultado realizado")
             Text(

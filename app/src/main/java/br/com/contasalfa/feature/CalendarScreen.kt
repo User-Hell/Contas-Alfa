@@ -61,6 +61,8 @@ internal fun CalendarScreen(
     onProjectionFilter: (CalendarProjectionFilter) -> Unit = {},
     habitCategory: String? = null,
     onHabitCategory: (String?) -> Unit = {},
+    initialHabits: Boolean = false,
+    onOpenDiagnostics: (() -> Unit)? = null,
 ) {
     val habitState = rememberSaveableStateHolder()
     val today = LocalDate.now()
@@ -68,7 +70,7 @@ internal fun CalendarScreen(
     var selectedDate by rememberSaveable(month.toString(), period.startDay) {
         mutableStateOf((if (today in period) today else period.start).toString())
     }
-    var view by rememberSaveable { mutableIntStateOf(0) }
+    var view by rememberSaveable { mutableIntStateOf(if (initialHabits) 2 else 0) }
     var chronological by rememberSaveable { mutableStateOf(false) }
     val agenda = view == 0 && chronological
     val flow = view == 1
@@ -118,7 +120,8 @@ internal fun CalendarScreen(
         if (habits) {
             if (shopping == null) Text("Histórico de aquisições indisponível.")
             else habitState.SaveableStateProvider("calendar-habits") {
-                CalendarHabits(shopping, period.start, period.endExclusive, today, day.date, habitCategory, onHabitCategory) { values, metric, observed ->
+                CalendarHabits(shopping, period.start, period.endExclusive, today, day.date, habitCategory, onHabitCategory,
+                    onOpenDiagnostics) { values, metric, observed ->
                     SectionCard {
                         CalendarGrid(weeks, day.date, today, realizedOnly = false, habitMetric = metric,
                             habitValues = values, habitsObserved = observed) { selectedDate = it.toString() }

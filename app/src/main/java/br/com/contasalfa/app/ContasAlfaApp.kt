@@ -119,6 +119,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var expensesOnly by rememberSaveable { mutableStateOf(false) }
     var filterRequest by rememberSaveable { mutableStateOf(0) }
     var reportMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarStartsInHabits by rememberSaveable { mutableStateOf(false) }
     var calendarCardId by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarCardMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var planningLimits by rememberSaveable { mutableStateOf(false) }
@@ -175,8 +176,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         openTab(AppTab.PLANNING)
     }
 
-    fun openReport(month: YearMonth, destination: String) {
+    fun openReport(month: YearMonth, destination: String, calendarHabits: Boolean = false) {
         reportMonth = month.toString()
+        if (destination == CALENDAR_ROUTE) calendarStartsInHabits = calendarHabits
         openDetail(destination)
     }
 
@@ -436,6 +438,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onProjectionFilter = model::setCalendarProjectionFilter,
                             habitCategory = model.habitCategory.collectAsStateWithLifecycle(initialValue = null).value,
                             onHabitCategory = model::setHabitCategory,
+                            initialHabits = calendarStartsInHabits,
+                            onOpenDiagnostics = { openReport(month, OVERVIEW_ROUTE) },
                             onMonthChange = { reportMonth = it.toString() },
                             onOpenDay = { date -> openExtract(month, fromReport = true, day = date) },
                             onOpenEvent = { source ->
@@ -488,6 +492,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 maxMonth = maxOf(currentMonth, month),
                                 onOpenHistory = { openReport(month, HISTORY_ROUTE) },
                                 onOpenSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
+                                onOpenCalendarHabits = { openReport(month, CALENDAR_ROUTE, calendarHabits = true) },
                                 onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
                             )
                         }
