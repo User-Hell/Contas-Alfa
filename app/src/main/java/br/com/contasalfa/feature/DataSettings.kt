@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun DataSettings(backups: BackupRepository) {
+internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lastBackup by backups.lastBackup.collectAsStateWithLifecycle()
@@ -115,6 +115,9 @@ internal fun DataSettings(backups: BackupRepository) {
             TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
                 Text("Retenção · ${automatic.retention} cópias gerenciadas")
             }
+        }
+        if (onOpenExports != null) {
+            TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
         }
         TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
         TextButton(enabled = !busy, onClick = {

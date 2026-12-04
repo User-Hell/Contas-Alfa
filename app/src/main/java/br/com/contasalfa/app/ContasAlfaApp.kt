@@ -583,7 +583,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             financialMonthStart = model.financialMonthStart.collectAsStateWithLifecycle().value,
                             agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                             onAgendaList = model::setAgendaList,
-                            onFinancialMonthStart = model::setFinancialMonthStart, dataSettings = { DataSettings(model.backups) })
+                            onFinancialMonthStart = model::setFinancialMonthStart,
+                            dataSettings = { DataSettings(model.backups) { openExtract(overviewMonth, fromReport = true) } })
                     }
 
                     composable("navigation-settings") {

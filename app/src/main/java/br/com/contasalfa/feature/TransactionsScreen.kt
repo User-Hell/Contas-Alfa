@@ -1,5 +1,9 @@
 package br.com.contasalfa.feature
 
+import android.net.Uri
+import java.io.OutputStream
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.Share
@@ -191,16 +195,14 @@ fun TransactionsScreen(
     val exportScope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var exporting by remember { mutableStateOf(false) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        exporting = false
+    var exportMenu by rememberSaveable { mutableStateOf(false) }
+    fun exportTo(uri: Uri?, write: (OutputStream) -> Unit) {
         if (uri != null) {
             exporting = true
             exportScope.launch {
                 val message = try {
                     withContext(Dispatchers.IO) {
-                        checkNotNull(resolver.openOutputStream(uri)).bufferedWriter(Charsets.UTF_8).use {
-                            writeTransactionCsv(it, visible)
-                        }
+                        checkNotNull(resolver.openOutputStream(uri, "wt")).use(write)
                     }
                     "Extrato exportado."
                 } catch (exception: CancellationException) {
@@ -213,6 +215,16 @@ fun TransactionsScreen(
                 snackbar.showSnackbar(message)
             }
         }
+    }
+    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        exportTo(uri) { output ->
+            val writer = output.bufferedWriter(Charsets.UTF_8)
+            writeTransactionCsv(writer, visible)
+            writer.flush()
+        }
+    }
+    val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        exportTo(uri) { writeTransactionPdf(it, period, scope, visible, today) }
     }
     Box(modifier.fillMaxSize()) {
     LazyColumn(
@@ -230,12 +242,24 @@ fun TransactionsScreen(
                 }
                 onTools?.let { ToolsButton(it) }
                 Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
-                AssistChip(
-                    onClick = { export.launch("arcanum-extrato-$month.csv") },
-                    enabled = visible.isNotEmpty() && !exporting,
-                    label = { Text("Exportar") },
-                    leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
-                )
+                Box {
+                    AssistChip(
+                        onClick = { exportMenu = true },
+                        enabled = visible.isNotEmpty() && !exporting,
+                        label = { Text("Exportar") },
+                        leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
+                    )
+                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                        DropdownMenuItem(text = { Text("Exportar CSV") }, onClick = {
+                            exportMenu = false
+                            exportCsv.launch("arcanum-extrato-$month.csv")
+                        })
+                        DropdownMenuItem(text = { Text("Exportar PDF") }, onClick = {
+                            exportMenu = false
+                            exportPdf.launch("arcanum-extrato-$month.pdf")
+                        })
+                    }
+                }
             }
         }
         if (!loading) item {
