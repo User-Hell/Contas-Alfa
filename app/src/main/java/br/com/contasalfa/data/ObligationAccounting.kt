@@ -66,6 +66,13 @@ internal class PaymentHistory(
     }
 }
 
+internal fun fixedSettlementDifference(
+    originalCents: Long,
+    registeredCents: Long,
+    replacedCents: Long,
+    effectiveCents: Long,
+): Long = Math.subtractExact(Math.addExact(registeredCents - replacedCents, effectiveCents), originalCents)
+
 internal suspend fun PlanningDao.paymentHistory() = PaymentHistory(allPayments(), recordedPayments())
 
 internal suspend fun PlanningDao.recordMovement(

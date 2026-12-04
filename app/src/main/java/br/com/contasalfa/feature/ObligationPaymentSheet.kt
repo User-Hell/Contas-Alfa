@@ -41,6 +41,7 @@ internal fun ObligationPaymentSheet(
     revisionAfter: YearMonth = competence,
     allowPaymentNote: Boolean = false,
     onEditAppearance: (() -> Unit)? = null,
+    fixedIncome: Boolean? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var futureChange by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +84,16 @@ internal fun ObligationPaymentSheet(
             if (allowPaymentNote) AlfaField(paymentNote, { paymentNote = it.take(500) },
                 label = { Text("Observação do movimento · opcional") }, modifier = Modifier.fillMaxWidth())
             AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1) { closeObligation = it == 0 }
+            if (fixedIncome != null && closeObligation && amount != null && date != null) {
+                val replaced = payments.firstOrNull { it.date == date }?.cents ?: 0L
+                val difference = br.com.contasalfa.data.fixedSettlementDifference(plannedCents, paidCents, replaced, amount)
+                if (difference != 0L) {
+                    val favorable = (difference > 0L) == fixedIncome
+                    val color = if (favorable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    Text("Diferença do previsto · ${if (difference > 0L) "+" else ""}${formatMoney(difference)}", color = color)
+                    Text("A diferença vale só para esta ocorrência.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (!editingPayment && payments.any { it.date == date }) {
                 Text("Já existe um movimento nesse dia. Salvar atualiza o registro existente.")
             }

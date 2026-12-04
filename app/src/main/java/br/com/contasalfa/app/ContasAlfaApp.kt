@@ -800,6 +800,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             item.settled, state.saving, state.error, close,
             onPayment = { amount, settled, date, note -> model.recordFixed(month, item.id, amount, settled, date, note, close) },
             variableAmount = item.variableAmount,
+            fixedIncome = item.income.takeIf { item.transactionId == null },
             ruleNote = item.note,
             revisionAfter = maxOf(currentMonth, item.starts.minusMonths(1)),
             onEditAppearance = if (item.transactionId == null) ({
