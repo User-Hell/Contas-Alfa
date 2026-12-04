@@ -149,6 +149,23 @@ internal class ReserveLedgerRepository(
             essentialMonthlyCents = if (existing?.essentialCosts != null) existing.essentialMonthlyCents else account.essentialMonthlyCents))
     }
 
+    suspend fun saveContributionPlan(id: String, monthly: Long, desiredMonth: String?) = database.withTransaction {
+        val account = requireNotNull(dao.account(id))
+        require(account.status != GoalStatus.ARCHIVED.name)
+        save(account.copy(monthlyCents = monthly, desiredMonth = desiredMonth))
+    }
+
+    suspend fun setEmergencyTarget(cents: Long) = database.withTransaction {
+        val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+        save(account.copy(targetCents = cents))
+    }
+
+    suspend fun setTemporaryContribution(cents: Long?) = database.withTransaction {
+        val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+        require(account.referenceCents != null) { "A reserva não está em recomposição." }
+        save(account.copy(temporaryMonthlyCents = cents))
+    }
+
     suspend fun changeGoalStatus(id: String, expected: GoalStatus, target: GoalStatus) = database.withTransaction {
         require(id != EMERGENCY_RESERVE_ID)
         val account = requireNotNull(dao.account(id))

@@ -66,6 +66,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editingEssentials by rememberSaveable { mutableStateOf(false) }
+    var focusedEditor by rememberSaveable { mutableStateOf<String?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
     var initialMovementDirection by rememberSaveable { mutableIntStateOf(0) }
@@ -371,7 +372,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 Text(months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
                     ?: "Sem previsão pelo aporte vigente")
                 ReserveRecoveryChart(replenishment.trajectory(reserve.savedCents, monthly))
-                TextButton(onClick = { error = null; editorId = account.id }) { Text("Ajustar recomposição") }
+                TextButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição") }
             }
         }
         SectionCard {
@@ -382,7 +383,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             TextButton(onClick = { error = null; editingEssentials = true }) { Text("Editar despesas essenciais") }
             OverviewLine("Custo mensal", "", account.essentialMonthlyCents?.let(::formatMoney) ?: "Não definido")
             OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
-            TextButton(onClick = { error = null; editorId = account.id }) { Text("Ajustar reserva") }
+            TextButton(onClick = { error = null; focusedEditor = "target" }) { Text("Ajustar objetivo") }
+            TextButton(onClick = { error = null; focusedEditor = "habitual" }) { Text("Ajustar aporte habitual") }
         }
     }
 
@@ -433,7 +435,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             SectionCard {
                 Text("Planejamento", style = MaterialTheme.typography.titleMedium)
                 GoalPlanSummary(detail, goalMoves, month, financialMonthStart)
-                TextButton(onClick = { error = null; editorId = detailId }) { Text("Ajustar planejamento") }
+                TextButton(enabled = detail.account.status != GoalStatus.ARCHIVED.name,
+                    onClick = { error = null; focusedEditor = "goal" }) { Text("Ajustar planejamento") }
             }
             SectionCard {
                 Text("Movimentações", style = MaterialTheme.typography.titleMedium)
@@ -448,6 +451,20 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    focusedEditor?.let { action ->
+        val value = if (action == "goal") goals.firstOrNull { it.account.id == detailId } else reserve
+        if (value != null) key(action, value.account.id) {
+            ContributionPlanEditor(action, value, month, busy, error, { if (!busy) focusedEditor = null }) { cents, deadline ->
+                write({ focusedEditor = null }) {
+                    when (action) {
+                        "target" -> repository.setEmergencyTarget(checkNotNull(cents))
+                        "replenish" -> repository.setTemporaryContribution(cents)
+                        else -> repository.saveContributionPlan(value.account.id, cents ?: 0L, deadline)
+                    }
+                }
+            }
+        }
+    }
     editorId?.let { id ->
         key(id) {
             val current = accounts.firstOrNull { it.account.id == id }
