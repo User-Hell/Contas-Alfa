@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onStart
 import br.com.contasalfa.finance.TransactionSuggestions
 import br.com.contasalfa.finance.calculateMonthlyBudget
@@ -293,6 +295,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         tools.schedule()
+        viewModelScope.launch {
+            combine(today, financialMonthStart, limitPresentation, app.backups.restoring) { date, day, configuration, restoring ->
+                Triple(br.com.contasalfa.finance.financialCompetence(date, day), day, configuration) to restoring
+            }.distinctUntilChanged().flatMapLatest { (parameters, restoring) ->
+                val (month, day, configuration) = parameters
+                if (restoring || configuration.values.none { it.warningPercent != null }) emptyFlow()
+                else {
+                    var initial = true
+                    finance.observeLimitWarnings(month, day, configuration).map { observations ->
+                        if (!app.backups.restoring.value) tools.checkLimitWarnings(month, observations, initial)
+                        initial = false
+                    }
+                }
+            }.collect {}
+        }
         viewModelScope.launch {
             combine(tools.settings, summary, today) { _, month, date ->
                 if (month != null && month.month == YearMonth.from(date)) {

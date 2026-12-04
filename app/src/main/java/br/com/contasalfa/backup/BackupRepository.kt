@@ -194,10 +194,16 @@ internal class BackupRepository(
         }
     }
 
+    private val restoreRunning = MutableStateFlow(false)
+    internal val restoring = restoreRunning.asStateFlow()
+
     suspend fun restore(backup: ValidatedBackup, replace: Boolean) = withContext(Dispatchers.IO) {
         mascotMediaMutex.withLock {
             recoverMascotDraftLocked(context) { settings.committedKyuMedia() }
-            scenarioWriteMutex.withLock { restoreLocked(backup, replace) }
+            scenarioWriteMutex.withLock {
+                restoreRunning.value = true
+                try { restoreLocked(backup, replace) } finally { restoreRunning.value = false }
+            }
         }
     }
 

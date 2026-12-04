@@ -734,7 +734,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
                                 onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
                                 limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
-                                onLimitPresentation = model::setLimitPresentation,
+                                onLimitPresentation = { category, value ->
+                                    model.setLimitPresentation(category, value)
+                                    if (value?.warningPercent != null && !context.canNotify()) {
+                                        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                                                context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else coroutineScope.launch { feedback.showSnackbar("Ative as notificações do Arcanum nos ajustes do Android.") }
+                                    }
+                                },
                                 onEndFixed = { id ->
                                     val monthToEnd = overviewMonth
                                     model.endCommitment(monthToEnd, id) { undo ->

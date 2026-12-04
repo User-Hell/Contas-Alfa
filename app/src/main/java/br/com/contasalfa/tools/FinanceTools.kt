@@ -150,11 +150,51 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         edit.apply()
     }
 
+    suspend fun checkLimitWarnings(
+        month: YearMonth,
+        observations: List<br.com.contasalfa.finance.LimitWarningObservation>,
+        initial: Boolean,
+    ) = notificationLock.withLock {
+        val prefix = "limit:$month:"
+        val edit = prefs.edit()
+        val activeKeys = hashSetOf<String>()
+        val canNotify = app.canNotify()
+        observations.forEach { observation ->
+            val category = android.net.Uri.encode(observation.key)
+            val crossed = mutableListOf<Int>()
+            observation.thresholds.forEach { percent ->
+                val key = "$prefix$category:$percent"
+                activeKeys += key
+                val above = observation.reached(percent)
+                val previous = prefs.getString(key, null)
+                val unseen = !prefs.getBoolean("notified:$key", false)
+                if (canNotify && !initial && unseen &&
+                    br.com.contasalfa.finance.crossedLimitThreshold(previous, observation.limit, above)) {
+                    crossed += percent
+                    edit.putBoolean("notified:$key", true)
+                }
+                edit.putString(key, "${observation.limit}:$above")
+            }
+            crossed.maxOrNull()?.let { percent ->
+                post("limits", "$month:$category".hashCode(), "Limite de ${observation.name}",
+                    "$percent% atingido · ${formatMoney(observation.used)} de ${formatMoney(observation.limit)}")
+            }
+        }
+        prefs.all.keys.filter { it.startsWith("limit:") && it !in activeKeys || it.startsWith("notified:limit:") &&
+            it.substringAfter("notified:limit:").substringBefore(':') < month.minusMonths(2).toString() }
+            .forEach { edit.remove(it) }
+        edit.apply()
+    }
+
     @android.annotation.SuppressLint("MissingPermission")
     private fun post(channel: String, id: Int, title: String, message: String) {
         val manager = app.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(channel,
-            if (channel == "plan") "Alertas do plano" else "Vencimentos e lembretes",
+            when (channel) {
+                "plan" -> "Alertas do plano"
+                "limits" -> "Avisos de limites"
+                else -> "Vencimentos e lembretes"
+            },
             NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

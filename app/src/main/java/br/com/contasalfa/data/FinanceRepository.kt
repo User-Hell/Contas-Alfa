@@ -80,6 +80,19 @@ class FinanceRepository internal constructor(
         return state.budget(state.ledger(dao.monthTotals(month.toString()), startDay = startDay).summary)
     }
 
+    internal fun observeLimitWarnings(
+        month: YearMonth, startDay: Int, configured: Map<String, br.com.contasalfa.data.LimitPresentation>,
+    ) = observeFinancialState {
+        val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
+        val entries = dao.cashTransactions(period.start.toEpochDay(), period.endExclusive.toEpochDay())
+        resolvedCategoryLimits(database.planningDao(), dao, month, startDay).mapNotNull { limit ->
+            val key = limitCategoryKey(limit.name)
+            val warning = configured[key]?.warningPercent ?: return@mapNotNull null
+            val spent = br.com.contasalfa.finance.categorySpending(entries, limit.name).cents
+            br.com.contasalfa.finance.LimitWarningObservation(key, limit.name, limit.cents, spent, warning)
+        }
+    }
+
     internal fun observeCalendar(month: YearMonth, startDay: Int = 1) =
         observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString()), startDay) }
 
