@@ -127,6 +127,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
     var selectedFixed by remember { mutableStateOf<FixedCommitment?>(null) }
+    var fixedAppearance by remember { mutableStateOf<FixedCommitment?>(null) }
     var selectedStatement by rememberSaveable { mutableStateOf<String?>(null) }
     val manageFixed: (FixedCommitment) -> Unit = { item ->
         model.clearPaymentError()
@@ -800,7 +801,12 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             onPayment = { amount, settled, date, note -> model.recordFixed(month, item.id, amount, settled, date, note, close) },
             variableAmount = item.variableAmount,
             ruleNote = item.note,
-            revisionAfter = currentMonth,
+            revisionAfter = maxOf(currentMonth, item.starts.minusMonths(1)),
+            onEditAppearance = if (item.transactionId == null) ({
+                model.clearPaymentError()
+                selectedFixed = null
+                fixedAppearance = item
+            }) else null,
             allowPaymentNote = item.transactionId == null,
             payments = item.payments,
             rateHistory = rateHistory,
@@ -812,6 +818,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             onCancelOccurrence = if (item.transactionId == null) ({ model.cancelFixed(month, item.id, close) }) else null,
             onEditEntry = item.transactionId?.let { id -> { close(); openEditor(id) } },
         )
+    }
+    fixedAppearance?.let { item ->
+        val state by model.settingsState.collectAsStateWithLifecycle()
+        val close = { fixedAppearance = null }
+        br.com.contasalfa.feature.FixedAppearanceEditor(item, state.saving, state.error, close) { note, icon, color ->
+            model.updateFixedAppearance(item.seriesId, note, icon, color, close)
+        }
     }
     selectedStatement?.let { selection ->
         val month = YearMonth.parse(selection)

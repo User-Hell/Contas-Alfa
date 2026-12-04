@@ -168,7 +168,6 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
     var note by rememberSaveable { mutableStateOf("") }
     var iconName by rememberSaveable { mutableStateOf<String?>(null) }
     var rgb by rememberSaveable { mutableStateOf<Int?>(null) }
-    var hue by rememberSaveable { mutableFloatStateOf(210f) }
     val symbol = LimitIcon.entries.firstOrNull { it.name == iconName }
     var first by rememberSaveable { mutableStateOf("1") }
     var total by rememberSaveable { mutableStateOf("") }
@@ -242,32 +241,7 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 }
                 AlfaField(note, { note = it.take(500) }, label = { Text("Observação · opcional") },
                     modifier = Modifier.fillMaxWidth())
-                Text("Aparência", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LimitIcon.entries.forEach { choice ->
-                        FilterChip(symbol == choice, { iconName = choice.name.takeUnless { it == iconName } },
-                            { Text(choice.label) }, leadingIcon = { LimitGlyph(choice) })
-                    }
-                }
-                val swatches = listOf("Azul" to 0x507bd6, "Roxo" to 0x805ad5, "Verde" to 0x29936e,
-                    "Rosa" to 0xcc608e, "Laranja" to 0xc67936, "Cinza" to 0x7b818c)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    swatches.forEach { (label, color) ->
-                        FilterChip(rgb == color, { rgb = color.takeUnless { it == rgb } }, { Text(label) })
-                    }
-                }
-                Text("Matiz personalizada")
-                Slider(hue, { selected ->
-                    hue = selected
-                    rgb = android.graphics.Color.HSVToColor(floatArrayOf(selected, .62f, .82f)) and 0xffffff
-                }, valueRange = 0f..359f)
-                Surface(color = rgb?.let { lerp(MaterialTheme.colorScheme.surface, Color(0xff000000.toInt() or it), .14f) }
-                    ?: MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        symbol?.let { LimitGlyph(it); Spacer(Modifier.width(8.dp)) }
-                        Text(name.ifBlank { "Prévia da recorrência" })
-                    }
-                }
+                FixedAppearanceFields(name, symbol, rgb, { iconName = it?.name }, { rgb = it })
                 if (!income) {
                     if (dueDay != null || intervalDays != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
                     Text("Pagamento", style = MaterialTheme.typography.labelLarge)

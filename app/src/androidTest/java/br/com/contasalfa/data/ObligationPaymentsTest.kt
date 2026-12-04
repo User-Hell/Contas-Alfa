@@ -230,6 +230,11 @@ class ObligationPaymentsTest {
                 .filter { it.description == "Feira semanal" }.sumOf { it.amountCents })
             val completed = planning.commitments(storedMonth).first().filter { it.seriesId == id }
             assertEquals("Ajuste no caixa", completed.first().payments.single().note)
+            planning.updateFixedAppearance(id, "Recorrência editada", LimitIcon.GROCERIES, 0x29936e)
+            val styled = planning.commitments(storedMonth).first().first { it.id == a.id }
+            assertEquals("Recorrência editada", styled.note)
+            assertEquals(LimitIcon.GROCERIES, styled.symbol)
+            assertEquals("Ajuste no caixa", styled.payments.single().note)
             assertTrue(completed.drop(2).all { it.remainingCents == 2_000L })
             planning.revertPayment(a.competence, a.id, paidAt)
             val reopened = planning.commitments(storedMonth).first().filter { it.seriesId == id }

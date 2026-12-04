@@ -158,6 +158,12 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     internal fun fixedRateHistory(id: String) = today.flatMapLatest { planning.fixedRateHistory(id) }
 
+    internal fun updateFixedAppearance(id: String, note: String, symbol: br.com.contasalfa.data.LimitIcon?,
+        colorRgb: Int?, done: () -> Unit,
+    ) = write(_settingsState, "Não foi possível salvar a aparência da recorrência.", done) {
+        planning.updateFixedAppearance(id, note, symbol, colorRgb)
+    }
+
     internal fun reviseFixed(month: YearMonth, id: String, cents: Long, done: () -> Unit) =
         write(_settingsState, "Não foi possível reajustar o fixo.", done) {
             planning.reviseFutureAmount(month, id, cents)

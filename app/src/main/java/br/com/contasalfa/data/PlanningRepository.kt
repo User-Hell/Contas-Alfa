@@ -196,6 +196,13 @@ internal class PlanningRepository(
         })
     }
 
+    suspend fun updateFixedAppearance(id: String, note: String, symbol: LimitIcon?, colorRgb: Int?) {
+        val cleanNote = note.trim().takeIf { it.isNotEmpty() }
+        require(cleanNote == null || cleanNote.length <= 500)
+        require(colorRgb == null || colorRgb in 0..0xffffff)
+        check(dao.updateFixedAppearance(id, cleanNote, symbol?.name, colorRgb) == 1)
+    }
+
     suspend fun markSubscription(id: String, enabled: Boolean) = database.withTransaction {
         val item = requireNotNull(dao.findFixed(id))
         require(!item.income && item.firstInstallment == null)

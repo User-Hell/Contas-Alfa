@@ -40,6 +40,7 @@ internal fun ObligationPaymentSheet(
     ruleNote: String? = null,
     revisionAfter: YearMonth = competence,
     allowPaymentNote: Boolean = false,
+    onEditAppearance: (() -> Unit)? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var futureChange by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +100,7 @@ internal fun ObligationPaymentSheet(
         }
         if (!editing && !editingPayment && !cancelOccurrence) {
             onEditEntry?.let { TextButton(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
+            onEditAppearance?.let { TextButton(onClick = it, enabled = !busy) { Text("Observação e aparência") } }
             rateHistory?.let { history ->
                 Text("Histórico de valores", style = MaterialTheme.typography.labelLarge)
                 history.rates.asReversed().forEach { (month, cents) ->
