@@ -9,7 +9,7 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 | Apresentação | Telas, painéis, componentes e formulários | `feature/`, `mascot/`, `app/ContasAlfaTheme.kt` |
 | Domínio | Orçamento, disponibilidade, projeções, simulações, calendário e fechamento | `finance/` |
 | Persistência | Entidades, DAOs, consultas transacionais, repositórios e DataStore | `data/` |
-| Serviços locais | Notificações, backup ZIP, automação semanal | `tools/FinanceTools.kt`, `backup/` |
+| Serviços locais | Notificações, backup ZIP, cópias automáticas via WorkManager | `tools/FinanceTools.kt`, `backup/` |
 
 ## Dinheiro e fontes de verdade
 
@@ -21,7 +21,7 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 
 ## Banco e migrações
 
-`data/ContasAlfaDatabase.kt` está no esquema 12. A aplicação registra as migrações de 1 a 12. Os esquemas exportados ficam em `app/schemas/`.
+`data/ContasAlfaDatabase.kt` usa o esquema 26 e Room 2.8.4. A aplicação registra as migrações consecutivas de 1 a 26 em `ContasAlfaApplication.kt`. A cobertura dos JSONs em `app/schemas/` e sua proveniência ficam em [Schemas Room](ROOM-SCHEMAS.md).
 
 | Estruturas | Papel |
 | --- | --- |
@@ -33,13 +33,17 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 | `monthly_closing_plans` | Primeira captura por competência, inserção que ignora conflito. Migração 10 → 11. |
 | `fixed_amount_revisions` | Reajustes por identificador e mês efetivo. Migração 11 → 12. |
 
+## Persistência de cenários e checkout
+
+`data/ScenarioStore.kt` guarda cenários e revisões em DataStore independente, com backup interno v6 e leitura de v1–v6. O cenário consome referência congelada em leitura. `data/CheckoutRecord.kt` e `data/ShoppingRepository.kt` mantêm o registro e a cotação original da aquisição. A antecipação vinculada em `data/Cards.kt` atualiza o componente e o checkout na mesma transação e o domínio recalcula o custo efetivo.
+
 ## Notificações, backup e personalização
 
-- `tools/FinanceTools.kt` usa preferências locais, trabalho periódico único, chave por ocorrência para lembretes e controle diário de transição para alertas de déficit. A restauração atualiza as preferências e agenda reavaliação.
-- `backup/BackupRepository.kt` combina Room, DataStore, preferências das ferramentas e arquivos do mascote. `BackupFormat.kt` lista tabelas e valida versões, vínculos e inventário SHA-256 no formato 2. `GifValidation.kt` valida a estrutura GIF. `WeeklyBackup.kt` usa WorkManager e pasta autorizada pelo seletor Android.
+- `tools/FinanceTools.kt` usa preferências locais, trabalho periódico único, chave por ocorrência para lembretes e controle diário de transição para alertas de déficit. Os limiares de Limites usam referência persistida por competência e verificação periódica. A mesma rotina registra evidências de diagnósticos de competências encerradas. A restauração reavalia as preferências e limpa a referência observada.
+- `backup/BackupRepository.kt` combina Room, DataStore, preferências das ferramentas e arquivos do mascote. `BackupFormat.kt` lista tabelas e valida versões, vínculos e inventário SHA-256 no formato 2. `GifValidation.kt` valida a estrutura GIF. `WeeklyBackup.kt` conserva o identificador do worker anterior. Usa WorkManager e uma pasta autorizada via SAF. `AutomaticBackupSettings.kt` guarda frequência, retenção, histórico e propriedade dos arquivos no aparelho. O ZIP é validado antes da poda das cópias gerenciadas.
 - Durante a importação, um ZIP de recuperação guarda o estado externo anterior. Um marcador SQL é confirmado junto com os dados Room. Ao iniciar, a aplicação usa esses dados para recuperar uma importação interrompida. A validação em Android da atualização oficial segue pendente.
 - `data/PreferencesRepository.kt` guarda preferências de tema, cor, privacidade e mascote. `mascot/MascotMedia.kt` e `MascotMediaSettings.kt` tratam mídia personalizada por expressão. `finance/MascotContext.kt` e `mascot/MascotController.kt` tratam apresentação e comentários.
 
 ## Build e referência operacional
 
-`app/build.gradle.kts` define versões e assinatura. `.github/workflows/android.yml` compila e testa no mesmo runner. `.github/workflows/release.yml` é manual e usa Secrets para a chave persistente. `.github/scripts/verify-release.sh` compara pacote, versão e assinatura e testa instalação sobre o APK anterior. `.github/scripts/publish-release.sh` publica e confere o digest do asset. Consulte [PROGRESSO.md](PROGRESSO.md) para resultados reais e bloqueios.
+`app/build.gradle.kts` define versões e assinatura. `.github/workflows/android.yml` compila e testa no mesmo runner. `.github/workflows/release.yml` é manual e usa Secrets para a chave persistente. `.github/scripts/verify-release.sh` compara pacote, versão e assinatura e testa instalação sobre o APK anterior. `.github/scripts/publish-release.sh` publica e confere o digest do asset. Na G1, `.github/workflows/redesign-validation.yml` compila, executa unitários e roda instrumentação offline com assinatura descartável. As evidências por commit ficam no [WORK-STATE](WORK-STATE.md).

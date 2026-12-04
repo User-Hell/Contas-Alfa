@@ -1,5 +1,7 @@
 # Requisitos e cobertura das Partes 1–3
 
+> Inventário histórico. As Partes 1–3 e suas marcações de cobertura descrevem o ciclo anterior. Os critérios aprovados da G1 estão na [autorização](G1-AUTHORIZATION.md) e no pacote 93. A [matriz G1](G1-MATRIZ.md) registra a cobertura atual.
+
 Base examinada: `wip/parte-3` em `b000176`. **Implementado** indica fluxo ou regra presente no código. **Parcialmente implementado** indica cobertura incompleta ou divergência. **Não implementado** indica ausência da entrega solicitada. **Não validado** indica que a verificação exigida está pendente. Para resultados de execução, consulte [PROGRESSO.md](PROGRESSO.md).
 
 ## Regras comuns

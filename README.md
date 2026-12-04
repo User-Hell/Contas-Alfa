@@ -13,21 +13,23 @@ Organizador financeiro pessoal para Android. Usa Kotlin, Compose, Room e armazen
 
 Cada competência de uma obrigação tem identidade própria. Os movimentos da mesma obrigação, competência e data são editáveis. Registrar novamente nessa data atualiza o movimento em vez de duplicá-lo. Para pagar ou receber uma diferença com encerramento, use **Quitação**. Para deixar o restante em aberto, use **Parcial**. Uma obrigação passa a atrasada no dia seguinte ao vencimento.
 
-## Desenvolvimento e publicação
+## Desenvolvimento
 
 Use JDK 17, Gradle 8.13, Android SDK 36 e Build Tools 35.0.0. O Gradle usa o arquivo PKCS12 apontado por `ARCANUM_KEYSTORE` e a senha de `ARCANUM_KEYSTORE_PASSWORD`, com alias `arcanum`. O build oficial valida a impressão digital do certificado. Mantenha a chave e a senha em armazenamento privado.
 
 ```text
-gradle :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:assembleRelease
+gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-O workflow **Android APK** roda a suíte regular com uma chave isolada de CI. Seus APKs são internos à validação. A Release oficial usa a chave persistente. O workflow **Publicar APK oficial** usa os Actions Secrets `ARCANUM_P12_BASE64` e `ARCANUM_KEYSTORE_PASSWORD`. Ele roda em `main`, exige uma tag nova com o mesmo número do APK e valida a atualização sobre a Release anterior antes de anexar `Arcanum.apk`. O certificado, o ID, o código de versão e o SHA-256 são conferidos na validação. Incremente `versionCode` e `versionName` em `app/build.gradle.kts` e acrescente as notas em `docs/releases/`.
+O trabalho da G1 está em `redesign/arcanum`. **Validação do redesign** compila e roda os testes com uma chave descartável exclusiva de CI. **Android APK** acompanha `main`. A release oficial mais recente é [v0.19.0](https://github.com/User-Hell/Contas-Alfa/releases/tag/v0.19.0). O estado da branch e os logs de validação estão no [WORK-STATE](docs/WORK-STATE.md). Para instalar a versão publicada, siga [Atualizar no celular](docs/ATUALIZAR_NO_CELULAR.md).
 
 A assinatura fixa é compatível com as Releases oficiais assinadas desde a 0.14.0. APKs de teste podem usar outros certificados. Se a instalação existente recusar uma atualização, preserve os dados e verifique o certificado da cópia instalada. O utilitário `tools/Migrar-Arcanum.py` consegue exportar um ZIP de instalações de teste legadas que aceitam `adb run-as`. O app também oferece exportação e importação em **Ajustes → Dados**.
 
-## Pendência conhecida
+## Documentação
 
-O filtro do Extrato apresenta comportamento incorreto em alguns cenários. A Parte 1 preserva o filtro e revisa a integridade dos totais e movimentos realizados.
+- [Arquitetura](docs/ARQUITETURA.md) e [mapa de investigação](docs/MAPA.md).
+- [Primeiros 30 minutos](docs/PRIMEIROS_30_MINUTOS.md), [tutoriais](docs/TUTORIAIS.md) e [manutenção](docs/MANUTENCAO.md).
+- [Decisões da G1](docs/G1-AUTHORIZATION.md), [matriz de critérios](docs/G1-MATRIZ.md) e [evidências de Compras](docs/G1-COMPRAS-D07.md).
 
 ## Imagens do Gojo
 

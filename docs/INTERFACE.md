@@ -1,6 +1,6 @@
 # Interface do Arcanum
 
-Inventário por leitura da branch `wip/parte-3` em `b000176`. Os caminhos Kotlin são relativos a `app/src/main/java/br/com/contasalfa/`. Para o estado da validação visual, veja [PROGRESSO.md](PROGRESSO.md).
+Inventário por leitura de `redesign/arcanum`, checkpoint funcional `a3f1e78`. Caminhos Kotlin relativos a `app/src/main/java/br/com/contasalfa/`. O [aceite por módulo](G1-MATRIZ.md) e os [resultados de CI](WORK-STATE.md) são registrados separadamente.
 
 ## Navegação e telas
 
@@ -12,14 +12,16 @@ Inventário por leitura da branch `wip/parte-3` em `b000176`. Os caminhos Kotlin
 | Extrato e lista detalhada | Seleção de período, busca, filtros, categorias, linhas de lançamentos, edição e exportação CSV | `feature/TransactionsScreen.kt`, `feature/CategoryTag.kt` |
 | Visão geral | Comparação mensal, entradas, saídas, categorias e navegação para o Histórico | `feature/InsightsScreen.kt` |
 | Histórico | Navegação por mês, saldos, fechamento, captura do plano original, cartão expandível da fatura, categorias e atalhos para lançamentos | `feature/HistoryScreen.kt` |
-| Calendário | Grade mensal, seleção do dia, marcadores de eventos, vencimentos, pagamentos, navegação ao registro original | `feature/CalendarScreen.kt` |
-| Listas | Compras e desejos, busca, ordenação, filtros, estados, preço, etiquetas, projeção, menu por item e compartilhamento | `feature/ShoppingScreen.kt` |
-| Simulador | Folha ligada à lista de desejos, entradas de preço e juros, comparação de condições, detalhamento mensal e confirmação de conversão | `feature/PurchaseSimulatorSheet.kt` |
-| Planejar | Plano do mês, renda e distribuição, fixos, limites, reservas e projeção de 3, 6 e 12 meses | `feature/PlanningScreen.kt`, `feature/FinancialProjectionCard.kt`, `feature/CategoryLimitDialogs.kt` |
-| Cartões | Lista de cartões, configuração, faturas, parcelas, ações de pagamento e gerenciamento | `feature/CardsScreen.kt` |
+| Calendário | Agenda em grade ou lista, fluxo realizado, Hábitos por categoria e projeções de compromissos | `feature/CalendarScreen.kt` |
+| Listas | Compras, carrinho, revisão e checkout combinado, desejos, coleções, galeria e histórico de aquisições | `feature/ShoppingScreen.kt` |
+| Simulador | Cenários isolados com referências versionadas, hipóteses vinculadas e comparação. Compras tem simulador próprio e conversão explícita | `feature/GeneralSimulatorScreen.kt`, `feature/PurchaseSimulatorSheet.kt` |
+| Planejar | Plano do mês, editor, distribuição, carrossel de objetivos e atalhos. Limites tem menu por categoria | `feature/PlanningScreen.kt`, `feature/FinancialProjectionCard.kt`, `feature/CategoryLimitDialogs.kt` |
+| Fixos | Central de recorrências, Assinaturas, histórico, gestão de ocorrência e estorno | `feature/FixedCenter.kt`, `feature/SubscriptionsScreen.kt` |
+| Metas e Reserva | Destinos próprios, aportes e retiradas, planejamento e despesas essenciais | `feature/ReserveLedgerPanel.kt`, `feature/EssentialCostsEditor.kt` |
+| Cartões | Carteira, faturas, histórico, pagamentos, antecipação e estorno de parcelas | `feature/CardsScreen.kt` |
 | Novo lançamento e edição | Folhas de entrada, pagar/receber, datas, descrição, categoria, parcelamento, sugestão/frequentes e leitura local de recibo | `feature/TransactionEditorScreen.kt`, `feature/ReceiptScanner.kt` |
 | Detalhe da obrigação | Valor original, em aberto, pagamentos parciais ou quitação, estorno, edição mensal e reajuste futuro nos fixos recorrentes | `feature/ObligationPaymentSheet.kt` |
-| Ajustes | Tema claro/escuro, cor por paleta ou hexadecimal, mascote, mídia personalizada e backup | `feature/SettingsScreen.kt`, `mascot/MascotMediaSettings.kt`, `feature/DataSettings.kt` |
+| Ajustes | Tema, papéis semânticos, privacidade, navegação, Home, Kyu, backup local e diagnóstico | `feature/SettingsScreen.kt`, `mascot/MascotMediaSettings.kt`, `feature/DataSettings.kt` |
 | Ferramentas | Drawer com Cartões e parcelas, Vencimentos e lembretes, Alertas do plano, Projeção de compras e Frequentes e sugestões | `feature/ToolsScreens.kt`, `app/ContasAlfaApp.kt` |
 | Importar backup | Seletor Android, prévia, confirmação, mesclar ou substituir, estados de progresso e erro | `feature/DataSettings.kt` |
 
@@ -34,7 +36,7 @@ Inventário por leitura da branch `wip/parte-3` em `b000176`. Os caminhos Kotlin
 - A densidade visual varia entre telas. O Histórico apresenta três conjuntos de indicadores em sequência vertical. A projeção lista um card ou bloco por mês, o que alonga Planejar para horizontes maiores.
 - Há dimensões locais além dos tokens, como os raios próprios da barra inferior e do botão de adicionar. A combinação pode ser deliberada. A coerência entre raios, espaçamentos e hierarquia precisa de conferência em aparelho.
 - O filtro do Extrato tem comportamento incorreto já registrado. A nota descreve uma pendência funcional, mesmo que os controles estejam visíveis.
-- A fidelidade às imagens de referência, a preservação pixel a pixel da Home e do arco, a leitura por TalkBack, escalas de fonte e a redução de movimento em todos os fluxos continuam sem validação visual completa para a 0.19.0. A inspeção de código comprova a estrutura dos componentes, com alcance diferente de uma comparação renderizada.
+- A fidelidade às imagens de referência, a preservação pixel a pixel da Home e do arco, a leitura por TalkBack, escalas de fonte e a redução de movimento em todos os fluxos continuam sem validação visual completa para a G1. A inspeção de código comprova a estrutura dos componentes, com alcance diferente de uma comparação renderizada.
 
 
 ## Roteiro para uma revisão visual

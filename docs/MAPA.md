@@ -1,6 +1,6 @@
 # Mapa de investigação do Arcanum
 
-Base técnica: código da 0.19.0 na branch `wip/parte-3`. A versão publicada e os resultados reais ficam no [Progresso](PROGRESSO.md). Os caminhos Kotlin abaixo são relativos a `app/src/main/java/br/com/contasalfa/`.
+Base técnica: `redesign/arcanum`. Consulte o [estado operacional](WORK-STATE.md) para checkpoint e testes. Caminhos Kotlin relativos a `app/src/main/java/br/com/contasalfa/`.
 
 ## Comece pelo sintoma
 
@@ -8,12 +8,14 @@ Base técnica: código da 0.19.0 na branch `wip/parte-3`. A versão publicada e 
 | --- | --- | --- | --- |
 | Saldo, arco, renda, humor, fixo pendente | `feature/HomeScreen.kt` | `app/FinanceViewModel.kt` → `data/FinanceRepository.kt` → `finance/MonthlySummary.kt` e `HomeStatus.kt`. Comentários em `MascotContext.kt`. | `HomeStatusTest`, `FixedPaymentsLedgerTest` |
 | Fixo com valor errado, duplicação ou estorno | `FixedCard.kt`, `ObligationPaymentSheet.kt` | `PlanningRepository.kt` → `ObligationSnapshot.kt` e `ObligationAccounting.kt` → DAOs Room. | `ObligationPaymentsTest`, `FixedPaymentsLedgerTest` |
-| Parcela, fechamento de cartão ou saldo de fatura | `CardsScreen.kt` | `data/Cards.kt`, `finance/CardCalendar.kt`, `CardOverview.kt`, `CreditSchedule.kt`. | `CardAccountingTest`, `CreditScheduleTest` |
+| Parcela, fechamento de cartão ou saldo de fatura | `CardsScreen.kt` | `data/Cards.kt`, `finance/CardCalendar.kt`, `CardOverview.kt`, `CreditSchedule.kt`. | `CombinedCheckoutStorageTest`, `CreditScheduleTest` |
 | Limite, reserva ou Plano do mês | `PlanningScreen.kt`, `CategoryLimitDialogs.kt` | `PlanningRepository.kt`, `CategorySpending.kt`, `HomeStatus.kt`. | `HomeStatusTest`, `PlanningCopyLimitsTest` |
 | Extrato, busca, filtro, CSV | `TransactionsScreen.kt` | `FinanceRepository.kt`, `LedgerTransaction.kt`, `TransactionSearch.kt`, `TransactionCsv.kt`. | `TransactionTextTest`, `FixedPaymentsLedgerTest` |
 | Cadastro, sugestão, frequentes ou recibo | `TransactionEditorScreen.kt`, `ReceiptScanner.kt` | `FinanceRepository.kt`, `ToolsDomain.kt`, `ReceiptDraft.kt`, `Money.kt`. | `ToolsDomainTest`, `ReceiptDraftTest`, `ReceiptScannerTest` |
-| Lista, carrinho ou lançamento ao comprar | `ShoppingScreen.kt` | `ShoppingRepository.kt`, `ShoppingListTools.kt`. | `ShoppingListToolsTest`, `ShoppingExpenseRegressionTest` |
+| Lista, carrinho ou lançamento ao comprar | `ShoppingScreen.kt` | `ShoppingRepository.kt`, `CheckoutRecord.kt`, `CombinedCheckout.kt`. | `CombinedCheckoutStorageTest`, `BackupRegressionTest` |
 | Simulação, conversão, preço ou juros | `PurchaseSimulatorSheet.kt` | `PurchaseSimulation.kt`, `PurchaseSimulationStorage.kt`, `ShoppingRepository.kt`. | `PurchaseSimulationTest`, `PurchaseSimulationStorageTest`, `PurchaseSimulatorScreenTest` |
+| Cenário, nova referência ou hipótese por fonte | `GeneralSimulatorScreen.kt` | `ScenarioStore.kt`, `ScenarioSimulation.kt`, `ScenarioReferenceProjection.kt` | `ScenarioStoreTest`, `ScenarioSimulationTest` |
+| Diagnóstico, recorrência ou desempenho | `InsightsScreen.kt` | `InsightDiagnostics.kt`, `InsightHistory.kt`, `FinanceTools.kt` | `InsightTrendEvidenceTest`, `InsightOfflineBenchmarkTest` |
 | Projeção com mês errado ou informação ausente | `FinancialProjectionCard.kt` | `FinancialProjection.kt` e evidências por mês em `FinanceRepository.kt`. | `FinancialProjectionTest`, `FinancialScreensTest` |
 | Vencimento aparece no dia errado | `CalendarScreen.kt` | `FinancialCalendar.kt`, `ObligationSnapshot.kt`, `CardCalendar.kt`. | `FinancialCalendarTest`, `LedgerCalendarTest` |
 | Fechamento ou reajuste mudou o passado | `HistoryScreen.kt`, `ObligationPaymentSheet.kt` | `MonthlyClosing.kt`, `MonthlyClosingPlan.kt`, tabelas de revisão em `PlanningEntities.kt`. | `MonthlyClosingTest`, `MonthlyClosingStorageTest`, `FinancialCalendarTest` |

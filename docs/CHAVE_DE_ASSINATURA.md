@@ -1,10 +1,10 @@
 # Chave de assinatura do Arcanum
 
-O responsável pela custódia é o mantenedor `User-Hell`. O arquivo é `Arcanum-assinatura.p12`, em formato PKCS#12. Há uma cópia na Biblioteca pessoal do mantenedor, no caminho `/Arcanum-assinatura.p12`, e uma cópia de trabalho temporária em `private-signing/Arcanum-assinatura.p12` no ambiente de desenvolvimento. A verificação foi feita na cópia de trabalho.
+A custódia é do mantenedor `User-Hell`. `Arcanum-assinatura.p12` é o nome do arquivo PKCS#12. Mantenha suas cópias sob armazenamento privado. Caminhos de ambientes anteriores são históricos.
 
 - Alias: `arcanum`, entrada de chave privada.
 - SHA-256 do certificado: `ebd9917f49d9dec5780d09c083c852f34680fe58034b4e7620942c836970be91`.
-- O certificado corresponde ao APK oficial 0.18.0 e ao fingerprint em [PROGRESSO.md](PROGRESSO.md).
+- O valor acima é a impressão digital pública exigida em `app/build.gradle.kts` e na verificação da assinatura oficial. O SHA-256 do arquivo APK é registrado separadamente em [PROGRESSO.md](PROGRESSO.md). A consolidação conferiu apenas a configuração e os metadados públicos.
 
 ## Copiar para seu computador
 

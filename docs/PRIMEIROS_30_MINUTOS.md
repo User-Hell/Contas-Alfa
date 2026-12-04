@@ -6,7 +6,7 @@ O tempo começa depois de baixar as ferramentas. A primeira sincronização pode
 
 1. Confirme que sua conta tem acesso ao repositório privado `User-Hell/Contas-Alfa`.
 2. Instale Git e Android Studio. No SDK Manager, instale Android SDK 36. Use Java 17 e Gradle 8.13. Confira no terminal com `java -version` e `gradle --version`. O checkout atual usa o comando `gradle`.
-3. No Android Studio, use **Get from VCS** para clonar. No terminal da pasta clonada, rode `git switch wip/parte-3` e `git status --short --branch`. Para fazer mudanças, abra uma branch própria, por exemplo `git switch -c estudo/primeiro-teste`.
+3. No Android Studio, use **Get from VCS** para clonar. No terminal da pasta clonada, rode `git switch redesign/arcanum` e `git status --short --branch`. Para uma experiência descartável, abra uma branch própria, por exemplo `git switch -c estudo/primeiro-teste`. Para uma retomada autorizada da G1, confira antes o [estado operacional](WORK-STATE.md).
 
 ## 10–20 min · Assinatura exigida hoje
 

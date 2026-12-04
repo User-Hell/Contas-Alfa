@@ -6,9 +6,9 @@ Abra **GitHub → Actions → execução → job**. Confira versão, branch e co
 
 | O que o log diz | O que conferir |
 | --- | --- |
-| `BUILD SUCCESSFUL` seguido de falha no upload | Gradle terminou. A etapa que falhou foi a transferência de artefatos. A regressão do PR atual usa os APKs no mesmo runner. |
+| `BUILD SUCCESSFUL` seguido de falha no upload | Gradle terminou. A etapa que falhou foi a transferência de artefatos. O workflow da G1 instala os APKs no mesmo runner e registra a saída da instrumentação. |
 | `kill: … No such process` em `start-offline-emulator.sh` | O processo do emulador já tinha encerrado. Confira o começo e o fim de `emulator.log`, configuração do SDK, aceleração KVM e saída do processo. A mensagem do `kill` é consequência. |
-| `android-tests` pulado ou sem linha `OK (… tests)` | Registre a instrumentação como pendente. Use a saída de `am instrument` para identificar a classe que falhou. |
+| `Run instrumented tests` pulado ou sem linha `OK (… tests)` | Registre a instrumentação como pendente. Use a saída de `am instrument` para identificar a classe que falhou. |
 | Segredos vazios em `Publicar APK oficial` | A etapa de assinatura interrompeu o workflow. Os segredos do repositório são `ARCANUM_P12_BASE64` e `ARCANUM_KEYSTORE_PASSWORD`. Nunca imprima os valores nos logs. |
 
 ### Testar apenas o necessário
@@ -23,7 +23,7 @@ Para testar o Android, inicie um emulador de teste no Android Studio, confira `a
 
 1. Separe dois APKs com a mesma assinatura, a versão que criou o banco e a versão candidata com versionCode maior. Use um emulador dedicado. Instale a anterior e crie um lançamento fictício, um fixo pago e uma preferência visual.
 2. Instale a candidata por cima com `adb install -r candidata.apk`. Abra o app. Verifique se os valores, os pagamentos e a preferência sobreviveram.
-3. Se o app fechar, rode `adb logcat -d -s AndroidRuntime` e procure a exceção do Room. Compare o esquema anterior e o novo em `app/schemas/`. Em `ContasAlfaDatabase.kt`, verifique o número, o SQL da migração e a presença dela no registro em `ContasAlfaApplication.kt`.
+3. Se o app fechar, rode `adb logcat -d -s AndroidRuntime` e procure a exceção do Room. Compare o esquema anterior e o novo em `app/schemas/`. Para recuperar ou exportar JSONs com o compilador, siga [Schemas Room](ROOM-SCHEMAS.md). Em `ContasAlfaDatabase.kt`, verifique o número, o SQL da migração e a presença dela no registro em `ContasAlfaApplication.kt`.
 4. Se houver divergência de schema, compare tipo, nulabilidade, chave primária, índices e valores padrão esperados. Adicione um teste com um banco da versão anterior e confirme valores e vínculos após a migração. `PlanningMigrationTest.kt` e `MonthlyClosingStorageTest.kt` são pontos de partida.
 
 Desinstalar, limpar os dados ou usar migração destrutiva remove a condição inicial que o teste precisa preservar. Faça esses procedimentos só em emuladores descartáveis quando o próprio teste exigir estado limpo.
@@ -48,4 +48,4 @@ No Android SDK Build Tools, use `apksigner verify --print-certs anterior.apk` e 
 
 ## 5. Registre o que mudou
 
-Inclua no relato final o cenário inicial, o resultado esperado, o observado, a menor alteração aplicada, os comandos ou links dos testes e o que ficou pendente. Atualize [Progresso](PROGRESSO.md) e os documentos afetados. Para desfazer uma correção já enviada, use o procedimento no [Guia de manutenção](MANUTENCAO.md).
+Inclua no relato final o cenário inicial, o resultado esperado, o observado, a menor alteração aplicada, os comandos ou links dos testes e o que ficou pendente. Siga a [rotina documental](MANUTENCAO.md#rotina-ao-encerrar-um-bloco) e atualize os documentos afetados. Para desfazer uma correção já enviada, use o procedimento no [Guia de manutenção](MANUTENCAO.md).

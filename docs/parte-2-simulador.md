@@ -1,5 +1,7 @@
 # Parte 2 — simulador, projeções e calendário
 
+> Registro histórico da Parte 2. Para o simulador geral da G1, consulte a [matriz vigente](G1-MATRIZ.md) e o [mapa do código](MAPA.md).
+
 ## Domínio do simulador
 
 `PurchaseSimulation.kt` recebe preço à vista, modalidade, entrada e meses. O resultado contém principal, pagamentos, encargos e impacto por mês. O cálculo é puro. As margens vêm do domínio financeiro existente e são desconhecidas nos meses sem informação suficiente.

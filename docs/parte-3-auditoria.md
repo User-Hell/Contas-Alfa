@@ -1,5 +1,7 @@
 # Parte 3 — ponto de retomada
 
+> Auditoria histórica da Parte 3. A branch, o checkpoint e as próximas ações vigentes estão no [WORK-STATE](WORK-STATE.md).
+
 Base: Arcanum v0.18.0. Esta branch contém o domínio e a persistência do fechamento, com apresentação no Histórico.
 
 - Fechamento: `MonthlyClosing.kt` adapta `MonthlyBudget` para comparar planejamento original, revisão e execução. O original é opcional para evitar fabricar histórico anterior à captura. A despesa planejada soma obrigações e orçamento do dia a dia. A reserva realizada é mostrada separadamente. O saldo final conserva a definição de saldo real. A captura persistente guarda o primeiro plano informado por competência, inclusive após ajustes retroativos. Meses sem captura continuam sem original. No Histórico, o usuário pode registrar o plano atual como original uma vez por mês. A tela compara os três conjuntos de valores, mostra os totais em aberto e em atraso, o saldo anterior e as categorias acima do limite. Falta detalhar as ocorrências no histórico dos fixos.

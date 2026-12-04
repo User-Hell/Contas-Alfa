@@ -1,5 +1,7 @@
 # Redesign do Arcanum
 
+> Registro cronológico dos primeiros incrementos do redesign. Para retomar, use o [estado operacional](WORK-STATE.md) e a [matriz vigente](G1-MATRIZ.md). A [autorização](G1-AUTHORIZATION.md) aponta as decisões D01–D12, o pacote 93 e os critérios críticos de Compras.
+
 Desenvolvimento interno em `redesign/arcanum`, a partir de `wip/parte-3` no commit `cdeefa76e74fc751365f195fbab6c3a15a7fc8ea` (0.19.0, versionCode 31).
 
 ## Primeiro incremento

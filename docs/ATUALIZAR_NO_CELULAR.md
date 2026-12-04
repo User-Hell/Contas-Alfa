@@ -1,7 +1,7 @@
 # Atualizar o Arcanum no celular
 
 1. No app atualmente instalado, abra **Ajustes → Dados → Exportar ZIP**. Salve o ZIP fora da pasta privada do app. Guarde uma cópia em local privado, com a versão e a data no nome.
-2. Confira em [PROGRESSO.md](PROGRESSO.md) qual versão foi confirmada. Baixe o APK correspondente na página de [releases do repositório](https://github.com/User-Hell/Contas-Alfa/releases). A 0.18.0 é a versão de referência. Aguarde a publicação e a validação da 0.19.0 antes de usá-la como atualização oficial.
+2. Confira em [PROGRESSO.md](PROGRESSO.md) qual versão foi confirmada. Baixe o APK correspondente na página de [releases do repositório](https://github.com/User-Hell/Contas-Alfa/releases). A [v0.19.0](https://github.com/User-Hell/Contas-Alfa/releases/tag/v0.19.0) é a versão oficial atual. Baixe `Arcanum.apk` dessa release. Para este asset, o SHA-256 registrado é `4a018acb2376ba2f0977e4f4a13bd2ec8fa39374a128f0fe056dda883771289e`.
 3. Abra o APK baixado. Se o Android solicitar autorização para instalar a partir desse navegador ou gerenciador de arquivos, conceda apenas para a instalação do APK oficial. Toque em **Atualizar** e mantenha a instalação atual durante o processo.
 4. Abra o app e confira o mês atual e anterior, lançamentos, fixos e faturas pagos, lista de compras, reservas, tema e mascote. Confira as preferências de lembretes. Guarde o backup anterior até concluir essa comparação.
 
@@ -12,7 +12,9 @@
 - **Versão antiga:** se o APK tiver versionCode menor, o instalador pode recusar. Siga a seção abaixo.
 - **Fechou ou abriu com dados ausentes:** preserve a instalação e o ZIP anterior. Anote a versão, o Android e o que desapareceu. Evite ações de limpeza ou importação com substituição até entender o problema.
 
-## Voltar à 0.18.0
+## Voltar à versão anterior da instalação
+
+Use o APK oficial anterior à atualização que você fez. O exemplo abaixo considera a passagem de 0.18.0 para 0.19.0.
 
 Antes de atualizar, mantenha um **ZIP exportado pela própria 0.18.0**. Depois de atualizar, o Android geralmente recusa instalar uma versão com versionCode menor por cima. A volta exige reinstalação e **a desinstalação apaga os dados locais**. Um ZIP gerado na versão mais nova pode ser incompatível com a antiga.
 
