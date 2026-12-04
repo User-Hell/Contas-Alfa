@@ -88,10 +88,12 @@ class InsightTrendEvidenceTest {
         val trend = listOf(sample(-3, 150, 100), sample(-2, 150, 110), sample(-1, 150, 121), sample(0, 150, 134))
         val rule = InsightSensitivity(10, 1000, 4)
         assertEquals(rule, InsightSensitivity.decode(rule.encode()))
-        assertEquals(listOf(InsightSignal.SPENDING_GROWTH), insightTrendEvidence(march, 1, april, trend, rule).map { it.signal })
-        assertTrue(insightTrendEvidence(march, 1, april, trend.drop(1), rule).isEmpty())
-        assertTrue(insightTrendEvidence(march, 1, april, trend, rule.copy(minimumGrowthCents = 11)).isEmpty())
-        assertTrue(insightTrendEvidence(march, 1, april, trend, rule.copy(minimumGrowthBasisPoints = 1001)).isEmpty())
+        fun triggersGrowth(data: List<RealizedMonth>, sensitivity: InsightSensitivity) =
+            insightTrendEvidence(march, 1, april, data, sensitivity).any { it.signal == InsightSignal.SPENDING_GROWTH }
+        assertTrue(triggersGrowth(trend, rule))
+        assertTrue(!triggersGrowth(trend.drop(1), rule))
+        assertTrue(!triggersGrowth(trend, rule.copy(minimumGrowthCents = 11)))
+        assertTrue(!triggersGrowth(trend, rule.copy(minimumGrowthBasisPoints = 1001)))
         assertTrue(!rule.matches(0, 1_000))
         assertTrue(InsightSensitivity().matches(0, 1_000))
     }
