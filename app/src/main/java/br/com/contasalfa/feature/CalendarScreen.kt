@@ -83,6 +83,7 @@ internal fun CalendarScreen(
     }
     var view by rememberSaveable { mutableIntStateOf(if (initialHabits) 2 else 0) }
     var chronological by rememberSaveable { mutableStateOf(false) }
+    var editingFilters by rememberSaveable { mutableStateOf(false) }
     val agenda = view == 0 && chronological
     val flow = view == 1
     val habits = view == 2
@@ -111,39 +112,43 @@ internal fun CalendarScreen(
                 if (today in period) selectedDate = today.toString()
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
+            if (view == 0 || projections) {
+                TextButton(onClick = { editingFilters = true }) { Text("Filtros") }
+            }
         }
         CalendarModePicker(view) { view = it }
         contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (view == 0 || projections) {
-            val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
-                listOf(CALENDAR_LEGACY_CARD to "Fatura legada")
-            CalendarFilterPicker("Cartão", context.cardId, cardChoices) { card -> onContext { it.copy(cardId = card) } }
-        }
         if (view == 0) {
-            CalendarFilterPicker("Estado", context.agendaStatus, CalendarAgendaStatus.entries.map { it to it.label }) { status ->
-                onContext { it.copy(agendaStatus = status) }
-            }
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
         }
-        if (projections) {
-            var choosingFilter by rememberSaveable { mutableStateOf(false) }
-            Box {
-                TextButton(onClick = { choosingFilter = true }) {
-                    Text("Eventos projetados · ${CalendarProjectionFilter.entries[projectionFilter].label}")
-                }
-                androidx.compose.material3.DropdownMenu(expanded = choosingFilter, onDismissRequest = { choosingFilter = false }) {
-                    CalendarProjectionFilter.entries.forEach { option ->
-                        androidx.compose.material3.DropdownMenuItem(text = { Text(option.label) }, onClick = {
-                            localProjectionFilter = option.ordinal
-                            onProjectionFilter(option)
-                            choosingFilter = false
-                        })
+        if (editingFilters && (view == 0 || projections)) {
+            val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
+                listOf(CALENDAR_LEGACY_CARD to "Fatura legada")
+            AlertDialog(
+                onDismissRequest = { editingFilters = false },
+                title = { Text("Filtros do calendário") },
+                text = {
+                    Column {
+                        CalendarFilterPicker("Cartão", context.cardId, cardChoices) { card ->
+                            onContext { it.copy(cardId = card) }
+                        }
+                        if (view == 0) {
+                            CalendarFilterPicker("Estado", context.agendaStatus,
+                                CalendarAgendaStatus.entries.map { it to it.label }) { status ->
+                                onContext { it.copy(agendaStatus = status) }
+                            }
+                        } else {
+                            CalendarFilterPicker("Eventos projetados", CalendarProjectionFilter.entries[projectionFilter],
+                                CalendarProjectionFilter.entries.map { it to it.label }) { option ->
+                                localProjectionFilter = option.ordinal
+                                onProjectionFilter(option)
+                            }
+                            Text("A trajetória inclui todos os compromissos conhecidos.")
+                        }
                     }
-                }
-            }
-            if (projectionFilter != CalendarProjectionFilter.ALL.ordinal || context.cardId != null) {
-                Text("A trajetória inclui todos os compromissos conhecidos.", style = MaterialTheme.typography.bodySmall)
-            }
+                },
+                confirmButton = { TextButton(onClick = { editingFilters = false }) { Text("Fechar") } },
+            )
         }
         if (habits) {
             if (shopping == null) Text("Histórico de aquisições indisponível.")
