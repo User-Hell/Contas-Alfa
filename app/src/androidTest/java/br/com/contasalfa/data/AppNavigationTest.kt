@@ -84,6 +84,7 @@ class AppNavigationTest {
         compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Limites do dia a dia").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Limites do dia a dia").assertIsDisplayed()
+        compose.onNodeWithTag("tab-planning").assertIsSelected()
         compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         val field = compose.onNode(hasSetTextAction()).performScrollTo().fetchSemanticsNode()
