@@ -18,8 +18,10 @@ internal data class ObligationKey(val month: YearMonth, val id: String) {
     val period: String get() = month.toString()
 }
 
-internal data class PaymentMovement(val date: LocalDate, val cents: Long, val settled: Boolean, val ledgerId: Long) {
-    fun asPayment() = ObligationPayment(date, cents, settled)
+internal data class PaymentMovement(val date: LocalDate, val cents: Long, val settled: Boolean, val ledgerId: Long,
+    val note: String? = null,
+) {
+    fun asPayment() = ObligationPayment(date, cents, settled, note)
 }
 
 internal data class RecordedSettlement(
@@ -54,7 +56,7 @@ internal class PaymentHistory(
         val stored = rows(key)
         if (stored.isNotEmpty()) return RecordedSettlement(stored.map {
             PaymentMovement(LocalDate.ofEpochDay(it.data.paidEpochDay), it.data.cents, it.data.settled,
-                Long.MIN_VALUE / 2 + it.rowId)
+                Long.MIN_VALUE / 2 + it.rowId, it.data.note)
         }, stored.first().data.plannedCents)
         val date = if (marker?.paid == true) {
             marker.paidEpochDay?.let(LocalDate::ofEpochDay) ?: key.month.atDay(1)
@@ -68,7 +70,7 @@ internal suspend fun PlanningDao.paymentHistory() = PaymentHistory(allPayments()
 
 internal suspend fun PlanningDao.recordMovement(
     key: ObligationKey, history: PaymentHistory, balance: RecordedSettlement, total: Long, original: Long,
-    cents: Long, settle: Boolean, date: LocalDate,
+    cents: Long, settle: Boolean, date: LocalDate, note: String? = null,
 ) {
     require(cents in 0..MAX_AMOUNT_CENTS && (settle || cents > 0L))
     val row = history.rows(key).firstOrNull { it.data.paidEpochDay == date.toEpochDay() }
@@ -82,7 +84,9 @@ internal suspend fun PlanningDao.recordMovement(
         "A quitação precisa ocorrer na data do último pagamento ou depois."
     }
     val planned = balance.originalCents ?: history.marker(key)?.originalCents ?: original
-    saveRecordedPayment(ObligationPaymentRow(key.period, key.id, date.toEpochDay(), cents, settle, planned))
+    val savedNote = (note ?: row?.data?.note)?.trim()?.takeIf { it.isNotEmpty() }
+    require(savedNote == null || savedNote.length <= 500)
+    saveRecordedPayment(ObligationPaymentRow(key.period, key.id, date.toEpochDay(), cents, settle, planned, savedNote))
     val marker = history.marker(key) ?: MonthlyPayment(key.period, key.id, false)
     savePayment(marker.copy(paid = settle, paidEpochDay = date.toEpochDay(), originalCents = planned))
 }

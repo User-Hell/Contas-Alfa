@@ -28,7 +28,7 @@ internal fun upcomingPayments(
             val competence = item.competence
             val date = item.due ?: obligationDueDate(competence, item.dueDay)
             if (item.income || item.settled || item.remainingCents <= 0 || date == null) null
-            else UpcomingPayment("fixed:${item.id}:$competence", "fixed:${item.id}", item.name, date, item.remainingCents)
+            else UpcomingPayment("fixed:${item.id}:$competence", "fixed:${item.seriesId}", item.name, date, item.remainingCents)
         }
     }
     val invoices = periods.flatMap { month ->

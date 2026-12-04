@@ -52,8 +52,8 @@ internal fun FixedCenter(
     var status by rememberSaveable { mutableStateOf(FixedStatus.OPEN) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
-    val expenses = items.filter { !it.income && it.competence == month }
-    val income = items.filter { it.income && it.competence == month }
+    val expenses = items.filter { !it.income && it.displayCompetence == month }
+    val income = items.filter { it.income && it.displayCompetence == month }
     val paid = expenses.sumOf { it.paidCents }
     val remaining = expenses.sumOf { it.remainingCents }
     val visible = items.filter { item ->
@@ -115,15 +115,15 @@ internal fun FixedCenter(
                             Text(if (expanded) "Recolher ${item.name}" else "Detalhes de ${item.name}")
                         }
                         if (expanded) {
-                            OverviewLine("Competência", "", monthLabel(item.competence))
+                            OverviewLine("Competência", "", monthLabel(item.displayCompetence))
                             OverviewLine(if (item.income) "Recebido" else "Pago", "", formatMoney(item.paidCents))
                             OverviewLine(if (item.income) "A receber" else "Em aberto", "", formatMoney(item.remainingCents))
                             OverviewLine("Previsto", "", formatMoney(item.plannedCents))
                             item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
                             TextButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
                             if (!item.income && item.installment == null) {
-                                val classified = item.id in subscriptionIds
-                                TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.id, !classified) }) {
+                                val classified = item.seriesId in subscriptionIds
+                                TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
                                     Text(if (classified) "Remover classificação de assinatura" else "Classificar como assinatura")
                                 }
                             }

@@ -3,7 +3,7 @@ package br.com.contasalfa.data
 import java.time.LocalDate
 import java.time.YearMonth
 
-data class ObligationPayment(val date: LocalDate, val cents: Long, val settled: Boolean)
+data class ObligationPayment(val date: LocalDate, val cents: Long, val settled: Boolean, val note: String? = null)
 
 data class FixedCommitment(
     val id: String,
@@ -26,6 +26,10 @@ data class FixedCommitment(
     val transactionId: Long? = null,
     val recurring: Boolean = false,
     val category: String? = null,
+    val seriesId: String = id,
+    val displayCompetence: YearMonth = competence,
+    val variableAmount: Boolean = false,
+    val note: String? = null,
 )
 
 internal data class FixedRateHistory(
@@ -49,6 +53,10 @@ data class FixedDraft(
     val subscription: Boolean = false,
     val category: String? = null,
     val starts: YearMonth? = null,
+    val intervalDays: Int? = null,
+    val firstDue: LocalDate? = null,
+    val variableAmount: Boolean = false,
+    val note: String? = null,
 )
 
 internal data class FixedSubscription(
@@ -59,7 +67,11 @@ internal data class FixedSubscription(
     val endsBefore: YearMonth?,
     val next: FixedCommitment?,
     val category: String?,
+    val intervalDays: Int? = null,
 ) {
-    val annualCents: Long get() = occurrenceCents * (12 / intervalMonths)
+    val annualCents: Long get() = occurrenceCents * fixedOccurrencesPerYear(intervalMonths, intervalDays)
     val monthlyCents: Long get() = (annualCents + 6) / 12
 }
+
+internal fun fixedOccurrencesPerYear(intervalMonths: Int, intervalDays: Int?): Int =
+    if (intervalDays == null) 12 / intervalMonths else 364 / intervalDays

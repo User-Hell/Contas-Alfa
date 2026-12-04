@@ -91,7 +91,7 @@ internal fun FixedCard(
                 val title = item.name
                 FixedPaymentRow(title, detail, item.settled, !busy, { paid ->
                     if (onMarkFixed != null) onMarkFixed(item, paid) else onPaid(item.id, paid)
-                }, onEnd = if (onEnd != null && installment == null && !item.overdue) ({ onEnd(item.id) }) else null,
+                }, onEnd = if (onEnd != null && installment == null && !item.overdue) ({ onEnd(item.seriesId) }) else null,
                     overdue = item.overdue, onManagePayment = onManageFixed?.let { manage -> { manage(item) } })
             }
         }
@@ -154,6 +154,9 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
     var expanded by rememberSaveable { mutableStateOf(false) }
     var installment by rememberSaveable { mutableStateOf(false) }
     var intervalIndex by rememberSaveable { mutableStateOf(0) }
+    var firstDueInput by rememberSaveable { mutableStateOf("") }
+    var variableAmount by rememberSaveable { mutableStateOf(false) }
+    var note by rememberSaveable { mutableStateOf("") }
     var first by rememberSaveable { mutableStateOf("1") }
     var total by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf("") }
@@ -167,7 +170,11 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
     val totalNumber = total.toIntOrNull()
     val dueDay = day.toIntOrNull()
     val startMonth = runCatching { java.time.YearMonth.parse(starts.trim()) }.getOrNull()
-    val validStart = starts.isBlank() || startMonth?.year?.let { it in 1..9989 } == true
+    val intervalDays = if (!installment) when (intervalIndex) { 5 -> 7; 6 -> 14; else -> null } else null
+    val firstDue = if (intervalDays != null) runCatching { java.time.LocalDate.parse(firstDueInput, transactionDateFormat) }
+        .getOrNull()?.takeIf { it.year in 1..9989 && it.format(transactionDateFormat) == firstDueInput } else null
+    val validStart = if (intervalDays != null) firstDue != null
+        else starts.isBlank() || startMonth?.year?.let { it in 1..9989 } == true
     val scheduleValid = !installment ||
         (firstNumber != null && totalNumber != null && totalNumber <= 120 && firstNumber in 1..totalNumber)
     ArcanumSheet(
@@ -177,7 +184,12 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
             AlfaSegments(listOf("Gasto", "Receita"), if (income) 1 else 0) { income = it == 1 }
             AlfaField(name, { name = it }, label = { Text("Nome") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-            SheetMoneyField(amount, { amount = it }, "Valor previsto")
+            SheetMoneyField(amount, { amount = it }, if (variableAmount) "Valor estimado por ocorrência" else "Valor previsto")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(variableAmount, { variableAmount = it })
+                Text("Valor variável")
+            }
+            if (variableAmount) Text("Informe o valor efetivo na realização. A estimativa dos próximos períodos é preservada.")
             AlfaField(category, { category = it.take(80) }, label = { Text("Categoria · opcional") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (!income && !installment) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -197,19 +209,28 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 if (!installment) {
                     Text("Periodicidade", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Mensal", "Bimestral", "Trimestral", "Semestral", "Anual")
+                        listOf("Mensal", "Bimestral", "Trimestral", "Semestral", "Anual", "Semanal", "Quinzenal")
                             .forEachIndexed { index, label ->
                                 FilterChip(selected = intervalIndex == index, onClick = { intervalIndex = index },
                                     label = { Text(label) })
                             }
                     }
                 }
-                AlfaField(starts, { starts = it.take(7) }, label = { Text("Início (AAAA-MM) · opcional") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true)
-                if (!validStart) Text("Informe uma competência no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
-                FixedNumberField(day, { day = it }, "Dia do mês · opcional")
+                if (intervalDays == null) {
+                    AlfaField(starts, { starts = it.take(7) }, label = { Text("Início (AAAA-MM) · opcional") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (!validStart) Text("Informe uma competência no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
+                    FixedNumberField(day, { day = it }, "Dia do mês · opcional")
+                } else {
+                    AlfaField(firstDueInput, { firstDueInput = it.take(10) },
+                        label = { Text("Primeira ocorrência · DD/MM/AAAA") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (!validStart && firstDueInput.isNotEmpty()) Text("Informe uma data válida.", color = MaterialTheme.colorScheme.error)
+                }
+                AlfaField(note, { note = it.take(500) }, label = { Text("Observação · opcional") },
+                    modifier = Modifier.fillMaxWidth())
                 if (!income) {
-                    if (dueDay != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
+                    if (dueDay != null || intervalDays != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
                     Text("Pagamento", style = MaterialTheme.typography.labelLarge)
                     AlfaSegments(listOf("Sem especificar", "Débito", "Crédito"), method ?: 0) { method = it }
                     if (method == 1 || method == 2) {
@@ -223,16 +244,19 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
             SheetButton(
                 onClick = {
                     val payment = if (income) null else when (method) { 1 -> "Débito"; 2 -> "Crédito"; else -> null }
-                    onSave(FixedDraft(name.trim(), checkNotNull(value), income, dueDay,
+                    onSave(FixedDraft(name.trim(), checkNotNull(value), income, dueDay.takeIf { intervalDays == null },
                         if (payment == null) "" else card, payment,
                         firstNumber.takeIf { installment }, totalNumber.takeIf { installment },
-                        reminder.toIntOrNull().takeIf { !income && dueDay != null },
-                        intervalMonths = if (installment) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex],
+                        reminder.toIntOrNull().takeIf { !income && (dueDay != null || intervalDays != null) },
+                        intervalMonths = if (installment || intervalDays != null) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex],
                         subscription = subscription && !income && !installment,
-                        category = category.trim().ifEmpty { null }, starts = startMonth))
+                        category = category.trim().ifEmpty { null }, starts = startMonth.takeIf { intervalDays == null },
+                        intervalDays = intervalDays, firstDue = firstDue, variableAmount = variableAmount, note = note))
                 },
                 enabled = name.isNotBlank() && value != null && scheduleValid && validStart &&
-                    (income || dueDay == null || reminder.isBlank() || reminder.toIntOrNull()?.let { it in 0..30 } == true) && (day.isBlank() || dueDay != null && dueDay in 1..31),
+                    (income || dueDay == null && intervalDays == null || reminder.isBlank() ||
+                        reminder.toIntOrNull()?.let { it in 0..30 } == true) &&
+                    (intervalDays != null || day.isBlank() || dueDay != null && dueDay in 1..31),
             ) { Text("Salvar fixo") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },

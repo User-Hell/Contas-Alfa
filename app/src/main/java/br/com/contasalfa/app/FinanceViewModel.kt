@@ -139,9 +139,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (!_settingsState.value.saving) _settingsState.value = SaveState()
     }
 
-    internal fun recordFixed(month: YearMonth, id: String, cents: Long, settled: Boolean, date: LocalDate, done: () -> Unit) =
+    internal fun recordFixed(month: YearMonth, id: String, cents: Long, settled: Boolean, date: LocalDate,
+        note: String?, done: () -> Unit,
+    ) =
         write(_settingsState, "Não foi possível registrar o movimento.", done) {
-            planning.recordPayment(month, id, cents, settled, date)
+            planning.recordPayment(month, id, cents, settled, date, note)
         }
 
     internal fun reverseFixed(month: YearMonth, id: String, date: LocalDate, done: () -> Unit) =

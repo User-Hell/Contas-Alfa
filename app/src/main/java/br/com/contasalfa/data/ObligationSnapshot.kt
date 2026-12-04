@@ -18,8 +18,8 @@ internal data class FixedOccurrence(
     val amount: Long,
     val original: Long,
     val settlement: RecordedSettlement,
+    val due: LocalDate? = obligationDueDate(key.month, item.dueDay),
 ) {
-    val due = obligationDueDate(key.month, item.dueDay)
     val dueDay = due?.dayOfMonth
     val remaining = settlement.balance(amount)
     val dueOrEnd = due ?: key.month.atEndOfMonth()
@@ -34,11 +34,12 @@ internal data class FixedOccurrence(
             item.method?.let(::add)
             item.card?.let(::add)
         }.joinToString(" · ")
-        return FixedCommitment(item.id, item.name, amount, item.income, starts, settlement.settled,
+        return FixedCommitment(key.id, item.name, amount, item.income, starts, settlement.settled,
             details = details, dueDay = dueDay, competence = key.month, remainingCents = remaining,
             paidCents = settlement.paidCents, due = due, overdue = remaining > 0 && dueOrEnd < today,
             paymentDate = settlement.latest?.date, plannedCents = original, payments = settlement.payments(),
-            recurring = item.firstInstallment == null && item.endsBefore == null, category = item.category)
+            recurring = item.firstInstallment == null && item.endsBefore == null, category = item.category,
+            seriesId = item.id, variableAmount = item.variableAmount == true, note = item.note)
     }
 }
 
@@ -142,7 +143,11 @@ internal class ObligationSnapshot(
     private val partsByMonth = parts.groupBy { it.key.month }
 
     fun fixedAt(key: ObligationKey): FixedOccurrence? {
-        val item = fixedById[key.id]?.takeIf { it.starts <= key.period } ?: return null
+        val dated = decodeDatedFixedOccurrence(key.id)
+        val item = fixedById[dated?.seriesId ?: key.id]?.takeIf { it.starts <= key.period } ?: return null
+        if (item.intervalDays != null) {
+            if (dated == null || dated.key != key || dated.due !in item.datesIn(key.month)) return null
+        } else if (dated != null) return null
         val marker = history.marker(key)
         val modelAmount = revisionsById[item.id].orEmpty().firstOrNull { it.month <= key.period }?.cents
             ?: item.cents
@@ -152,10 +157,11 @@ internal class ObligationSnapshot(
         val settlement = history.snapshot(key, amount, legacyId = legacyId)
         if ((item.endsBefore?.let { it <= key.period } == true || amount == 0L) &&
             settlement.movements.isEmpty()) return null
-        if (settlement.movements.isEmpty() &&
+        if (dated == null && settlement.movements.isEmpty() &&
             !isScheduledFixedMonth(YearMonth.parse(item.starts), key.month, item.intervalMonths ?: 1)) return null
         val original = settlement.originalCents ?: modelAmount
-        return FixedOccurrence(item, key, amount, original, settlement)
+        return FixedOccurrence(item, key, amount, original, settlement,
+            dated?.due ?: obligationDueDate(key.month, item.dueDay))
     }
 
     fun fixedRateHistory(id: String, today: LocalDate): FixedRateHistory? {
@@ -163,32 +169,44 @@ internal class ObligationSnapshot(
         val month = YearMonth.from(today)
         val rates = listOf(YearMonth.parse(item.starts) to item.cents) +
             revisionsById[id].orEmpty().asReversed().map { YearMonth.parse(it.month) to it.cents }
-        val realized = history.months(id).sumOf { period ->
-            fixedAt(ObligationKey(period, id))?.settlement?.movements.orEmpty()
+        val realized = fixedWithMovements().filter { it.item.id == id }.sumOf { occurrence ->
+            occurrence.settlement.movements
                 .filter { it.date.year == today.year && it.date <= today }.sumOf { it.cents }
         }
-        val future = (month.monthValue..12).mapNotNull { number ->
-            fixedAt(ObligationKey(YearMonth.of(month.year, number), id))
+        val future = (month.monthValue..12).flatMap { number ->
+            occurrenceKeys(item, YearMonth.of(month.year, number)).mapNotNull(::fixedAt).toList()
         }
         return FixedRateHistory(rates, today.year, realized,
             future.takeIf { it.isNotEmpty() }?.sumOf { it.remaining })
     }
 
-    fun fixedAt(month: YearMonth) = fixed.mapNotNull { fixedAt(ObligationKey(month, it.id)) }
+    fun occurrenceKeys(item: FixedItem, month: YearMonth): Sequence<ObligationKey> =
+        if (item.intervalDays == null) sequenceOf(ObligationKey(month, item.id))
+        else item.datesIn(month).map { DatedFixedOccurrence(item.id, it).key }
+
+    fun fixedAt(month: YearMonth) = fixed.asSequence().flatMap { occurrenceKeys(it, month) }.mapNotNull(::fixedAt).toList()
+
+    fun fixedForPeriod(period: br.com.contasalfa.finance.FinancialMonth): List<FixedOccurrence> {
+        val month = period.competence
+        val current = fixedAt(month)
+        if (period.startDay == 1) return current
+        return current.filter { it.item.intervalDays == null || it.due?.let { date -> date in period } == true } +
+            fixedAt(month.plusMonths(1)).filter { it.item.intervalDays != null && it.due?.let { date -> date in period } == true }
+    }
 
     fun subscriptions(today: LocalDate): List<FixedSubscription> {
         val civil = YearMonth.from(today)
         return fixed.filter { it.subscription == true }.map { item ->
             val interval = item.intervalMonths ?: 1
             val current = maxOf(civil, YearMonth.parse(item.starts))
-            val next = (0L..12L).asSequence().mapNotNull { offset ->
-                fixedAt(ObligationKey(current.plusMonths(offset), item.id))
+            val next = (0L..12L).asSequence().flatMap { offset ->
+                occurrenceKeys(item, current.plusMonths(offset)).mapNotNull(::fixedAt)
             }.firstOrNull { occurrence -> occurrence.remaining > 0L && occurrence.dueOrEnd >= today }
             val referenceAmount = next?.original ?: revisionsById[item.id].orEmpty()
                 .firstOrNull { it.month <= civil.toString() }?.cents ?: item.cents
             FixedSubscription(
                 item.id, item.name, interval, referenceAmount, item.endsBefore?.let(YearMonth::parse),
-                next?.commitment(today), item.category,
+                next?.commitment(today), item.category, item.intervalDays,
             )
         }.sortedBy { it.name.lowercase() }
     }
@@ -201,6 +219,10 @@ internal class ObligationSnapshot(
         return generateSequence(from) { it.plusMonths(1) }.takeWhile { it <= month }
             .flatMap { fixedAt(it).asSequence() }
     }
+
+    fun priorFixed(period: br.com.contasalfa.finance.FinancialMonth): Sequence<FixedOccurrence> =
+        fixedThrough(period.competence.minusMonths(1)) + fixedAt(period.competence).asSequence()
+            .filter { it.item.intervalDays != null && it.due?.let { date -> date < period.start } == true }
 
     fun statement(month: YearMonth): GeneralStatement {
         val key = ObligationKey(month, "statement")
@@ -223,11 +245,16 @@ internal class ObligationSnapshot(
         return generateSequence(first) { it.plusMonths(1) }.takeWhile { it < month }
     }
 
-    fun commitments(month: YearMonth, today: LocalDate): List<FixedCommitment> {
-        val includePrior = month == YearMonth.from(today)
-        val current = fixedAt(month).map { it.commitment(today) }
-        val past = if (includePrior) fixedThrough(month.minusMonths(1)).filter { it.remaining > 0 }
-            .map { it.commitment(today) }.toList() else emptyList()
+    fun commitments(month: YearMonth, today: LocalDate, startDay: Int = 1): List<FixedCommitment> {
+        val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
+        val includePrior = today in period
+        val current = fixedForPeriod(period).map { it.commitment(today).copy(displayCompetence = month) }
+        val past = if (includePrior) priorFixed(period).filter { it.remaining > 0 }
+            .map {
+                val occurrenceMonth = if (it.item.intervalDays == null) it.key.month
+                    else br.com.contasalfa.finance.financialCompetence(checkNotNull(it.due), startDay)
+                it.commitment(today).copy(displayCompetence = occurrenceMonth)
+            }.toList() else emptyList()
         val manual = statement(month).partBalances().map { (part, remaining) -> part.commitment(today, remaining) }
         val pastManual = if (includePrior) priorStatementMonths(month)
             .flatMap { statement(it).partBalances() }.filter { it.second > 0 }

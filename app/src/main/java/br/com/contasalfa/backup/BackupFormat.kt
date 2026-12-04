@@ -196,6 +196,20 @@ internal fun validateManifest(
     }
     val fixed = rows.getValue("fixed_items")
     val fixedById = fixed.associateBy { it.getAsString("id") }
+    for (table in listOf("monthly_payments", "obligation_payments")) {
+        rows.getValue(table).forEach { payment ->
+            val id = payment.getAsString("id")
+            if (br.com.contasalfa.data.isDatedFixedOccurrenceId(id)) {
+                val occurrence = requireNotNull(br.com.contasalfa.data.decodeDatedFixedOccurrence(id))
+                val series = requireNotNull(fixedById[occurrence.seriesId])
+                val first = requireNotNull(series.getAsLong("firstDueEpochDay"))
+                val interval = requireNotNull(series.getAsLong("intervalDays"))
+                val elapsed = occurrence.due.toEpochDay() - first
+                require(occurrence.key.period == payment.getAsString("month") && elapsed >= 0 && elapsed % interval == 0L)
+            }
+        }
+    }
+    val fixedById = fixed.associateBy { it.getAsString("id") }
     rows.getValue("fixed_amount_revisions").forEach { revision ->
         val item = requireNotNull(fixedById[revision.getAsString("id")])
         require(item.getAsInteger("firstInstallment") == null)
@@ -262,6 +276,18 @@ private fun validateRow(table: String, row: ContentValues) {
     if (table != "reserve_movements") row.getAsLong("cents")?.let { require(it in 0L..99_999_999_999L) }
     when (table) {
         "fixed_items" -> {
+            require(!br.com.contasalfa.data.isDatedFixedOccurrenceId(row.getAsString("id")))
+            val interval = row.getAsInteger("intervalDays")
+            val anchor = row.getAsLong("firstDueEpochDay")
+            require((interval == null) == (anchor == null))
+            if (anchor != null) {
+                val first = LocalDate.ofEpochDay(anchor)
+                require(first.year in 1..9989 && YearMonth.from(first).toString() == row.getAsString("starts"))
+                require(interval in setOf(7, 14) && row.getAsInteger("firstInstallment") == null &&
+                    row.getAsInteger("dueDay") == null && (row.getAsInteger("intervalMonths") ?: 1) == 1)
+            }
+            row.getAsInteger("variableAmount")?.let { require(it in 0..1) }
+            row.getAsString("note")?.let { require(it.length <= 500) }
             row.getAsLong("intervalMonths")?.let {
                 require(it in br.com.contasalfa.finance.fixedMonthlyIntervals.map(Int::toLong))
                 require(row.getAsInteger("firstInstallment") == null || it == 1L)
@@ -304,7 +330,10 @@ private fun validateRow(table: String, row: ContentValues) {
             require(row.getAsLong("expenseCents") >= 0L)
             require(row.getAsLong("savingsCents") >= 0L)
         }
-        "obligation_payments" -> require(row.getAsLong("cents") > 0L || row.getAsLong("settled") == 1L)
+        "obligation_payments" -> {
+            require(row.getAsLong("cents") > 0L || row.getAsLong("settled") == 1L)
+            row.getAsString("note")?.let { require(it.length <= 500) }
+        }
         "purchase_simulations" -> {
             require(row.getAsLong("id") > 0 && row.getAsLong("itemId") > 0)
             val firstMonth = YearMonth.parse(row.getAsString("firstMonth"))
