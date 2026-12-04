@@ -474,6 +474,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             InsightsScreen(
                                 sensitivity = sensitivity,
                                 onSaveSensitivity = model::setInsightSensitivity,
+                                recordedInsights = model.insightHistory.collectAsStateWithLifecycle(initialValue = emptyList()).value,
+                                onRecordInsights = model::recordInsightHistory,
                                 modifier = Modifier.testTag("analysis-screen"),
                                 trend = trend,
                                 summary = data.summary, transactions = data.transactions,

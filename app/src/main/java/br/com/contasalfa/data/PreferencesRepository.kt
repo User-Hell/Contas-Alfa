@@ -174,6 +174,18 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         }
     }
 
+    private val insightHistoryKey = stringPreferencesKey(INSIGHT_HISTORY_KEY)
+    internal val insightHistory = preferences.data.map { it[insightHistoryKey]?.let(::decodeInsightHistory)?.values.orEmpty().toList() }
+
+    internal suspend fun recordInsightHistory(items: List<RecordedInsight>) {
+        if (items.isEmpty()) return
+        preferences.edit { stored ->
+            val existing = stored[insightHistoryKey]?.let(::decodeInsightHistory).orEmpty()
+            val merged = items.associateBy { it.id } + existing
+            if (merged.size != existing.size) stored[insightHistoryKey] = encodeInsightHistory(merged.values)
+        }
+    }
+
     private val insightSensitivityKey = stringPreferencesKey(br.com.contasalfa.finance.INSIGHT_SENSITIVITY_KEY)
     internal val insightSensitivity = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -271,7 +283,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf(calendarProjectionFilterKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf(insightHistoryKey.name, calendarProjectionFilterKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -286,6 +298,11 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             val limits = if (replace) incomingLimits else incomingLimits + localLimits
             if (limits.isEmpty()) stored.remove(limitPresentationKey)
             else stored[limitPresentationKey] = encodeLimitPresentation(limits)
+            val restoredInsights = (values[insightHistoryKey.name] as? String)?.let(::decodeInsightHistory).orEmpty()
+            val history = if (replace) restoredInsights else restoredInsights +
+                stored[insightHistoryKey]?.let(::decodeInsightHistory).orEmpty()
+            if (history.isEmpty()) stored.remove(insightHistoryKey)
+            else stored[insightHistoryKey] = encodeInsightHistory(history.values)
             val sensitivity = (values[insightSensitivityKey.name] as? String)
                 ?.let { br.com.contasalfa.finance.InsightSensitivity.decode(it) }
             if (sensitivity != null && (replace || !stored.contains(insightSensitivityKey))) {

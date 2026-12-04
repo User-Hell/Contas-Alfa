@@ -185,6 +185,7 @@ internal fun validateManifest(
             "calendar_projection_filter" -> value is String &&
                 br.com.contasalfa.finance.CalendarProjectionFilter.entries.any { it.name == value }
             "limit_presentation" -> value is String && br.com.contasalfa.data.decodeLimitPresentation(value) != null
+            br.com.contasalfa.data.INSIGHT_HISTORY_KEY -> value is String && br.com.contasalfa.data.decodeInsightHistory(value) != null
             br.com.contasalfa.finance.INSIGHT_SENSITIVITY_KEY -> value is String &&
                 br.com.contasalfa.finance.InsightSensitivity.decode(value) != null
             else -> false

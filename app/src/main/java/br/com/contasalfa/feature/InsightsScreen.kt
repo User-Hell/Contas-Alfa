@@ -77,6 +77,8 @@ internal fun InsightsScreen(
     previousTransactions: List<TransactionEntity>? = null,
     sensitivity: InsightSensitivity = InsightSensitivity(),
     onSaveSensitivity: (InsightSensitivity) -> Unit = {},
+    recordedInsights: List<br.com.contasalfa.data.RecordedInsight> = emptyList(),
+    onRecordInsights: suspend (List<br.com.contasalfa.data.RecordedInsight>) -> Unit = {},
     onOpenSpendingDay: (LocalDate, String) -> Unit = { _, category -> onOpenTransactions(category) },
 ) {
     val month = summary.month
@@ -98,6 +100,14 @@ internal fun InsightsScreen(
     }
     val evidenceHistory = remember(summary.financialMonthStartDay, today, trend, sensitivity) {
         insightEvidenceHistory(trend, summary.financialMonthStartDay, today, sensitivity)
+    }
+    val observed = remember(evidenceHistory, summary.financialMonthStartDay, today) {
+        evidenceHistory.map { br.com.contasalfa.data.RecordedInsight(summary.financialMonthStartDay, today, it) }
+    }
+    LaunchedEffect(observed) { onRecordInsights(observed) }
+    val archived = remember(recordedInsights, observed, summary.financialMonthStartDay) {
+        recordedInsights.filter { it.startDay == summary.financialMonthStartDay &&
+            observed.none { current -> current.id == it.id } }.map { it.evidence }
     }
     val trendEvidence = evidenceHistory.filter { it.months.last().month == month }
     var showEvidenceHistory by rememberSaveable { mutableStateOf(false) }
@@ -234,9 +244,9 @@ internal fun InsightsScreen(
                 Text(if (showEvidenceHistory) "Ocultar histórico de diagnósticos" else "Histórico de diagnósticos")
             }
             if (showEvidenceHistory) {
-                Text("Ocorrências calculadas a partir das competências encerradas disponíveis no gráfico.",
+                Text("Ocorrências registradas nas competências encerradas. Os valores de consultas anteriores permanecem disponíveis.",
                     style = MaterialTheme.typography.bodySmall)
-                val history = evidenceHistory.filter {
+                val history = (evidenceHistory + archived).sortedByDescending { it.months.last().month }.filter {
                     diagnosticFilter == 0 ||
                         diagnosticFilter == if (it.signal == InsightSignal.DEFICIT_RECOVERY) 3 else 1
                 }

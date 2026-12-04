@@ -211,6 +211,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun setLimitPresentation(name: String, presentation: br.com.contasalfa.data.LimitPresentation?) =
         write(_settingsState, "Não foi possível salvar a apresentação do limite.") { preferences.setLimitPresentation(name, presentation) }
 
+    internal val insightHistory = preferences.insightHistory
+    internal suspend fun recordInsightHistory(items: List<br.com.contasalfa.data.RecordedInsight>) {
+        if (!app.backups.restoring.value) preferences.recordInsightHistory(items)
+    }
+
     internal val insightSensitivity = preferences.insightSensitivity
 
     internal fun setInsightSensitivity(value: br.com.contasalfa.finance.InsightSensitivity) =

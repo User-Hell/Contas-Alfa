@@ -35,6 +35,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun insightHistoryPersistsFirstEvidenceAndMergesByStableIdentity() = runBlocking {
+        usingBackup { backups, _, preferences, _ ->
+            val month = YearMonth.of(2026, 6)
+            val first = RecordedInsight(25, LocalDate.of(2026, 8, 1),
+                br.com.contasalfa.finance.InsightTrendEvidence(br.com.contasalfa.finance.InsightSignal.REPEATED_DEFICIT,
+                    listOf(br.com.contasalfa.finance.RealizedMonth(month, 100, 300, -200),
+                        br.com.contasalfa.finance.RealizedMonth(month.plusMonths(1), 100, 400, -300))))
+            preferences.recordInsightHistory(listOf(first))
+            preferences.recordInsightHistory(listOf(first.copy(discovered = first.discovered.plusDays(1))))
+            assertEquals(listOf(first), preferences.insightHistory.first())
+            val archive = backups.readBackup(export(backups).inputStream())
+            preferences.restorePreferences(emptyMap(), replace = true)
+            val local = first.copy(startDay = 1)
+            preferences.recordInsightHistory(listOf(local))
+            repeat(2) { backups.restore(archive, replace = false) }
+            assertEquals(setOf(first, local), preferences.insightHistory.first().toSet())
+            backups.restore(archive, replace = true)
+            assertEquals(listOf(first), preferences.insightHistory.first())
+        }
+    }
+
     @Test fun realCardAdvanceSurvivesBackupWithoutGeneratingPayment() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val cards = CardRepository(db)
