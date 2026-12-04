@@ -20,6 +20,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
     }
     var names by rememberSaveable { mutableStateOf(ArrayList(initial.map { it.name })) }
     var values by rememberSaveable { mutableStateOf(ArrayList(initial.map { moneyInput(it.cents) })) }
+    var historyWindow by rememberSaveable { mutableIntStateOf(0) }
     var sourceIds by rememberSaveable { mutableStateOf(ArrayList(initial.map { it.fixedId.orEmpty() })) }
     val sources = remember(candidates) {
         candidates.associateBy { it.id }
@@ -36,7 +37,12 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                 val sourceId = sourceIds[index]
                 val source = sources[sourceId]
                 if (sourceId.isNotEmpty()) {
-                    OverviewLine(names[index], if (source == null) "Fonte fora do recorte · último valor salvo" else "Equivalente mensal da conta fixa", values[index])
+                    val origin = when {
+                        source == null -> "Fonte fora do recorte · último valor salvo"
+                        source.historyMonths != null -> "Média de categoria · ${source.observedMonths}/${source.historyMonths} competências com dados"
+                        else -> "Equivalente mensal da conta fixa"
+                    }
+                    OverviewLine(names[index], origin, values[index])
                     if (source != null) {
                     if (source.intervalMonths > 1) Text("${formatMoney(source.occurrenceCents)} a cada ${source.intervalMonths} meses")
                     TextButton(enabled = !busy, onClick = {
@@ -45,11 +51,11 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                     }) { Text("Atualizar pela fonte") }
                     }
                 } else {
-                AlfaField(names[index], { value -> names = ArrayList(names).apply { set(index, value.take(80)) } },
-                    { Text("Despesa") }, enabled = !busy, singleLine = true)
-                SheetMoneyField(values[index], { value -> values = ArrayList(values).apply { set(index, value) } },
-                    "Valor mensal", !busy)
+                    AlfaField(names[index], { value -> names = ArrayList(names).apply { set(index, value.take(80)) } },
+                        { Text("Despesa") }, enabled = !busy, singleLine = true)
                 }
+                SheetMoneyField(values[index], { value -> values = ArrayList(values).apply { set(index, value) } },
+                    if (sourceId.isEmpty()) "Valor mensal" else "Valor considerado", !busy)
                 TextButton(enabled = !busy, onClick = {
                     names = ArrayList(names).apply { removeAt(index) }
                     values = ArrayList(values).apply { removeAt(index) }
@@ -62,14 +68,29 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             values = ArrayList(values + "")
             sourceIds = ArrayList(sourceIds + "")
         }) { Text("Adicionar despesa") }
-        if (sources.isNotEmpty()) {
+        val fixed = candidates.filter { it.historyMonths == null }
+        val averages = candidates.filter { it.historyMonths == listOf(3, 6, 12)[historyWindow] }
+        val selected = sourceIds.map(::essentialSourceIdentity).toSet()
+        val addSource: (EssentialFixedSource) -> Unit = { source ->
+            names = ArrayList(names + source.name.take(80))
+            values = ArrayList(values + moneyInput(source.monthlyCents))
+            sourceIds = ArrayList(sourceIds + source.id)
+        }
+        if (fixed.isNotEmpty()) {
             Text("Contas fixas ativas", style = MaterialTheme.typography.titleMedium)
-            sources.values.forEach { source ->
-                TextButton(enabled = !busy && source.id !in sourceIds, onClick = {
-                    names = ArrayList(names + source.name.take(80))
-                    values = ArrayList(values + moneyInput(source.monthlyCents))
-                    sourceIds = ArrayList(sourceIds + source.id)
-                }) { Text("Vincular ${source.name} · ${formatMoney(source.monthlyCents)}") }
+            fixed.forEach { source ->
+                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                    Text("Vincular ${source.name} · ${formatMoney(source.monthlyCents)}")
+                }
+            }
+        }
+        Text("Média de gastos por categoria", style = MaterialTheme.typography.titleMedium)
+        AlfaSegments(listOf("3 meses", "6 meses", "12 meses"), historyWindow, !busy) { historyWindow = it }
+        Text("Considera competências encerradas com movimentação. Fixos e parcelas já vinculados ficam fora da média.")
+        if (averages.isEmpty()) Text("Sem gastos elegíveis nesta janela.")
+        averages.forEach { source ->
+            TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                Text("${source.name} · ${formatMoney(source.monthlyCents)}")
             }
         }
         if (total != null) OverviewLine("Total mensal", "", formatMoney(total))

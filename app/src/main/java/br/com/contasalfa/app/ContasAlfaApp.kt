@@ -677,7 +677,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
                                     val essentialSources = if (emergency) {
                                         key(overviewMonth) {
-                                            remember(model, overviewMonth) { model.essentialFixedSources(overviewMonth) }
+                                            remember(model, overviewMonth) { model.essentialSources(overviewMonth) }
                                                 .collectAsStateWithLifecycle(initialValue = emptyList()).value
                                         }
                                     } else emptyList()

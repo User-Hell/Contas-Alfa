@@ -219,7 +219,11 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun setInsightSensitivity(value: br.com.contasalfa.finance.InsightSensitivity) =
         write(_settingsState, "Não foi possível salvar a sensibilidade de Análises.") { preferences.setInsightSensitivity(value) }
 
-    internal fun essentialFixedSources(month: YearMonth) = planning.essentialFixedSources(month)
+    internal fun essentialSources(month: YearMonth) = financialMonthStart.flatMapLatest { day ->
+        combine(planning.essentialFixedSources(month), finance.observeEssentialCategories(month, day)) { fixed, categories ->
+            (fixed + categories).filter { it.monthlyCents > 0L }
+        }
+    }
 
     internal val subscriptions = today.flatMapLatest(planning::subscriptions)
 

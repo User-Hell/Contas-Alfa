@@ -97,6 +97,19 @@ class FinanceRepository internal constructor(
         }
     }
 
+    internal fun observeEssentialCategories(month: YearMonth, startDay: Int) =
+        database.invalidationTracker.createFlow("transactions").map {
+            database.withTransaction {
+                val current = br.com.contasalfa.finance.financialCompetence(LocalDate.now(), startDay)
+                val endingBefore = minOf(month, current)
+                val entries = (12L downTo 1L).map { offset ->
+                    val period = br.com.contasalfa.finance.FinancialMonth(endingBefore.minusMonths(offset), startDay)
+                    dao.cashTransactions(period.start.toEpochDay(), period.endExclusive.toEpochDay())
+                }
+                br.com.contasalfa.finance.essentialCategorySources(entries)
+            }
+        }
+
     internal fun observeCalendar(month: YearMonth, startDay: Int = 1) =
         observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString()), startDay) }
 
