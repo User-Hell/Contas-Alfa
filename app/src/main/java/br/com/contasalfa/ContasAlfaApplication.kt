@@ -1,5 +1,7 @@
 package br.com.contasalfa
 
+import kotlinx.coroutines.flow.first
+
 import android.app.Application
 import kotlinx.coroutines.runBlocking
 import androidx.room.Room
@@ -60,7 +62,7 @@ class ContasAlfaApplication : Application() {
     internal val cardRepository by lazy { CardRepository(database) }
     val shoppingRepository by lazy { ShoppingRepository(database) }
     internal val reserveLedger by lazy { br.com.contasalfa.data.ReserveLedgerRepository(database, financeRepository) }
-    val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) }
+    val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) { preferencesRepository.financialMonthStart.first() } }
     internal val planningRepository by lazy { PlanningRepository(database, preferencesRepository) }
     internal val backups by lazy { BackupRepository(this, database, preferencesRepository, planningRepository::importOnce) }
 

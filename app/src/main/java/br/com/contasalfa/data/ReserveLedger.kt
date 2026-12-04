@@ -165,7 +165,7 @@ internal class ReserveLedgerRepository(private val database: ContasAlfaDatabase,
 
         require(date == LocalDate.now()) { "Só é possível registrar o movimento na data atual." }
         val total = amounts.values.fold(0L, Math::addExact)
-        if (total > 0) require(total <= freeReserveCash(finance.budgetForReserveMovement(YearMonth.from(date), date))) {
+        if (total > 0) require(total <= freeReserveCash(finance.budgetForReserveMovement(date))) {
             "Saldo livre insuficiente para este aporte."
         }
         for ((id, cents) in amounts) {

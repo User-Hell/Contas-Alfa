@@ -22,6 +22,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObligationPaymentsTest {
+    @Test fun contributionUsesOnlyCashInsideTheConfiguredCompetence() = runBlocking {
+        val today = LocalDate.now()
+        val month = br.com.contasalfa.finance.financialCompetence(today, 31)
+        val opening = br.com.contasalfa.finance.FinancialMonth(month, 31).start
+        useRepositories(startDay = 31) { _, finance, _, reserves ->
+            fun receipt(amount: Long, date: LocalDate) =
+                TransactionEntity(amount, "Receita", TransactionType.INCOME, date.toEpochDay(), "Salário")
+            finance.saveTransaction(receipt(20_000, opening.minusDays(1)), null, 1)
+            reserves.save(ReserveAccount("competence-goal", "Meta", 30_000, 0, "HIGH", "ACTIVE", null))
+            assertEquals(0L, freeReserveCash(finance.budgetForReserveMovement(today)))
+            assertTrue(runCatching { reserves.move("blocked", today, mapOf("competence-goal" to 1L)) }.isFailure)
+            finance.saveTransaction(receipt(10_000, opening), null, 1)
+            assertEquals(10_000L, freeReserveCash(finance.budgetForReserveMovement(today)))
+            reserves.move("allowed", today, mapOf("competence-goal" to 10_000L))
+            assertEquals(0L, freeReserveCash(finance.budgetForReserveMovement(today)))
+            assertTrue(runCatching { reserves.move("blocked-again", today, mapOf("competence-goal" to 1L)) }.isFailure)
+            assertEquals(10_000L, reserves.state.first().single().savedCents)
+        }
+    }
+
     @Test fun goalStatusActionsPreserveCashAndRejectArchivingAnAccountWithBalance() = runBlocking {
         useRepositories { _, finance, _, reserves ->
             val date = LocalDate.now()
@@ -270,7 +290,7 @@ class ObligationPaymentsTest {
         }
     }
 
-    private suspend fun useRepositories(block: suspend (PlanningRepository, FinanceRepository, CardRepository, ReserveLedgerRepository) -> Unit) {
+    private suspend fun useRepositories(startDay: Int = 1, block: suspend (PlanningRepository, FinanceRepository, CardRepository, ReserveLedgerRepository) -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -279,7 +299,8 @@ class ObligationPaymentsTest {
         })
         try {
             val planning = PlanningRepository(db, prefs)
-            val finance = FinanceRepository(db, planning::importOnce)
+            prefs.setFinancialMonthStart(startDay)
+            val finance = FinanceRepository(db, planning::importOnce) { prefs.financialMonthStart.first() }
             block(planning, finance, CardRepository(db), ReserveLedgerRepository(db, finance))
         } finally {
             db.close()
