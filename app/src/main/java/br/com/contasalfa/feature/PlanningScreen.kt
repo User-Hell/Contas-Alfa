@@ -123,7 +123,10 @@ internal fun PlanningScreen(
                 Column(Modifier.weight(1f)) {
                     Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
                     Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = onAdjustPlan ?: { scrollScope.launch { planPosition.bringIntoView() } }) { Text("Ajustar plano") }
+                    TextButton(onClick = {
+                        if (onAdjustPlan != null) onAdjustPlan()
+                        else scrollScope.launch { planPosition.bringIntoView() }
+                    }) { Text("Ajustar plano") }
                 }
                 if (budget.plannedIncomeCents > 0) {
                     val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)

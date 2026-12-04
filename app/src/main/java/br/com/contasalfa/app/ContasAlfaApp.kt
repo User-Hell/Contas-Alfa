@@ -384,9 +384,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
                                 onTools = showTools,
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
-                                onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
-                                limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
-                                onLimitPresentation = model::setLimitPresentation,
                                 onDueTool = { openDetail(ToolPage.DUE.route) },
                                 upcoming = due,
                                 onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
@@ -714,6 +711,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onCards = { openDetail(CARDS_ROUTE) },
                                 onTools = showTools,
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
+                                onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
+                                limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
+                                onLimitPresentation = model::setLimitPresentation,
                                 onEndFixed = { id ->
                                     val monthToEnd = overviewMonth
                                     model.endCommitment(monthToEnd, id) { undo ->
