@@ -7,6 +7,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InsightTrendEvidenceTest {
+    @Test fun configuresDeficitAndMarginIndependentlyAndReadsLegacyPreferences() {
+        val rule = InsightSensitivity(minimumDeficitCents = 60, deficitMonths = 3, minimumMarginDropBasisPoints = 2_000)
+        assertEquals(rule, InsightSensitivity.decode(rule.encode()))
+        assertEquals(InsightSensitivity(100, 200, 4), InsightSensitivity.decode("100|200|4"))
+        val modest = listOf(sample(-2, 100, 150), sample(-1, 100, 160), sample(0, 100, 170))
+        assertTrue(insightTrendEvidence(march, 1, april, modest, rule).none { it.signal == InsightSignal.REPEATED_DEFICIT })
+        val severe = listOf(sample(-2, 100, 160), sample(-1, 100, 170), sample(0, 100, 180))
+        assertEquals(3, insightTrendEvidence(march, 1, april, severe, rule)
+            .single { it.signal == InsightSignal.REPEATED_DEFICIT }.months.size)
+        val margin = listOf(sample(-2, 100, 10), sample(-1, 100, 20), sample(0, 100, 30))
+        assertTrue(insightTrendEvidence(march, 1, april, margin, rule).none { it.signal == InsightSignal.MARGIN_EROSION })
+    }
+
     @Test fun detectsPositiveMarginErosionUsingTheIncomeOfEachClosedPeriod() {
         val month = YearMonth.of(2026, 3)
         val values = listOf(

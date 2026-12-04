@@ -192,7 +192,7 @@ internal fun InsightsScreen(
         )
         FinanceCard {
             InsightHeading("Diagnóstico do mês")
-            TextButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade de crescimento") }
+            TextButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade dos diagnósticos") }
             AlfaSegments(listOf("Todos", "Atenção", "Oportunidades", "Positivos"), diagnosticFilter) {
                 diagnosticFilter = it
             }
@@ -268,7 +268,7 @@ internal fun InsightsScreen(
                 }
             }
         }
-        if (trend.isNotEmpty()) RealizedTrend(trend)
+        if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6))
         AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
         if (view == 0) {
             FinanceCard {
@@ -410,7 +410,7 @@ private fun InsightBar(
 }
 
 private fun InsightSignal.title() = when (this) {
-    InsightSignal.REPEATED_DEFICIT -> "Déficit pelo segundo mês consecutivo"
+    InsightSignal.REPEATED_DEFICIT -> "Déficit em competências consecutivas"
     InsightSignal.SPENDING_GROWTH -> "Crescimento consecutivo das saídas pagas"
     InsightSignal.DEFICIT_RECOVERY -> "Resultado voltou ao equilíbrio"
     InsightSignal.MARGIN_EROSION -> "Margem realizada caiu em três competências"

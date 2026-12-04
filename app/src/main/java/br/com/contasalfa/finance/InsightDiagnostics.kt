@@ -24,11 +24,16 @@ internal data class InsightSensitivity(
     val minimumGrowthCents: Long = 0L,
     val minimumGrowthBasisPoints: Int = 0,
     val growthMonths: Int = 3,
+    val minimumDeficitCents: Long = 0L,
+    val deficitMonths: Int = 2,
+    val minimumMarginDropBasisPoints: Int = 0,
 ) {
     init {
         require(minimumGrowthCents in 0..MAX_AMOUNT_CENTS)
         require(minimumGrowthBasisPoints in 0..100_000)
         require(growthMonths in 3..6)
+        require(minimumDeficitCents in 0..MAX_AMOUNT_CENTS && deficitMonths in 2..5)
+        require(minimumMarginDropBasisPoints in 0..10_000)
     }
 
     fun matches(previous: Long, current: Long): Boolean {
@@ -41,13 +46,18 @@ internal data class InsightSensitivity(
             BigInteger.valueOf(previous) * BigInteger.valueOf(minimumGrowthBasisPoints.toLong())
     }
 
-    fun encode(): String = "$minimumGrowthCents|$minimumGrowthBasisPoints|$growthMonths"
+    fun isDeficit(balance: Long): Boolean = balance < 0L && balance <= -minimumDeficitCents
+
+    fun encode(): String =
+        "$minimumGrowthCents|$minimumGrowthBasisPoints|$growthMonths|$minimumDeficitCents|$deficitMonths|$minimumMarginDropBasisPoints"
 
     companion object {
         fun decode(encoded: String): InsightSensitivity? = runCatching {
             val values = encoded.split('|')
-            require(values.size == 3)
-            InsightSensitivity(values[0].toLong(), values[1].toInt(), values[2].toInt())
+            require(values.size == 3 || values.size == 6)
+            val growth = InsightSensitivity(values[0].toLong(), values[1].toInt(), values[2].toInt())
+            if (values.size == 3) growth else growth.copy(minimumDeficitCents = values[3].toLong(),
+                deficitMonths = values[4].toInt(), minimumMarginDropBasisPoints = values[5].toInt())
         }.getOrNull()
     }
 }
@@ -86,8 +96,9 @@ private fun insightTrendEvidence(
     val second = coveredMonth(1) ?: return emptyList()
     val first = coveredMonth(2)
     return buildList {
-        if (second.realBalanceCents < 0L && current.realBalanceCents < 0L) {
-            add(InsightTrendEvidence(InsightSignal.REPEATED_DEFICIT, listOf(second, current)))
+        val deficit = (sensitivity.deficitMonths - 1 downTo 0).mapNotNull { coveredMonth(it.toLong()) }
+        if (deficit.size == sensitivity.deficitMonths && deficit.all { sensitivity.isDeficit(it.realBalanceCents) }) {
+            add(InsightTrendEvidence(InsightSignal.REPEATED_DEFICIT, deficit))
         }
         val growth = (sensitivity.growthMonths - 1 downTo 0).mapNotNull { coveredMonth(it.toLong()) }
         if (growth.size == sensitivity.growthMonths && growth.zipWithNext().all { (a, b) ->
@@ -95,14 +106,19 @@ private fun insightTrendEvidence(
             }) {
             add(InsightTrendEvidence(InsightSignal.SPENDING_GROWTH, growth))
         }
-        if (first != null && first.realBalanceCents < 0L && second.realBalanceCents < 0L && current.realBalanceCents >= 0L) {
-            add(InsightTrendEvidence(InsightSignal.DEFICIT_RECOVERY, listOf(first, second, current)))
+        val previousDeficit = (sensitivity.deficitMonths downTo 1).mapNotNull { coveredMonth(it.toLong()) }
+        if (previousDeficit.size == sensitivity.deficitMonths && current.realBalanceCents >= 0L &&
+            previousDeficit.all { sensitivity.isDeficit(it.realBalanceCents) }) {
+            add(InsightTrendEvidence(InsightSignal.DEFICIT_RECOVERY, previousDeficit + current))
         }
         if (first != null) {
             val months = listOf(first, second, current)
             val margins = months.map { it.realizedMarginBasisPoints() }
             if (margins.all { it != null && it > 0L } &&
-                margins.zipWithNext().all { (from, to) -> checkNotNull(from) > checkNotNull(to) }) {
+                margins.zipWithNext().all { (from, to) ->
+                    val drop = checkNotNull(from) - checkNotNull(to)
+                    drop > 0L && drop >= sensitivity.minimumMarginDropBasisPoints
+                }) {
                 add(InsightTrendEvidence(InsightSignal.MARGIN_EROSION, months))
             }
         }

@@ -42,7 +42,8 @@ internal fun writeTransactionPdf(
         canvas.restore()
     }
 
-    PdfDocument().use { document ->
+    val document = PdfDocument()
+    try {
         var offset = 0
         var number = 0
         do {
@@ -79,5 +80,7 @@ internal fun writeTransactionPdf(
             }
         } while (offset < entries.size)
         document.writeTo(output)
+    } finally {
+        document.close()
     }
 }

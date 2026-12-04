@@ -227,7 +227,7 @@ class FinanceRepository internal constructor(
     internal fun realizedTrend(month: YearMonth, startDay: Int): Flow<List<RealizedMonth>> =
         observeFinancialState { state ->
             val shoppingExpenses = database.shoppingDao().linkedExpenses().toSet()
-            dao.projectionTotals(month.minusMonths(5).toString(), month.toString())
+            dao.projectionTotals(month.minusMonths(6).toString(), month.toString())
                 .map { realizedMonth(state.ledger(it, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, LocalDate.now()) }
                 .sortedBy { it.month }
         }
