@@ -54,6 +54,16 @@ O [CI consolidado 47147494299](https://github.com/User-Hell/Contas-Alfa/actions/
 - Cartões. Resumo de faturas e exposição por cartão, com ordenação e atalho. O excesso de um cartão não consome o limite disponível de outro. Meta ganha pausa, reativação e arquivamento no detalhe, com validação transacional de estado e saldo. Permanecem os demais editores de Metas e Reserva e os testes visuais.
 - [CI 47223358811](https://github.com/User-Hell/Contas-Alfa/actions/runs/47223358811) aprovou compilação, unitários e 90/90 instrumentados em `0307e8f`. Os CIs 47222028463 e 47222306974 aprovaram os dois incrementos iniciais de D10. Os intermediários após integração de Reserva e Metas apontaram a importação de `onStart` e a assinatura da ação de Meta; ambos foram corrigidos e estão incluídos no CI consolidado. A intermitência histórica de navegação do Compose permanece aberta.
 
+## Avanço após 6eed9d9
+
+- Reserva. A autorização de aportes consulta a preferência de início do mês e o mesmo recorte do orçamento exibido. A operação continua idempotente e transacional. Caso Android cobre entrada na véspera da competência, aporte no limite e recusa após consumir o saldo.
+- Planejar. O editor tem rota própria, prévia de margem e total planejado e acesso a receitas, fixos, cartões, limites e metas. Ajustar a meta mensal preserva o valor já guardado e os lançamentos. Os compromissos continuam com seus editores originais.
+- Cartões e Fixos. Confirmação prévia de cancelamento ou encerramento de parcelas, com parcelas protegidas exibidas. Teste Android confere prévia, gravação, desfazer e Extrato. Fixos ganhou expansão com previsto, realizado, saldo e acesso ao gerenciamento.
+- Metas e Reserva. Editores específicos para prazo e aporte de Meta, objetivo e cobertura da Reserva, aporte habitual e recomposição. Zero na recomposição pausa a contribuição temporária; vazio volta ao aporte habitual.
+- Limites e Calendário. Cor e limiar de aviso visual por categoria e filtro de Projeções persistem e entram no backup, com restauração instrumentada. Limiar visual não agenda notificações.
+- D09 e D10. Erosão de margem compara resultado sobre receita em três competências encerradas com margem positiva. Comparação em base equivalente usa gráfico mensal/acumulado e seleção do mês. Permanecem em aberto histórico durável, medições de escala, outras fontes de hipóteses, antecipação por parcela e invariância ampliada.
+- [CI 47247553397](https://github.com/User-Hell/Contas-Alfa/actions/runs/47247553397) aprovou 91/91 instrumentados no primeiro commit de competência. O CI intermediário encontrou ligação de argumentos na rota errada e depois uma asserção de sensibilidade contando a regra de erosão. As duas correções entram em `e6a49ae`, aprovado em compilação, unitários e 93/93 instrumentados no [CI 47249526221](https://github.com/User-Hell/Contas-Alfa/actions/runs/47249526221). A validação visual e os portões restantes de §16.13 seguem abertos.
+
 ## Histórico da G1
 
 ## Checkpoint
