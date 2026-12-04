@@ -169,7 +169,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             if (sourceEditing != null) {
                 val old = active.changes.getOrNull(sourceEditing)
                 val taken = active.changes.filterIndexed { index, change -> index != sourceEditing && change.enabled }
-                    .mapNotNull { it.officialChange?.source?.id }.toSet()
+                    .flatMap { it.officialChange?.occurrences.orEmpty().map { occurrence -> occurrence.id } }.toSet()
                 key(active.id, sourceEditing) {
                     ScenarioSourceEditor(active.reference, old, taken, busy, { sourceIndex = null }) { change ->
                         val changes = if (old == null) active.changes + change
@@ -347,7 +347,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             }
                         } ?: active.changes.withIndex().any { (otherIndex, other) ->
                             otherIndex != index && other.enabled && other.officialChange != null &&
-                                other.officialChange.source.id == item.officialChange?.source?.id
+                                item.officialChange?.conflictsWith(other.officialChange) == true
                         }
                         TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null &&
                             advanceIndex == null && sourceIndex == null && (item.enabled || !collides), onClick = {

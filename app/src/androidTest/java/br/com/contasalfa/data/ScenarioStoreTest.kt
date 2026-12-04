@@ -63,6 +63,36 @@ class ScenarioStoreTest {
         }
     }
 
+    @Test fun officialDurationKeepsCapturedOccurrencesAndNeverFillsAGap() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ScenarioStore(context)
+        val first = YearMonth.of(2026, 12)
+        val gap = first.plusMonths(1)
+        val last = gap.plusMonths(1)
+        val salary = br.com.contasalfa.finance.ScenarioOfficialSource("income-dec", "Receita",
+            br.com.contasalfa.finance.ScenarioSourceType.INCOME, first, first.atDay(26), 1_000, "salary")
+        val later = salary.copy(id = "income-feb", month = last, due = last.atDay(26), cents = 1_200)
+        val ref = ScenarioReference(20_000, mapOf(first to 10_000L, gap to 9_000L, last to 8_000L), 26,
+            officialSources = listOf(salary, later))
+        val duration = br.com.contasalfa.finance.ScenarioOfficialChange(salary, 0L, listOf(later))
+        val overlap = br.com.contasalfa.finance.ScenarioOfficialChange(later, 100L)
+        val scenario = FinancialScenario(UUID.randomUUID().toString(), "Vigência", ref, listOf(
+            ScenarioChange(first, "Perda de receita", 0, lastMonth = null, officialChange = duration),
+            ScenarioChange(last, "Ocorrência sobreposta", 0, officialChange = overlap),
+        ))
+        try {
+            store.save(scenario)
+            val persisted = decodeScenarioBackup(store.backupSnapshot()).single { it.id == scenario.id }
+            assertEquals(scenario, persisted)
+            assertEquals(listOf(9_000L, 9_000L, 6_800L), persisted.months().map { it.simulatedCents })
+            store.reviseReference(scenario.id, ref.copy(officialSources = listOf(salary, later.copy(cents = 1_300))))
+            val revised = store.scenarios.first().single { it.id == scenario.id }
+            assertEquals(listOf(10_000L, 9_000L, 8_000L), revised.months().map { it.simulatedCents })
+        } finally {
+            store.delete(scenario.id)
+        }
+    }
+
     @Test fun duplicateEditRefreshAndDeleteKeepTheOriginalScenarioIndependent() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = ScenarioStore(context)

@@ -36,8 +36,9 @@ internal data class ScenarioChange(
         require(purchase == null || (lastMonth == month && deltaCents == 0L && advance == null))
         require(advance == null || (lastMonth == month && deltaCents == 0L))
         require(officialChange == null ||
-            (purchase == null && advance == null && lastMonth == month && deltaCents == 0L &&
-                month == officialChange.source.month))
+            (purchase == null && advance == null && deltaCents == 0L &&
+                month == officialChange.source.month &&
+                officialChange.occurrences.all { lastMonth == null || it.month <= lastMonth }))
     }
 
     fun appliesTo(target: YearMonth): Boolean =
@@ -59,6 +60,7 @@ internal data class FinancialScenario(
 
 internal enum class ScenarioSourceType(val label: String, val isIncome: Boolean = false) {
     INCOME("Receita prevista", true), FIXED("Conta fixa"), INSTALLMENT("Parcela avulsa"), STATEMENT("Fatura"),
+    EVERYDAY_LIMIT("Limites do dia a dia"), SAVINGS_PLAN("Economia do plano"),
 }
 
 internal data class ScenarioOfficialSource(
@@ -68,21 +70,44 @@ internal data class ScenarioOfficialSource(
     val month: YearMonth,
     val due: LocalDate?,
     val cents: Long,
+    val seriesId: String? = null,
+    val minimumCents: Long = if (type.isIncome || type == ScenarioSourceType.SAVINGS_PLAN) 0L else cents,
 ) {
-    init { require(id.isNotBlank() && title.isNotBlank() && cents in 1..MAX_AMOUNT_CENTS) }
+    init {
+        require(id.isNotBlank() && title.isNotBlank() && cents in 1..MAX_AMOUNT_CENTS)
+        require(minimumCents in 0..cents && (seriesId == null || seriesId.isNotBlank()))
+    }
 
-    fun accepts(value: Long): Boolean = value in 0..MAX_AMOUNT_CENTS &&
-        value != cents && (type.isIncome || value > cents)
+    fun accepts(value: Long): Boolean = value in minimumCents..MAX_AMOUNT_CENTS
 }
 
-internal data class ScenarioOfficialChange(val source: ScenarioOfficialSource, val remainingCents: Long) {
-    init { require(source.accepts(remainingCents)) }
+internal data class ScenarioOfficialChange(
+    val source: ScenarioOfficialSource,
+    val remainingCents: Long,
+    val following: List<ScenarioOfficialSource> = emptyList(),
+) {
+    val occurrences get() = listOf(source) + following
 
-    fun applies(reference: ScenarioReference): Boolean =
-        source in reference.officialSources && reference.margins[source.month] != null
+    init {
+        require(occurrences.all { it.accepts(remainingCents) } && occurrences.any { it.cents != remainingCents })
+        require(following.all { source.seriesId != null && it.seriesId == source.seriesId &&
+            it.type == source.type && it.month >= source.month })
+        require(occurrences.map { it.id }.distinct().size == occurrences.size)
+    }
 
-    val impactCents: Long get() =
-        if (source.type.isIncome) remainingCents - source.cents else source.cents - remainingCents
+    fun applies(reference: ScenarioReference): Boolean = occurrences.all {
+        it in reference.officialSources && reference.margins[it.month] != null
+    }
+
+    fun conflictsWith(other: ScenarioOfficialChange): Boolean =
+        occurrences.any { occurrence -> other.occurrences.any { it.id == occurrence.id } }
+
+    val impactCents: Long get() = impactByMonth().values.fold(0L, Math::addExact)
+
+    fun impactByMonth(): Map<YearMonth, Long> = occurrences.groupingBy { it.month }.fold(0L) { sum, occurrence ->
+        val delta = if (occurrence.type.isIncome) remainingCents - occurrence.cents else occurrence.cents - remainingCents
+        Math.addExact(sum, delta)
+    }
 }
 internal data class ScenarioMonth(val month: YearMonth, val originalCents: Long?, val simulatedCents: Long?)
 
@@ -193,14 +218,14 @@ internal data class ScenarioAdvance(val bill: ScenarioBill, val date: LocalDate,
 
 private fun List<ScenarioChange>.activeFor(reference: ScenarioReference): List<ScenarioChange> {
     val reserved = mutableListOf<ScenarioAdvance>()
-    val changedSources = hashSetOf<String>()
+    val changedSources = mutableListOf<ScenarioOfficialChange>()
     return filter { change ->
         change.enabled && when {
             change.advance != null -> change.advance.let { move ->
                 move.applies(reference) && reserved.none(move::conflictsWith) && reserved.add(move)
             }
             change.officialChange != null -> change.officialChange.let { adjustment ->
-                adjustment.applies(reference) && changedSources.add(adjustment.source.id)
+                adjustment.applies(reference) && changedSources.none(adjustment::conflictsWith) && changedSources.add(adjustment)
             }
             else -> true
         }
@@ -209,7 +234,7 @@ private fun List<ScenarioChange>.activeFor(reference: ScenarioReference): List<S
 
 private fun ScenarioChange.scheduledImpact(reference: ScenarioReference): Map<YearMonth, Long>? {
     if (purchase != null) return purchase.monthlyCosts(reference.startDay).mapValues { -it.value }
-    if (officialChange != null) return mapOf(officialChange.source.month to officialChange.impactCents)
+    if (officialChange != null) return officialChange.impactByMonth()
     val move = advance ?: return null
     val target = reference.competence(move.date)
     val origin = reference.competence(move.bill.due)

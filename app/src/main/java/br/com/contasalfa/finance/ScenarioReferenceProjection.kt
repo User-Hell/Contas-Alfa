@@ -19,8 +19,23 @@ internal fun FinancialCalendarEvent.scenarioOfficialSource(month: YearMonth): Sc
         is CalendarEventSource.Statement -> "statement:${origin.month}"
         else -> return null
     }
-    return ScenarioOfficialSource(key, title, kind, month, date, cents)
+    val series = (source as? CalendarEventSource.Commitment)?.item?.takeIf {
+        kind == ScenarioSourceType.INCOME || kind == ScenarioSourceType.FIXED
+    }?.let { "fixed:${it.id}" }
+    return ScenarioOfficialSource(key, title, kind, month, date, cents, series)
 }
+
+internal fun scenarioPlanSources(month: YearMonth, budget: MonthlyBudget, savings: Long?): List<ScenarioOfficialSource> =
+    buildList {
+        budget.plannedEverydayLimitCents?.takeIf { it in 1..MAX_AMOUNT_CENTS }?.let { limit ->
+            add(ScenarioOfficialSource("limit:$month", "Limites do dia a dia", ScenarioSourceType.EVERYDAY_LIMIT,
+                month, null, limit, "limit", budget.everydayCents.coerceIn(0L, limit)))
+        }
+        savings?.takeIf { it in 1..MAX_AMOUNT_CENTS }?.let { planned ->
+            add(ScenarioOfficialSource("savings:$month", "Economia do plano", ScenarioSourceType.SAVINGS_PLAN,
+                month, null, planned, "savings"))
+        }
+    }
 
 internal fun scenarioPeriodMargin(
     budget: MonthlyBudget,

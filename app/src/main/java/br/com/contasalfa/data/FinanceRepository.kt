@@ -11,6 +11,7 @@ import br.com.contasalfa.finance.closeMonth
 import br.com.contasalfa.finance.planForClosing
 import br.com.contasalfa.finance.financialCalendar
 import br.com.contasalfa.finance.scenarioOfficialSource
+import br.com.contasalfa.finance.scenarioPlanSources
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
@@ -163,7 +164,9 @@ class FinanceRepository internal constructor(
                     )
                 }
             }
-            month to br.com.contasalfa.finance.scenarioPeriodMargin(state.budget(ledger.summary), calendar)
+            val budget = state.budget(ledger.summary)
+            sources += scenarioPlanSources(month, budget, ledger.summary.savingsTargetCents)
+            month to br.com.contasalfa.finance.scenarioPeriodMargin(budget, calendar)
         }
         br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(), margins, startDay,
             bills.distinctBy { it.id }.sortedWith(compareBy({ it.due }, { it.id })),
