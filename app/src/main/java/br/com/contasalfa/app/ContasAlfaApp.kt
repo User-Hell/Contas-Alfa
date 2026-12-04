@@ -74,6 +74,7 @@ import br.com.contasalfa.feature.FIXED_CENTER_ROUTE
 import br.com.contasalfa.feature.SUBSCRIPTIONS_ROUTE
 import br.com.contasalfa.feature.SubscriptionsScreen
 import br.com.contasalfa.feature.PLAN_EDITOR_ROUTE
+import br.com.contasalfa.feature.PLAN_LIMITS_ROUTE
 import br.com.contasalfa.feature.PlanEditor
 import br.com.contasalfa.feature.FIXED_HISTORY_ROUTE
 import br.com.contasalfa.feature.FixedRealizationHistory
@@ -145,7 +146,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
             in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE, SUBSCRIPTIONS_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, SUBSCRIPTIONS_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -620,7 +621,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onIncome = manageFixed,
                             onFixed = { openDetail(FIXED_CENTER_ROUTE) },
                             onCards = { openDetail(CARDS_ROUTE) },
-                            onLimits = { openPlanning(limits = true) },
+                            onLimits = { openDetail("planning-limits/$overviewMonth") },
                             onGoals = { openDetail("financial-goals") },
                             onSave = { target -> model.saveSavingsTarget(overviewMonth, target) { nav.popBackStack() } },
                         )
@@ -714,71 +715,77 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         }
                     }
 
-                    composable(AppTab.PLANNING.route) {
-                        val state by model.settingsState.collectAsStateWithLifecycle()
-                        val categories by model.categories.collectAsStateWithLifecycle()
-                        val previousLimits = key(overviewMonth) {
-                            remember(model, overviewMonth) { model.categoryLimits(overviewMonth.minusMonths(1)) }
-                                .collectAsStateWithLifecycle(initialValue = emptyList()).value
-                        }
-                        val data = planningMonth(model, overviewMonth)
-                        if (data == null) {
-                            Loading()
-                        } else {
-                            PlanningScreen(
-                                data.summary, data.limits, data.transactions, data.commitments, categories, changeMonth,
-                                onSaveLimit = { change, done -> model.saveCategoryLimits(overviewMonth, listOf(change), done) },
-                                scheduledLimits = remember(model, overviewMonth) { model.scheduledCategoryLimits(overviewMonth) },
-                                previousMonthLimits = previousLimits,
-                                onGoals = { openDetail("financial-goals") },
-                                onReserve = { openDetail("emergency-reserve") },
-                                onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(overviewMonth, names, done) },
-                                showLimits = planningLimits,
-                                onStatementPaid = { model.setStatementPaid(overviewMonth, it) },
-                                onSaveSavings = { target, saved -> model.saveSavings(overviewMonth, target, saved) },
-                                onFixedPaid = { id, paid -> model.setCommitmentPaid(overviewMonth, id, paid) },
-                                onManageFixed = manageFixed,
-                                onMarkFixed = markFixed,
-                                onManageStatement = { manageStatement(overviewMonth) },
-                                onCreateFixed = { model.addCommitment(overviewMonth, it) },
-                                onCards = { openDetail(CARDS_ROUTE) },
-                                onTools = showTools,
-                                onPlanTool = { openDetail(ToolPage.PLAN.route) },
-                                onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
-                                onLimitEntries = { category -> openExtract(overviewMonth, category, fromReport = true) },
-                                objectives = model.reserveLedger.state.collectAsStateWithLifecycle(initialValue = emptyList()).value
-                                    .filter { it.account.status == "ACTIVE" },
-                                onObjective = { id ->
-                                    if (id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID) openDetail(id)
-                                    else nav.navigate("goal-details/${android.net.Uri.encode(id)}")
-                                },
-                                onSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
-                                onProjections = { openDetail(ToolPage.PROJECTION.route) },
-                                onCalendar = { openReport(overviewMonth, CALENDAR_ROUTE) },
-                                limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
-                                onLimitPresentation = { category, value ->
-                                    model.setLimitPresentation(category, value)
-                                    if (value?.warningPercent != null && !context.canNotify()) {
-                                        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
-                                                context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        } else coroutineScope.launch { feedback.showSnackbar("Ative as notificações do Arcanum nos ajustes do Android.") }
-                                    }
-                                },
-                                onEndFixed = { id ->
-                                    val monthToEnd = overviewMonth
-                                    model.endCommitment(monthToEnd, id) { undo ->
-                                        feedback.currentSnackbarData?.dismiss()
-                                        coroutineScope.launch {
-                                            if (feedback.showSnackbar("Fixo encerrado", actionLabel = "Desfazer",
-                                                    withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
-                                            ) undo()
+                    listOf(AppTab.PLANNING.route, PLAN_LIMITS_ROUTE).forEach { route ->
+                        composable(route) { entry ->
+                            val limitsOnly = route == PLAN_LIMITS_ROUTE
+                            val planningPeriod = entry.arguments?.getString("month")?.let(YearMonth::parse) ?: overviewMonth
+                            val state by model.settingsState.collectAsStateWithLifecycle()
+                            val categories by model.categories.collectAsStateWithLifecycle()
+                            val previousLimits = key(planningPeriod) {
+                                remember(model, planningPeriod) { model.categoryLimits(planningPeriod.minusMonths(1)) }
+                                    .collectAsStateWithLifecycle(initialValue = emptyList()).value
+                            }
+                            val data = planningMonth(model, planningPeriod)
+                            if (data == null) {
+                                Loading()
+                            } else {
+                                PlanningScreen(
+                                    data.summary, data.limits, data.transactions, data.commitments, categories, changeMonth,
+                                    onSaveLimit = { change, done -> model.saveCategoryLimits(planningPeriod, listOf(change), done) },
+                                    scheduledLimits = remember(model, planningPeriod) { model.scheduledCategoryLimits(planningPeriod) },
+                                    previousMonthLimits = previousLimits,
+                                    onGoals = { openDetail("financial-goals") },
+                                    onReserve = { openDetail("emergency-reserve") },
+                                    onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(planningPeriod, names, done) },
+                                    showLimits = !limitsOnly && planningLimits,
+                                    onOpenLimits = { openDetail("planning-limits/$planningPeriod") },
+                                    onBackFromLimits = if (limitsOnly) ({ nav.popBackStack() }) else null,
+                                    onStatementPaid = { model.setStatementPaid(planningPeriod, it) },
+                                    onSaveSavings = { target, saved -> model.saveSavings(planningPeriod, target, saved) },
+                                    onFixedPaid = { id, paid -> model.setCommitmentPaid(planningPeriod, id, paid) },
+                                    onManageFixed = manageFixed,
+                                    onMarkFixed = markFixed,
+                                    onManageStatement = { manageStatement(planningPeriod) },
+                                    onCreateFixed = { model.addCommitment(planningPeriod, it) },
+                                    onCards = { openDetail(CARDS_ROUTE) },
+                                    onTools = showTools,
+                                    onPlanTool = { openDetail(ToolPage.PLAN.route) },
+                                    onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
+                                    onLimitEntries = { category -> openExtract(planningPeriod, category, fromReport = true) },
+                                    objectives = model.reserveLedger.state.collectAsStateWithLifecycle(initialValue = emptyList()).value
+                                        .filter { it.account.status == "ACTIVE" },
+                                    onObjective = { id ->
+                                        if (id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID) openDetail(id)
+                                        else nav.navigate("goal-details/${android.net.Uri.encode(id)}")
+                                    },
+                                    onSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
+                                    onProjections = { openDetail(ToolPage.PROJECTION.route) },
+                                    onCalendar = { openReport(planningPeriod, CALENDAR_ROUTE) },
+                                    limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
+                                    onLimitPresentation = { category, value ->
+                                        model.setLimitPresentation(category, value)
+                                        if (value?.warningPercent != null && !context.canNotify()) {
+                                            if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                                                    context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            } else coroutineScope.launch { feedback.showSnackbar("Ative as notificações do Arcanum nos ajustes do Android.") }
                                         }
-                                    }
-                                },
-                                saving = state.saving, error = state.error,
-                                projection = model.projection.collectAsStateWithLifecycle().value,
-                            )
+                                    },
+                                    onEndFixed = { id ->
+                                        val monthToEnd = planningPeriod
+                                        model.endCommitment(monthToEnd, id) { undo ->
+                                            feedback.currentSnackbarData?.dismiss()
+                                            coroutineScope.launch {
+                                                if (feedback.showSnackbar("Fixo encerrado", actionLabel = "Desfazer",
+                                                        withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+                                                ) undo()
+                                            }
+                                        }
+                                    },
+                                    saving = state.saving, error = state.error,
+                                    projection = model.projection.collectAsStateWithLifecycle().value,
+                                )
+                            }
                         }
                     }
                 }

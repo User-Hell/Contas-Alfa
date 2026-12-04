@@ -3,6 +3,10 @@ package br.com.contasalfa.data
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.semantics.SemanticsProperties
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -68,6 +72,22 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Fixos e salário").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun returnsFromPlanLimitsWithoutDiscardingUnsavedSavings() {
+        compose.onNodeWithTag("tab-planning").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar plano").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("123,45")
+        compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Limites do dia a dia").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Limites do dia a dia").assertIsDisplayed()
+        compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
+        val field = compose.onNode(hasSetTextAction()).performScrollTo().fetchSemanticsNode()
+        assertEquals("123,45", field.config[SemanticsProperties.EditableText].text)
     }
 
     @Test

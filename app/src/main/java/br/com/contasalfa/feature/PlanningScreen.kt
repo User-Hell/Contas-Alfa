@@ -88,6 +88,8 @@ internal fun PlanningScreen(
     onSimulator: (() -> Unit)? = null,
     onProjections: (() -> Unit)? = null,
     onCalendar: (() -> Unit)? = null,
+    onOpenLimits: (() -> Unit)? = null,
+    onBackFromLimits: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
@@ -114,101 +116,122 @@ internal fun PlanningScreen(
         .mapTo(hashSetOf()) { limitCategoryKey(it.name) }
     val copyCandidates = templates.distinctBy { limitCategoryKey(it.name) }
         .filter { limitCategoryKey(it.name) !in existingKeys }
-    FinanceScreen(title = if (onTools == null) "Planejar" else null) {
-        onTools?.let { open ->
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                ToolsButton(open)
-                Text("Planejar", style = br.com.contasalfa.app.AlfaTokens.Title)
-            }
+    val limitsOnly = onBackFromLimits != null
+    val screenTitle = if (limitsOnly) "Limites" else if (onTools == null) "Planejar" else null
+    FinanceScreen(title = screenTitle) {
+        if (onBackFromLimits != null) {
+            TextButton(onClick = onBackFromLimits) { Text("‹ Voltar") }
+            Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
-        val distributed = budget.plannedIncomeCents - budget.freeMarginCents
-        val distribution = listOf(
-            "Contas fixas" to budget.plannedFixedCents,
-            "Cartões e parcelas" to budget.plannedOtherObligationsCents,
-            "Limites de gastos" to (budget.plannedEverydayLimitCents ?: 0L),
-            "Dinheiro a guardar" to budget.plannedSavingsCents,
-        )
-        SectionCard {
-            Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
-                    Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = {
-                        if (onAdjustPlan != null) onAdjustPlan()
-                        else scrollScope.launch { planPosition.bringIntoView() }
-                    }) { Text("Ajustar plano") }
-                }
-                if (budget.plannedIncomeCents > 0) {
-                    val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
-                    Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize())
-                        Text("${(fraction * 100).toInt()}%")
-                    }
+        if (!limitsOnly) {
+            onTools?.let { open ->
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    ToolsButton(open)
+                    Text("Planejar", style = br.com.contasalfa.app.AlfaTokens.Title)
                 }
             }
-            HorizontalDivider()
-            OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
-            OverviewLine("Total planejado", "", formatMoney(distributed))
-        }
-        PlanNotice(budget.planOverrunCents, onPlanTool)
-        SectionCard {
-            Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
-            distribution.forEachIndexed { index, (label, cents) ->
-                val colors = MaterialTheme.colorScheme
-                val tint = listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
-                OverviewLine(label, "", formatMoney(cents))
-                LinearProgressIndicator(progress = {
-                    limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f)
-                }, modifier = Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp)),
-                    color = tint)
-            }
-        }
-        if (onGoals != null && onReserve != null) SectionCard {
-            Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onGoals) { Text("Ver metas") }
-                TextButton(onClick = onReserve) { Text("Reserva de emergência") }
-            }
-            if (objectives.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(objectives, key = { it.account.id }) { (account, saved) ->
-                    Surface(onClick = { onObjective(account.id) }, modifier = Modifier.width(212.dp).heightIn(min = 138.dp),
-                        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(if (account.id == EMERGENCY_RESERVE_ID) "Reserva" else "Meta",
-                                style = MaterialTheme.typography.labelMedium)
-                            Text(account.name, maxLines = 2, style = MaterialTheme.typography.titleSmall)
-                            Text("${formatMoney(saved)} / ${formatMoney(account.targetCents)}")
-                            LinearProgressIndicator(progress = { limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-            }
-        }
-        if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
+            val distributed = budget.plannedIncomeCents - budget.freeMarginCents
+            val distribution = listOf(
+                "Contas fixas" to budget.plannedFixedCents,
+                "Cartões e parcelas" to budget.plannedOtherObligationsCents,
+                "Limites de gastos" to (budget.plannedEverydayLimitCents ?: 0L),
+                "Dinheiro a guardar" to budget.plannedSavingsCents,
+            )
             SectionCard {
-                Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
-                val shortcuts = listOf("Limites" to { scrollScope.launch { limitsPosition.bringIntoView() }; Unit },
-                    "Metas" to onGoals, "Simulador" to onSimulator, "Projeções" to onProjections, "Calendário" to onCalendar)
-                shortcuts.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { (label, action) ->
-                            OutlinedButton(onClick = action, modifier = Modifier.weight(1f)) { Text(label) }
+                Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
+                        Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
+                        TextButton(onClick = {
+                            if (onAdjustPlan != null) onAdjustPlan()
+                            else scrollScope.launch { planPosition.bringIntoView() }
+                        }) { Text("Ajustar plano") }
+                    }
+                    if (budget.plannedIncomeCents > 0) {
+                        val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
+                        Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize())
+                            Text("${(fraction * 100).toInt()}%")
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                HorizontalDivider()
+                OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
+                OverviewLine("Total planejado", "", formatMoney(distributed))
+            }
+            PlanNotice(budget.planOverrunCents, onPlanTool)
+            SectionCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
+                    onAdjustPlan?.let { adjust -> TextButton(onClick = adjust) { Text("Ajustar") } }
+                }
+                distribution.forEachIndexed { index, (label, cents) ->
+                    val colors = MaterialTheme.colorScheme
+                    val tint = listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
+                    val open = when (index) {
+                        0 -> onAdjustPlan
+                        1 -> onCards
+                        2 -> onOpenLimits
+                        else -> onAdjustPlan
+                    }
+                    Box(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))) {
+                        OverviewLine(label, "", formatMoney(cents))
+                    }
+                    LinearProgressIndicator(progress = {
+                        limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f)
+                    }, modifier = Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp)),
+                        color = tint)
+                }
+            }
+            if (onGoals != null && onReserve != null) SectionCard {
+                Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onGoals) { Text("Ver metas") }
+                    TextButton(onClick = onReserve) { Text("Reserva de emergência") }
+                }
+                if (objectives.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(objectives, key = { it.account.id }) { (account, saved) ->
+                        Surface(onClick = { onObjective(account.id) }, modifier = Modifier.width(212.dp).heightIn(min = 138.dp),
+                            shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(if (account.id == EMERGENCY_RESERVE_ID) "Reserva" else "Meta",
+                                    style = MaterialTheme.typography.labelMedium)
+                                Text(account.name, maxLines = 2, style = MaterialTheme.typography.titleSmall)
+                                Text("${formatMoney(saved)} / ${formatMoney(account.targetCents)}")
+                                LinearProgressIndicator(progress = { limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth())
+                            }
+                        }
                     }
                 }
             }
+            if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
+                SectionCard {
+                    Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
+                    val openLimits = onOpenLimits ?: { scrollScope.launch { limitsPosition.bringIntoView() }; Unit }
+                    val shortcuts = listOf("Limites" to openLimits,
+                        "Metas" to onGoals, "Simulador" to onSimulator, "Projeções" to onProjections, "Calendário" to onCalendar)
+                    shortcuts.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (label, action) ->
+                                OutlinedButton(onClick = action, modifier = Modifier.weight(1f)) { Text(label) }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(planPosition)) { Text("Cartões") }
+            FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
+                budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,
+                onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
+            if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(planPosition)) { Text("Cartões") }
-        FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
-            budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,
-            onMarkFixed = onMarkFixed, onManageStatement = onManageStatement, competence = month)
-        if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         var limitOrder by rememberSaveable { mutableStateOf(0) }
         var selectedLimitName by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
         val categoryUsage = remember(limits, transactions, limitOrder) {
@@ -392,8 +415,10 @@ internal fun PlanningScreen(
                 TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
             }
         }
-        SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
-        projection?.let { FinancialProjectionCard(it) }
+        if (!limitsOnly) {
+            SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
+            projection?.let { FinancialProjectionCard(it) }
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
     removingLimit?.let { name ->

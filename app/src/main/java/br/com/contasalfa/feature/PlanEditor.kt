@@ -9,16 +9,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import kotlin.math.roundToLong
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.limitUsageRatio
@@ -26,6 +31,7 @@ import br.com.contasalfa.finance.parseSettlementMoney
 import java.time.LocalDate
 
 internal const val PLAN_EDITOR_ROUTE = "edit-monthly-plan"
+internal const val PLAN_LIMITS_ROUTE = "planning-limits/{month}"
 
 @Composable
 internal fun PlanEditor(
@@ -52,6 +58,8 @@ internal fun PlanEditor(
     val budget = calculateMonthlyBudget(summary.copy(savingsTargetCents = if (valid) cents else summary.savingsTargetCents),
         LocalDate.now())
     val total = budget.plannedIncomeCents - budget.freeMarginCents
+    val currentSaving = if (valid) cents ?: 0L else summary.savingsTargetCents ?: 0L
+    val savingCeiling = maxOf(budget.freeMarginCents + currentSaving, currentSaving).coerceIn(0L, MAX_AMOUNT_CENTS)
     FinanceScreen(title = "Ajustar plano") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(enabled = !busy, onClick = onBack) { Text("‹ Voltar") }
@@ -96,6 +104,13 @@ internal fun PlanEditor(
         SectionCard {
             OverviewLine("Limites de gastos", "", budget.plannedEverydayLimitCents?.let(::formatMoney) ?: "Sem limite")
             TextButton(onClick = onLimits) { Text("Ajustar categorias") }
+            if (savingCeiling > 0L) Slider(
+                value = currentSaving.toFloat(),
+                onValueChange = { target = moneyInput(it.roundToLong().coerceIn(0L, savingCeiling)) },
+                valueRange = 0f..savingCeiling.toFloat(),
+                enabled = !busy && valid,
+                modifier = Modifier.semantics { contentDescription = "Ajustar dinheiro a guardar" },
+            )
             SheetMoneyField(target, { target = it }, "Meta de dinheiro a guardar", !busy)
             if (!valid) Text("Informe um valor válido.", color = MaterialTheme.colorScheme.error)
             TextButton(onClick = onGoals) { Text("Ver metas") }
