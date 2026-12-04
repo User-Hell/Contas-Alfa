@@ -247,12 +247,9 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         if (comparison == null) {
                             Text("Os cenários têm referências diferentes. Atualize a referência de cada um para comparar sobre a mesma base.")
                         } else {
-                            comparison.take(12).forEach { month ->
-                                Text(monthLabel(month.month), style = MaterialTheme.typography.titleSmall)
-                                Text("Base: ${month.originalCents?.let(::formatMoney) ?: "Sem referência"}")
-                                OverviewLine(active.name, "", month.firstCents?.let(::formatMoney) ?: "Sem referência")
-                                OverviewLine(other.name, "", month.secondCents?.let(::formatMoney) ?: "Sem referência")
-                            }
+                            ScenarioImpactChart(active, comparison.take(12).map {
+                                ScenarioMonth(it.month, it.firstCents, it.secondCents)
+                            }, comparedWith = other)
                         }
                     }
                 }

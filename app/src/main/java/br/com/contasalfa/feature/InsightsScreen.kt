@@ -43,6 +43,7 @@ import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.CategorySpending
 import br.com.contasalfa.finance.FinancialMonth
 import br.com.contasalfa.finance.InsightSignal
+import br.com.contasalfa.finance.realizedMarginBasisPoints
 import br.com.contasalfa.finance.InsightSensitivity
 import br.com.contasalfa.finance.MonthlyInsights
 import br.com.contasalfa.finance.RecordedSpendingComparison
@@ -209,21 +210,20 @@ internal fun InsightsScreen(
                 if (diagnosticFilter == 0 || diagnosticFilter == evidenceFilter) {
                     visible = true
                     val title = evidence.signal.title()
-                    val spending = evidence.signal == InsightSignal.SPENDING_GROWTH
                     TextButton(onClick = {
                         expandedSignal = evidence.signal.name.takeUnless { it == expandedSignal }
                     }) { Text(title) }
                     if (expandedSignal == evidence.signal.name) {
                         Text(
-                            if (spending) "Saídas pagas em competências encerradas."
-                            else "Receitas recebidas menos saídas pagas em competências encerradas.",
+                            when (evidence.signal) {
+                                InsightSignal.SPENDING_GROWTH -> "Saídas pagas em competências encerradas."
+                                InsightSignal.MARGIN_EROSION -> "Resultado realizado dividido pela receita recebida. Três competências com margem positiva em queda."
+                                else -> "Receitas recebidas menos saídas pagas em competências encerradas."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         evidence.months.forEach { sample ->
-                            InsightAmount(
-                                monthLabel(sample.month),
-                                if (spending) sample.cashExpenseCents else sample.realBalanceCents,
-                            )
+                            InsightEvidenceLine(evidence.signal, sample)
                         }
                         TextButton(onClick = onOpenHistory) { Text("Ver histórico financeiro") }
                     }
@@ -248,9 +248,8 @@ internal fun InsightsScreen(
                         Text("${monthLabel(competence)} · ${occurrence.signal.title()}")
                     }
                     if (expandedOccurrence == key) {
-                        val spending = occurrence.signal == InsightSignal.SPENDING_GROWTH
                         occurrence.months.forEach { sample ->
-                            InsightAmount(monthLabel(sample.month), if (spending) sample.cashExpenseCents else sample.realBalanceCents)
+                            InsightEvidenceLine(occurrence.signal, sample)
                         }
                         if (competence != month) TextButton(onClick = { onMonthChange(competence) }) {
                             Text("Abrir competência")
@@ -404,4 +403,17 @@ private fun InsightSignal.title() = when (this) {
     InsightSignal.REPEATED_DEFICIT -> "Déficit pelo segundo mês consecutivo"
     InsightSignal.SPENDING_GROWTH -> "Crescimento consecutivo das saídas pagas"
     InsightSignal.DEFICIT_RECOVERY -> "Resultado voltou ao equilíbrio"
+    InsightSignal.MARGIN_EROSION -> "Margem realizada caiu em três competências"
+}
+
+@Composable
+private fun InsightEvidenceLine(signal: InsightSignal, sample: br.com.contasalfa.finance.RealizedMonth) {
+    if (signal == InsightSignal.MARGIN_EROSION) {
+        val value = sample.realizedMarginBasisPoints()
+        val percent = value?.let { java.math.BigDecimal.valueOf(it, 2).toPlainString().replace('.', ',') + "%" }
+        OverviewLine(monthLabel(sample.month), "", percent ?: "Indisponível")
+    } else {
+        InsightAmount(monthLabel(sample.month),
+            if (signal == InsightSignal.SPENDING_GROWTH) sample.cashExpenseCents else sample.realBalanceCents)
+    }
 }

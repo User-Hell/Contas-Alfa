@@ -33,10 +33,14 @@ import br.com.contasalfa.finance.accumulatedScenarioMargins
 import br.com.contasalfa.finance.formatMoney
 
 @Composable
-internal fun ScenarioImpactChart(scenario: FinancialScenario, months: List<ScenarioMonth>) {
+internal fun ScenarioImpactChart(
+    scenario: FinancialScenario,
+    months: List<ScenarioMonth>,
+    comparedWith: FinancialScenario? = null,
+) {
     if (months.isEmpty()) return
-    var accumulated by rememberSaveable(scenario.id) { mutableStateOf(false) }
-    var selectedMonth by rememberSaveable(scenario.id) { mutableStateOf(months.first().month.toString()) }
+    var accumulated by rememberSaveable(scenario.id, comparedWith?.id) { mutableStateOf(false) }
+    var selectedMonth by rememberSaveable(scenario.id, comparedWith?.id) { mutableStateOf(months.first().month.toString()) }
     val values = remember(months, accumulated) {
         if (accumulated) months.accumulatedScenarioMargins() else months
     }
@@ -53,7 +57,9 @@ internal fun ScenarioImpactChart(scenario: FinancialScenario, months: List<Scena
     val colors = MaterialTheme.colorScheme
     val samples = values.flatMap { listOfNotNull(it.originalCents, it.simulatedCents) }
     if (samples.isNotEmpty()) {
-        Text("Original · linha tracejada   /   Simulado · linha contínua",
+        val firstName = comparedWith?.let { scenario.name } ?: "Original"
+        val secondName = comparedWith?.name ?: "Simulado"
+        Text("$firstName · linha tracejada   /   $secondName · linha contínua",
             style = MaterialTheme.typography.bodySmall)
         val lower = minOf(0.0, samples.min().toDouble())
         val upper = maxOf(0.0, samples.max().toDouble())
@@ -111,12 +117,12 @@ internal fun ScenarioImpactChart(scenario: FinancialScenario, months: List<Scena
             FilterChip(index == selectedIndex, { selectedMonth = month.month.toString() }, { Text(monthLabel(month.month)) })
         }
     }
-    OverviewLine("Margem original", "", selection.originalCents?.let(::formatMoney) ?: "Sem referência")
-    OverviewLine("Margem simulada", "", selection.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+    OverviewLine(comparedWith?.let { scenario.name } ?: "Margem original", "", selection.originalCents?.let(::formatMoney) ?: "Sem referência")
+    OverviewLine(comparedWith?.name ?: "Margem simulada", "", selection.simulatedCents?.let(::formatMoney) ?: "Sem referência")
     val impact = selection.impactCents()
     OverviewLine(if (accumulated) "Diferença acumulada" else "Diferença no mês", "",
         impact?.let(::signedScenarioMoney) ?: "Indisponível")
-    if (impact != null) {
+    if (impact != null && comparedWith == null) {
         val period = if (accumulated) values.take(selectedIndex + 1).map { it.month } else listOf(selection.month)
         val contributions = remember(scenario, period) {
             try { scenario.contributions(period) } catch (_: ArithmeticException) { null }

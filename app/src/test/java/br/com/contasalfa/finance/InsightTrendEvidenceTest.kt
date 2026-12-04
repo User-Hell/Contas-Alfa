@@ -7,6 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InsightTrendEvidenceTest {
+    @Test fun detectsPositiveMarginErosionUsingTheIncomeOfEachClosedPeriod() {
+        val month = YearMonth.of(2026, 3)
+        val values = listOf(
+            RealizedMonth(month.minusMonths(2), 1000, 200, 800),
+            RealizedMonth(month.minusMonths(1), 2000, 600, 1400),
+            RealizedMonth(month, 4000, 1600, 2400),
+        )
+        assertEquals(listOf(8000L, 7000L, 6000L), values.map { it.realizedMarginBasisPoints() })
+        val signals = insightTrendEvidence(month, 1, month.plusMonths(1).atDay(1), values).map { it.signal }
+        assertTrue(InsightSignal.MARGIN_EROSION in signals)
+        val unknown = values.dropLast(1) + RealizedMonth(month, 0, 0, 0)
+        assertTrue(InsightSignal.MARGIN_EROSION !in insightTrendEvidence(month, 1, month.plusMonths(1).atDay(1), unknown).map { it.signal })
+    }
+
     private val march = YearMonth.of(2026, 3)
     private val april = LocalDate.of(2026, 4, 1)
     private fun sample(offset: Long, income: Long, expense: Long) =

@@ -52,7 +52,7 @@ internal data class InsightSensitivity(
     }
 }
 
-internal enum class InsightSignal { REPEATED_DEFICIT, SPENDING_GROWTH, DEFICIT_RECOVERY }
+internal enum class InsightSignal { REPEATED_DEFICIT, SPENDING_GROWTH, DEFICIT_RECOVERY, MARGIN_EROSION }
 
 internal data class InsightTrendEvidence(
     val signal: InsightSignal,
@@ -98,6 +98,14 @@ private fun insightTrendEvidence(
         if (first != null && first.realBalanceCents < 0L && second.realBalanceCents < 0L && current.realBalanceCents >= 0L) {
             add(InsightTrendEvidence(InsightSignal.DEFICIT_RECOVERY, listOf(first, second, current)))
         }
+        if (first != null) {
+            val months = listOf(first, second, current)
+            val margins = months.map { it.realizedMarginBasisPoints() }
+            if (margins.all { it != null && it > 0L } &&
+                margins.zipWithNext().all { (from, to) -> checkNotNull(from) > checkNotNull(to) }) {
+                add(InsightTrendEvidence(InsightSignal.MARGIN_EROSION, months))
+            }
+        }
     }
 }
 
@@ -111,4 +119,10 @@ internal fun insightEvidenceHistory(
     return samples.keys.sortedDescending().flatMap { month ->
         insightTrendEvidence(month, financialMonthStartDay, today, samples, sensitivity)
     }
+}
+
+internal fun RealizedMonth.realizedMarginBasisPoints(): Long? = receivedIncomeCents.takeIf { it > 0L }?.let { income ->
+    BigInteger.valueOf(realBalanceCents).multiply(BigInteger.valueOf(10_000L))
+        .divide(BigInteger.valueOf(income)).max(BigInteger.valueOf(Long.MIN_VALUE))
+        .min(BigInteger.valueOf(Long.MAX_VALUE)).toLong()
 }
