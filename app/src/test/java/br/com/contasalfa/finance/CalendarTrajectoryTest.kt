@@ -24,6 +24,17 @@ class CalendarTrajectoryTest {
         )), listOf(event(CalendarEventType.FIXED_DUE, null, 90)), FinancialMonth(month), CalendarProjectionBase(start, -50))
         val trajectory = checkNotNull(calendar.projectedTrajectory())
         assertEquals(listOf(CashFlowPoint(start, -50, 200), CashFlowPoint(start.plusDays(1), 150, 0)), trajectory.points)
+        val events = calendar.weeks.flatten().filterNotNull().filter { it.date >= start }.flatMap { it.events }
+        val totals = calendarConcentration(start, calendar.period.endExclusive, events)
+        assertEquals(totals.sumOf { it.difference }, trajectory.points.sumOf { it.netCents })
+        val selectors = listOf(CalendarProjectionFilter.INCOME, CalendarProjectionFilter.FIXED,
+            CalendarProjectionFilter.INVOICE, CalendarProjectionFilter.INSTALLMENT)
+        val amounts = selectors.map { kind ->
+            val rows = calendar.projectedEvents(kind).weeks.flatten().filterNotNull()
+                .filter { it.date >= start }.flatMap { it.events }
+            calendarConcentration(start, calendar.period.endExclusive, rows).sumOf { it.difference }
+        }
+        assertEquals(trajectory.points.sumOf { it.netCents }, amounts.sum())
         assertEquals(120L, trajectory.pastDueCents)
         assertEquals(1, trajectory.undatedCount)
         assertNull(calendar.copy(projectionBase = null).projectedTrajectory())

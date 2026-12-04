@@ -52,6 +52,30 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun reserveLinkedCostSurvivesReplacementAndRepeatedMergeWithoutRepricingTheSource() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            db.planningDao().addFixed(FixedItem("annual", "Seguro", 12_000, false, "2026-01", intervalMonths = 12,
+                subscription = true))
+            dao.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 50_000, 0, "HIGH", "ACTIVE", null))
+            val entries = listOf(br.com.contasalfa.finance.EssentialCost("Seguro", 1_000, "annual"),
+                br.com.contasalfa.finance.EssentialCost("Fonte indisponível", 500, "old"))
+            val repository = ReserveLedgerRepository(db, FinanceRepository(db))
+            repository.saveEssentialCosts(entries)
+            val archive = backups.readBackup(export(backups).inputStream())
+            repository.saveEssentialCosts(emptyList())
+            backups.restore(archive, replace = true)
+            repeat(2) { backups.restore(archive, replace = false) }
+            val saved = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+            assertEquals(entries, decodeEssentialCosts(checkNotNull(saved.essentialCosts)))
+            assertEquals(1_500L, saved.essentialMonthlyCents)
+            val fixed = db.planningDao().allFixed().single()
+            assertEquals("annual", fixed.id)
+            assertEquals(12_000L, fixed.cents)
+            assertEquals(true, fixed.subscription)
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()

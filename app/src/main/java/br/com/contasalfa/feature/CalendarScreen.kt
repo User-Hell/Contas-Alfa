@@ -94,9 +94,23 @@ internal fun CalendarScreen(
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
         }
         if (projections) {
-            AlfaSegments(listOf("Tudo", "Receitas", "Vencimentos"), projectionFilter) { index ->
-                localProjectionFilter = index
-                onProjectionFilter(CalendarProjectionFilter.entries[index])
+            var choosingFilter by rememberSaveable { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { choosingFilter = true }) {
+                    Text("Eventos projetados · ${CalendarProjectionFilter.entries[projectionFilter].label}")
+                }
+                androidx.compose.material3.DropdownMenu(expanded = choosingFilter, onDismissRequest = { choosingFilter = false }) {
+                    CalendarProjectionFilter.entries.forEach { option ->
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                            localProjectionFilter = option.ordinal
+                            onProjectionFilter(option)
+                            choosingFilter = false
+                        })
+                    }
+                }
+            }
+            if (projectionFilter != CalendarProjectionFilter.ALL.ordinal) {
+                Text("A trajetória inclui todos os compromissos conhecidos.", style = MaterialTheme.typography.bodySmall)
             }
         }
         if (habits) {

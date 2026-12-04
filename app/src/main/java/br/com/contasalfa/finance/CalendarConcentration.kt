@@ -42,7 +42,10 @@ internal fun calendarConcentration(
     }.toList()
 }
 
-internal enum class CalendarProjectionFilter { ALL, INCOME, DUE }
+internal enum class CalendarProjectionFilter(val label: String) {
+    ALL("Tudo"), INCOME("Receitas previstas"), DUE("Todos os vencimentos"),
+    FIXED("Contas fixas"), INVOICE("Faturas"), INSTALLMENT("Parcelas avulsas"),
+}
 
 internal fun FinancialCalendar.projectedEvents(filter: CalendarProjectionFilter): FinancialCalendar {
     fun visible(event: FinancialCalendarEvent): Boolean {
@@ -51,6 +54,9 @@ internal fun FinancialCalendar.projectedEvents(filter: CalendarProjectionFilter)
             CalendarProjectionFilter.ALL -> amounts.income > 0L || amounts.due > 0L
             CalendarProjectionFilter.INCOME -> amounts.income > 0L
             CalendarProjectionFilter.DUE -> amounts.due > 0L
+            CalendarProjectionFilter.FIXED -> amounts.due > 0L && event.type == CalendarEventType.FIXED_DUE
+            CalendarProjectionFilter.INVOICE -> amounts.due > 0L && event.type == CalendarEventType.INVOICE_DUE
+            CalendarProjectionFilter.INSTALLMENT -> amounts.due > 0L && event.type == CalendarEventType.INSTALLMENT_DUE
         }
     }
     return copy(weeks = weeks.map { week ->
