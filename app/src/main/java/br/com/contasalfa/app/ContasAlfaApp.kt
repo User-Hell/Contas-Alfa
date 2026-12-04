@@ -735,6 +735,16 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onTools = showTools,
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
                                 onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
+                                onLimitEntries = { category -> openExtract(overviewMonth, category, fromReport = true) },
+                                objectives = model.reserveLedger.state.collectAsStateWithLifecycle(initialValue = emptyList()).value
+                                    .filter { it.account.status == "ACTIVE" },
+                                onObjective = { id ->
+                                    if (id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID) openDetail(id)
+                                    else nav.navigate("goal-details/${android.net.Uri.encode(id)}")
+                                },
+                                onSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
+                                onProjections = { openDetail(ToolPage.PROJECTION.route) },
+                                onCalendar = { openReport(overviewMonth, CALENDAR_ROUTE) },
                                 limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
                                 onLimitPresentation = { category, value ->
                                     model.setLimitPresentation(category, value)

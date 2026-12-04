@@ -16,6 +16,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import br.com.contasalfa.data.ReserveAccountBalance
+import br.com.contasalfa.data.EMERGENCY_RESERVE_ID
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -77,10 +82,18 @@ internal fun PlanningScreen(
     onAdjustPlan: (() -> Unit)? = null,
     limitPresentation: Map<String, br.com.contasalfa.data.LimitPresentation> = emptyMap(),
     onLimitPresentation: (String, br.com.contasalfa.data.LimitPresentation?) -> Unit = { _, _ -> },
+    onLimitEntries: ((String) -> Unit)? = null,
+    objectives: List<ReserveAccountBalance> = emptyList(),
+    onObjective: (String) -> Unit = {},
+    onSimulator: (() -> Unit)? = null,
+    onProjections: (() -> Unit)? = null,
+    onCalendar: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
     var configureLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
+    var limitMenu by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
+    var removingLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val limitsPosition = remember { BringIntoViewRequester() }
     val planPosition = remember { BringIntoViewRequester() }
@@ -158,6 +171,36 @@ internal fun PlanningScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onGoals) { Text("Ver metas") }
                 TextButton(onClick = onReserve) { Text("Reserva de emergência") }
+            }
+            if (objectives.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(objectives, key = { it.account.id }) { (account, saved) ->
+                    Surface(onClick = { onObjective(account.id) }, modifier = Modifier.width(212.dp).heightIn(min = 138.dp),
+                        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (account.id == EMERGENCY_RESERVE_ID) "Reserva" else "Meta",
+                                style = MaterialTheme.typography.labelMedium)
+                            Text(account.name, maxLines = 2, style = MaterialTheme.typography.titleSmall)
+                            Text("${formatMoney(saved)} / ${formatMoney(account.targetCents)}")
+                            LinearProgressIndicator(progress = { limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+        if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
+            SectionCard {
+                Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
+                val shortcuts = listOf("Limites" to { scrollScope.launch { limitsPosition.bringIntoView() }; Unit },
+                    "Metas" to onGoals, "Simulador" to onSimulator, "Projeções" to onProjections, "Calendário" to onCalendar)
+                shortcuts.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (label, action) ->
+                            OutlinedButton(onClick = action, modifier = Modifier.weight(1f)) { Text(label) }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
         OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(planPosition)) { Text("Cartões") }
@@ -295,7 +338,35 @@ internal fun PlanningScreen(
                             border = if (active) BorderStroke(2.dp, tint) else null,
                         ) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                LimitGlyph(limit.symbol)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
+                                    LimitGlyph(limit.symbol)
+                                    Box {
+                                        IconButton(onClick = { limitMenu = limit.name }) {
+                                            Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${limit.name}")
+                                        }
+                                        DropdownMenu(expanded = limitMenu == limit.name, onDismissRequest = { limitMenu = null }) {
+                                            DropdownMenuItem(text = { Text("Editar limite e ícone") }, onClick = {
+                                                limitMenu = null
+                                                editing = limit.name
+                                            })
+                                            if (onLimitEntries != null) {
+                                                DropdownMenuItem(text = { Text("Ver lançamentos") }, onClick = {
+                                                    limitMenu = null
+                                                    onLimitEntries(limit.name)
+                                                })
+                                            }
+                                            DropdownMenuItem(text = { Text("Cor e aviso") }, onClick = {
+                                                limitMenu = null
+                                                configureLimit = limit.name
+                                            })
+                                            DropdownMenuItem(text = { Text("Remover") }, onClick = {
+                                                limitMenu = null
+                                                removingLimit = limit.name
+                                            })
+                                        }
+                                    }
+                                }
                                 Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelLarge)
                                 Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
@@ -324,6 +395,25 @@ internal fun PlanningScreen(
         SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
         projection?.let { FinancialProjectionCard(it) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    removingLimit?.let { name ->
+        limits.firstOrNull { it.name == name }?.let { limit ->
+            AlertDialog(onDismissRequest = { if (!saving) removingLimit = null }, title = { Text("Remover limite?") },
+                text = {
+                    Column {
+                        Text("Remover o limite de ${limit.name}. Os lançamentos da categoria serão preservados.")
+                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !saving, onClick = {
+                        onSaveLimit(CategoryLimitChange(limit.name, limit.name, null, limit.symbol, limit.recurring)) {
+                            removingLimit = null
+                        }
+                    }) { Text("Remover") }
+                },
+                dismissButton = { TextButton(enabled = !saving, onClick = { removingLimit = null }) { Text("Cancelar") } })
+        }
     }
     configureLimit?.let { name ->
         LimitPresentationEditor(name, limitPresentation[limitCategoryKey(name)], { configureLimit = null }) { value ->
