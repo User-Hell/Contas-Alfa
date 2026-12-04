@@ -156,10 +156,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         val month = financialCompetence(today, day)
         val configuration = settings.limitPresentation.first()
         checkLimitWarnings(month, day, app.financeRepository.observeLimitWarnings(month, day, configuration).first())
-        val sensitivity = settings.insightSensitivity.first()
-        val trend = app.financeRepository.realizedTrend(month, day).first()
-        val evidence = insightEvidenceHistory(trend, day, today, sensitivity)
-        if (!app.backups.restoring.value) settings.recordInsightHistory(evidence.map { RecordedInsight(day, today, it) })
+        recordClosedInsights(app.financeRepository, settings, today) { !app.backups.restoring.value }
     }
 
     suspend fun checkPlan(today: LocalDate, overrun: Long) = notificationLock.withLock {
@@ -249,6 +246,21 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(open).setAutoCancel(true).build())
     }
+}
+
+internal suspend fun recordClosedInsights(
+    finance: br.com.contasalfa.data.FinanceRepository,
+    preferences: br.com.contasalfa.data.PreferencesRepository,
+    today: LocalDate,
+    canRecord: () -> Boolean = { true },
+) {
+    if (!canRecord()) return
+    val day = preferences.financialMonthStart.first()
+    val sensitivity = preferences.insightSensitivity.first()
+    val month = financialCompetence(today, day)
+    val trend = finance.realizedTrend(month, day).first()
+    val evidence = insightEvidenceHistory(trend, day, today, sensitivity)
+    if (canRecord()) preferences.recordInsightHistory(evidence.map { RecordedInsight(day, today, it) })
 }
 
 internal fun Context.canNotify(): Boolean =

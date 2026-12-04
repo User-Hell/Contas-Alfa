@@ -35,6 +35,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun recordsClosedDiagnosticsWithoutOpeningAnalysis() = runBlocking {
+        usingBackup { _, db, preferences, _ ->
+            val today = LocalDate.now()
+            val current = br.com.contasalfa.finance.financialCompetence(today, 26)
+            preferences.setFinancialMonthStart(26)
+            db.withTransaction {
+                for (month in listOf(current.minusMonths(2), current.minusMonths(1))) {
+                    val date = br.com.contasalfa.finance.FinancialMonth(month, 26).start
+                    db.openHelper.writableDatabase.execSQL(
+                        "INSERT INTO transactions (amountCents,description,type,dateEpochDay,category) VALUES (2000,'Despesa','EXPENSE',?,'Casa')",
+                        arrayOf(date.toEpochDay()),
+                    )
+                }
+            }
+            val finance = FinanceRepository(db)
+            br.com.contasalfa.tools.recordClosedInsights(finance, preferences, today)
+            val initial = preferences.insightHistory.first()
+            val deficit = initial.single { it.evidence.signal == br.com.contasalfa.finance.InsightSignal.REPEATED_DEFICIT }
+            assertEquals(26, deficit.startDay)
+            assertEquals(listOf(current.minusMonths(2), current.minusMonths(1)), deficit.evidence.months.map { it.month })
+            br.com.contasalfa.tools.recordClosedInsights(finance, preferences, today)
+            assertEquals(initial, preferences.insightHistory.first())
+        }
+    }
+
     @Test fun insightHistoryPersistsFirstEvidenceAndMergesByStableIdentity() = runBlocking {
         usingBackup { backups, _, preferences, _ ->
             val month = YearMonth.of(2026, 6)

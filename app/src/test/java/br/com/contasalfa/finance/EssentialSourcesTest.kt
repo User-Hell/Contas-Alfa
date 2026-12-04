@@ -11,6 +11,14 @@ class EssentialSourcesTest {
         assertTrue(runCatching { essentialMonthlyTotal(listOf(fixed, fixed.copy(name = "Outro nome"))) }.isFailure)
     }
 
+    @Test fun doesNotCountTheSameCategoryAcrossDifferentAverageWindows() {
+        val threeMonths = EssentialCost("Mercado", 1_000, "category-average:3:mercado")
+        val twelveMonths = EssentialCost("Mercado", 900, "category-average:12:mercado")
+        val fixed = EssentialCost("Mercado", 1_500, "existing-fixed")
+        assertEquals(2_500L, essentialMonthlyTotal(listOf(threeMonths, fixed)))
+        assertTrue(runCatching { essentialMonthlyTotal(listOf(threeMonths, twelveMonths)) }.isFailure)
+    }
+
     @Test fun comparesForecastAgainstDesiredMonthAcrossYears() {
         val now = YearMonth.of(2026, 12)
         assertEquals(1L, compareGoalDeadline(now, "2027-02", 3))
