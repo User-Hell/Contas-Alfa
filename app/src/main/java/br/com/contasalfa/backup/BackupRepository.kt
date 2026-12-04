@@ -52,6 +52,7 @@ internal class BackupRepository(
         preparePlanning: suspend () -> Unit,
     ) : this(context, database, settings, ScenarioStore(context), preparePlanning)
 
+    internal val automatic = AutomaticBackupSettings(context)
     private val toolSettings = BackupToolSettings(context)
     private val recoveryFile = AtomicFile(File(context.filesDir, "restore-recovery.zip"))
 
@@ -126,6 +127,15 @@ internal class BackupRepository(
             }
         }
         registerBackup()
+        automatic.record(BackupHistoryKind.MANUAL)
+    }
+
+    internal suspend fun storageIntegrity(): Boolean = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.openHelper.readableDatabase.query("PRAGMA quick_check(1)").use {
+                it.moveToFirst() && it.getString(0) == "ok"
+            }
+        }
     }
 
     internal suspend fun writeBackup(output: OutputStream) = withContext(Dispatchers.IO) {

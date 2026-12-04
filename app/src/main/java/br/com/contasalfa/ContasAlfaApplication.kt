@@ -59,6 +59,7 @@ class ContasAlfaApplication : Application() {
             runBlocking { backups.recoverInterruptedRestore() }
         }
         financeTools.schedule()
+        if (backups.backupFolder.value != null) br.com.contasalfa.backup.scheduleAutomaticBackup(this, true)
         observations.launch {
             while (true) {
                 try {
