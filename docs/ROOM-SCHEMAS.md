@@ -1,6 +1,6 @@
 # Schemas Room
 
-O esquema registrado pelo aplicativo é 27. O código versionado e as migrações em `ContasAlfaDatabase.kt`, registradas em `ContasAlfaApplication.kt`, determinam o contrato de persistência. As exportações do compilador ficam em [app/schemas](../app/schemas/br.com.contasalfa.data.ContasAlfaDatabase).
+O esquema registrado pelo aplicativo é 28. O código versionado e as migrações em `ContasAlfaDatabase.kt`, registradas em `ContasAlfaApplication.kt`, determinam o contrato de persistência. As exportações do compilador ficam em [app/schemas](../app/schemas/br.com.contasalfa.data.ContasAlfaDatabase).
 
 ## Proveniência
 
@@ -29,6 +29,10 @@ A recuperação se limita a 16–26. O Git ainda não contém JSONs exportados d
 O schema 27 foi exportado no [CI dirigido 47409980076](https://github.com/User-Hell/Contas-Alfa/actions/runs/47409980076) e versionado junto com as alterações de `b6aeaf1`. O workflow técnico ficou na branch `maintenance/fixos-room27`. SHA-256 do JSON: `25bd9f94322be6536de7274f2c0b2139117ab353df05fce424b09834d5756670`.
 
 A migração 26→27 adiciona colunas opcionais a `fixed_items`, `obligation_payments` e `fixed_amount_revisions`. O JSON no Git coincide com o exportado pelo compilador. Uma execução em SQLite criou o esquema 26, aplicou o SQL da migração e comparou o formato das 27 tabelas com o esquema 27, preservando os registros de recorrência, baixa e reajuste sem preencher os novos campos. No Android, os fixtures de migração percorrem de 4 e 9 até 27 e a regressão de backup confirma a restauração das novas ocorrências.
+
+## Schema 28 da Reserva
+
+A exportação do KSP saiu do [CI 47435730705](https://github.com/User-Hell/Contas-Alfa/actions/runs/47435730705/job/145400268067) na branch `maintenance/reserva-room28`. SHA-256 do arquivo: `e72241358466e7476e18b4600de4d43068874c60d9eca7d5feb6d0724609d5a9`. A migração 27→28 apenas cria `reserve_cost_history`. A verificação SQLite aplicou o SQL ao schema 27, preservou a conta e o movimento de exemplo e conferiu as tabelas com o JSON exportado. A instrumentação do checkpoint testa o caminho de migração e a restauração e mesclagem repetida das confirmações.
 
 ## Quando o esquema mudar
 

@@ -21,7 +21,7 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 
 ## Banco e migrações
 
-`data/ContasAlfaDatabase.kt` usa o esquema 27 e Room 2.8.4. A aplicação registra as migrações consecutivas de 1 a 27 em `ContasAlfaApplication.kt`. A cobertura dos JSONs em `app/schemas/` e sua proveniência ficam em [Schemas Room](ROOM-SCHEMAS.md).
+`data/ContasAlfaDatabase.kt` usa o esquema 28 e Room 2.8.4. A aplicação registra as migrações consecutivas de 1 a 28 em `ContasAlfaApplication.kt`. A cobertura dos JSONs em `app/schemas/` e sua proveniência ficam em [Schemas Room](ROOM-SCHEMAS.md).
 
 | Estruturas | Papel |
 | --- | --- |
