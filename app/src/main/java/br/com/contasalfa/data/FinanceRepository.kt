@@ -241,6 +241,20 @@ class FinanceRepository internal constructor(
                 .sortedBy { it.month }
         }
 
+    internal fun fullRealizedTrend(month: YearMonth, startDay: Int): Flow<List<br.com.contasalfa.finance.RealizedMonth>> =
+        observeFinancialState { state ->
+            val shoppingExpenses = database.shoppingDao().linkedExpenses().toSet()
+            val rows = dao.historyTotals(month.toString())
+            val candidates = rows.map { YearMonth.parse(it.month) }.flatMap {
+                if (startDay == 1) listOf(it) else listOf(it.minusMonths(1), it)
+            }.filter { it <= month }.distinct().sorted()
+            val totals = rows.associateBy { YearMonth.parse(it.month) }
+            candidates.map { competence ->
+                val row = totals[competence] ?: dao.monthTotals(competence.toString())
+                realizedMonth(state.ledger(row, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, LocalDate.now())
+            }.filter { it.month == month || it.receivedIncomeCents != 0L || it.cashExpenseCents != 0L }
+        }
+
     fun observeHistory(): Flow<List<MonthlySummary>> = observeFinancialState { state ->
         val totals = dao.historyTotals(YearMonth.now().toString())
         totals.map { state.ledger(it).summary }

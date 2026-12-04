@@ -85,6 +85,7 @@ internal fun InsightsScreen(
     diagnosticDetails: InsightDiagnosticDetails? = null,
     onOpenProtection: (() -> Unit)? = null,
     onOpenCommitments: (() -> Unit)? = null,
+    fullTrend: kotlinx.coroutines.flow.Flow<List<br.com.contasalfa.finance.RealizedMonth>>? = null,
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -345,7 +346,7 @@ internal fun InsightsScreen(
                 }
             }
         }
-        if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6))
+        if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
         AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
         if (view == 0) {
             FinanceCard {

@@ -258,6 +258,14 @@ class BackupRegressionTest {
             assertEquals(earlier, latest?.previousProtection)
             assertEquals(-1, latest?.protectionChange)
             assertNull(finance.observeLedger(previous.minusMonths(1), startDay, includeDiagnostics = true).first().diagnostics?.protection)
+
+            val oldCompetence = current.minusMonths(9)
+            val oldIncomeDate = oldCompetence.plusMonths(1).atDay(4)
+            finance.saveTransaction(TransactionEntity(1_250, "Receita antiga", TransactionType.INCOME,
+                oldIncomeDate.toEpochDay(), ""), null, 1)
+            assertTrue(finance.realizedTrend(current, startDay).first().none { it.month == oldCompetence })
+            val historical = finance.fullRealizedTrend(current, startDay).first().single { it.month == oldCompetence }
+            assertEquals(1_250L, historical.receivedIncomeCents)
         }
     }
 

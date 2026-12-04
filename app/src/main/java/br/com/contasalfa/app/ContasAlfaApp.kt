@@ -487,6 +487,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onRecordInsights = model::recordInsightHistory,
                                 modifier = Modifier.testTag("analysis-screen"),
                                 trend = trend,
+                                fullTrend = remember(model, month) { model.fullRealizedTrend(month) },
                                 summary = data.summary, transactions = data.transactions,
                                 diagnosticDetails = data.diagnostics,
                                 onOpenProtection = { openDetail("emergency-reserve") },

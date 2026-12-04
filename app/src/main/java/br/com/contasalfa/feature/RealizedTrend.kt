@@ -1,6 +1,12 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,9 +28,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-internal fun RealizedTrend(months: List<RealizedMonth>) {
+internal fun RealizedTrend(months: List<RealizedMonth>, fullTrend: Flow<List<RealizedMonth>>? = null) {
     var range by rememberSaveable { mutableIntStateOf(1) }
-    val visible = months.takeLast(if (range == 0) 3 else 6)
+    val all = if (range == 2 && fullTrend != null)
+        fullTrend.collectAsStateWithLifecycle(initialValue = null).value else null
+    val visible = all?.takeIf { it.isNotEmpty() } ?: months.takeLast(if (range == 0) 3 else 6)
     var selected by rememberSaveable(months.last().month.toString()) { mutableStateOf<String?>(null) }
     val active = visible.firstOrNull { it.month.toString() == selected } ?: visible.last()
     val peak = visible.maxOf { maxOf(it.receivedIncomeCents, it.cashExpenseCents) }.coerceAtLeast(1L)
@@ -33,27 +41,29 @@ internal fun RealizedTrend(months: List<RealizedMonth>) {
     val incomeTint = roleColor(ColorRole.INCOME, colors.tertiary)
     FinanceCard {
         Text("Evolução financeira", style = MaterialTheme.typography.titleMedium)
-        AlfaSegments(listOf("3 meses", "6 meses"), range) { range = it }
+        val options = if (fullTrend == null) listOf("3 meses", "6 meses") else listOf("3 meses", "6 meses", "Tudo")
+        AlfaSegments(options, range.coerceAtMost(options.lastIndex)) { range = it }
+        if (range == 2 && fullTrend != null && all == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            return@FinanceCard
+        }
         val covered = active.receivedIncomeCents != 0L || active.cashExpenseCents != 0L
         OverviewLine(monthLabel(active.month), "Resultado realizado",
             if (covered) formatMoney(active.realBalanceCents) else "Sem movimentações")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            visible.forEach { entry ->
-                val isSelected = active.month == entry.month
-                val description = if (entry.receivedIncomeCents == 0L && entry.cashExpenseCents == 0L)
-                    "${monthLabel(entry.month)}, sem movimentações"
-                else "${monthLabel(entry.month)}, entradas ${formatMoney(entry.receivedIncomeCents)}, saídas ${formatMoney(entry.cashExpenseCents)}"
-                Column(Modifier.weight(1f).selectable(isSelected, role = Role.RadioButton) {
-                    selected = entry.month.toString()
-                }.semantics { contentDescription = description }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.height(96.dp).fillMaxWidth().padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-                        listOf(entry.receivedIncomeCents to incomeTint, entry.cashExpenseCents to colors.error).forEach { (value, color) ->
-                            Box(Modifier.weight(1f).fillMaxHeight((value.toDouble() / peak).toFloat().coerceIn(0f, 1f))
-                                .background(color.copy(alpha = if (isSelected) 1f else .5f), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
-                        }
+        if (range == 2) {
+            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(visible, key = { it.month.toString() }) { entry ->
+                    TrendColumn(entry, entry.month == active.month, peak, formatter, incomeTint, colors.error, Modifier.width(48.dp)) {
+                        selected = entry.month.toString()
                     }
-                    Text(entry.month.format(formatter), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                visible.forEach { entry ->
+                    TrendColumn(entry, entry.month == active.month, peak, formatter, incomeTint, colors.error, Modifier.weight(1f)) {
+                        selected = entry.month.toString()
+                    }
                 }
             }
         }
@@ -61,5 +71,25 @@ internal fun RealizedTrend(months: List<RealizedMonth>) {
             OverviewLine("Entradas recebidas", "", formatMoney(active.receivedIncomeCents))
             OverviewLine("Saídas realizadas", "", formatMoney(active.cashExpenseCents))
         }
+    }
+}
+
+@Composable
+private fun TrendColumn(entry: RealizedMonth, isSelected: Boolean, peak: Long, formatter: DateTimeFormatter,
+    incomeTint: Color, expenseTint: Color, modifier: Modifier, onSelect: () -> Unit) {
+    val description = if (entry.receivedIncomeCents == 0L && entry.cashExpenseCents == 0L)
+        "${monthLabel(entry.month)}, sem movimentações"
+    else "${monthLabel(entry.month)}, entradas ${formatMoney(entry.receivedIncomeCents)}, saídas ${formatMoney(entry.cashExpenseCents)}"
+    Column(modifier.selectable(isSelected, role = Role.RadioButton) {
+        onSelect()
+    }.semantics { contentDescription = description }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.height(96.dp).fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+            listOf(entry.receivedIncomeCents to incomeTint, entry.cashExpenseCents to expenseTint).forEach { (value, color) ->
+                Box(Modifier.weight(1f).fillMaxHeight((value.toDouble() / peak).toFloat().coerceIn(0f, 1f))
+                    .background(color.copy(alpha = if (isSelected) 1f else .5f), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
+            }
+        }
+        Text(entry.month.format(formatter), style = MaterialTheme.typography.labelSmall)
     }
 }
