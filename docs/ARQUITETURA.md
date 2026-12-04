@@ -37,7 +37,7 @@ Recorrências semanais e quinzenais registram a data âncora e usam chaves de oc
 
 ## Persistência de cenários e checkout
 
-`data/ScenarioStore.kt` guarda cenários e revisões em DataStore independente, com backup interno v7 e leitura de v1–v7. O cenário consome uma referência congelada somente para leitura. Hipóteses por vigência guardam as ocorrências capturadas. Limites do dia a dia e economia do plano usam os valores do orçamento canônico. `data/CheckoutRecord.kt` e `data/ShoppingRepository.kt` mantêm o registro e a cotação original da aquisição. A antecipação vinculada em `data/Cards.kt` atualiza o componente e o checkout na mesma transação e o domínio recalcula o custo efetivo.
+`data/ScenarioStore.kt` guarda cenários e revisões em DataStore independente, com backup interno v8 e leitura de v1–v8. O cenário consome uma referência congelada somente para leitura. Hipóteses por vigência guardam as ocorrências capturadas. Metas e Reserva são fontes imutáveis para hipóteses adicionais. A retirada simulada respeita o saldo congelado e não é classificada como receita. Limites do dia a dia e economia do plano usam os valores do orçamento canônico. `data/CheckoutRecord.kt` e `data/ShoppingRepository.kt` mantêm o registro e a cotação original da aquisição. A antecipação vinculada em `data/Cards.kt` atualiza o componente e o checkout na mesma transação e o domínio recalcula o custo efetivo.
 
 ## Notificações, backup e personalização
 
