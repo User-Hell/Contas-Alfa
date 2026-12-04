@@ -48,6 +48,7 @@ private val tables = listOf(
     BackupTable("category_limit_rules", 13, listOf("month", "name")),
     BackupTable("reserve_accounts", 15, listOf("id")),
     BackupTable("reserve_movements", 15, listOf("operationId", "accountId")),
+    BackupTable("reserve_cost_history", 28, listOf("id")),
     BackupTable("checkout_records", 16, listOf("id")),
     BackupTable("shopping_collections", 19, listOf("id")),
     BackupTable("goal_photos", 22, listOf("goalId")),
@@ -303,6 +304,11 @@ private fun validateRow(table: String, row: ContentValues) {
                 require(it in 0L..1L)
                 if (it == 1L) require(row.getAsLong("income") == 0L && row.getAsInteger("firstInstallment") == null)
             }
+        }
+        "reserve_cost_history" -> {
+            require(row.getAsString("id").isNotBlank())
+            require(row.getAsLong("costCents") in 0..br.com.contasalfa.finance.MAX_AMOUNT_CENTS)
+            require(row.getAsLong("coverageBalanceCents") in 0..br.com.contasalfa.finance.MAX_AMOUNT_CENTS)
         }
         "reserve_accounts" -> {
             row.getAsString("essentialCosts")?.let { raw ->

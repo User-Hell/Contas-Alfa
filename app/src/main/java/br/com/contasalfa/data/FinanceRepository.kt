@@ -98,6 +98,9 @@ class FinanceRepository internal constructor(
         }
     }
 
+    internal fun observeEssentialInstallments(month: YearMonth, startDay: Int) =
+        observeFinancialState { it.essentialInstallments(br.com.contasalfa.finance.FinancialMonth(month, startDay)) }
+
     internal fun observeEssentialCategories(month: YearMonth, startDay: Int) =
         database.invalidationTracker.createFlow("transactions").map {
             database.withTransaction {
@@ -345,6 +348,9 @@ private class FinanceRead(
     private val statementLedger by lazy {
         obligations.relevantStatementMonths().flatMap { obligations.statement(it).sourcedLedger() }
     }
+
+    fun essentialInstallments(period: br.com.contasalfa.finance.FinancialMonth) =
+        essentialInstallmentSources(period, obligations, allInvoices)
 
     fun budget(summary: MonthlySummary) = calculateMonthlyBudget(summary, today)
 

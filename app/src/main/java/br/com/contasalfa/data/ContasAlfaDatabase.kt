@@ -5,13 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 27
+internal const val DATABASE_SCHEMA = 28
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
         CategoryLimit::class, CategoryLimitRule::class, FixedItem::class, MonthlyPayment::class, RecurringStatement::class,
         BankCard::class, CardPurchase::class, SavedCardInvoice::class, ObligationPaymentRow::class, PurchaseSimulationRow::class,
-        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class, ProductPhoto::class, GoalPhoto::class],
+        MonthlyClosingPlan::class, FixedAmountRevision::class, ReserveAccount::class, ReserveMovement::class, ReserveCostConfirmation::class, CheckoutRecord::class, CheckoutProductLink::class, CheckoutDraft::class, ShoppingCollection::class, CollectionProduct::class, ShoppingProductGoal::class, ProductPhoto::class, GoalPhoto::class],
     views = [LedgerTransaction::class],
     version = DATABASE_SCHEMA,
     exportSchema = true,
@@ -269,5 +269,18 @@ internal val migrateFinance26To27 = object : Migration(26, 27) {
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN colorRgb INTEGER")
         db.execSQL("ALTER TABLE obligation_payments ADD COLUMN note TEXT")
         db.execSQL("ALTER TABLE fixed_amount_revisions ADD COLUMN effectiveEpochDay INTEGER")
+    }
+}
+
+internal val migrateFinance27To28 = object : Migration(27, 28) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS reserve_cost_history (
+                id TEXT NOT NULL PRIMARY KEY,
+                dateEpochDay INTEGER NOT NULL,
+                costCents INTEGER NOT NULL,
+                coverageBalanceCents INTEGER NOT NULL
+            )
+        """.trimIndent())
     }
 }

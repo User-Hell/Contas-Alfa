@@ -180,6 +180,62 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun installmentCostExpiresAtFinancialCompetenceAndPreservesConfirmedCoverage() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            val month = YearMonth.of(2027, 1)
+            val first = month.atDay(26)
+            db.planningDao().addFixed(FixedItem("installments", "Seguro", 1_200, false, month.toString(),
+                endsBefore = month.plusMonths(2).toString(), dueDay = 27, firstInstallment = 1, totalInstallments = 2))
+            dao.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 50_000, 0, "HIGH", "ACTIVE", null))
+            dao.insert(listOf(ReserveMovement("deposit", EMERGENCY_RESERVE_ID, first.toEpochDay(), 3_600)))
+            val finance = FinanceRepository(db)
+            val repository = ReserveLedgerRepository(db, finance) { 26 }
+            val source = finance.observeEssentialInstallments(month, 26).first().single()
+            assertEquals("installment:fixed:installments", source.id)
+            assertEquals(month.plusMonths(1).atDay(27), source.lastDue)
+            val cost = br.com.contasalfa.finance.EssentialCost(source.name, source.monthlyCents, source.id, source.lastDue)
+            repository.saveEssentialCosts(listOf(cost), first)
+            repository.saveEssentialCosts(listOf(cost), first)
+            val archive = backups.readBackup(export(backups).inputStream())
+            backups.restore(archive, replace = true)
+            repeat(2) { backups.restore(archive, replace = false) }
+            val saved = checkNotNull(dao.account(EMERGENCY_RESERVE_ID))
+            assertEquals(1_200L, saved.effectiveEssentialCost(br.com.contasalfa.finance.FinancialMonth(month.plusMonths(1), 26)))
+            assertNull(saved.effectiveEssentialCost(br.com.contasalfa.finance.FinancialMonth(month.plusMonths(2), 26)))
+            assertEquals(50_000L, saved.targetCents)
+            val confirmation = repository.costHistory.first().single()
+            assertEquals(first.toEpochDay(), confirmation.dateEpochDay)
+            assertEquals(1_200L, confirmation.costCents)
+            assertEquals(3_600L, confirmation.coverageBalanceCents)
+        }
+    }
+
+    @Test fun legacyAndCardInstallmentsAreSeparateFromCategoryAverage() = runBlocking {
+        usingBackup { _, db, _, _ ->
+            val day = 26
+            val current = br.com.contasalfa.finance.financialCompetence(LocalDate.now(), day)
+            val prior = current.minusMonths(1)
+            val purchaseDate = prior.atDay(day)
+            val finance = FinanceRepository(db)
+            finance.saveTransaction(TransactionEntity(600, "Compra à vista", TransactionType.EXPENSE,
+                purchaseDate.toEpochDay(), "Mercado"), null, 1)
+            finance.saveTransaction(TransactionEntity(3_000, "Compra no crédito legado", TransactionType.EXPENSE,
+                purchaseDate.toEpochDay(), "Mercado"), purchaseDate, 3)
+            val cards = CardRepository(db)
+            cards.saveCard("Cartão", 0, 20, 25, 10_000)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 3_600, 3, purchaseDate, "Compra no cartão", "Mercado", purchaseId = "essential-card")
+            val sources = finance.observeEssentialInstallments(current, day).first()
+            assertEquals(2, sources.size)
+            assertEquals(1_000L, sources.single { it.id.startsWith("installment:legacy:") }.monthlyCents)
+            assertEquals(1_200L, sources.single { it.id == "installment:card:essential-card" }.monthlyCents)
+            val category = finance.observeEssentialCategories(current, day).first()
+                .single { it.id == "category-average:3:mercado" }
+            assertEquals(600L, category.monthlyCents)
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()

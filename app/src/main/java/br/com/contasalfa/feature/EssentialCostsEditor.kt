@@ -12,7 +12,8 @@ import br.com.contasalfa.data.decodeEssentialCosts
 import br.com.contasalfa.finance.*
 
 @Composable
-internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<EssentialFixedSource>, busy: Boolean, error: String?,
+internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<EssentialFixedSource>, period: FinancialMonth,
+    busy: Boolean, error: String?,
     close: () -> Unit, save: (List<EssentialCost>) -> Unit) {
     val initial = remember(account) {
         account.essentialCosts?.let(::decodeEssentialCosts) ?: account.essentialMonthlyCents
@@ -22,13 +23,20 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
     var values by rememberSaveable { mutableStateOf(ArrayList(initial.map { moneyInput(it.cents) })) }
     var historyWindow by rememberSaveable { mutableIntStateOf(0) }
     var sourceIds by rememberSaveable { mutableStateOf(ArrayList(initial.map { it.fixedId.orEmpty() })) }
+    var lastDates by rememberSaveable { mutableStateOf(ArrayList(initial.map { it.lastDue?.toString().orEmpty() })) }
     val sources = remember(candidates) {
         candidates.associateBy { it.id }
     }
     val costs = names.indices.mapNotNull { index ->
-        parseMoney(values[index])?.let { EssentialCost(names[index].trim(), it, sourceIds[index].ifBlank { null }) }
+        parseMoney(values[index])?.let {
+            EssentialCost(names[index].trim(), it, sourceIds[index].ifBlank { null },
+                lastDates[index].takeIf(String::isNotBlank)?.let(java.time.LocalDate::parse))
+        }
     }
-    val total = if (costs.size == names.size) runCatching { essentialMonthlyTotal(costs) }.getOrNull() else null
+    val total = if (costs.size == names.size) runCatching {
+        essentialMonthlyTotal(costs)
+        essentialMonthlyTotal(costs.activeIn(period))
+    }.getOrNull() else null
     BackHandler { if (!busy) close() }
     FinanceScreen(title = "Despesas essenciais") {
         TextButton(onClick = close, enabled = !busy) { Text("‹ Voltar") }
@@ -38,17 +46,19 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                 val source = sources[sourceId]
                 if (sourceId.isNotEmpty()) {
                     val origin = when {
+                        lastDates[index].isNotBlank() -> "Parcela até ${java.time.LocalDate.parse(lastDates[index]).format(transactionDateFormat)}"
                         source == null -> "Fonte fora do recorte · último valor salvo"
                         source.historyMonths != null -> "Média de categoria · ${source.observedMonths}/${source.historyMonths} competências com dados"
                         else -> "Equivalente mensal da conta fixa"
                     }
                     OverviewLine(names[index], origin, values[index])
                     if (source != null) {
-                    if (source.intervalMonths > 1) Text("${formatMoney(source.occurrenceCents)} a cada ${source.intervalMonths} meses")
-                    TextButton(enabled = !busy, onClick = {
-                        names = ArrayList(names).apply { set(index, source.name.take(80)) }
-                        values = ArrayList(values).apply { set(index, moneyInput(source.monthlyCents)) }
-                    }) { Text("Atualizar pela fonte") }
+                        if (source.intervalMonths > 1) Text("${formatMoney(source.occurrenceCents)} a cada ${source.intervalMonths} meses")
+                        TextButton(enabled = !busy, onClick = {
+                            names = ArrayList(names).apply { set(index, source.name.take(80)) }
+                            values = ArrayList(values).apply { set(index, moneyInput(source.monthlyCents)) }
+                            lastDates = ArrayList(lastDates).apply { set(index, source.lastDue?.toString().orEmpty()) }
+                        }) { Text("Atualizar pela fonte") }
                     }
                 } else {
                     AlfaField(names[index], { value -> names = ArrayList(names).apply { set(index, value.take(80)) } },
@@ -60,6 +70,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                     names = ArrayList(names).apply { removeAt(index) }
                     values = ArrayList(values).apply { removeAt(index) }
                     sourceIds = ArrayList(sourceIds).apply { removeAt(index) }
+                    lastDates = ArrayList(lastDates).apply { removeAt(index) }
                 }) { Text("Remover despesa") }
             }
         }
@@ -67,20 +78,32 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             names = ArrayList(names + "")
             values = ArrayList(values + "")
             sourceIds = ArrayList(sourceIds + "")
+            lastDates = ArrayList(lastDates + "")
         }) { Text("Adicionar despesa") }
-        val fixed = candidates.filter { it.historyMonths == null }
+        val fixed = candidates.filter { it.historyMonths == null && it.lastDue == null }
+        val installments = candidates.filter { it.lastDue != null }
         val averages = candidates.filter { it.historyMonths == listOf(3, 6, 12)[historyWindow] }
         val selected = sourceIds.map(::essentialSourceIdentity).toSet()
         val addSource: (EssentialFixedSource) -> Unit = { source ->
             names = ArrayList(names + source.name.take(80))
             values = ArrayList(values + moneyInput(source.monthlyCents))
             sourceIds = ArrayList(sourceIds + source.id)
+            lastDates = ArrayList(lastDates + source.lastDue?.toString().orEmpty())
         }
         if (fixed.isNotEmpty()) {
             Text("Contas fixas ativas", style = MaterialTheme.typography.titleMedium)
             fixed.forEach { source ->
                 TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
                     Text("Vincular ${source.name} · ${formatMoney(source.monthlyCents)}")
+                }
+            }
+        }
+        if (installments.isNotEmpty()) {
+            Text("Compromissos parcelados", style = MaterialTheme.typography.titleMedium)
+            Text("A referência usa o valor previsto da próxima competência com cobrança e termina no último vencimento.")
+            installments.forEach { source ->
+                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                    Text("${source.name} · ${formatMoney(source.monthlyCents)}")
                 }
             }
         }
@@ -93,7 +116,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                 Text("${source.name} · ${formatMoney(source.monthlyCents)}")
             }
         }
-        if (total != null) OverviewLine("Total mensal", "", formatMoney(total))
+        if (total != null) OverviewLine("Custo na competência", monthLabel(period.competence), formatMoney(total))
         else Text("Preencha o nome e o valor mensal de cada despesa.", color = MaterialTheme.colorScheme.error)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(enabled = total != null && !busy, onClick = { save(costs) }, modifier = Modifier.fillMaxWidth()) {

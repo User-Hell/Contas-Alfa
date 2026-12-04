@@ -9,6 +9,11 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
 import androidx.room.withTransaction
+import br.com.contasalfa.finance.FinancialMonth
+import br.com.contasalfa.finance.EssentialCost
+import br.com.contasalfa.finance.activeIn
+import br.com.contasalfa.finance.essentialMonthlyTotal
+import br.com.contasalfa.finance.financialCompetence
 import br.com.contasalfa.finance.GoalPriority
 import br.com.contasalfa.finance.GoalStatus
 import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
@@ -43,6 +48,18 @@ internal data class ReserveAccount(
     indices = [Index("accountId"), Index("epochDay")],
 )
 internal data class ReserveMovement(val operationId: String, val accountId: String, val epochDay: Long, val cents: Long)
+
+@Entity(tableName = "reserve_cost_history")
+internal data class ReserveCostConfirmation(
+    @PrimaryKey val id: String,
+    val dateEpochDay: Long,
+    val costCents: Long,
+    val coverageBalanceCents: Long,
+)
+
+internal fun ReserveAccount.effectiveEssentialCost(period: FinancialMonth): Long? =
+    essentialCosts?.let { essentialMonthlyTotal(decodeEssentialCosts(it).activeIn(period)).takeIf { total -> total > 0 } }
+        ?: essentialMonthlyCents.takeIf { essentialCosts == null }
 
 internal data class StoredReserveBalance(val accountId: String, val savedCents: Long)
 
@@ -85,6 +102,12 @@ internal interface ReserveLedgerDao {
     @Query("SELECT * FROM reserve_movements WHERE operationId = :id ORDER BY accountId")
     suspend fun operation(id: String): List<ReserveMovement>
 
+    @Query("SELECT * FROM reserve_cost_history ORDER BY dateEpochDay DESC, id DESC")
+    fun costHistory(): kotlinx.coroutines.flow.Flow<List<ReserveCostConfirmation>>
+
+    @Insert
+    suspend fun saveCostConfirmation(confirmation: ReserveCostConfirmation)
+
     @Upsert
     suspend fun save(account: ReserveAccount)
 
@@ -99,11 +122,22 @@ internal class ReserveLedgerRepository(
 ) {
     private val dao = database.reserveLedgerDao()
 
-    suspend fun saveEssentialCosts(costs: List<br.com.contasalfa.finance.EssentialCost>) = database.withTransaction {
-        val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
-        val total = br.com.contasalfa.finance.essentialMonthlyTotal(costs)
-        dao.save(account.copy(essentialMonthlyCents = total.takeIf { it > 0 },
-            essentialCosts = encodeEssentialCosts(costs)))
+    suspend fun saveEssentialCosts(costs: List<EssentialCost>, today: LocalDate = LocalDate.now()) {
+        val start = financialMonthStart()
+        val period = FinancialMonth(financialCompetence(today, start), start)
+        database.withTransaction {
+            val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+            val total = essentialMonthlyTotal(costs)
+            val encoded = encodeEssentialCosts(costs)
+            if (account.essentialCosts == encoded) return@withTransaction
+            dao.save(account.copy(essentialMonthlyCents = total.takeIf { it > 0 }, essentialCosts = encoded))
+            val balance = dao.netAccountMovement(account.id, Long.MIN_VALUE, today.plusDays(1).toEpochDay())
+            confirmCost(today, essentialMonthlyTotal(costs.activeIn(period)), balance)
+        }
+    }
+
+    private suspend fun confirmCost(today: LocalDate, cents: Long, saved: Long) {
+        dao.saveCostConfirmation(ReserveCostConfirmation(java.util.UUID.randomUUID().toString(), today.toEpochDay(), cents, saved))
     }
 
     fun observeGoalPhoto(id: String) = dao.observePhoto(id)
@@ -125,6 +159,7 @@ internal class ReserveLedgerRepository(
         }
     }
     val history = dao.movements()
+    val costHistory = dao.costHistory()
 
     suspend fun save(account: ReserveAccount) = database.withTransaction {
         require(account.id.isNotBlank() && account.name.isNotBlank())
@@ -147,6 +182,10 @@ internal class ReserveLedgerRepository(
         }
         dao.save(account.copy(referenceCents = reference, essentialCosts = existing?.essentialCosts,
             essentialMonthlyCents = if (existing?.essentialCosts != null) existing.essentialMonthlyCents else account.essentialMonthlyCents))
+        if (account.id == EMERGENCY_RESERVE_ID && existing?.essentialCosts == null &&
+            account.essentialMonthlyCents != existing?.essentialMonthlyCents) {
+            confirmCost(LocalDate.now(), account.essentialMonthlyCents ?: 0L, saved)
+        }
     }
 
     suspend fun saveContributionPlan(id: String, monthly: Long, desiredMonth: String?) = database.withTransaction {

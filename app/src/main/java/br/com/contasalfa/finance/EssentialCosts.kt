@@ -1,6 +1,18 @@
 package br.com.contasalfa.finance
 
-internal data class EssentialCost(val name: String, val cents: Long, val fixedId: String? = null)
+internal data class EssentialCost(
+    val name: String,
+    val cents: Long,
+    val fixedId: String? = null,
+    val lastDue: java.time.LocalDate? = null,
+) {
+    init {
+        require(lastDue == null || (fixedId?.startsWith("installment:") == true && lastDue.year in 1..9999))
+    }
+}
+
+internal fun List<EssentialCost>.activeIn(period: FinancialMonth): List<EssentialCost> =
+    filter { cost -> cost.lastDue?.let { it >= period.start } ?: true }
 
 internal fun essentialMonthlyTotal(costs: List<EssentialCost>): Long {
     require(costs.all { it.name.isNotBlank() && it.name.length <= 80 && it.cents in 1..MAX_AMOUNT_CENTS })
@@ -26,6 +38,7 @@ internal data class EssentialFixedSource(
     val historyMonths: Int? = null,
     val observedMonths: Int? = null,
     val intervalDays: Int? = null,
+    val lastDue: java.time.LocalDate? = null,
 ) {
     val monthlyCents: Long = if (intervalDays == null) essentialMonthlyEquivalent(occurrenceCents, intervalMonths)
         else (occurrenceCents * br.com.contasalfa.data.fixedOccurrencesPerYear(intervalMonths, intervalDays) + 6) / 12
