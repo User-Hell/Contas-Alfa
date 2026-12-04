@@ -2,6 +2,7 @@ package br.com.contasalfa.data
 
 import androidx.room.*
 import androidx.room.withTransaction
+import br.com.contasalfa.finance.requireInvoicesEditable
 import br.com.contasalfa.finance.PurchasePayment
 import br.com.contasalfa.finance.CheckoutProduct
 import br.com.contasalfa.finance.GoalStatus
@@ -257,12 +258,8 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         val purchases = record.cardPurchaseIds().map { checkNotNull(cards.purchase(it)) }
         purchases.forEach { purchase ->
             val card = checkNotNull(cards.card(purchase.cardId))
-            snapshot.parts(purchase).forEach { part ->
-                val invoice = snapshot.invoice(card, part.month)
-                require(invoice.settlement.movements.isEmpty() && invoice.saved == null) {
-                    "Estorne pagamentos e remova ajustes da fatura antes de estornar a aquisição."
-                }
-            }
+            snapshot.requireInvoicesEditable(card, snapshot.parts(purchase).map { it.month },
+                "Estorne pagamentos e remova ajustes da fatura antes de estornar a aquisição.")
         }
         val reserves = database.reserveLedgerDao()
         val withdrawals = reserves.operation("checkout:$id")

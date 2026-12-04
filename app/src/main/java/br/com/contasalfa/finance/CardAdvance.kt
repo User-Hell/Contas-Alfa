@@ -34,11 +34,15 @@ internal fun decodeCardAdvances(raw: String?, start: YearMonth, count: Int, tota
     }.also { result -> require(result.map { it.index }.distinct().size == result.size) }
 }
 
-internal fun CardSnapshot.requireInvoicesEditable(card: BankCard, months: List<YearMonth>) {
+internal fun CardSnapshot.requireInvoicesEditable(
+    card: BankCard,
+    months: List<YearMonth>,
+    message: String = "Reabra pagamentos e remova ajustes das faturas envolvidas.",
+) {
     months.distinct().forEach { month ->
         val bill = invoice(card, month)
         require(bill.settlement.movements.isEmpty() && bill.saved?.expectedCents == null && bill.saved?.actualCents == null) {
-            "Reabra pagamentos e remova ajustes das faturas envolvidas."
+            message
         }
     }
 }

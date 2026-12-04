@@ -589,6 +589,12 @@ class BackupRegressionTest {
             val official = snapshot(db)
             val savedPreferences = preferences.backupPreferences()
             val month = YearMonth.of(2027, 1)
+            val finance = FinanceRepository(db)
+            val date = month.atDay(25)
+            val officialReference = finance.observeScenarioReference(date, 25).first()
+            val officialBudget = br.com.contasalfa.finance.calculateMonthlyBudget(finance.observeSummary(month).first(), date)
+            val officialLedger = finance.observeLedger(month, 25).first()
+            val officialWarnings = finance.observeLimitWarnings(month, 25, preferences.limitPresentation.first()).first()
             val bill = br.com.contasalfa.finance.ScenarioBill("a:2027-02", "Fatura teste", month.plusMonths(1).atDay(26), 500,
                 listOf(br.com.contasalfa.finance.ScenarioBillPart("purchase:2", "Parcela teste", 300)))
             val advance = br.com.contasalfa.finance.ScenarioAdvance(bill, month.atDay(26), "purchase:2")
@@ -628,7 +634,12 @@ class BackupRegressionTest {
 
             scenarios.save(scenario.copy(name = "Modificado", changes = emptyList()))
             scenarios.save(scenario.copy(id = "copy"))
+            scenarios.reviseReference("copy", officialReference)
             scenarios.delete("copy")
+            assertEquals(officialReference, finance.observeScenarioReference(date, 25).first())
+            assertEquals(officialBudget, br.com.contasalfa.finance.calculateMonthlyBudget(finance.observeSummary(month).first(), date))
+            assertEquals(officialLedger, finance.observeLedger(month, 25).first())
+            assertEquals(officialWarnings, finance.observeLimitWarnings(month, 25, preferences.limitPresentation.first()).first())
             assertEquals(official, snapshot(db))
             assertEquals(savedPreferences, preferences.backupPreferences())
         }

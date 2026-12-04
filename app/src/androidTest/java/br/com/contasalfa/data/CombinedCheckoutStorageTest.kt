@@ -492,6 +492,12 @@ class CombinedCheckoutStorageTest {
             assertEquals(550L, db.cardSnapshot().invoice(card, month.plusMonths(1)).total)
 
             cards.advance(purchaseId, move, today)
+            cards.correct(card, month, 900L, null)
+            val protected = db.checkoutDao().record(command.id)
+            assertTrue(runCatching { repository.reverseCheckoutForProduct(firstId) }.isFailure)
+            assertTrue(runCatching { cards.reverseAdvance(purchaseId, 2) }.isFailure)
+            assertEquals(protected, db.checkoutDao().record(command.id))
+            cards.correct(card, month, null, null)
             assertTrue(repository.reverseCheckoutForProduct(firstId))
             assertTrue(db.cardsDao().purchases().isEmpty())
             assertTrue(repository.observeCheckoutCosts().first().isEmpty())
