@@ -1,0 +1,93 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import br.com.contasalfa.data.FixedDraft
+import br.com.contasalfa.data.FixedCommitment
+import br.com.contasalfa.data.FixedSubscription
+import br.com.contasalfa.finance.formatMoney
+import java.time.YearMonth
+
+internal const val SUBSCRIPTIONS_ROUTE = "fixed-subscriptions"
+
+@Composable
+internal fun SubscriptionsScreen(
+    services: List<FixedSubscription>, month: YearMonth, busy: Boolean, error: String?,
+    onBack: () -> Unit, onAdd: (FixedDraft) -> Unit, onManage: (FixedCommitment) -> Unit,
+    onEnd: (String) -> Unit, onResume: (String) -> Unit, onHistory: () -> Unit,
+) {
+    var annual by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var ending by rememberSaveable { mutableStateOf<String?>(null) }
+    val active = services.filter { it.endsBefore == null || it.endsBefore > month }
+    val visible = when (filter) {
+        0 -> active
+        2 -> services - active.toSet()
+        else -> services
+    }
+    val next = active.mapNotNull { it.next }.filter { it.due != null }.minByOrNull { checkNotNull(it.due) }
+    FinanceScreen(title = "Assinaturas") {
+        Row(horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onBack) { Text("‹ Voltar") }
+            TextButton(enabled = !busy, onClick = { adding = true }) { Text("+ Assinatura") }
+        }
+        SectionCard {
+            AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
+            val monthly = active.sumOf { it.monthlyCents }
+            val yearly = active.sumOf { it.annualCents }
+            Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
+            OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
+                "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
+        }
+        next?.let { item ->
+            SectionCard {
+                OverviewLine("Próxima cobrança", checkNotNull(item.due).format(transactionDateFormat), formatMoney(item.remainingCents))
+                TextButton(onClick = { onManage(item) }) { Text(item.name) }
+            }
+        }
+        AlfaSegments(listOf("Ativas", "Todas", "Encerradas"), filter) { filter = it }
+        if (visible.isEmpty()) Text("Nenhuma assinatura neste recorte.")
+        visible.forEach { item ->
+            SectionCard {
+                val expanded = opened == item.id
+                val subtitle = listOfNotNull(item.category, when {
+                    item.endsBefore != null -> "Encerramento em ${monthLabel(item.endsBefore)}"
+                    item.intervalMonths == 1 -> "Mensal"
+                    else -> "A cada ${item.intervalMonths} meses"
+                }).joinToString(" · ")
+                OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents))
+                TextButton(onClick = { opened = item.id.takeUnless { expanded } }) {
+                    Text(if (expanded) "Recolher detalhes" else "Detalhes")
+                }
+                if (expanded) {
+                    OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
+                    item.next?.let { TextButton(enabled = !busy, onClick = { onManage(it) }) { Text("Gerenciar cobrança") } }
+                    if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
+                        Text("Encerrar assinatura")
+                    } else TextButton(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
+                }
+            }
+        }
+        TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    if (adding) FixedDialog(onClose = { adding = false }, initialSubscription = true) {
+        adding = false
+        onAdd(it)
+    }
+    ending?.let { id ->
+        AlertDialog(onDismissRequest = { ending = null },
+            title = { Text("Encerrar assinatura?") },
+            text = { Text("A previsão termina a partir de ${monthLabel(month.plusMonths(1))}. Para cancelar o serviço, fale com o fornecedor.") },
+            confirmButton = { TextButton(enabled = !busy, onClick = { ending = null; onEnd(id) }) { Text("Encerrar") } },
+            dismissButton = { TextButton(onClick = { ending = null }) { Text("Voltar") } })
+    }
+}

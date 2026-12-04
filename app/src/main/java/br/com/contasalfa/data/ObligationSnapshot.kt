@@ -176,6 +176,23 @@ internal class ObligationSnapshot(
 
     fun fixedAt(month: YearMonth) = fixed.mapNotNull { fixedAt(ObligationKey(month, it.id)) }
 
+    fun subscriptions(today: LocalDate): List<FixedSubscription> {
+        val civil = YearMonth.from(today)
+        return fixed.filter { it.subscription == true }.map { item ->
+            val interval = item.intervalMonths ?: 1
+            val current = maxOf(civil, YearMonth.parse(item.starts))
+            val next = (0L..12L).asSequence().mapNotNull { offset ->
+                fixedAt(ObligationKey(current.plusMonths(offset), item.id))
+            }.firstOrNull { occurrence -> occurrence.remaining > 0L && occurrence.dueOrEnd >= today }
+            val referenceAmount = next?.original ?: revisionsById[item.id].orEmpty()
+                .firstOrNull { it.month <= civil.toString() }?.cents ?: item.cents
+            FixedSubscription(
+                item.id, item.name, interval, referenceAmount, item.endsBefore?.let(YearMonth::parse),
+                next?.commitment(today), item.category,
+            )
+        }.sortedBy { it.name.lowercase() }
+    }
+
     fun fixedWithMovements(): List<FixedOccurrence> = history.keys().mapNotNull(::fixedAt)
         .filter { it.settlement.movements.isNotEmpty() }
 

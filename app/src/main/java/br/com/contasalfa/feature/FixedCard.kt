@@ -146,10 +146,11 @@ internal fun FixedPaymentRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, onSave: (FixedDraft) -> Unit) {
+internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, initialSubscription: Boolean = false, onSave: (FixedDraft) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var income by rememberSaveable { mutableStateOf(initialIncome) }
+    var subscription by rememberSaveable { mutableStateOf(initialSubscription) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var installment by rememberSaveable { mutableStateOf(false) }
     var intervalIndex by rememberSaveable { mutableStateOf(0) }
@@ -173,6 +174,10 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, on
             AlfaField(name, { name = it }, label = { Text("Nome") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             SheetMoneyField(amount, { amount = it }, "Valor")
+            if (!income && !installment) Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(subscription, { subscription = it })
+                Text("Assinatura")
+            }
             TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Mais detalhes") }
             if (expanded) {
                 Text("Tipo", style = MaterialTheme.typography.labelLarge)
@@ -213,7 +218,8 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, on
                         if (payment == null) "" else card, payment,
                         firstNumber.takeIf { installment }, totalNumber.takeIf { installment },
                         reminder.toIntOrNull().takeIf { !income && dueDay != null },
-                        intervalMonths = if (installment) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex]))
+                        intervalMonths = if (installment) 1 else br.com.contasalfa.finance.fixedMonthlyIntervals[intervalIndex],
+                        subscription = subscription && !income && !installment))
                 },
                 enabled = name.isNotBlank() && value != null && scheduleValid &&
                     (income || dueDay == null || reminder.isBlank() || reminder.toIntOrNull()?.let { it in 0..30 } == true) && (day.isBlank() || dueDay != null && dueDay in 1..31),

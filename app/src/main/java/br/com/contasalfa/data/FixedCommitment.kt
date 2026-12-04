@@ -45,4 +45,18 @@ data class FixedDraft(
     val totalInstallments: Int?,
     val reminderDays: Int? = null,
     val intervalMonths: Int = 1,
+    val subscription: Boolean = false,
 )
+
+internal data class FixedSubscription(
+    val id: String,
+    val name: String,
+    val intervalMonths: Int,
+    val occurrenceCents: Long,
+    val endsBefore: YearMonth?,
+    val next: FixedCommitment?,
+    val category: String?,
+) {
+    val annualCents: Long get() = occurrenceCents * (12 / intervalMonths)
+    val monthlyCents: Long get() = (annualCents + 6) / 12
+}

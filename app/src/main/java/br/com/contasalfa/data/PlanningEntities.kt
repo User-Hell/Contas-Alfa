@@ -44,6 +44,7 @@ internal data class FixedItem(
     val totalInstallments: Int? = null,
     val category: String? = null,
     val intervalMonths: Int? = null,
+    val subscription: Boolean? = null,
 )
 
 @Entity(tableName = "monthly_payments", primaryKeys = ["month", "id"])

@@ -258,9 +258,15 @@ private fun validateRow(table: String, row: ContentValues) {
     }
     if (table != "reserve_movements") row.getAsLong("cents")?.let { require(it in 0L..99_999_999_999L) }
     when (table) {
-        "fixed_items" -> row.getAsLong("intervalMonths")?.let {
-            require(it in br.com.contasalfa.finance.fixedMonthlyIntervals.map(Int::toLong))
-            require(row.getAsInteger("firstInstallment") == null || it == 1L)
+        "fixed_items" -> {
+            row.getAsLong("intervalMonths")?.let {
+                require(it in br.com.contasalfa.finance.fixedMonthlyIntervals.map(Int::toLong))
+                require(row.getAsInteger("firstInstallment") == null || it == 1L)
+            }
+            row.getAsLong("subscription")?.let {
+                require(it in 0L..1L)
+                if (it == 1L) require(row.getAsLong("income") == 0L && row.getAsInteger("firstInstallment") == null)
+            }
         }
         "reserve_accounts" -> {
             row.getAsString("essentialCosts")?.let { raw ->

@@ -71,6 +71,8 @@ import br.com.contasalfa.feature.ReserveLedgerPanel
 import br.com.contasalfa.feature.FinanceScreen
 import br.com.contasalfa.feature.FixedCenter
 import br.com.contasalfa.feature.FIXED_CENTER_ROUTE
+import br.com.contasalfa.feature.SUBSCRIPTIONS_ROUTE
+import br.com.contasalfa.feature.SubscriptionsScreen
 import br.com.contasalfa.feature.PLAN_EDITOR_ROUTE
 import br.com.contasalfa.feature.PlanEditor
 import br.com.contasalfa.feature.FIXED_HISTORY_ROUTE
@@ -140,7 +142,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
             in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE, SUBSCRIPTIONS_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -613,6 +615,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     }
 
                     composable(FIXED_CENTER_ROUTE) {
+                        val subscriptions by model.subscriptions.collectAsStateWithLifecycle(initialValue = emptyList())
                         val data = planningMonth(model, overviewMonth)
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         if (data == null) Loading() else FixedCenter(
@@ -624,12 +627,30 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onManage = manageFixed,
                             onPaid = markFixed,
                             onHistory = { openDetail(FIXED_HISTORY_ROUTE) },
+                            onSubscriptions = { openDetail(SUBSCRIPTIONS_ROUTE) },
+                            subscriptionIds = subscriptions.mapTo(hashSetOf()) { it.id },
+                            onSubscriptionChange = model::markSubscription,
                             onLimits = {
                                 nav.popBackStack()
                                 openPlanning(limits = true)
                             },
                             busy = state.saving,
                             error = state.error,
+                        )
+                    }
+
+                    composable(SUBSCRIPTIONS_ROUTE) {
+                        val services by model.subscriptions.collectAsStateWithLifecycle(initialValue = null)
+                        val state by model.settingsState.collectAsStateWithLifecycle()
+                        val month = YearMonth.now()
+                        if (services == null) Loading() else SubscriptionsScreen(
+                            checkNotNull(services), month, state.saving, state.error,
+                            onBack = { nav.popBackStack() },
+                            onAdd = { model.addCommitment(month, it) },
+                            onManage = manageFixed,
+                            onEnd = { id -> model.endCommitment(month.plusMonths(1), id) {} },
+                            onResume = model::resumeSubscription,
+                            onHistory = { openDetail(FIXED_HISTORY_ROUTE) },
                         )
                     }
 

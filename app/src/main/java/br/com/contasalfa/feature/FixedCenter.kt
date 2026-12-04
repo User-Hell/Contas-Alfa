@@ -43,6 +43,9 @@ internal fun FixedCenter(
     onLimits: () -> Unit,
     onHistory: () -> Unit,
     busy: Boolean,
+    onSubscriptions: () -> Unit = {},
+    subscriptionIds: Set<String> = emptySet(),
+    onSubscriptionChange: (String, Boolean) -> Unit = { _, _ -> },
     error: String?,
 ) {
     var kind by rememberSaveable { mutableStateOf(FixedKind.ALL) }
@@ -72,6 +75,7 @@ internal fun FixedCenter(
             OverviewLine("Pago", "${expenses.count { it.settled }} de ${expenses.size} contas", formatMoney(paid))
             OverviewLine("Em aberto", "", formatMoney(remaining))
             TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
+            TextButton(onClick = onSubscriptions) { Text("Assinaturas") }
         }
         SectionCard {
             OverviewLine("Receitas recorrentes", "A receber", formatMoney(income.sumOf { it.remainingCents }))
@@ -117,6 +121,12 @@ internal fun FixedCenter(
                             OverviewLine("Previsto", "", formatMoney(item.plannedCents))
                             item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
                             TextButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
+                            if (!item.income && item.installment == null) {
+                                val classified = item.id in subscriptionIds
+                                TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.id, !classified) }) {
+                                    Text(if (classified) "Remover classificação de assinatura" else "Classificar como assinatura")
+                                }
+                            }
                         }
                     }
                 }

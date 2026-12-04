@@ -163,6 +163,24 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun subscriptionResumesWithoutRestoringSkippedBillsOrDuplicatingTheLedger() = runBlocking {
+        useRepositories { planning, finance, _, _ ->
+            val month = YearMonth.of(2026, 1)
+            val id = planning.addFixed(month, FixedDraft("Serviço", 12_000, false, 20, "", null, null, null,
+                intervalMonths = 12, subscription = true))
+            planning.setPaid(month, id, true)
+            checkNotNull(planning.endFixed(month.plusMonths(1), id))
+            planning.resumeSubscription(id, LocalDate.of(2027, 2, 1))
+            val service = planning.subscriptions(LocalDate.of(2027, 2, 1)).first().single()
+            assertEquals(1_000L, service.monthlyCents)
+            assertEquals(12_000L, service.annualCents)
+            assertEquals(YearMonth.of(2028, 1), service.next?.competence)
+            assertEquals(0L, finance.observeSummary(YearMonth.of(2027, 1)).first().pendingFixedCents)
+            assertEquals(12_000L, finance.observeSummary(YearMonth.of(2028, 1)).first().pendingFixedCents)
+            assertEquals(1, planning.realizationHistory(LocalDate.now().year).first().size)
+        }
+    }
+
     @Test fun annualFixedExpenseCommitsTheFullAmountOnlyInItsScheduledMonth() = runBlocking {
         useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)

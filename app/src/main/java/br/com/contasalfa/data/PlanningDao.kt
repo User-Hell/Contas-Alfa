@@ -100,6 +100,9 @@ internal interface PlanningDao {
     @Insert
     suspend fun addFixed(item: FixedItem)
 
+    @Query("UPDATE fixed_items SET subscription = :enabled WHERE id = :id")
+    suspend fun setSubscription(id: String, enabled: Boolean?)
+
     @Query("UPDATE fixed_items SET endsBefore = :month WHERE id = :id AND (endsBefore IS NULL OR endsBefore > :month)")
     suspend fun endFixed(month: String, id: String): Int
 

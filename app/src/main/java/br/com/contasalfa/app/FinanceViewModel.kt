@@ -216,6 +216,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     internal fun essentialFixedSources(month: YearMonth) = planning.essentialFixedSources(month)
 
+    internal val subscriptions = today.flatMapLatest(planning::subscriptions)
+
+    internal fun markSubscription(id: String, enabled: Boolean) =
+        write(_settingsState, "Não foi possível classificar a recorrência.") { planning.markSubscription(id, enabled) }
+
+    internal fun resumeSubscription(id: String) =
+        write(_settingsState, "Não foi possível reativar a assinatura.") { planning.resumeSubscription(id, LocalDate.now()) }
+
     internal fun fixedRealizationHistory(year: Int) = planning.realizationHistory(year)
 
     internal fun realizedTrend(month: YearMonth) = financialMonthStart.flatMapLatest { day ->
