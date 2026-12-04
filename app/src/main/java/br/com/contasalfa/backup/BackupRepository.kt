@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import br.com.contasalfa.mascot.mascotMediaMutex
 import br.com.contasalfa.mascot.recoverMascotDraftLocked
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -37,6 +38,8 @@ import org.json.JSONObject
 private const val MAX_MANIFEST = 24 * 1024 * 1024
 private const val MAX_IMAGE = 12 * 1024 * 1024
 private const val MAX_ARCHIVE = 90 * 1024 * 1024
+private val previewCacheLock = Mutex()
+private val previewArchiveName = Regex("arcanum-backup-[-0-9]+\\.zip")
 
 internal class BackupRepository(
     private val context: Context,
@@ -168,7 +171,21 @@ internal class BackupRepository(
         context.contentResolver.openInputStream(uri).use { input -> readBackup(checkNotNull(input)) }
     }
 
+    internal suspend fun clearStaleBackupCache(now: Instant = Instant.now()): Int = withContext(Dispatchers.IO) {
+        previewCacheLock.withLock {
+            val cutoff = now.minusSeconds(86_400).toEpochMilli()
+            context.cacheDir.listFiles().orEmpty().count { candidate ->
+                candidate.isFile && previewArchiveName.matches(candidate.name) &&
+                    candidate.lastModified() in 1..cutoff && candidate.delete()
+            }
+        }
+    }
+
     internal suspend fun readBackup(input: InputStream): ValidatedBackup = withContext(Dispatchers.IO) {
+        previewCacheLock.withLock { readPreviewArchive(input) }
+    }
+
+    private suspend fun readPreviewArchive(input: InputStream): ValidatedBackup {
         val temporary = File.createTempFile("arcanum-backup-", ".zip", context.cacheDir)
         try {
             temporary.outputStream().use { output -> input.copyLimited(output, MAX_ARCHIVE) }
@@ -198,7 +215,7 @@ internal class BackupRepository(
                 val json = zip.checkedEntry(checkNotNull(zip.getEntry(MANIFEST_ENTRY)), MAX_MANIFEST)
                 JSONObject(json.toString(Charsets.UTF_8)) to images
             }
-            database.withTransaction { validateManifest(database.openHelper.readableDatabase, manifest, media) }
+            return database.withTransaction { validateManifest(database.openHelper.readableDatabase, manifest, media) }
         } finally {
             temporary.delete()
         }

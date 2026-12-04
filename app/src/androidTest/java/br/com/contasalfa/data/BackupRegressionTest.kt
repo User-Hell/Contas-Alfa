@@ -35,6 +35,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun cleansOnlyExpiredImportPreviewFiles() = runBlocking {
+        usingBackup { backups, _, _, files ->
+            val now = java.time.Instant.now()
+            val stale = File(files, "arcanum-backup-123.zip").apply { writeText("cache") }
+            val recent = File(files, "arcanum-backup-456.zip").apply { writeText("recente") }
+            val backup = File(files, "Arcanum-auto-backup.zip").apply { writeText("cópia") }
+            val journal = File(files, "restore-recovery.zip").apply { writeText("diário") }
+            listOf(stale, backup, journal).forEach { assertTrue(it.setLastModified(now.minusSeconds(90_000).toEpochMilli())) }
+            assertEquals(1, backups.clearStaleBackupCache(now))
+            assertFalse(stale.exists())
+            assertTrue(recent.exists())
+            assertTrue(backup.exists())
+            assertTrue(journal.exists())
+        }
+    }
+
     @Test fun recordsClosedDiagnosticsWithoutOpeningAnalysis() = runBlocking {
         usingBackup { _, db, preferences, _ ->
             val today = LocalDate.now()
@@ -686,6 +702,7 @@ class BackupRegressionTest {
         val temp = File(context.cacheDir, java.util.UUID.randomUUID().toString()).apply { mkdirs() }
         val wrapper = object : ContextWrapper(context) {
             override fun getFilesDir() = temp
+            override fun getCacheDir() = temp
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val preferences = PreferencesRepository(PreferenceDataStoreFactory.create(scope = scope) {

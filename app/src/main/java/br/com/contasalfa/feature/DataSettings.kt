@@ -24,6 +24,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
@@ -38,6 +40,7 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
     var showRetention by remember { mutableStateOf(false) }
     var copies by remember { mutableStateOf("") }
     var diagnostic by remember { mutableStateOf<List<String>?>(null) }
+    var confirmCacheCleanup by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
@@ -73,6 +76,20 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
         if (uri != null) run("Backup inválido, corrompido ou incompatível. Seus dados foram mantidos.") {
             replace = false
             preview = backups.preview(uri)
+        }
+    }
+    val exportDiagnostic = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val report = diagnostic
+        if (uri != null && report != null) run("Não foi possível exportar o diagnóstico.") {
+            withContext(Dispatchers.IO) {
+                checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter(Charsets.UTF_8).use {
+                    it.appendLine("Arcanum · Diagnóstico local")
+                    it.appendLine("Android API ${android.os.Build.VERSION.SDK_INT}")
+                    report.forEach(it::appendLine)
+                }
+            }
+            diagnostic = null
+            message = "Diagnóstico exportado."
         }
     }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -120,6 +137,7 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
             TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
         }
         TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
+        TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache de importação") }
         TextButton(enabled = !busy, onClick = {
             run("Não foi possível verificar a integridade local.") {
                 val integrity = backups.storageIntegrity()
@@ -172,10 +190,27 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
             }) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = { showRetention = false }) { Text("Cancelar") } })
+    if (confirmCacheCleanup) AlertDialog(onDismissRequest = { confirmCacheCleanup = false },
+        title = { Text("Limpar cache de importação?") },
+        text = { Text("Remove somente ZIPs temporários de prévias de importação com mais de 24 horas.") },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                confirmCacheCleanup = false
+                run("Não foi possível limpar o cache de importação.") {
+                    val removed = backups.clearStaleBackupCache()
+                    message = if (removed == 0) "Nenhum arquivo temporário antigo." else "Arquivos temporários removidos: $removed."
+                }
+            }) { Text("Limpar") }
+        },
+        dismissButton = { TextButton(onClick = { confirmCacheCleanup = false }) { Text("Cancelar") } })
+
     diagnostic?.let { results ->
         AlertDialog(onDismissRequest = { diagnostic = null }, title = { Text("Diagnóstico local") },
             text = { Column { results.forEach { Text(it) } } },
-            confirmButton = { TextButton(onClick = { diagnostic = null }) { Text("Fechar") } })
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = { exportDiagnostic.launch("arcanum-diagnostico.txt") }) { Text("Exportar diagnóstico") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { diagnostic = null }) { Text("Fechar") } })
     }
 
     preview?.let { file ->
