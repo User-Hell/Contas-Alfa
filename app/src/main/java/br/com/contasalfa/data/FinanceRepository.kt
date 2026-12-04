@@ -32,6 +32,7 @@ internal data class MonthlyLedger(
     val projectionEvidence: ProjectionEvidence? = null,
     val categoryOverruns: List<CategoryOverrun> = emptyList(),
     val expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
+    val diagnostics: br.com.contasalfa.finance.InsightDiagnosticDetails? = null,
 )
 
 class FinanceRepository internal constructor(
@@ -44,12 +45,13 @@ class FinanceRepository internal constructor(
         observeLedger(month).map { it.transactions }
 
     private val overviewTables = (obligationTables + cardTables +
-        arrayOf("category_limits", "category_limit_rules", "reserve_accounts", "reserve_movements", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items")).distinct().toTypedArray()
+        arrayOf("category_limits", "category_limit_rules", "reserve_accounts", "reserve_movements", "monthly_budgets", "monthly_savings", "monthly_closing_plans", "shopping_items", "reserve_cost_history")).distinct().toTypedArray()
 
-    internal fun observeLedger(month: YearMonth, startDay: Int = 1): Flow<MonthlyLedger> =
+    internal fun observeLedger(month: YearMonth, startDay: Int = 1, includeDiagnostics: Boolean = false): Flow<MonthlyLedger> =
         observeFinancialState { state ->
             state.ledger(dao.monthTotals(month.toString()),
-                linkedShoppingExpenses = database.shoppingDao().linkedExpenses().toSet(), startDay = startDay)
+                linkedShoppingExpenses = database.shoppingDao().linkedExpenses().toSet(), startDay = startDay,
+                includeDiagnostics = includeDiagnostics)
         }
 
     internal fun observeMonthlyClosing(month: YearMonth) = observeFinancialState { state ->
@@ -390,6 +392,7 @@ private class FinanceRead(
         includeProjectionEvidence: Boolean = false,
         linkedShoppingExpenses: Set<Long>? = null,
         startDay: Int = 1,
+        includeDiagnostics: Boolean = false,
     ): MonthlyLedger {
         val month = YearMonth.parse(totals.month)
         val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
@@ -542,6 +545,34 @@ private class FinanceRead(
             statements.forEach { put(it.transaction.id, it.source) }
             cardCash.forEach { put(it.id, LedgerExpenseSource.CARD) }
         }
-        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns, sources)
+        val diagnostics = if (includeDiagnostics) {
+            val received = posted.filter { it.type == TransactionType.INCOME }.map {
+                br.com.contasalfa.finance.InsightIncomeSource("entry:${it.id}", it.description.ifBlank { it.category },
+                    it.amountCents, scheduled = false)
+            }
+            val scheduled = fixedCash.filter { (occurrence, _) -> occurrence.item.income }
+                .groupBy { (occurrence, _) -> occurrence.item.id }.map { (id, items) ->
+                    br.com.contasalfa.finance.InsightIncomeSource("fixed:$id", items.first().first.item.name,
+                        items.sumOf { (_, entry) -> entry.amountCents }, scheduled = true)
+                }
+            val protection = if (today in period) {
+                reservePlan?.let {
+                    br.com.contasalfa.finance.InsightProtection(today, reserves.balance(it.id), it.effectiveEssentialCost(period))
+                }
+            } else {
+                reserves.costConfirmationInPeriod(first, last)?.let {
+                    br.com.contasalfa.finance.InsightProtection(LocalDate.ofEpochDay(it.dateEpochDay),
+                        it.coverageBalanceCents, it.costCents)
+                }
+            }
+            val previousProtection = protection?.let {
+                reserves.costConfirmationInPeriod(Long.MIN_VALUE, first)?.let { previous ->
+                    br.com.contasalfa.finance.InsightProtection(LocalDate.ofEpochDay(previous.dateEpochDay),
+                        previous.coverageBalanceCents, previous.costCents)
+                }
+            }
+            br.com.contasalfa.finance.insightDiagnosticDetails(budget(summary), received + scheduled, protection, previousProtection)
+        } else null
+        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns, sources, diagnostics)
     }
 }

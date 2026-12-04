@@ -34,11 +34,15 @@ internal fun RealizedTrend(months: List<RealizedMonth>) {
     FinanceCard {
         Text("Evolução financeira", style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("3 meses", "6 meses"), range) { range = it }
-        OverviewLine(monthLabel(active.month), "Resultado realizado", formatMoney(active.realBalanceCents))
+        val covered = active.receivedIncomeCents != 0L || active.cashExpenseCents != 0L
+        OverviewLine(monthLabel(active.month), "Resultado realizado",
+            if (covered) formatMoney(active.realBalanceCents) else "Sem movimentações")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             visible.forEach { entry ->
                 val isSelected = active.month == entry.month
-                val description = "${monthLabel(entry.month)}, entradas ${formatMoney(entry.receivedIncomeCents)}, saídas ${formatMoney(entry.cashExpenseCents)}"
+                val description = if (entry.receivedIncomeCents == 0L && entry.cashExpenseCents == 0L)
+                    "${monthLabel(entry.month)}, sem movimentações"
+                else "${monthLabel(entry.month)}, entradas ${formatMoney(entry.receivedIncomeCents)}, saídas ${formatMoney(entry.cashExpenseCents)}"
                 Column(Modifier.weight(1f).selectable(isSelected, role = Role.RadioButton) {
                     selected = entry.month.toString()
                 }.semantics { contentDescription = description }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -53,7 +57,9 @@ internal fun RealizedTrend(months: List<RealizedMonth>) {
                 }
             }
         }
-        OverviewLine("Entradas recebidas", "", formatMoney(active.receivedIncomeCents))
-        OverviewLine("Saídas realizadas", "", formatMoney(active.cashExpenseCents))
+        if (covered) {
+            OverviewLine("Entradas recebidas", "", formatMoney(active.receivedIncomeCents))
+            OverviewLine("Saídas realizadas", "", formatMoney(active.cashExpenseCents))
+        }
     }
 }

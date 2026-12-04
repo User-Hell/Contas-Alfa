@@ -142,3 +142,48 @@ internal fun RealizedMonth.realizedMarginBasisPoints(): Long? = receivedIncomeCe
         .divide(BigInteger.valueOf(income)).max(BigInteger.valueOf(Long.MIN_VALUE))
         .min(BigInteger.valueOf(Long.MAX_VALUE)).toLong()
 }
+
+internal data class InsightIncomeSource(val id: String, val title: String, val cents: Long, val scheduled: Boolean)
+
+internal data class InsightIncomeDependence(
+    val largest: InsightIncomeSource,
+    val receivedCents: Long,
+    val unscheduledCents: Long,
+    val paidShortfallWithoutLargestCents: Long,
+)
+
+internal data class InsightCommitmentRigidity(val commitmentsCents: Long, val forecastIncomeCents: Long)
+
+internal data class InsightProtection(val date: LocalDate, val balanceCents: Long, val essentialCents: Long?) {
+    val coverage get() = reserveCoverageMonths(balanceCents, essentialCents)
+}
+
+internal data class InsightDiagnosticDetails(
+    val income: InsightIncomeDependence?,
+    val commitments: InsightCommitmentRigidity?,
+    val protection: InsightProtection?,
+    val previousProtection: InsightProtection? = null,
+) {
+    val protectionChange get() = protection?.coverage?.let { current ->
+        previousProtection?.coverage?.let { current.compareTo(it) }
+    }
+}
+
+internal fun insightDiagnosticDetails(
+    budget: MonthlyBudget,
+    income: List<InsightIncomeSource>,
+    protection: InsightProtection?,
+    previousProtection: InsightProtection? = null,
+): InsightDiagnosticDetails {
+    val validSources = income.filter { it.cents > 0L }
+    val largest = validSources.minWithOrNull(compareByDescending<InsightIncomeSource> { it.cents }.thenBy { it.id })
+    val received = validSources.sumOf { it.cents }
+    val dependence = largest?.takeIf { received == budget.receivedIncomeCents }?.let { source ->
+        InsightIncomeDependence(source, received, validSources.filterNot { it.scheduled }.sumOf { it.cents },
+            (budget.cashExpenseCents - (received - source.cents)).coerceAtLeast(0L))
+    }
+    val commitments = budget.plannedCommitmentsCents.takeIf { it > 0L }?.let {
+        InsightCommitmentRigidity(it, budget.plannedIncomeCents)
+    }
+    return InsightDiagnosticDetails(dependence, commitments, protection, previousProtection)
+}

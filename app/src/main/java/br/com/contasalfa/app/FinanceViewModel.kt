@@ -252,9 +252,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         finance.realizedTrend(month, day)
     }
 
-    internal fun analysisLedger(month: YearMonth) =
+    internal fun analysisLedger(month: YearMonth, includeDiagnostics: Boolean = false) =
         combine(today, financialMonthStart) { _, day -> day }
-            .flatMapLatest { finance.observeLedger(month, it) }
+            .flatMapLatest { finance.observeLedger(month, it, includeDiagnostics) }
     internal fun monthCalendar(month: YearMonth) = combine(today, financialMonthStart) { _, day -> day }
         .flatMapLatest { finance.observeCalendar(month, it) }
 

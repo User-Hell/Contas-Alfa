@@ -236,6 +236,31 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun protectionInAnalysisUsesTheConfirmationOfTheSelectedFinancialMonth() = runBlocking {
+        usingBackup { _, db, _, _ ->
+            val dao = db.reserveLedgerDao()
+            val today = LocalDate.now()
+            val startDay = 26
+            val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
+            val previous = current.minusMonths(1)
+            val priorDate = previous.atDay(startDay)
+            dao.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 10_000, 0, "HIGH", "ACTIVE", null))
+            val finance = FinanceRepository(db)
+            val repository = ReserveLedgerRepository(db, finance) { startDay }
+            dao.insert(listOf(ReserveMovement("earlier", EMERGENCY_RESERVE_ID, priorDate.toEpochDay(), 3_000)))
+            repository.saveEssentialCosts(listOf(br.com.contasalfa.finance.EssentialCost("Moradia", 1_000)), priorDate)
+            dao.insert(listOf(ReserveMovement("later", EMERGENCY_RESERVE_ID, today.toEpochDay(), 1_000)))
+            repository.saveEssentialCosts(listOf(br.com.contasalfa.finance.EssentialCost("Moradia", 2_000)), today)
+            val earlier = finance.observeLedger(previous, startDay, includeDiagnostics = true).first().diagnostics?.protection
+            assertEquals(br.com.contasalfa.finance.InsightProtection(priorDate, 3_000, 1_000), earlier)
+            val latest = finance.observeLedger(current, startDay, includeDiagnostics = true).first().diagnostics
+            assertEquals(br.com.contasalfa.finance.InsightProtection(today, 4_000, 2_000), latest?.protection)
+            assertEquals(earlier, latest?.previousProtection)
+            assertEquals(-1, latest?.protectionChange)
+            assertNull(finance.observeLedger(previous.minusMonths(1), startDay, includeDiagnostics = true).first().diagnostics?.protection)
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()

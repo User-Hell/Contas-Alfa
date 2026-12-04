@@ -45,6 +45,7 @@ import br.com.contasalfa.finance.FinancialMonth
 import br.com.contasalfa.finance.InsightSignal
 import br.com.contasalfa.finance.realizedMarginBasisPoints
 import br.com.contasalfa.finance.InsightSensitivity
+import br.com.contasalfa.finance.InsightDiagnosticDetails
 import br.com.contasalfa.finance.MonthlyInsights
 import br.com.contasalfa.finance.RecordedSpendingComparison
 import br.com.contasalfa.finance.recordedSpendingComparison
@@ -81,6 +82,9 @@ internal fun InsightsScreen(
     recordedInsights: List<br.com.contasalfa.data.RecordedInsight> = emptyList(),
     onRecordInsights: suspend (List<br.com.contasalfa.data.RecordedInsight>) -> Unit = {},
     onOpenSpendingDay: (LocalDate, String) -> Unit = { _, category -> onOpenTransactions(category) },
+    diagnosticDetails: InsightDiagnosticDetails? = null,
+    onOpenProtection: (() -> Unit)? = null,
+    onOpenCommitments: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -199,6 +203,77 @@ internal fun InsightsScreen(
                 diagnosticFilter = it
             }
             var visible = false
+            fun toggleEvidence(name: String) { expandedSignal = name.takeUnless { it == expandedSignal } }
+            diagnosticDetails?.income?.let { income ->
+                val filter = if (income.paidShortfallWithoutLargestCents > 0L) 1 else 2
+                if (diagnosticFilter == 0 || diagnosticFilter == filter) {
+                    visible = true
+                    TextButton(onClick = { toggleEvidence("income") }) { Text("Dependência de renda") }
+                    if (expandedSignal == "income") {
+                        InsightAmount(income.largest.title, income.largest.cents)
+                        InsightAmount("Receitas recebidas", income.receivedCents)
+                        val share = limitUsageRatio(income.largest.cents, income.receivedCents) * 100
+                        Text(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f%% das entradas na maior origem", share))
+                        InsightAmount("Receitas lançadas fora de recorrências", income.unscheduledCents)
+                        if (income.paidShortfallWithoutLargestCents > 0L) {
+                            InsightAmount("Saídas descobertas sem a maior origem", income.paidShortfallWithoutLargestCents)
+                        }
+                        Text("A participação usa apenas as receitas recebidas na competência.")
+                        TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver lançamentos do mês") }
+                    }
+                }
+            }
+            diagnosticDetails?.commitments?.let { commitments ->
+                val filter = if (commitments.commitmentsCents >= commitments.forecastIncomeCents) 1 else 2
+                if (diagnosticFilter == 0 || diagnosticFilter == filter) {
+                    visible = true
+                    TextButton(onClick = { toggleEvidence("rigidity") }) { Text("Rigidez dos compromissos") }
+                    if (expandedSignal == "rigidity") {
+                        InsightAmount("Fixos, faturas e parcelas planejados", commitments.commitmentsCents)
+                        InsightAmount("Receitas recebidas e previstas", commitments.forecastIncomeCents)
+                        if (commitments.forecastIncomeCents > 0L) {
+                            val share = limitUsageRatio(commitments.commitmentsCents, commitments.forecastIncomeCents) * 100
+                            Text(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f%% das entradas", share))
+                        } else Text("Sem receita prevista para calcular a proporção.")
+                        onOpenCommitments?.let { open ->
+                            TextButton(onClick = open) { Text("Ver compromissos no Calendário") }
+                        }
+                    }
+                }
+            }
+            diagnosticDetails?.protection?.let { protection ->
+                val change = diagnosticDetails.protectionChange
+                val filter = when {
+                    change == null || change == 0 -> 2
+                    change < 0 -> 1
+                    else -> 3
+                }
+                if (diagnosticFilter == 0 || diagnosticFilter == filter) {
+                    visible = true
+                    TextButton(onClick = { toggleEvidence("protection") }) { Text("Proteção da Reserva") }
+                    if (expandedSignal == "protection") {
+                        Text(protection.date.format(transactionDateFormat))
+                        InsightAmount("Saldo protegido", protection.balanceCents)
+                        protection.essentialCents?.let { InsightAmount("Custo essencial da referência", it) }
+                        val coverage = protection.coverage?.stripTrailingZeros()?.toPlainString()?.replace('.', ',')
+                        Text(coverage?.let { "$it meses de cobertura" } ?: "Cobertura indisponível sem custo essencial positivo.")
+                        diagnosticDetails.previousProtection?.let { previous ->
+                            val months = previous.coverage?.stripTrailingZeros()?.toPlainString()?.replace('.', ',')
+                            if (months != null && change != null) {
+                                val state = when {
+                                    change < 0 -> "A cobertura diminuiu"
+                                    change > 0 -> "A cobertura aumentou"
+                                    else -> "A cobertura se manteve"
+                                }
+                                Text("$state desde ${previous.date.format(transactionDateFormat)} ($months meses).")
+                            }
+                        }
+                        onOpenProtection?.let { open ->
+                            TextButton(onClick = open) { Text("Ver Reserva atual") }
+                        }
+                    }
+                }
+            }
             if (diagnosticFilter == 0 || diagnosticFilter == 1) {
                 diagnostics.realizedDeficit?.let {
                     visible = true

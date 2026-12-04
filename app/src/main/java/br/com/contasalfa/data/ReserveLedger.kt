@@ -105,6 +105,9 @@ internal interface ReserveLedgerDao {
     @Query("SELECT * FROM reserve_cost_history ORDER BY dateEpochDay DESC, id DESC")
     fun costHistory(): kotlinx.coroutines.flow.Flow<List<ReserveCostConfirmation>>
 
+    @Query("SELECT * FROM reserve_cost_history WHERE dateEpochDay >= :start AND dateEpochDay < :end ORDER BY dateEpochDay DESC, rowid DESC LIMIT 1")
+    suspend fun costConfirmationInPeriod(start: Long, end: Long): ReserveCostConfirmation?
+
     @Insert
     suspend fun saveCostConfirmation(confirmation: ReserveCostConfirmation)
 

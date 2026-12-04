@@ -462,7 +462,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                     composable(OVERVIEW_ROUTE) {
                         val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                        val data = remember(model, month) { model.analysisLedger(month) }
+                        val data = remember(model, month) { model.analysisLedger(month, includeDiagnostics = true) }
                             .collectAsStateWithLifecycle(initialValue = null).value
                         if (data == null || data.summary.month != month) {
                             FinanceScreen(title = "Análises", modifier = Modifier.testTag("analysis-screen")) {
@@ -488,6 +488,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 modifier = Modifier.testTag("analysis-screen"),
                                 trend = trend,
                                 summary = data.summary, transactions = data.transactions,
+                                diagnosticDetails = data.diagnostics,
+                                onOpenProtection = { openDetail("emergency-reserve") },
+                                onOpenCommitments = { openReport(month, CALENDAR_ROUTE) },
                                 previous = previous?.summary?.takeIf { it.month == month.minusMonths(1) },
                                 previousTransactions = previous?.takeIf { it.summary.month == month.minusMonths(1) }?.transactions,
                                 onOpenSpendingDay = { day, category -> openExtract(month, category, fromReport = true, day = day) },
