@@ -382,6 +382,12 @@ private fun CreditExposure(exposure: CardCreditExposure) {
 @Composable
 private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth, stop: (CardPurchase, String) -> Unit) {
     var filter by rememberSaveable(card.id) { mutableIntStateOf(0) }
+    var pendingId by rememberSaveable(card.id, month.toString()) { mutableStateOf<String?>(null) }
+    var pendingStatus by rememberSaveable(card.id, month.toString()) { mutableStateOf("Finalizado") }
+    fun review(purchase: CardPurchase, status: String) {
+        pendingStatus = status
+        pendingId = purchase.id
+    }
     fun isActive(purchase: CardPurchase) = purchase.stoppedAs == null && purchase.end > month
     val purchases = data.purchases.filter { purchase ->
         purchase.cardId == card.id && purchase.count > 1 &&
@@ -410,15 +416,18 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
                     Text("$remainderLabel · ${formatMoney(overview.remainingAmount)}")
                     overview.end?.let { Text("Término · ${monthLabel(it)}") }
                     LinearProgressIndicator(progress = { cleared.toFloat() / purchase.count }, modifier = Modifier.fillMaxWidth())
-                    if (status == "Ativo") TextButton(onClick = { stop(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
+                    if (status == "Ativo") {
+                        TextButton(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
+                        TextButton(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
+                    }
                 }
             }
             if (status == "Ativo") {
                 SwipeToDismissBox(
                     state = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
                         when (target) {
-                            SwipeToDismissBoxValue.EndToStart -> stop(purchase, "Cancelado")
-                            SwipeToDismissBoxValue.StartToEnd -> stop(purchase, "Finalizado")
+                            SwipeToDismissBoxValue.EndToStart -> review(purchase, "Cancelado")
+                            SwipeToDismissBoxValue.StartToEnd -> review(purchase, "Finalizado")
                             else -> Unit
                         }
                         false
@@ -432,6 +441,31 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
                     },
                 ) { row() }
             } else row()
+        }
+    }
+    pendingId?.let { id ->
+        data.purchases.firstOrNull { it.id == id && it.stoppedAs == null }?.let { purchase ->
+            val cutoff = if (pendingStatus == "Cancelado") month else month.plusMonths(1)
+            val preview = br.com.contasalfa.finance.previewInstallmentStop(data, purchase, cutoff)
+            AlertDialog(
+                onDismissRequest = { pendingId = null },
+                title = { Text(if (pendingStatus == "Cancelado") "Cancelar parcelas?" else "Encerrar parcelamento?") },
+                text = {
+                    Column {
+                        Text(purchase.name)
+                        OverviewLine("Retirado do parcelamento", "${preview.removedCount} parcelas", formatMoney(preview.removedCents))
+                        if (preview.protectedCount > 0) Text("${preview.protectedCount} parcelas em faturas com pagamento permanecem.")
+                        if (preview.removedCount == 0) Text("Nenhuma parcela pode ser retirada neste recorte.")
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = preview.removedCount > 0, onClick = {
+                        pendingId = null
+                        stop(purchase, pendingStatus)
+                    }) { Text("Confirmar alteração") }
+                },
+                dismissButton = { TextButton(onClick = { pendingId = null }) { Text("Voltar") } },
+            )
         }
     }
 }

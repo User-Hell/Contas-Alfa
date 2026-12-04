@@ -48,6 +48,7 @@ internal fun FixedCenter(
     var kind by rememberSaveable { mutableStateOf(FixedKind.ALL) }
     var status by rememberSaveable { mutableStateOf(FixedStatus.OPEN) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var expandedId by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val expenses = items.filter { !it.income && it.competence == month }
     val income = items.filter { it.income && it.competence == month }
     val paid = expenses.sumOf { it.paidCents }
@@ -105,6 +106,18 @@ internal fun FixedCenter(
                         ).joinToString(" · ")
                         FixedPaymentRow(item.name, details, item.settled, !busy, { onPaid(item, it) },
                             overdue = item.overdue, onManagePayment = { onManage(item) })
+                        val expanded = expandedId == "${item.id}:${item.competence}"
+                        TextButton(onClick = { expandedId = if (expanded) null else "${item.id}:${item.competence}" }) {
+                            Text(if (expanded) "Recolher ${item.name}" else "Detalhes de ${item.name}")
+                        }
+                        if (expanded) {
+                            OverviewLine("Competência", "", monthLabel(item.competence))
+                            OverviewLine(if (item.income) "Recebido" else "Pago", "", formatMoney(item.paidCents))
+                            OverviewLine(if (item.income) "A receber" else "Em aberto", "", formatMoney(item.remainingCents))
+                            OverviewLine("Previsto", "", formatMoney(item.plannedCents))
+                            item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
+                            TextButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
+                        }
                     }
                 }
             }

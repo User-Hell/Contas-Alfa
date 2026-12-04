@@ -139,6 +139,30 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun installmentStopPreviewMatchesTheWriteAndUndoWithAnInvoiceAlreadyPaid() = runBlocking {
+        useRepositories { _, finance, cards, _ ->
+            val month = YearMonth.of(2025, 10)
+            cards.saveCard("Cartão", 0L, 20, 25, null)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 1_001, 3, month.atDay(1), "Compra", "Compras", purchaseId = "purchase")
+            cards.setPaid(card, month, true, month.atDay(24))
+            val before = cards.state.first()
+            val purchase = before.purchases.single()
+            val pad = br.com.contasalfa.finance.previewInstallmentStop(before, purchase, month)
+            assertEquals(2, pad.removedCount)
+            assertEquals(667L, pad.removedCents)
+            assertEquals(1, pad.protectedCount)
+            val ledger = finance.observeTransactions(month).first()
+            val undo = checkNotNull(cards.stop(purchase.id, month, "Cancelado"))
+            assertEquals(1, cards.state.first().parts(cards.state.first().purchases.single()).size)
+            assertEquals(ledger, finance.observeTransactions(month).first())
+            undo()
+            val restored = cards.state.first()
+            assertEquals(before.parts(purchase), restored.parts(restored.purchases.single()))
+            assertEquals(ledger, finance.observeTransactions(month).first())
+        }
+    }
+
     @Test fun annualFixedExpenseCommitsTheFullAmountOnlyInItsScheduledMonth() = runBlocking {
         useRepositories { planning, finance, _, _ ->
             val month = YearMonth.of(2025, 11)
