@@ -35,6 +35,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BackupRegressionTest {
+    @Test fun realCardAdvanceSurvivesBackupWithoutGeneratingPayment() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val cards = CardRepository(db)
+            val month = YearMonth.of(2026, 6)
+            cards.saveCard("Cartão", 0, 20, 25, 10_000)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 3_000, 3, month.atDay(1), "Compra", "", purchaseId = "advance")
+            cards.advance("advance", br.com.contasalfa.finance.CardAdvance(3, month, 100), month.atDay(10))
+            val archive = backups.readBackup(export(backups).inputStream())
+            cards.reverseAdvance("advance", 3)
+            backups.restore(archive, replace = true)
+            val restored = cards.state.first()
+            assertEquals(1_900L, restored.invoice(card, month).total)
+            assertEquals(0L, restored.invoice(card, month.plusMonths(2)).total)
+            assertTrue(FinanceRepository(db).observeTransactions(month).first().isEmpty())
+        }
+    }
+
     @Test fun essentialCostsRoundTripPreservesItemsAndMonthlyTotal() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()
@@ -501,8 +519,9 @@ class BackupRegressionTest {
             val official = snapshot(db)
             val savedPreferences = preferences.backupPreferences()
             val month = YearMonth.of(2027, 1)
-            val bill = br.com.contasalfa.finance.ScenarioBill("a:2027-02", "Fatura teste", month.plusMonths(1).atDay(26), 500)
-            val advance = br.com.contasalfa.finance.ScenarioAdvance(bill, month.atDay(26))
+            val bill = br.com.contasalfa.finance.ScenarioBill("a:2027-02", "Fatura teste", month.plusMonths(1).atDay(26), 500,
+                listOf(br.com.contasalfa.finance.ScenarioBillPart("purchase:2", "Parcela teste", 300)))
+            val advance = br.com.contasalfa.finance.ScenarioAdvance(bill, month.atDay(26), "purchase:2")
             val scenario = FinancialScenario("scenario", "Original",
                 ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to 20_000L), 25, listOf(bill)),
                 listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null),
