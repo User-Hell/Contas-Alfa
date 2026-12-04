@@ -9,7 +9,7 @@ Inventário por leitura de `redesign/arcanum`, checkpoint funcional `a3f1e78`. C
 | Tela ou fluxo | Superfícies e ações | Código |
 | --- | --- | --- |
 | Início | Cabeçalho, seletor de mês, card com Gojo, arco e saldo, avisos, vencimentos, limites e fixos | `feature/HomeScreen.kt`, `feature/OverviewCards.kt`, `feature/FixedCard.kt`, `mascot/MascotCard.kt` |
-| Extrato e lista detalhada | Seleção de período, busca, filtros, categorias, linhas de lançamentos, edição e exportação CSV | `feature/TransactionsScreen.kt`, `feature/CategoryTag.kt` |
+| Extrato e lista detalhada | Seleção de período, busca, filtros, categorias, linhas de lançamentos, edição e exportação CSV ou PDF do recorte visível | `feature/TransactionsScreen.kt`, `feature/CategoryTag.kt` |
 | Visão geral | Comparação mensal, entradas, saídas, categorias e navegação para o Histórico | `feature/InsightsScreen.kt` |
 | Histórico | Navegação por mês, saldos, fechamento, captura do plano original, cartão expandível da fatura, categorias e atalhos para lançamentos | `feature/HistoryScreen.kt` |
 | Calendário | Agenda em grade ou lista, fluxo realizado, Hábitos por categoria e projeções de compromissos | `feature/CalendarScreen.kt` |
@@ -21,7 +21,7 @@ Inventário por leitura de `redesign/arcanum`, checkpoint funcional `a3f1e78`. C
 | Cartões | Carteira, faturas, histórico, pagamentos, antecipação e estorno de parcelas | `feature/CardsScreen.kt` |
 | Novo lançamento e edição | Folhas de entrada, pagar/receber, datas, descrição, categoria, parcelamento, sugestão/frequentes e leitura local de recibo | `feature/TransactionEditorScreen.kt`, `feature/ReceiptScanner.kt` |
 | Detalhe da obrigação | Valor original, em aberto, pagamentos parciais ou quitação, estorno, edição mensal e reajuste futuro nos fixos recorrentes | `feature/ObligationPaymentSheet.kt` |
-| Ajustes | Tema, papéis semânticos, privacidade, navegação, Home, Kyu, backup local e diagnóstico | `feature/SettingsScreen.kt`, `mascot/MascotMediaSettings.kt`, `feature/DataSettings.kt` |
+| Ajustes | Tema, papéis semânticos, privacidade, navegação, Home, Kyu, backup local, limpeza de prévias e diagnóstico exportável | `feature/SettingsScreen.kt`, `mascot/MascotMediaSettings.kt`, `feature/DataSettings.kt` |
 | Ferramentas | Drawer com Cartões e parcelas, Vencimentos e lembretes, Alertas do plano, Projeção de compras e Frequentes e sugestões | `feature/ToolsScreens.kt`, `app/ContasAlfaApp.kt` |
 | Importar backup | Seletor Android, prévia, confirmação, mesclar ou substituir, estados de progresso e erro | `feature/DataSettings.kt` |
 

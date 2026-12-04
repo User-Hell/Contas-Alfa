@@ -2,42 +2,40 @@
 
 | Referência | Estado |
 |---|---|
-| Branch de implementação | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum) |
-| Checkpoint funcional validado | [`a3f1e78`](https://github.com/User-Hell/Contas-Alfa/commit/a3f1e784e469df548394d91bdeff6f898f03a258) |
-| Base desta consolidação | `f47e87d`, registro documental do checkpoint funcional. Exportações Room registradas em `7146ed8`. |
-| Workspace inspecionado | O diretório de trabalho desta sessão contém fontes anexadas e não é um checkout Git. Nenhuma alteração local de código ou patch não consolidado foi encontrada nesse diretório. Outros ambientes de execução não foram verificados. |
-| Fase | G0 encerrado. G1 em andamento, com aceite integral em aberto nos 14 módulos. Publicação oficial atual em [Progresso](PROGRESSO.md). |
+| Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum) |
+| Checkpoint funcional | `6336fbf`. Base desta retomada `2e3813f`. |
+| Workspace | Pasta de trabalho sem checkout Git. Nenhum patch local não consolidado encontrado nessa pasta. A branch foi atualizada com verificação do HEAD remoto. |
+| Fase | G1 em andamento. Aceite integral dos 14 módulos permanece aberto. Publicação vigente em [Progresso](PROGRESSO.md). |
 
 ## Persistência
 
-- Room 2.8.4, esquema 26. Migrações registradas de 1 a 26. Os JSONs 9–15 já estavam versionados. Os de 16–26 saíram dos checkpoints correspondentes, no [CI de recuperação](https://github.com/User-Hell/Contas-Alfa/actions/runs/47376387306). A [proveniência e a cobertura](ROOM-SCHEMAS.md) incluem a lacuna de 1–8.
-- ZIP com manifesto formato 2 e leitura dos formatos 1–2 dentro dos esquemas aceitos. Vínculos, inventário de mídias e recuperação de restauração fazem parte da validação. Cenários usam DataStore independente, payload de backup v6 e leitura de v1–v6.
-- Room guarda a compra, a aquisição e os componentes do checkout. A antecipação vinculada atualiza o cartão e o checkout atomicamente, mantendo a cotação original. O histórico de diagnósticos e o filtro de Hábitos entram nas preferências exportadas.
-- A cópia automática começa desligada. Ao selecionar pasta SAF, os padrões são semanal e cinco cópias gerenciadas. O usuário pode alterar frequência e retenção. A retenção considera os arquivos de propriedade registrada pelo app e só ocorre após validação do ZIP. CSV visível no Extrato é exportação de dados. PDF segue pendente em D12.
+- Room 2.8.4, esquema 26, sem alteração nesta retomada. As exportações 9–26 estão versionadas. [Proveniência Room](ROOM-SCHEMAS.md)
+- O manifesto ZIP continua no formato 2. O payload dos cenários passa a v7, com leitura de v1–v7 e registro das ocorrências de uma hipótese por vigência. O formato de sensibilidade de Análises lê a representação anterior. As exportações CSV e PDF usam o recorte do Extrato. O relatório técnico TXT contém apenas o status local, sem dados de lançamentos.
 
-## Último bloco funcional
+## Entregas validadas
 
 | Área | Commits | Entrega |
 |---|---|---|
-| Cartões e Compras | `07c67b6`, `b20bf80`, `367a3c1` | Antecipação e estorno vinculados ao checkout, custo efetivo por produto, restauração e leitura de histórico legado sem ID. |
-| D10 | `99ac144`, `b20bf80` | Referências versionadas, reaplicação explícita e hipóteses por ocorrência de fonte oficial. |
-| Limites e D09 | `9b5a3da`, `2370b44`, `a3f1e78` | Menu por categoria, linha de base persistida para alertas, avaliação periódica e diagnóstico de competências encerradas sem abrir Análises. |
-| Planejar, Fixos, Reserva | `2370b44`, `a744c5e`, `c33fc86` | Atalhos e objetivos, categoria e início de recorrência, média essencial por categoria. |
-| Calendário e D12 | `658cbb9`, `ba8c9f3` | Hábitos por categoria e filtro em backup, frequência automática configurável, retenção gerenciada, histórico e diagnóstico SQLite. |
+| D10 | `3e46e65`, `601b05c`, `f70091a` | Vigência sobre ocorrências da referência congelada e hipóteses para limites do dia a dia e economia planejada. O teste de invariância inclui projeção, orçamento, razão, limiares e registros do fixture. |
+| Compras / §16.13 | `601b05c` | O ajuste de fatura ativo protege o estorno. Depois de removê-lo, o checkout pode ser estornado se não houver pagamentos ou ajustes ativos. |
+| Fixos | `9dfc3e6`, `6336fbf` | Reajuste em competência futura selecionável, com autorização pelo início financeiro e preservação das previsões anteriores. |
+| D09 e Calendário | `a49935d`, `f70091a` | Sensibilidade de déficit/recuperação e erosão de margem configurável. Atalhos entre Análises e Hábitos compartilham competência. |
+| D12 | `ea9dfb8`, `a49935d`, `01427be` | PDF paginado do recorte atual, diagnóstico local exportável e limpeza seletiva de prévias antigas. |
 
 ## Validação e riscos
 
-- [CI 47263174236](https://github.com/User-Hell/Contas-Alfa/actions/runs/47263174236), `a3f1e78`: compilação debug e androidTest aprovada, 128 unitários com resultado `PASSED` e 104/104 instrumentados. O CI de recuperação de schemas executou somente o KSP. O bloco documental dispensou nova execução da suíte Android.
-- **Navegação Compose.** O [CI 47253243942](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253243942) registrou novamente `SnapshotStateObserver` com acesso de múltiplas threads em `AppNavigationTest`. Os CIs [47261112407](https://github.com/User-Hell/Contas-Alfa/actions/runs/47261112407), [47261893449](https://github.com/User-Hell/Contas-Alfa/actions/runs/47261893449) e [47262824751](https://github.com/User-Hell/Contas-Alfa/actions/runs/47262824751) falharam na visibilidade de “Ver lançamentos do mês”. O arquivo histórico preserva os timeouts anteriores. A relação entre os sintomas e a causa raiz seguem sem comprovação.
-- **Fixtures de migração.** Os CIs [47252926239](https://github.com/User-Hell/Contas-Alfa/actions/runs/47252926239), [47253243942](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253243942), [47253444366](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253444366) e [47253905241](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253905241) encontraram ausência de caminho de 4 e 9 para 25/26 nos builders de `PlanningMigrationTest` e `PurchaseSimulationStorageTest`. Esses fixtures registravam as migrações somente até 24. Corrigido em `6dee8af`. [CI 47253997146](https://github.com/User-Hell/Contas-Alfa/actions/runs/47253997146) aprovou 98/98, seguido de [47254360115](https://github.com/User-Hell/Contas-Alfa/actions/runs/47254360115) com 99/99 e do checkpoint atual.
-- **Histórico legado de Compras.** A regressão de leitura de registros sem ID de produto apareceu no [CI 47261112407](https://github.com/User-Hell/Contas-Alfa/actions/runs/47261112407) e foi corrigida em `367a3c1`. [CI 47262477700](https://github.com/User-Hell/Contas-Alfa/actions/runs/47262477700) aprovou 102/102.
-- **D09.** A medição em 1 mil, 10 mil e 100 mil registros foi feita em Room **em memória**, no emulador e sem renderização da tela. O heap registrado foi pontual. O aceite de desempenho depende ainda de armazenamento persistente, tela completa, consultas frias e aquecidas e perfil de memória.
+- [CI 47404463706](https://github.com/User-Hell/Contas-Alfa/actions/runs/47404463706), `6336fbf`: compilação debug e androidTest aprovadas, 129 unitários aprovados nos logs e **108/108 instrumentados**. O checkpoint financeiro [47401999373](https://github.com/User-Hell/Contas-Alfa/actions/runs/47401999373) passou com 105/105. O checkpoint de sensibilidade e PDF [47402777109](https://github.com/User-Hell/Contas-Alfa/actions/runs/47402777109) passou com 106/106.
+- Os CIs [47402333575](https://github.com/User-Hell/Contas-Alfa/actions/runs/47402333575) e [47403172449](https://github.com/User-Hell/Contas-Alfa/actions/runs/47403172449) encontraram falhas de compilação distintas. O PDF fechava `PdfDocument` com uma API Kotlin incompatível, corrigida em `a49935d`. O teste de Fixos chamava a sobrecarga sem retorno de ID, corrigida em `6336fbf`. O mesmo erro de Fixos reapareceu nos CIs dos commits intermediários, anteriores à correção.
+
+- A validação Android permanece aberta para intermitência Compose/`SnapshotStateObserver`, entrega de notificações com processo recriado ou ausente e backup com permissão SAF revogada ou interrupção. Os sintomas e CIs anteriores estão no [WORK-HISTORY](WORK-HISTORY.md).
+- O benchmark D09 existente usa Room em memória e exclui renderização. Medir tela completa, base persistente, consultas frias e quentes e memória antes do aceite.
+- A invariância exercitada em D10 cobre o estado e os indicadores do fixture. Seguem abertos arco/humor do Kyu, entrega de notificações e as combinações de reinício e falha previstas em §17.5.1.
 
 ## Próximas ações
 
-1. Fechar os cenários financeiros pendentes de [Compras §16.13](G1-COMPRAS-D07.md) e a invariância ampliada de D10. Exercer correção vinculada pela interface, faturas ajustadas, falha, recriação e restauração.
-2. Completar editores de Fixos e origem parcelada da Reserva, diagnósticos D09, saldo de referência e navegação de Hábitos no Calendário e exportação PDF de D12 conforme a [matriz](G1-MATRIZ.md).
-3. Validar notificações após recriação ou ausência do processo, backup automático com revogação e perda de processo, retenção em SAF e estabilidade da navegação. Medir D09 com o protocolo completo.
-4. Conferir fidelidade e acessibilidade no Android, instalação limpa e atualização sobre o APK oficial anterior. A publicação depende do aceite e da autorização do mantenedor.
+1. Completar fontes individuais de Metas, a participação explícita da Reserva e o corredor de cenários em D10. Exercitar correção financeira de Compras pela interface e durante recriação.
+2. Fechar recorrências semanais/quinzenais e editores de Fixos, origem parcelada e histórico de custos da Reserva e integração de Planejar com Limites.
+3. Completar diagnósticos restantes de D09, saldo de referência e filtros de Hábitos no Calendário. Validar navegação entre as telas.
+4. Concluir gestão de dados por escopo, validar exportações, SAF e recuperação. Depois, executar consolidação visual e acessibilidade do pacote 93, instalação limpa e atualização assinada sobre a release anterior.
 
-Consulte a [autorização G1](G1-AUTHORIZATION.md) para D01–D12, o pacote 93 e a precedência das fontes. As evidências anteriores estão no [WORK-HISTORY](WORK-HISTORY.md).
+A [autorização G1](G1-AUTHORIZATION.md), a [matriz vigente](G1-MATRIZ.md) e a [matriz de Compras](G1-COMPRAS-D07.md) mantêm os critérios aprovados. O estado operacional anterior foi arquivado no [WORK-HISTORY](WORK-HISTORY.md).

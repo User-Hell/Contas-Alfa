@@ -35,7 +35,7 @@ Aplicativo Android nativo, Kotlin, Jetpack Compose, Material 3, Room e WorkManag
 
 ## Persistência de cenários e checkout
 
-`data/ScenarioStore.kt` guarda cenários e revisões em DataStore independente, com backup interno v6 e leitura de v1–v6. O cenário consome referência congelada em leitura. `data/CheckoutRecord.kt` e `data/ShoppingRepository.kt` mantêm o registro e a cotação original da aquisição. A antecipação vinculada em `data/Cards.kt` atualiza o componente e o checkout na mesma transação e o domínio recalcula o custo efetivo.
+`data/ScenarioStore.kt` guarda cenários e revisões em DataStore independente, com backup interno v7 e leitura de v1–v7. O cenário consome uma referência congelada somente para leitura. Hipóteses por vigência guardam as ocorrências capturadas. Limites do dia a dia e economia do plano usam os valores do orçamento canônico. `data/CheckoutRecord.kt` e `data/ShoppingRepository.kt` mantêm o registro e a cotação original da aquisição. A antecipação vinculada em `data/Cards.kt` atualiza o componente e o checkout na mesma transação e o domínio recalcula o custo efetivo.
 
 ## Notificações, backup e personalização
 
