@@ -6,6 +6,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CalendarHabitsTest {
+    @Test fun storeAndCategoryMustMatchTheSameProductInAnAcquisition() {
+        val date = LocalDate.of(2027, 1, 26)
+        val basket = AcquisitionEntry("checkout", date, "Compra", 1_400, false, true, emptyList(),
+            mapOf("Casa" to 600, "Mercado" to 800), listOf(
+                AcquisitionProductCost("Casa", "Local", 600),
+                AcquisitionProductCost("Mercado", "Outra", 800),
+            ))
+        val older = basket.copy(id = "legacy", productCosts = emptyList())
+        val entries = listOf(basket, basket, older)
+        val selected = calendarHabits(entries, date, date.plusDays(1), date, null, "casa", "local")
+        assertEquals(600L, selected.total.total)
+        assertEquals(1, selected.total.count)
+        val unmatched = calendarHabits(entries, date, date.plusDays(1), date, null, "Mercado", "local")
+        assertEquals(0, unmatched.total.count)
+    }
+
     @Test
     fun aggregatesDistinctActiveAcquisitionsByPurchaseDateAndAppliesSmallPurchaseLimit() {
         val first = LocalDate.of(2024, 2, 27)

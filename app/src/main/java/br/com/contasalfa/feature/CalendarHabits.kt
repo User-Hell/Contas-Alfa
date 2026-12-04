@@ -57,12 +57,16 @@ internal fun calendarHabits(
     today: LocalDate,
     smallLimit: Long?,
     category: String? = null,
+    store: String? = null,
 ): HabitsPeriod {
     val eligible = acquisitions.filter {
         !it.reversed && it.date >= start && it.date < endExclusive && it.date <= today
     }.distinctBy { it.id }.filter { smallLimit == null || it.total <= smallLimit }
-    val selected = if (category == null) eligible else eligible.mapNotNull { entry ->
-        val costs = entry.habitCategories().filterKeys { it.equals(category, ignoreCase = true) }
+    val selected = if (category == null && store == null) eligible else eligible.mapNotNull { entry ->
+        val categories = if (store == null) entry.habitCategories() else entry.productCosts
+            .filter { it.store.equals(store, ignoreCase = true) }
+            .groupingBy { it.category }.fold(0L) { sum, product -> Math.addExact(sum, product.cents) }
+        val costs = if (category == null) categories else categories.filterKeys { it.equals(category, ignoreCase = true) }
         if (costs.isEmpty()) null else entry.copy(total = costs.values.sum(), categoryTotals = costs)
     }
     val ordered = selected.groupBy { it.date }.toSortedMap()
@@ -87,6 +91,8 @@ internal fun CalendarHabits(
     category: String?,
     onCategory: (String?) -> Unit,
     onOpenDiagnostics: (() -> Unit)?,
+    store: String? = null,
+    onStore: (String?) -> Unit = {},
     grid: @Composable (Map<LocalDate, Long>, HabitMetric, Boolean) -> Unit,
 ) {
     val acquisitions by remember(repository) {
@@ -111,11 +117,15 @@ internal fun CalendarHabits(
         data?.first.orEmpty().asSequence().filter { !it.reversed && it.date >= start && it.date < endExclusive && it.date <= today }
             .flatMap { it.habitCategories().keys.asSequence() }.distinctBy { it.lowercase() }.sorted().toList()
     }
-    val habits = key(data, start, endExclusive, today, limited, thresholdCents, category) {
+    val stores = remember(data, start, endExclusive, today) {
+        data?.first.orEmpty().asSequence().filter { !it.reversed && it.date >= start && it.date < endExclusive && it.date <= today }
+            .flatMap { it.productCosts.asSequence() }.mapNotNull { it.store }.distinctBy { it.lowercase() }.sorted().toList()
+    }
+    val habits = key(data, start, endExclusive, today, limited, thresholdCents, category, store) {
         val result by produceState<HabitsPeriod?>(initialValue = null) {
             if (data != null && (!limited || thresholdCents != null)) {
                 value = withContext(Dispatchers.Default) {
-                    calendarHabits(data.first, start, endExclusive, today, thresholdCents.takeIf { limited }, category)
+                    calendarHabits(data.first, start, endExclusive, today, thresholdCents.takeIf { limited }, category, store)
                 }
             }
         }
@@ -158,6 +168,10 @@ internal fun CalendarHabits(
                 }
             }
         }
+        if (stores.isNotEmpty() || store != null) {
+            CalendarFilterPicker("Loja", store, listOf<Pair<String?, String>>(null to "Todas as lojas") +
+                stores.map { it to it }, onStore)
+        }
         if (data == null) Text("Carregando aquisições…")
         if (data != null && data.second > 0) Text("${data.second} registro(s) incompatível(is) com a leitura.")
         if (limited && thresholdCents == null) Text("Informe o valor máximo para calcular a frequência de pequenos gastos.")
@@ -180,7 +194,7 @@ internal fun CalendarHabits(
                 }
                 if (day.entries.isEmpty()) Text("Nenhuma aquisição registrada neste dia.")
                 day.entries.sortedBy { it.title }.forEach { entry ->
-                    val detail = if (category != null) "Parcela do custo na categoria"
+                    val detail = if (category != null || store != null) "Custo dos produtos no recorte"
                         else if (entry.recorded) "" else "Só histórico"
                     OverviewLine(entry.title, detail, formatMoney(entry.total))
                     TextButton(onClick = { expanded = entry.id.takeUnless { it == expanded } }) {

@@ -184,6 +184,7 @@ internal fun validateManifest(
             "navigation_options" -> value is String && br.com.contasalfa.app.NavigationOptions.decode(value) != null
             "home_layout" -> value is String && br.com.contasalfa.data.HomeLayout.entries.any { it.name == value }
             "financial_month_start" -> value is Int && value in 1..31
+            br.com.contasalfa.data.CALENDAR_PREFERENCES_KEY -> value is String && br.com.contasalfa.data.decodeCalendarPreferences(value) != null
             "calendar_habit_category" -> value is String && value.isNotBlank() && value.length <= 240
             "calendar_projection_filter" -> value is String &&
                 br.com.contasalfa.finance.CalendarProjectionFilter.entries.any { it.name == value }

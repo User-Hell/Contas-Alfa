@@ -24,10 +24,13 @@ import br.com.contasalfa.data.productEffectiveCosts
 import java.time.LocalDate
 import java.time.YearMonth
 
+internal data class AcquisitionProductCost(val category: String, val store: String?, val cents: Long)
+
 internal data class AcquisitionEntry(
     val id: String, val date: LocalDate, val title: String, val total: Long,
     val reversed: Boolean, val recorded: Boolean, val details: List<Pair<String, String>>,
     val categoryTotals: Map<String, Long> = emptyMap(),
+    val productCosts: List<AcquisitionProductCost> = emptyList(),
 )
 
 internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runCatching {
@@ -39,10 +42,12 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     val discount = snapshot.checkoutAdvanceDiscount()
     val hasIds = (0 until products.length()).all { products.getJSONObject(it).has("id") }
     val costs = if (hasIds) record.productEffectiveCosts(includeReversed = true) else emptyMap()
-    val categories = if (hasIds) (0 until products.length()).map(products::getJSONObject)
-        .groupingBy { it.optString("category").trim().ifBlank { "Sem categoria" } }
-        .fold(0L) { sum, product -> Math.addExact(sum, costs.getValue(product.getLong("id"))) }
-        else emptyMap()
+    val lines = if (hasIds) (0 until products.length()).map { index ->
+        val product = products.getJSONObject(index)
+        AcquisitionProductCost(product.optString("category").trim().ifBlank { "Sem categoria" },
+            product.optString("platform").trim().takeIf(String::isNotBlank), costs.getValue(product.getLong("id")))
+    } else emptyList()
+    val categories = lines.groupingBy { it.category }.fold(0L) { sum, line -> Math.addExact(sum, line.cents) }
     val details = buildList {
         for (i in names.indices) {
             val product = products.getJSONObject(i)
@@ -77,7 +82,7 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     }
     AcquisitionEntry(record.id, LocalDate.parse(request.getString("date")), names.joinToString(", "),
         (snapshot.getLong("totalCents") - discount).also { require(it >= 0) },
-        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details, categories)
+        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details, categories, lines)
 }.getOrNull()
 
 private data class HistoryData(val entries: List<AcquisitionEntry>, val incompatible: Int)

@@ -155,6 +155,20 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { if (value == null) it.remove(habitCategoryKey) else it[habitCategoryKey] = value }
     }
 
+    private val calendarContextKey = stringPreferencesKey(CALENDAR_PREFERENCES_KEY)
+    internal val calendarContext = preferences.data.map { stored ->
+        stored[calendarContextKey]?.let(::decodeCalendarPreferences) ?: CalendarPreferences()
+    }
+
+    internal suspend fun updateCalendarContext(editContext: (CalendarPreferences) -> CalendarPreferences) {
+        preferences.edit { stored ->
+            val next = editContext(stored[calendarContextKey]?.let(::decodeCalendarPreferences) ?: CalendarPreferences())
+            val encoded = next.encode()
+            require(decodeCalendarPreferences(encoded) == next)
+            if (next == CalendarPreferences()) stored.remove(calendarContextKey) else stored[calendarContextKey] = encoded
+        }
+    }
+
     private val calendarProjectionFilterKey = stringPreferencesKey("calendar_projection_filter")
     internal val calendarProjectionFilter = preferences.data.map {
         it[calendarProjectionFilterKey]?.let { saved ->
@@ -291,7 +305,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf(insightHistoryKey.name, habitCategoryKey.name, calendarProjectionFilterKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf(insightHistoryKey.name, habitCategoryKey.name, calendarProjectionFilterKey.name, calendarContextKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
@@ -304,6 +318,13 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
             if (calendarFilter != null && (replace || !stored.contains(calendarProjectionFilterKey))) {
                 stored[calendarProjectionFilterKey] = calendarFilter
             } else if (replace && calendarFilter == null) stored.remove(calendarProjectionFilterKey)
+            val context = (values[calendarContextKey.name] as? String)?.let(::decodeCalendarPreferences)
+            val localContext = stored[calendarContextKey]?.let(::decodeCalendarPreferences)
+            if (context != null) {
+                val merged = if (replace || localContext == null) context
+                    else localContext.copy(openings = context.openings + localContext.openings)
+                stored[calendarContextKey] = merged.encode()
+            } else if (replace) stored.remove(calendarContextKey)
             val incomingLimits = (values[limitPresentationKey.name] as? String)?.let(::decodeLimitPresentation).orEmpty()
             val localLimits = stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty()
             val limits = if (replace) incomingLimits else incomingLimits + localLimits

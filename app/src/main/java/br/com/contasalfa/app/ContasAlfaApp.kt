@@ -434,8 +434,16 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val projectionFilter by model.calendarProjectionFilter.collectAsStateWithLifecycle(
                             initialValue = br.com.contasalfa.finance.CalendarProjectionFilter.ALL,
                         )
+                        val calendarContext by model.calendarContext.collectAsStateWithLifecycle(
+                            initialValue = br.com.contasalfa.data.CalendarPreferences(),
+                        )
+                        val calendarState by model.settingsState.collectAsStateWithLifecycle()
                         if (data == null) Loading() else CalendarScreen(
                             month, data,
+                            context = calendarContext,
+                            cards = cards.cards.map { it.id to it.name },
+                            onContext = model::updateCalendarContext,
+                            contextError = calendarState.error,
                             shopping = model.shopping,
                             savedProjectionFilter = projectionFilter,
                             onProjectionFilter = model::setCalendarProjectionFilter,

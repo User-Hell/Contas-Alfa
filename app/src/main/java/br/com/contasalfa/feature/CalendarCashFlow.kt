@@ -50,7 +50,8 @@ internal fun CalendarCashFlow(
         if (projection == null) {
             Text("Resultado acumulado das entradas e saídas realizadas", style = MaterialTheme.typography.bodySmall)
         } else {
-            OverviewLine("Realizado sem reservas", projection.base.date.format(transactionDateFormat), formatMoney(projection.base.cents))
+            val origin = if (projection.base.hasConfirmedOpening) "Base com saldo inicial informado" else "Realizado sem reservas"
+            OverviewLine(origin, projection.base.date.format(transactionDateFormat), formatMoney(projection.base.cents))
             Text("Projeção da competência com receitas e vencimentos conhecidos. Exclui gastos futuros variáveis.",
                 style = MaterialTheme.typography.bodySmall)
             if (projection.pastDueCents > 0L) {

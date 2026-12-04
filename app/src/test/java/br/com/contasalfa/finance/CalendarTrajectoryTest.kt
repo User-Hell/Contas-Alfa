@@ -7,6 +7,17 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CalendarTrajectoryTest {
+    @Test fun confirmedOpeningStartsFutureTrajectoryAndRealizedIsAppliedOnce() {
+        val period = FinancialMonth(YearMonth.of(2027, 1), 30)
+        assertNull(calendarProjectionBase(period, period.start.minusDays(1), null, null))
+        assertEquals(CalendarProjectionBase(period.start, 250, true),
+            calendarProjectionBase(period, period.start.minusDays(1), 250, null))
+        val current = period.start.plusDays(1)
+        assertEquals(CalendarProjectionBase(current, -100, true), calendarProjectionBase(period, current, 250, -350))
+        assertEquals(CalendarProjectionBase(current, -350), calendarProjectionBase(period, current, null, -350))
+        assertNull(calendarProjectionBase(period, period.endExclusive, 250, 100))
+    }
+
     @Test fun appliesOnlyRemainingScheduledCashOnKnownDates() {
         val month = YearMonth.of(2027, 1)
         val start = month.atDay(30)

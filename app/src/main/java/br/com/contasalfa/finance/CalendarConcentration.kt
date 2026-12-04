@@ -63,3 +63,29 @@ internal fun FinancialCalendar.projectedEvents(filter: CalendarProjectionFilter)
         week.map { day -> day?.copy(events = day.events.filter(::visible)) }
     }, undated = undated.filter(::visible))
 }
+
+internal enum class CalendarAgendaStatus(val label: String) {
+    ALL("Todos os estados"), OPEN("Em aberto"), OVERDUE("Atrasados"), REALIZED("Realizados"),
+}
+
+internal const val CALENDAR_LEGACY_CARD = "legacy-statement"
+
+internal fun FinancialCalendar.filteredEvents(cardId: String?, status: CalendarAgendaStatus): FinancialCalendar {
+    if (cardId == null && status == CalendarAgendaStatus.ALL) return this
+    fun visible(event: FinancialCalendarEvent): Boolean {
+        val sourceMatches = when (val source = event.source) {
+            is CalendarEventSource.CardBill -> source.cardId == cardId
+            is CalendarEventSource.Statement -> cardId == CALENDAR_LEGACY_CARD
+            else -> false
+        }
+        if (cardId != null && !sourceMatches) return false
+        return when (status) {
+            CalendarAgendaStatus.ALL -> true
+            CalendarAgendaStatus.OPEN -> event.hasScheduledAmount()
+            CalendarAgendaStatus.OVERDUE -> event.hasScheduledAmount() && event.overdue
+            CalendarAgendaStatus.REALIZED -> event.type == CalendarEventType.INCOME_RECEIVED || event.type == CalendarEventType.PAYMENT
+        }
+    }
+    return copy(weeks = weeks.map { week -> week.map { day -> day?.copy(events = day.events.filter(::visible)) } },
+        undated = undated.filter(::visible))
+}

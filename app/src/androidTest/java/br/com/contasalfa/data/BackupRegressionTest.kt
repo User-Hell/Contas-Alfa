@@ -269,6 +269,31 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun calendarReferenceAndFiltersRestoreByExactCompetenceWithoutOverwritingLocalMerge() = runBlocking {
+        usingBackup { backups, db, preferences, _ ->
+            val day = 26
+            val month = br.com.contasalfa.finance.financialCompetence(LocalDate.now(), day).plusMonths(1)
+            val period = br.com.contasalfa.finance.FinancialMonth(month, day)
+            preferences.updateCalendarContext {
+                it.withOpening(period, -2_500).copy(cardId = "card-a", store = "Loja A",
+                    agendaStatus = br.com.contasalfa.finance.CalendarAgendaStatus.OVERDUE)
+            }
+            val archive = backups.readBackup(export(backups).inputStream())
+            preferences.updateCalendarContext { it.withOpening(period, 100) }
+            backups.restore(archive, replace = false)
+            assertEquals(100L, preferences.calendarContext.first().opening(period))
+            backups.restore(archive, replace = true)
+            val restored = preferences.calendarContext.first()
+            assertEquals(-2_500L, restored.opening(period))
+            assertNull(restored.opening(period.copy(startDay = 25)))
+            assertEquals("Loja A", restored.store)
+            assertEquals("card-a", restored.cardId)
+            assertEquals(br.com.contasalfa.finance.CalendarAgendaStatus.OVERDUE, restored.agendaStatus)
+            val calendar = FinanceRepository(db).observeCalendar(month, day, restored.opening(period)).first()
+            assertEquals(br.com.contasalfa.finance.CalendarProjectionBase(period.start, -2_500, true), calendar.projectionBase)
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()

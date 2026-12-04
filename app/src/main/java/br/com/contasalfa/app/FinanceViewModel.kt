@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import br.com.contasalfa.finance.TransactionSuggestions
@@ -210,6 +211,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
     internal fun monthLedger(month: YearMonth) = analysisLedger(month)
     internal val calendarProjectionFilter = preferences.calendarProjectionFilter
+    internal val calendarContext = preferences.calendarContext
+    internal fun updateCalendarContext(edit: (br.com.contasalfa.data.CalendarPreferences) -> br.com.contasalfa.data.CalendarPreferences) =
+        write(_settingsState, "Não foi possível salvar o contexto do Calendário.") { preferences.updateCalendarContext(edit) }
     internal fun setCalendarProjectionFilter(filter: br.com.contasalfa.finance.CalendarProjectionFilter) =
         write(_settingsState, "Não foi possível salvar o filtro do Calendário.") { preferences.setCalendarProjectionFilter(filter) }
 
@@ -259,8 +263,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun analysisLedger(month: YearMonth, includeDiagnostics: Boolean = false) =
         combine(today, financialMonthStart) { _, day -> day }
             .flatMapLatest { finance.observeLedger(month, it, includeDiagnostics) }
-    internal fun monthCalendar(month: YearMonth) = combine(today, financialMonthStart) { _, day -> day }
-        .flatMapLatest { finance.observeCalendar(month, it) }
+    internal fun monthCalendar(month: YearMonth) = combine(today, financialMonthStart, calendarContext) { date, day, context ->
+        Triple(date, day, context.opening(br.com.contasalfa.finance.FinancialMonth(month, day)))
+    }.distinctUntilChanged().flatMapLatest { (_, day, opening) -> finance.observeCalendar(month, day, opening) }
 
     internal fun scheduledCategoryLimits(month: YearMonth) = planning.scheduledLimits(month)
 

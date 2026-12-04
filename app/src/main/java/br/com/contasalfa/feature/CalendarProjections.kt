@@ -48,7 +48,7 @@ internal fun CalendarProjections(
         CalendarCashFlow(trajectory.points, day.date, projection = trajectory, onSelect = onSelect)
     } else SectionCard {
         Text("Trajetória projetada", style = MaterialTheme.typography.titleMedium)
-        Text("O saldo de referência requer movimentações realizadas na competência atual.")
+        Text("A trajetória requer saldo inicial informado ou movimentações na competência em curso.")
     }
     val period = calendar.period
     val intervals = remember(calendar) {

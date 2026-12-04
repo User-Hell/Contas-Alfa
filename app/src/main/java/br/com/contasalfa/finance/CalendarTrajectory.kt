@@ -2,7 +2,14 @@ package br.com.contasalfa.finance
 
 import java.time.LocalDate
 
-internal data class CalendarProjectionBase(val date: LocalDate, val cents: Long)
+internal data class CalendarProjectionBase(val date: LocalDate, val cents: Long, val hasConfirmedOpening: Boolean = false)
+
+internal fun calendarProjectionBase(period: FinancialMonth, today: LocalDate, opening: Long?, realized: Long?): CalendarProjectionBase? = when {
+    today >= period.endExclusive -> null
+    today < period.start -> opening?.let { CalendarProjectionBase(period.start, it, hasConfirmedOpening = true) }
+    opening == null && realized == null -> null
+    else -> CalendarProjectionBase(today, Math.addExact(opening ?: 0L, realized ?: 0L), opening != null)
+}
 
 internal data class CalendarTrajectory(
     val base: CalendarProjectionBase,

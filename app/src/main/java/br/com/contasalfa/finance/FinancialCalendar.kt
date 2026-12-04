@@ -45,6 +45,7 @@ internal data class FinancialCalendar(
     val undated: List<FinancialCalendarEvent>,
     val period: FinancialMonth,
     val projectionBase: CalendarProjectionBase? = null,
+    val confirmedOpeningCents: Long? = null,
 )
 
 internal fun financialCalendar(

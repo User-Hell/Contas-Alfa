@@ -12,6 +12,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import br.com.contasalfa.finance.CalendarAgendaStatus
+import br.com.contasalfa.finance.CALENDAR_LEGACY_CARD
+import br.com.contasalfa.finance.filteredEvents
+import br.com.contasalfa.finance.parseSettlementMoney
+import br.com.contasalfa.data.CalendarPreferences
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +70,10 @@ internal fun CalendarScreen(
     onHabitCategory: (String?) -> Unit = {},
     initialHabits: Boolean = false,
     onOpenDiagnostics: (() -> Unit)? = null,
+    context: CalendarPreferences = CalendarPreferences(),
+    cards: List<Pair<String, String>> = emptyList(),
+    onContext: ((CalendarPreferences) -> CalendarPreferences) -> Unit = {},
+    contextError: String? = null,
 ) {
     val habitState = rememberSaveableStateHolder()
     val today = LocalDate.now()
@@ -78,10 +89,18 @@ internal fun CalendarScreen(
     val projections = view == 3
     var localProjectionFilter by rememberSaveable { mutableIntStateOf(0) }
     val projectionFilter = savedProjectionFilter?.ordinal ?: localProjectionFilter
-    val filteredCalendar = remember(calendar, projectionFilter) {
-        calendar.projectedEvents(CalendarProjectionFilter.entries[projectionFilter])
+    val filteredCalendar = remember(calendar, projectionFilter, context.cardId) {
+        calendar.filteredEvents(context.cardId, CalendarAgendaStatus.ALL)
+            .projectedEvents(CalendarProjectionFilter.entries[projectionFilter])
     }
-    val weeks = if (projections) filteredCalendar.weeks else calendar.weeks
+    val agendaCalendar = remember(calendar, context.cardId, context.agendaStatus) {
+        calendar.filteredEvents(context.cardId, context.agendaStatus)
+    }
+    val weeks = when {
+        projections -> filteredCalendar.weeks
+        view == 0 -> agendaCalendar.weeks
+        else -> calendar.weeks
+    }
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
     FinanceScreen(title = "Calendário financeiro") {
@@ -94,7 +113,16 @@ internal fun CalendarScreen(
             }) { Text("Hoje") }
         }
         CalendarModePicker(view) { view = it }
+        contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (view == 0 || projections) {
+            val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
+                listOf(CALENDAR_LEGACY_CARD to "Fatura legada")
+            CalendarFilterPicker("Cartão", context.cardId, cardChoices) { card -> onContext { it.copy(cardId = card) } }
+        }
         if (view == 0) {
+            CalendarFilterPicker("Estado", context.agendaStatus, CalendarAgendaStatus.entries.map { it to it.label }) { status ->
+                onContext { it.copy(agendaStatus = status) }
+            }
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
         }
         if (projections) {
@@ -113,7 +141,7 @@ internal fun CalendarScreen(
                     }
                 }
             }
-            if (projectionFilter != CalendarProjectionFilter.ALL.ordinal) {
+            if (projectionFilter != CalendarProjectionFilter.ALL.ordinal || context.cardId != null) {
                 Text("A trajetória inclui todos os compromissos conhecidos.", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -121,7 +149,7 @@ internal fun CalendarScreen(
             if (shopping == null) Text("Histórico de aquisições indisponível.")
             else habitState.SaveableStateProvider("calendar-habits") {
                 CalendarHabits(shopping, period.start, period.endExclusive, today, day.date, habitCategory, onHabitCategory,
-                    onOpenDiagnostics) { values, metric, observed ->
+                    onOpenDiagnostics, store = context.store, onStore = { store -> onContext { it.copy(store = store) } }) { values, metric, observed ->
                     SectionCard {
                         CalendarGrid(weeks, day.date, today, realizedOnly = false, habitMetric = metric,
                             habitValues = values, habitsObserved = observed) { selectedDate = it.toString() }
@@ -154,6 +182,9 @@ internal fun CalendarScreen(
             CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
         }
         if (projections) {
+            CalendarOpeningReference(calendar, canEdit = today < period.endExclusive) { cents ->
+                onContext { it.withOpening(period, cents) }
+            }
             val trajectory = remember(calendar) { calendar.projectedTrajectory() }
             CalendarProjections(
                 filteredCalendar, day, trajectory,
@@ -198,10 +229,10 @@ internal fun CalendarScreen(
             }
             TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
         }
-        if (view == 0 && calendar.undated.isNotEmpty()) {
+        if (view == 0 && agendaCalendar.undated.isNotEmpty()) {
             SectionCard {
                 Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
-                calendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
+                agendaCalendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
             }
         }
     }
@@ -389,5 +420,65 @@ private fun CalendarGrid(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun <T> CalendarFilterPicker(
+    label: String,
+    selected: T,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { choosing = true }) {
+            Text("$label · ${options.firstOrNull { it.first == selected }?.second ?: "Seleção indisponível"}")
+        }
+        androidx.compose.material3.DropdownMenu(choosing, { choosing = false }) {
+            options.forEach { (value, text) ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(text) }, onClick = {
+                    choosing = false
+                    onSelect(value)
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarOpeningReference(calendar: FinancialCalendar, canEdit: Boolean, onSave: (Long?) -> Unit) {
+    val period = calendar.period
+    val opening = calendar.confirmedOpeningCents
+    var editing by rememberSaveable(period.start.toString(), period.startDay) { mutableStateOf(false) }
+    var input by rememberSaveable(period.start.toString(), period.startDay) { mutableStateOf("") }
+    SectionCard {
+        OverviewLine("Saldo inicial de referência", period.start.format(transactionDateFormat),
+            opening?.let(::formatMoney) ?: "Sem valor informado")
+        if (canEdit) {
+            TextButton(onClick = {
+                input = opening?.let { (if (it < 0L) "-" else "") + moneyInput(kotlin.math.abs(it)) }.orEmpty()
+                editing = true
+            }) { Text(if (opening == null) "Informar saldo inicial" else "Editar saldo inicial") }
+        } else Text("Competência encerrada.")
+    }
+    if (editing && canEdit) {
+        val signed = input.trim()
+        val amount = parseSettlementMoney(signed.removePrefix("-"))?.let { if (signed.startsWith('-')) -it else it }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Saldo inicial de referência") },
+            text = {
+                Column {
+                    Text("Informe o saldo livre de reservas antes das movimentações de ${period.start.format(transactionDateFormat)}.")
+                    OutlinedTextField(input, { input = it.take(22) }, label = { Text("Saldo em R$") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        isError = input.isNotBlank() && amount == null)
+                    if (opening != null) TextButton(onClick = { onSave(null); editing = false }) { Text("Remover referência") }
+                }
+            },
+            confirmButton = { TextButton(enabled = amount != null, onClick = { onSave(amount); editing = false }) { Text("Confirmar") } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancelar") } },
+        )
     }
 }

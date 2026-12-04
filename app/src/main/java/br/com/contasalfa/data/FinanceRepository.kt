@@ -116,8 +116,8 @@ class FinanceRepository internal constructor(
             }
         }
 
-    internal fun observeCalendar(month: YearMonth, startDay: Int = 1) =
-        observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString()), startDay) }
+    internal fun observeCalendar(month: YearMonth, startDay: Int = 1, opening: Long? = null) =
+        observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString()), startDay, opening) }
 
     private fun <T> observeFinancialState(read: suspend (FinanceRead) -> T): Flow<T> =
         database.invalidationTracker.createFlow(*overviewTables).map {
@@ -387,18 +387,21 @@ private class FinanceRead(
     fun calendarFor(period: br.com.contasalfa.finance.FinancialMonth, entries: List<TransactionEntity>) =
         financialCalendar(period.competence, entries, obligations, cards, today, period)
 
-    suspend fun calendar(totals: BudgetTotals, startDay: Int): br.com.contasalfa.finance.FinancialCalendar {
+    suspend fun calendar(totals: BudgetTotals, startDay: Int, opening: Long?): br.com.contasalfa.finance.FinancialCalendar {
         val month = YearMonth.parse(totals.month)
         val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
         val ledger = ledger(totals, startDay = startDay)
         val calendar = financialCalendar(month, ledger.transactions, obligations, cards, today, period)
-        if (today !in period) return calendar
-        val observed = calendar.weeks.flatten().filterNotNull().map { it.ledger }.filter { it.date <= today }
-        if (observed.none { it.entries.isNotEmpty() }) return calendar
-        val realized = br.com.contasalfa.finance.dailyCashFlow(observed, today).last().accumulatedCents
-        val reserved = reserves.netMovement(period.start.toEpochDay(), today.plusDays(1).toEpochDay())
-        val base = br.com.contasalfa.finance.realizedUnreservedCash(realized, ledger.summary.savedCents, reserved)
-        return calendar.copy(projectionBase = br.com.contasalfa.finance.CalendarProjectionBase(today, base))
+        val eligibleRealized = if (today in period) {
+            val observed = calendar.weeks.flatten().filterNotNull().map { it.ledger }.filter { it.date <= today }
+            if (opening != null || observed.any { it.entries.isNotEmpty() }) {
+                val cash = br.com.contasalfa.finance.dailyCashFlow(observed, today).lastOrNull()?.accumulatedCents ?: 0L
+                val reserved = reserves.netMovement(period.start.toEpochDay(), today.plusDays(1).toEpochDay())
+                br.com.contasalfa.finance.realizedUnreservedCash(cash, ledger.summary.savedCents, reserved)
+            } else null
+        } else null
+        return calendar.copy(projectionBase = br.com.contasalfa.finance.calendarProjectionBase(period, today, opening, eligibleRealized),
+            confirmedOpeningCents = opening)
     }
 
     suspend fun ledger(
