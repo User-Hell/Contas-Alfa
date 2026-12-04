@@ -276,8 +276,11 @@ internal class PlanningRepository(
         })
     }
 
-    suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long) {
-        require(cents in 1..MAX_AMOUNT_CENTS && month > YearMonth.now())
+    suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long, today: LocalDate = LocalDate.now()) {
+        val current = br.com.contasalfa.finance.financialCompetence(today, preferences.financialMonthStart.first())
+        require(cents in 1..MAX_AMOUNT_CENTS && month > current) {
+            "Escolha uma competência posterior à atual."
+        }
         importOnce()
         database.withTransaction {
             val item = dao.findFixed(id) ?: error("Fixo indisponível.")

@@ -797,7 +797,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             onReverse = { date -> model.reverseFixed(month, item.id, date, close) },
             onEditAmount = if (item.transactionId == null) ({ amount -> model.editFixed(month, item.id, amount, close) }) else null,
             onReviseAmount = if (item.recurring && month == currentMonth) {
-                { amount -> model.reviseFixed(month.plusMonths(1), item.id, amount, close) }
+                { firstMonth, amount -> model.reviseFixed(firstMonth, item.id, amount, close) }
             } else null,
             onCancelOccurrence = if (item.transactionId == null) ({ model.cancelFixed(month, item.id, close) }) else null,
             onEditEntry = item.transactionId?.let { id -> { close(); openEditor(id) } },

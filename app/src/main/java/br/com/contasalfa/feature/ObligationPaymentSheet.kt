@@ -32,7 +32,7 @@ internal fun ObligationPaymentSheet(
     payments: List<ObligationPayment> = emptyList(),
     onReverse: ((LocalDate) -> Unit)? = null,
     onEditAmount: ((Long) -> Unit)? = null,
-    onReviseAmount: ((Long) -> Unit)? = null,
+    onReviseAmount: ((YearMonth, Long) -> Unit)? = null,
     rateHistory: br.com.contasalfa.data.FixedRateHistory? = null,
     onCancelOccurrence: (() -> Unit)? = null,
     onEditEntry: (() -> Unit)? = null,
@@ -50,6 +50,9 @@ internal fun ObligationPaymentSheet(
         .getOrNull()?.takeIf { it.format(transactionDateFormat) == paymentDate }
     val amount = if (closeObligation) parseSettlementMoney(amountText) else parseMoney(amountText)
     val adjustedPlan = parseMoney(plannedText)
+    var firstAffected by rememberSaveable(competence) { mutableStateOf(competence.plusMonths(1).toString()) }
+    val effectiveMonth = if (futureChange) runCatching { YearMonth.parse(firstAffected.trim()) }
+        .getOrNull()?.takeIf { it > competence } else null
     ArcanumSheet(onDismissRequest = { if (!busy) onClose() }, title = { Text(name) }, text = {
         Text("Competência · ${monthLabel(competence)}", style = MaterialTheme.typography.labelLarge)
         OverviewLine("Previsto originalmente", "", formatMoney(plannedCents))
@@ -59,6 +62,12 @@ internal fun ObligationPaymentSheet(
             Text("Remover a obrigação desta competência?", color = MaterialTheme.colorScheme.error)
         } else if (editing) {
             SheetMoneyField(plannedText, { plannedText = it }, "Novo valor da obrigação", !busy)
+            if (futureChange) {
+                AlfaField(firstAffected, { firstAffected = it.take(7) }, { Text("Primeira competência · AAAA-MM") },
+                    modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+                Text(if (effectiveMonth == null) "Informe uma competência posterior a ${monthLabel(competence)}."
+                    else "O reajuste preserva os valores já realizados.", style = MaterialTheme.typography.bodySmall)
+            }
         } else if (!settled || editingPayment) {
             SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
             AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
@@ -76,7 +85,7 @@ internal fun ObligationPaymentSheet(
         }
         if (!editing && !editingPayment && !cancelOccurrence && onReviseAmount != null) {
             TextButton(onClick = { futureChange = true; editing = true }, enabled = !busy) {
-                Text("Reajustar a partir do próximo mês")
+                Text("Programar reajuste")
             }
         }
         if (!editing && !editingPayment && !cancelOccurrence) {
@@ -116,8 +125,13 @@ internal fun ObligationPaymentSheet(
             onClick = { onCancelOccurrence?.invoke() },
         ) { Text("Confirmar remoção") }
         else if (editing) SheetButton(
-            enabled = !busy && adjustedPlan != null,
-            onClick = { adjustedPlan?.let { if (futureChange) onReviseAmount?.invoke(it) else onEditAmount?.invoke(it) } },
+            enabled = !busy && adjustedPlan != null && (!futureChange || effectiveMonth != null),
+            onClick = {
+                adjustedPlan?.let { amount ->
+                    if (futureChange) effectiveMonth?.let { onReviseAmount?.invoke(it, amount) }
+                    else onEditAmount?.invoke(amount)
+                }
+            },
         ) { Text("Salvar valor") }
         else if (!settled || editingPayment) SheetButton(
             enabled = !busy && amount != null && date != null && date <= today,

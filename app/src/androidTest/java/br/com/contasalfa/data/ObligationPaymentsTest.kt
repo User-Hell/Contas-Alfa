@@ -208,6 +208,21 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun scheduledRevisionUsesConfiguredCompetenceAndPreservesPreviousForecast() = runBlocking {
+        useRepositories(startDay = 26) { planning, _, _, _ ->
+            val date = LocalDate.of(2027, 2, 5)
+            val closed = YearMonth.of(2026, 12)
+            val current = YearMonth.of(2027, 1)
+            val future = YearMonth.of(2027, 2)
+            val id = planning.addFixed(closed, "Internet", 8_000, false)
+            assertTrue(runCatching { planning.reviseFutureAmount(current, id, 9_000, date) }.isFailure)
+            planning.reviseFutureAmount(future, id, 9_000, date)
+            assertEquals(8_000L, planning.commitments(closed).first().single { it.id == id }.cents)
+            assertEquals(8_000L, planning.commitments(current).first().single { it.id == id }.cents)
+            assertEquals(9_000L, planning.commitments(future).first().single { it.id == id }.cents)
+        }
+    }
+
     @Test fun newCommitmentUsesExplicitStartAndKeepsItsCategoryAcrossOccurrences() = runBlocking {
         useRepositories { planning, _, _, _ ->
             val displayedMonth = YearMonth.now().plusMonths(3)
