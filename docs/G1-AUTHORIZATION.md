@@ -1,6 +1,6 @@
 # Arcanum — autorização G1 consolidada
 
-O mantenedor restabeleceu a autorização G1 para implementar, testar e commitar o redesign exclusivamente em `User-Hell/Contas-Alfa`, branch `redesign/arcanum`. G0 está encerrado e D01–D12 permanecem aprovadas. Esta autorização mantém o escopo anterior. A versão oficial 0.19.0 é a referência pré-redesign. O checkpoint de retomada é `dca5353455d31673440ad25990053dd6640cd89b`, com 73 testes unitários aprovados e instrumentados compilados no último resultado recuperado. Há trabalho local posterior em Metas e Reserva, incluindo Room 15, lote, histórico e backup. Preservar e validar esse trabalho antes de avançar.
+O mantenedor restabeleceu a autorização G1 para implementar, testar e commitar o redesign exclusivamente em `User-Hell/Contas-Alfa`, branch `redesign/arcanum`. G0 está encerrado e D01–D12 permanecem aprovadas. Esta autorização mantém o escopo anterior. A versão oficial 0.19.0 é a referência pré-redesign. O estado vigente, os testes executados e as próximas ações ficam no [WORK-STATE](WORK-STATE.md).
 
 ## Autoridade das fontes
 
@@ -64,8 +64,8 @@ Manter Android nativo, Kotlin, Jetpack Compose e funcionamento integralmente off
 
 Ordem de dependências: fundação e contratos, Extrato/Fixos/Cartões/Planejamento/Limites, Metas/Reserva, Compras, Análises/Calendário/Simulador, Home/redesign/navegação/personalização e validação integrada. Integração visual pode avançar progressivamente. Usar a matriz e o código atual, preservar implementações válidas e trabalhar em blocos substanciais com múltiplos incrementos quando possível. Decisões técnicas ordinárias estão autorizadas. Interromper diante de bloqueio real, limite operacional, conflito material ou conclusão substancial.
 
-Preservar testes e acrescentar cobertura de novos contratos. Distinguir testes escritos, compilados, executados e aprovados, aceite visual e validação integrada. Registrar pendências de instrumentação Android, migração, restauração, alertas, composição visual e demais critérios. Os 73 testes do checkpoint anterior não validam o trabalho local de Room 15.
+Preservar testes e acrescentar cobertura de novos contratos. Distinguir testes escritos, compilados, executados e aprovados, aceite visual e validação integrada. Registrar pendências de instrumentação Android, migração, restauração, alertas, composição visual e demais critérios. 
 
-A retomada deve validar esquema 15, atomicidade e idempotência do lote, ausência de aportes duplicados, histórico, conservação patrimonial, recomposição, migração e restauração. Corrigir divergências, executar testes viáveis, consolidar o trabalho válido e prosseguir com os contratos seguintes.
+A autorização original registrou a retomada em `dca5353`, com 73 unitários aprovados e instrumentação compilada. Esse checkpoint antecede a validação do trabalho local em Room 15. A evolução e as evidências correspondentes estão no [arquivo histórico](WORK-HISTORY.md).
 
 Commits rastreáveis na branch dedicada, preservando o histórico. Atualizar [WORK-STATE.md](WORK-STATE.md) ao final de cada bloco substancial e usar esse documento, esta autorização e o HEAD real para futuras retomadas. Sem merge em `main`, APKs intermediários, releases ou atualizações públicas. Uma única atualização abrangente, com autorização explícita posterior, validação integrada e aceite para publicação.
