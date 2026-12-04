@@ -141,7 +141,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             if (advanceEditing != null) {
                 val old = active.changes.getOrNull(advanceEditing)
                 val taken = active.changes.filterIndexed { index, change -> index != advanceEditing && change.enabled }
-                    .mapNotNull { it.advance?.bill?.id }.toSet()
+                    .mapNotNull { it.advance }
                 key(active.id, advanceEditing) {
                     ScenarioAdvanceEditor(active.reference, old, taken, busy, { advanceIndex = null }) { change ->
                         val changes = if (old == null) active.changes + change
@@ -263,7 +263,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                     Column {
                         Text(item.description, style = MaterialTheme.typography.titleSmall)
-                        val amountCents = item.purchase?.quote()?.totalCents ?: item.advance?.bill?.cents ?: item.deltaCents
+                        val amountCents = item.purchase?.quote()?.totalCents ?: item.advance?.cents ?: item.deltaCents
                         Text("${formatMoney(amountCents)} · $period")
                         Text(when {
                             !item.enabled -> "Desativada"
@@ -293,7 +293,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         }) { Text("Editar") }
                         val collides = item.advance?.let { move ->
                             active.changes.withIndex().any { (otherIndex, other) ->
-                                otherIndex != index && other.enabled && other.advance?.bill?.id == move.bill.id
+                                otherIndex != index && other.enabled && other.advance?.let(move::conflictsWith) == true
                             }
                         } ?: false
                         TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null && advanceIndex == null &&

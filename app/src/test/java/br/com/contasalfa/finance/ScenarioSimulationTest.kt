@@ -6,6 +6,21 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun installmentAdvancesReconcileAndCannotStackWithTheirWholeInvoice() {
+        val first = YearMonth.of(2027, 1)
+        val origin = first.plusMonths(1)
+        val bill = ScenarioBill("card:2", "Fatura", origin.atDay(26), 600,
+            listOf(ScenarioBillPart("buy:2", "Compra A", 200), ScenarioBillPart("other:3", "Compra B", 300)))
+        val reference = ScenarioReference(0, mapOf(first to 1_000L, origin to 1_000L), 25, listOf(bill))
+        fun change(id: String?) = ScenarioChange(first, "Antecipar", 0, advance = ScenarioAdvance(bill, first.atDay(28), id))
+        val scenario = FinancialScenario("test", "Teste", reference,
+            listOf(change("buy:2"), change(null), change("buy:2"), change("other:3")))
+        assertEquals(listOf(500L, 1_500L), scenario.months().map { it.simulatedCents })
+        assertEquals(listOf(-200L, -300L), scenario.contributions(listOf(first)).map { it.cents })
+        val updated = reference.copy(cardBills = listOf(bill.copy(parts = emptyList())))
+        assertEquals(listOf(1_000L, 1_000L), scenario.copy(reference = updated).months().map { it.simulatedCents })
+    }
+
     @Test fun advanceMovesOutstandingAmountOnceAndStopsApplyingWhenBillChanges() {
         val december = YearMonth.of(2026, 12)
         val january = december.plusMonths(1)

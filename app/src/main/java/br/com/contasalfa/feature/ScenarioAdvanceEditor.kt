@@ -23,40 +23,52 @@ import java.time.LocalDate
 internal fun ScenarioAdvanceEditor(
     reference: ScenarioReference,
     old: ScenarioChange?,
-    taken: Set<String>,
+    taken: List<ScenarioAdvance>,
     busy: Boolean,
     onClose: () -> Unit,
     onSave: (ScenarioChange) -> Unit,
 ) {
-    val eligible = reference.cardBills.filter { it.id !in taken && reference.margins[reference.competence(it.due)] != null }
+    val eligible = reference.cardBills.filter { reference.margins[reference.competence(it.due)] != null }
     var selected by rememberSaveable { mutableStateOf(old?.advance?.bill?.id) }
+    var partId by rememberSaveable { mutableStateOf(old?.advance?.partId) }
     var dateText by rememberSaveable { mutableStateOf(old?.advance?.date?.toString().orEmpty()) }
     val bill = eligible.firstOrNull { it.id == selected }
     val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
-    val move = if (bill != null && date != null && date < bill.due) ScenarioAdvance(bill, date).takeIf { it.applies(reference) } else null
+    val move = if (bill != null && date != null && date < bill.due &&
+        (partId == null || bill.parts.any { it.id == partId })) ScenarioAdvance(bill, date, partId)
+        .takeIf { it.applies(reference) && taken.none(it::conflictsWith) } else null
     SectionCard {
         Text("Antecipação simulada de fatura", style = MaterialTheme.typography.titleMedium)
         if (eligible.isEmpty()) Text("Sem faturas elegíveis na referência salva.")
         eligible.forEach { item ->
-            FilterChip(item.id == selected, { selected = item.id },
+            FilterChip(item.id == selected, { selected = item.id; partId = null },
                 label = { Text("${item.title} · ${item.due.format(transactionDateFormat)} · ${formatMoney(item.cents)}") },
                 enabled = !busy)
         }
         if (bill != null) {
+            val existing = taken.filter { it.bill.id == bill.id }
+            if (bill.parts.isNotEmpty()) {
+                FilterChip(partId == null, { partId = null }, { Text("Saldo integral da fatura") }, enabled = !busy && existing.isEmpty())
+                bill.parts.forEach { part ->
+                    FilterChip(partId == part.id, { partId = part.id },
+                        { Text("${part.title} · ${formatMoney(part.cents)}") },
+                        enabled = !busy && existing.none { it.partId == null || it.partId == part.id })
+                }
+            }
             OutlinedTextField(dateText, { dateText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text("Pagar em (AAAA-MM-DD)") })
-            if (move == null) Text("Informe uma data anterior ao vencimento em competência com margem conhecida.")
+            if (move == null) Text("Escolha um valor ainda não antecipado e uma data anterior ao vencimento em competência com margem conhecida.")
             else if (reference.competence(move.date) == reference.competence(bill.due)) {
                 Text("A data muda dentro da mesma competência. A margem mensal permanece igual.")
             } else {
-                OverviewLine("Desembolso antecipado", monthLabel(reference.competence(move.date)), formatMoney(bill.cents))
-                OverviewLine("Liberado no vencimento", monthLabel(reference.competence(bill.due)), formatMoney(bill.cents))
+                OverviewLine("Desembolso antecipado", monthLabel(reference.competence(move.date)), formatMoney(move.cents))
+                OverviewLine("Liberado no vencimento", monthLabel(reference.competence(bill.due)), formatMoney(move.cents))
             }
         }
         Row {
             TextButton(enabled = !busy && move != null, onClick = {
                 move?.let { advance ->
-                    onSave(ScenarioChange(reference.competence(advance.date), "Antecipação · ${advance.bill.title}", 0,
+                    onSave(ScenarioChange(reference.competence(advance.date), "Antecipação · ${advance.sourceTitle}", 0,
                         enabled = old?.enabled ?: true, advance = advance))
                 }
             }) { Text("Salvar antecipação") }

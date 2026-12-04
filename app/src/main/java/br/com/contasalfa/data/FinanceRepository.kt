@@ -126,7 +126,7 @@ class FinanceRepository internal constructor(
                     remaining != null && remaining > 0L
                 ) {
                     bills += br.com.contasalfa.finance.ScenarioBill(
-                        "${source.cardId}:${source.month}", event.title, due, remaining,
+                        "${source.cardId}:${source.month}", event.title, due, remaining, state.scenarioInvoiceParts(source),
                     )
                 }
             }
@@ -310,6 +310,16 @@ private class FinanceRead(
     }
 
     fun budget(summary: MonthlySummary) = calculateMonthlyBudget(summary, today)
+
+    fun scenarioInvoiceParts(source: br.com.contasalfa.finance.CalendarEventSource.CardBill): List<br.com.contasalfa.finance.ScenarioBillPart> {
+        val card = cards.cards.firstOrNull { it.id == source.cardId } ?: return emptyList()
+        val bill = cards.invoice(card, source.month)
+        if (bill.settlement.movements.isNotEmpty() || bill.saved?.actualCents != null || bill.saved?.expectedCents != null) return emptyList()
+        return bill.parts.filter { it.purchase.count > 1 }.map { part ->
+            br.com.contasalfa.finance.ScenarioBillPart("${part.purchase.id}:${part.index}",
+                "${part.purchase.name} · ${part.index}/${part.purchase.count}", part.cents)
+        }.sortedBy { it.id }
+    }
 
     fun calendarFor(period: br.com.contasalfa.finance.FinancialMonth, entries: List<TransactionEntity>) =
         financialCalendar(period.competence, entries, obligations, cards, today, period)

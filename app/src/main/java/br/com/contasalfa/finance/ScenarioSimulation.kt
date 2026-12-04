@@ -119,12 +119,30 @@ internal fun ScenarioMonth.impactCents(): Long? {
     return try { Math.subtractExact(simulated, original) } catch (_: ArithmeticException) { null }
 }
 
-internal data class ScenarioBill(val id: String, val title: String, val due: LocalDate, val cents: Long) {
+internal data class ScenarioBillPart(val id: String, val title: String, val cents: Long) {
     init { require(id.isNotBlank() && title.isNotBlank() && cents > 0L) }
 }
 
-internal data class ScenarioAdvance(val bill: ScenarioBill, val date: LocalDate) {
+internal data class ScenarioBill(
+    val id: String, val title: String, val due: LocalDate, val cents: Long,
+    val parts: List<ScenarioBillPart> = emptyList(),
+) {
+    init {
+        require(id.isNotBlank() && title.isNotBlank() && cents > 0L)
+        require(parts.map { it.id }.distinct().size == parts.size)
+        require(parts.fold(0L) { sum, part -> Math.addExact(sum, part.cents) } <= cents)
+    }
+}
+
+internal data class ScenarioAdvance(val bill: ScenarioBill, val date: LocalDate, val partId: String? = null) {
+    private val part = partId?.let { id -> bill.parts.single { it.id == id } }
+    val cents get() = part?.cents ?: bill.cents
+    val sourceTitle get() = part?.title ?: bill.title
+
     init { require(date < bill.due) }
+
+    fun conflictsWith(other: ScenarioAdvance): Boolean =
+        bill.id == other.bill.id && (partId == null || other.partId == null || partId == other.partId)
 
     fun applies(reference: ScenarioReference): Boolean =
         bill in reference.cardBills && reference.margins[reference.competence(date)] != null &&
@@ -132,9 +150,12 @@ internal data class ScenarioAdvance(val bill: ScenarioBill, val date: LocalDate)
 }
 
 private fun List<ScenarioChange>.activeFor(reference: ScenarioReference): List<ScenarioChange> {
-    val reserved = hashSetOf<String>()
+    val reserved = mutableListOf<ScenarioAdvance>()
     return filter { change ->
-        change.enabled && (change.advance?.let { it.applies(reference) && reserved.add(it.bill.id) } ?: true)
+        change.enabled && (change.advance?.let { move ->
+            if (!move.applies(reference) || reserved.any(move::conflictsWith)) false
+            else reserved.add(move)
+        } ?: true)
     }
 }
 
@@ -143,5 +164,5 @@ private fun ScenarioChange.scheduledImpact(reference: ScenarioReference): Map<Ye
     val move = advance ?: return null
     val target = reference.competence(move.date)
     val origin = reference.competence(move.bill.due)
-    return if (target == origin) emptyMap() else mapOf(target to -move.bill.cents, origin to move.bill.cents)
+    return if (target == origin) emptyMap() else mapOf(target to -move.cents, origin to move.cents)
 }
