@@ -24,6 +24,9 @@ import br.com.contasalfa.R
 import br.com.contasalfa.finance.UpcomingPayment
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.financialCompetence
+import br.com.contasalfa.finance.insightEvidenceHistory
+import br.com.contasalfa.data.RecordedInsight
 import br.com.contasalfa.finance.planWarning
 import br.com.contasalfa.finance.shouldNotifyPlan
 import br.com.contasalfa.finance.toolDateFormat
@@ -33,6 +36,13 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -95,6 +105,9 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
 
     fun refreshAfterRestore() {
         settings.value = readSettings()
+        prefs.edit().also { edit ->
+            prefs.all.keys.filter { it.startsWith("limit:") }.forEach(edit::remove)
+        }.apply()
         val manager = app.getSystemService(NotificationManager::class.java)
         manager.activeNotifications.filter { it.tag == "plan" || it.tag == "payments" || it.tag == "limits" }.forEach {
             manager.cancel(it.tag, it.id)
@@ -110,11 +123,43 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     }
 
     fun schedule() {
-        val manager = WorkManager.getInstance(app)
-        if (settings.value.enabled.any { it == ToolSetting.PLAN || it == ToolSetting.DUE }) {
-            val request = PeriodicWorkRequestBuilder<FinanceToolsWorker>(1, TimeUnit.HOURS).build()
-            manager.enqueueUniquePeriodicWork("arcanum-finance-tools", ExistingPeriodicWorkPolicy.KEEP, request)
-        } else manager.cancelUniqueWork("arcanum-finance-tools")
+        val request = PeriodicWorkRequestBuilder<FinanceToolsWorker>(1, TimeUnit.HOURS).build()
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            "arcanum-finance-tools", ExistingPeriodicWorkPolicy.KEEP, request,
+        )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun watchLimits() {
+        val settings = app.preferencesRepository
+        val today = flow {
+            while (true) {
+                emit(LocalDate.now())
+                delay(30_000)
+            }
+        }.distinctUntilChanged()
+        combine(today, settings.financialMonthStart, settings.limitPresentation, app.backups.restoring) {
+                date, day, configuration, restoring ->
+            Triple(financialCompetence(date, day), day, configuration) to restoring
+        }.distinctUntilChanged().flatMapLatest { (parameters, restoring) ->
+            val (month, day, configuration) = parameters
+            if (restoring) emptyFlow()
+            else app.financeRepository.observeLimitWarnings(month, day, configuration)
+                .map { checkLimitWarnings(month, day, it) }
+        }.collect {}
+    }
+
+    suspend fun checkBackgroundObservations(today: LocalDate) {
+        if (app.backups.restoring.value) return
+        val settings = app.preferencesRepository
+        val day = settings.financialMonthStart.first()
+        val month = financialCompetence(today, day)
+        val configuration = settings.limitPresentation.first()
+        checkLimitWarnings(month, day, app.financeRepository.observeLimitWarnings(month, day, configuration).first())
+        val sensitivity = settings.insightSensitivity.first()
+        val trend = app.financeRepository.realizedTrend(month, day).first()
+        val evidence = insightEvidenceHistory(trend, day, today, sensitivity)
+        if (!app.backups.restoring.value) settings.recordInsightHistory(evidence.map { RecordedInsight(day, today, it) })
     }
 
     suspend fun checkPlan(today: LocalDate, overrun: Long) = notificationLock.withLock {
@@ -152,9 +197,10 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
 
     suspend fun checkLimitWarnings(
         month: YearMonth,
+        startDay: Int,
         observations: List<br.com.contasalfa.finance.LimitWarningObservation>,
-        initial: Boolean,
     ) = notificationLock.withLock {
+        if (app.backups.restoring.value) return@withLock
         val prefix = "limit:$month:"
         val edit = prefs.edit()
         val activeKeys = hashSetOf<String>()
@@ -168,12 +214,12 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
                 val above = observation.reached(percent)
                 val previous = prefs.getString(key, null)
                 val unseen = !prefs.getBoolean("notified:$key", false)
-                if (canNotify && !initial && unseen &&
-                    br.com.contasalfa.finance.crossedLimitThreshold(previous, observation.limit, above)) {
+                if (canNotify && unseen &&
+                    br.com.contasalfa.finance.crossedLimitThreshold(previous, observation.limit, above, startDay, observation.warning)) {
                     crossed += percent
                     edit.putBoolean("notified:$key", true)
                 }
-                edit.putString(key, "${observation.limit}:$above")
+                edit.putString(key, "${observation.limit}:$above:$startDay:${observation.warning}")
             }
             crossed.maxOrNull()?.let { percent ->
                 post("limits", "$month:$category".hashCode(), "Limite de ${observation.name}",
@@ -215,6 +261,7 @@ class FinanceToolsWorker(context: Context, parameters: WorkerParameters) : Corou
         val tools = app.financeTools
         val today = LocalDate.now()
         return try {
+            tools.checkBackgroundObservations(today)
             if (ToolSetting.PLAN in tools.settings.value.enabled) {
                 val summary = app.financeRepository.observeSummary(YearMonth.from(today)).first()
                 tools.checkPlan(today, calculateMonthlyBudget(summary, today).planOverrunCents)

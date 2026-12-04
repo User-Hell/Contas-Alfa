@@ -37,8 +37,15 @@ import br.com.contasalfa.data.migrateFinance6To7
 import br.com.contasalfa.data.PlanningRepository
 import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.data.PreferencesRepository
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 
 class ContasAlfaApplication : Application() {
+    private val observations = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+    )
+
     override fun onCreate() {
         super.onCreate()
         if (br.com.contasalfa.mascot.hasMascotRecovery(this)) {
@@ -50,6 +57,20 @@ class ContasAlfaApplication : Application() {
         }
         if (backups.hasInterruptedRestore()) {
             runBlocking { backups.recoverInterruptedRestore() }
+        }
+        financeTools.schedule()
+        observations.launch {
+            while (true) {
+                try {
+                    financeTools.watchLimits()
+                    break
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.e("Arcanum", "Observação de limites interrompida.", failure)
+                    delay(30_000)
+                }
+            }
         }
     }
 

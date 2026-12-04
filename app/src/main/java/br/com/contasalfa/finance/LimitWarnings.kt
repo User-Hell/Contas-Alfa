@@ -7,5 +7,6 @@ internal data class LimitWarningObservation(val key: String, val name: String, v
         used.toBigInteger() * 100.toBigInteger() >= limit.toBigInteger() * percent.toBigInteger()
 }
 
-internal fun crossedLimitThreshold(previous: String?, limit: Long, reached: Boolean): Boolean =
-    reached && previous == "$limit:false"
+internal fun crossedLimitThreshold(
+    previous: String?, limit: Long, reached: Boolean, startDay: Int, warning: Int,
+): Boolean = reached && previous == "$limit:false:$startDay:$warning"

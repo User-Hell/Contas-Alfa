@@ -83,14 +83,17 @@ class FinanceRepository internal constructor(
 
     internal fun observeLimitWarnings(
         month: YearMonth, startDay: Int, configured: Map<String, br.com.contasalfa.data.LimitPresentation>,
-    ) = observeFinancialState {
-        val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
-        val entries = dao.cashTransactions(period.start.toEpochDay(), period.endExclusive.toEpochDay())
-        resolvedCategoryLimits(database.planningDao(), dao, month, startDay).mapNotNull { limit ->
-            val key = limitCategoryKey(limit.name)
-            val warning = configured[key]?.warningPercent ?: return@mapNotNull null
-            val spent = br.com.contasalfa.finance.categorySpending(entries, limit.name).cents
-            br.com.contasalfa.finance.LimitWarningObservation(key, limit.name, limit.cents, spent, warning)
+    ): Flow<List<br.com.contasalfa.finance.LimitWarningObservation>> {
+        if (configured.values.none { it.warningPercent != null }) return kotlinx.coroutines.flow.flowOf(emptyList())
+        return observeFinancialState {
+            val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
+            val entries = dao.cashTransactions(period.start.toEpochDay(), period.endExclusive.toEpochDay())
+            resolvedCategoryLimits(database.planningDao(), dao, month, startDay).mapNotNull { limit ->
+                val key = limitCategoryKey(limit.name)
+                val warning = configured[key]?.warningPercent ?: return@mapNotNull null
+                val spent = br.com.contasalfa.finance.categorySpending(entries, limit.name).cents
+                br.com.contasalfa.finance.LimitWarningObservation(key, limit.name, limit.cents, spent, warning)
+            }
         }
     }
 
