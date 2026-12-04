@@ -35,11 +35,15 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     val products = snapshot.getJSONArray("products")
     val names = (0 until products.length()).map { products.getJSONObject(it).getString("name") }
     require(names.isNotEmpty())
-    val costs = record.productEffectiveCosts(includeReversed = true)
     val discount = snapshot.checkoutAdvanceDiscount()
+    val costs = if (discount == 0L) emptyMap() else record.productEffectiveCosts(includeReversed = true)
     val details = buildList {
-        for (i in names.indices)
-            add(names[i] to formatMoney(costs.getValue(products.getJSONObject(i).getLong("id"))))
+        for (i in names.indices) {
+            val product = products.getJSONObject(i)
+            val amount = if (discount == 0L) product.optLong("effectiveCostCents", product.getLong("costCents"))
+                else costs.getValue(product.getLong("id"))
+            add(names[i] to formatMoney(amount))
+        }
         add("Frete" to formatMoney(request.getLong("freightCents")))
         add("Desconto" to formatMoney(request.getLong("discountCents")))
         add("À vista" to formatMoney(request.getLong("cashCents")))
