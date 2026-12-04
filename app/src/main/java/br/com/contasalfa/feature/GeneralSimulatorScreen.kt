@@ -39,7 +39,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var action by rememberSaveable { mutableStateOf<String?>(null) }
-    var comparisonId by rememberSaveable { mutableStateOf<String?>(null) }
+    var comparisonIds by rememberSaveable(selected) { mutableStateOf(arrayListOf<String>()) }
     var renamed by rememberSaveable { mutableStateOf("") }
     var purchaseIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var advanceIndex by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -162,13 +162,16 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 )
             }
             val months = remember(active) { active.months().take(12) }
+            val hypothesisStatuses = remember(active) { active.changeStatuses() }
             val editing = editingIndex?.let(active.changes::getOrNull)
             val purchaseEditing = purchaseIndex
             val advanceEditing = advanceIndex
             val sourceEditing = sourceIndex
             if (sourceEditing != null) {
                 val old = active.changes.getOrNull(sourceEditing)
-                val taken = active.changes.filterIndexed { index, change -> index != sourceEditing && change.enabled }
+                val taken = active.changes.filterIndexed { index, _ ->
+                    index != sourceEditing && hypothesisStatuses[index] == ScenarioChangeStatus.ACTIVE
+                }
                     .flatMap { it.officialChange?.occurrences.orEmpty().map { occurrence -> occurrence.id } }.toSet()
                 key(active.id, sourceEditing) {
                     ScenarioSourceEditor(active.reference, old, taken, busy, { sourceIndex = null }) { change ->
@@ -274,26 +277,38 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             }
             if (months.isNotEmpty()) ScenarioBudgetPressure(months)
             val otherScenarios = scenarios.filter { it.id != active.id }
-            if (otherScenarios.isNotEmpty()) {
-                SectionCard {
-                    Text("Comparar cenários", style = MaterialTheme.typography.titleMedium)
-                    otherScenarios.forEach { other ->
-                        FilterChip(
-                            selected = comparisonId == other.id,
-                            onClick = { comparisonId = if (comparisonId == other.id) null else other.id },
-                            label = { Text(other.name) },
-                        )
-                    }
-                    val other = otherScenarios.firstOrNull { it.id == comparisonId }
-                    if (other != null) {
-                        val comparison = remember(active, other) { active.compareWith(other) }
-                        if (comparison == null) {
-                            Text("Os cenários têm referências diferentes. Atualize a referência de cada um para comparar sobre a mesma base.")
-                        } else {
-                            ScenarioImpactChart(active, comparison.take(12).map {
-                                ScenarioMonth(it.month, it.firstCents, it.secondCents)
-                            }, comparedWith = other)
-                        }
+            if (otherScenarios.isNotEmpty()) SectionCard {
+                Text("Corredor de hipóteses", style = MaterialTheme.typography.titleMedium)
+                val visibleIds = comparisonIds.filter { id -> otherScenarios.any { it.id == id } }
+                otherScenarios.forEach { other ->
+                    val selected = other.id in visibleIds
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            comparisonIds = ArrayList(if (selected) visibleIds - other.id else visibleIds + other.id)
+                        },
+                        label = { Text(other.name) },
+                        enabled = selected || visibleIds.size < 2,
+                    )
+                }
+                val selectedScenarios = otherScenarios.filter { it.id in comparisonIds }
+                val eligible = selectedScenarios.filter { active.reference.matches(it.reference) }
+                if (eligible.size < selectedScenarios.size) {
+                    Text("Atualize os cenários com referências diferentes para comparar sobre a mesma base.")
+                }
+                val first = eligible.firstOrNull()
+                if (first != null) {
+                    val comparison = remember(active, first) { active.compareWith(first).orEmpty() }
+                    val third = eligible.getOrNull(1)
+                    val thirdMonths = remember(third) { third?.months().orEmpty().take(12) }
+                    val scenariosInCorridor = listOf(active, first) + listOfNotNull(third)
+                    Text("Margens de cada cenário no mesmo horizonte.")
+                    ScenarioImpactChart(active, comparison.take(12).map {
+                        ScenarioMonth(it.month, it.firstCents, it.secondCents)
+                    }, comparedWith = first, thirdScenario = third, thirdMonths = thirdMonths)
+                    scenariosInCorridor.forEach { represented ->
+                        val pressure = remember(represented) { represented.months().take(12).scenarioPressure() }
+                        OverviewLine(represented.name, "Meses em déficit", pressure.deficitMonths.toString())
                     }
                 }
             }
@@ -309,12 +324,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         val amountCents = item.purchase?.quote()?.totalCents ?: item.advance?.cents
                             ?: item.officialChange?.impactCents ?: item.deltaCents
                         Text("${formatMoney(amountCents)} · $period")
-                        Text(when {
-                            !item.enabled -> "Desativada"
-                            item.advance?.applies(active.reference) == false -> "Fatura mudou ou ficou fora da referência"
-                            item.officialChange?.applies(active.reference) == false -> "Fonte mudou ou ficou fora da referência"
-                            else -> "Ativa"
-                        })
+                        Text(hypothesisStatuses[index].label)
                     }
                     Row {
                         TextButton(enabled = !busy && purchaseIndex == null && advanceIndex == null && sourceIndex == null, onClick = {

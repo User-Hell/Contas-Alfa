@@ -51,3 +51,27 @@ internal fun scenarioPeriodMargin(
     return budget.freeMarginCents - budget.plannedIncomeCents + budget.plannedCommitmentsCents +
         budget.receivedIncomeCents + scheduled.income - budget.cashExpenseCents + budget.everydayCents - scheduled.due
 }
+
+internal fun scenarioFundingSources(
+    month: YearMonth,
+    accounts: List<br.com.contasalfa.data.ReserveAccountBalance>,
+): List<ScenarioOfficialSource> = buildList {
+    accounts.forEach { (account, saved) ->
+        if (account.status != GoalStatus.ACTIVE.name) return@forEach
+        val goalId = "goal:${account.id}"
+        if (account.id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID) {
+            add(ScenarioOfficialSource("reserve:contribution:$month", "Aporte adicional à Reserva",
+                ScenarioSourceType.RESERVE_CONTRIBUTION, month, null, 0, "reserve:contribution"))
+            if (saved in 1..MAX_AMOUNT_CENTS) {
+                add(ScenarioOfficialSource("reserve:draw:$month", "Uso explícito da Reserva",
+                    ScenarioSourceType.RESERVE_DRAW, month, null, 0, "reserve:draw", maximumCents = saved))
+            }
+        } else {
+            val remaining = (account.targetCents - saved).coerceIn(0, MAX_AMOUNT_CENTS)
+            if (remaining > 0L) {
+                add(ScenarioOfficialSource("$goalId:$month", account.name, ScenarioSourceType.GOAL_CONTRIBUTION,
+                    month, null, 0, goalId, maximumCents = remaining))
+            }
+        }
+    }
+}

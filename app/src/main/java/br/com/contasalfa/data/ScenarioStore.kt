@@ -66,7 +66,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
     }
 
     suspend fun backupSnapshot(): JSONObject = JSONObject()
-        .put("version", 7)
+        .put("version", 8)
         .put("items", encodeScenarios(scenarios.first()))
 
     // The backup coordinator holds scenarioWriteMutex from journal creation through commit or recovery.
@@ -82,7 +82,7 @@ internal class ScenarioStore(private val data: DataStore<Preferences>) {
 }
 
 internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> {
-    require(payload.get("version") in setOf(1, 2, 3, 4, 5, 6, 7)) { "Versão de cenários incompatível." }
+    require(payload.get("version") in setOf(1, 2, 3, 4, 5, 6, 7, 8)) { "Versão de cenários incompatível." }
     return decodeScenarios(payload.getJSONArray("items")).also { scenarios ->
         require(scenarios.map { it.id }.distinct().size == scenarios.size) { "Cenário duplicado no backup." }
         scenarios.forEach { it.validate() }
@@ -167,13 +167,14 @@ private fun JSONObject.scenarioReference(): ScenarioReference {
 private fun ScenarioOfficialSource.toJson() = JSONObject()
     .put("id", id).put("title", title).put("type", type.name)
     .put("month", month.toString()).put("due", due?.toString()).put("cents", cents)
-    .put("series", seriesId).put("minimum", minimumCents)
+    .put("series", seriesId).put("minimum", minimumCents).put("maximum", maximumCents)
 
 private fun JSONObject.scenarioOfficialSource() = ScenarioOfficialSource(
     getString("id"), getString("title"), ScenarioSourceType.valueOf(getString("type")),
     YearMonth.parse(getString("month")), if (isNull("due")) null else LocalDate.parse(getString("due")),
     requiredInteger("cents"), if (isNull("series")) null else getString("series"),
     if (has("minimum")) requiredInteger("minimum") else if (getString("type") == "INCOME") 0L else requiredInteger("cents"),
+    if (has("maximum")) requiredInteger("maximum") else br.com.contasalfa.finance.MAX_AMOUNT_CENTS,
 )
 
 private fun JSONObject.requiredInteger(key: String): Long {

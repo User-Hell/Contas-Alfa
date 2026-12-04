@@ -690,7 +690,12 @@ class BackupRegressionTest {
             planning.saveLimits(month, listOf(CategoryLimitChange(null, "Compras", 8_000,
                 br.com.contasalfa.data.defaultLimitIcon("Compras"), recurring = true)))
             val finance = FinanceRepository(db)
-            finance.setSavingsTarget(month.plusMonths(1), 3_000)
+            val next = month.plusMonths(1)
+            finance.setSavingsTarget(next, 3_000)
+            val ledger = db.reserveLedgerDao()
+            ledger.save(ReserveAccount("scenario-goal", "Meta individual", 5_000, 500, "HIGH", "ACTIVE", null))
+            ledger.save(ReserveAccount(EMERGENCY_RESERVE_ID, "Reserva", 10_000, 1_000, "HIGH", "ACTIVE", null))
+            ledger.insert(listOf(ReserveMovement("scenario-deposit", EMERGENCY_RESERVE_ID, month.atDay(25).toEpochDay(), 2_000)))
             val official = snapshot(db)
             val savedPreferences = preferences.backupPreferences()
             val date = month.atDay(25)
@@ -706,9 +711,16 @@ class BackupRegressionTest {
             val bill = br.com.contasalfa.finance.ScenarioBill("a:2027-02", "Fatura teste", month.plusMonths(1).atDay(26), 500,
                 listOf(br.com.contasalfa.finance.ScenarioBillPart("purchase:2", "Parcela teste", 300)))
             val advance = br.com.contasalfa.finance.ScenarioAdvance(bill, month.atDay(26), "purchase:2")
+            val goal = officialReference.officialSources.single { it.id == "goal:scenario-goal:$next" }
+            val draw = officialReference.officialSources.single { it.id == "reserve:draw:$next" }
+            assertEquals(5_000L, goal.maximumCents)
+            assertEquals(2_000L, draw.maximumCents)
+            fun funding(source: br.com.contasalfa.finance.ScenarioOfficialSource, cents: Long) =
+                ScenarioChange(source.month, source.title, 0,
+                    officialChange = br.com.contasalfa.finance.ScenarioOfficialChange(source, cents))
             val scenario = FinancialScenario("scenario", "Original",
-                ScenarioReference(20_000, mapOf(month to 30_000L, month.plusMonths(1) to 20_000L), 25, listOf(bill)),
-                listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null),
+                ScenarioReference(20_000, mapOf(month to 30_000L, next to 20_000L), 25, listOf(bill), listOf(goal, draw)),
+                listOf(ScenarioChange(month, "Hipótese", -3_000, lastMonth = null), funding(goal, 1_000), funding(draw, 900),
                     ScenarioChange(month, "Antecipação", 0, advance = advance),
                     ScenarioChange(month, "Aquisição", 0, purchase = ScenarioPurchase(month.atDay(1), 1_000, 200,
                         listOf(ScenarioCardPayment("sim-card", "Cartão simulado", 15, 5, 2,

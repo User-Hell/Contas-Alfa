@@ -37,6 +37,8 @@ internal fun ScenarioImpactChart(
     scenario: FinancialScenario,
     months: List<ScenarioMonth>,
     comparedWith: FinancialScenario? = null,
+    thirdScenario: FinancialScenario? = null,
+    thirdMonths: List<ScenarioMonth> = emptyList(),
 ) {
     if (months.isEmpty()) return
     var accumulated by rememberSaveable(scenario.id, comparedWith?.id) { mutableStateOf(false) }
@@ -54,12 +56,17 @@ internal fun ScenarioImpactChart(
     }
     val selectedIndex = values.indexOfFirst { it.month.toString() == selectedMonth }.coerceAtLeast(0)
     val selection = values[selectedIndex]
+    val thirdValues = remember(thirdMonths, accumulated) {
+        if (accumulated) thirdMonths.accumulatedScenarioMargins() else thirdMonths
+    }
     val colors = MaterialTheme.colorScheme
-    val samples = values.flatMap { listOfNotNull(it.originalCents, it.simulatedCents) }
+    val samples = values.flatMap { listOfNotNull(it.originalCents, it.simulatedCents) } + thirdValues.mapNotNull { it.simulatedCents }
     if (samples.isNotEmpty()) {
         val firstName = comparedWith?.let { scenario.name } ?: "Original"
         val secondName = comparedWith?.name ?: "Simulado"
-        Text("$firstName · linha tracejada   /   $secondName · linha contínua",
+        val legend = "$firstName · tracejada / $secondName · contínua" +
+            (thirdScenario?.let { " / ${it.name} · pontilhada" } ?: "")
+        Text(legend,
             style = MaterialTheme.typography.bodySmall)
         val lower = minOf(0.0, samples.min().toDouble())
         val upper = maxOf(0.0, samples.max().toDouble())
@@ -86,18 +93,36 @@ internal fun ScenarioImpactChart(
             val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
             val original = values.mapIndexed { index, month -> month.originalCents?.let { point(index, it) } }
             val simulated = values.mapIndexed { index, month -> month.simulatedCents?.let { point(index, it) } }
+            val third = thirdValues.mapIndexed { index, month -> month.simulatedCents?.let { point(index, it) } }
             val markerX = point(selectedIndex, 0L).x
             drawLine(colors.outline, Offset(markerX, pad), Offset(markerX, size.height - pad))
             for (index in 0 until values.lastIndex) {
-                val a = original[index] ?: continue
-                val b = original[index + 1] ?: continue
-                val c = simulated[index + 1] ?: continue
-                val d = simulated[index] ?: continue
+                val visible = listOf(original, simulated) + if (thirdScenario == null) emptyList() else listOf(third)
+                val segments = visible.mapNotNull { series ->
+                    val start = series.getOrNull(index) ?: return@mapNotNull null
+                    val end = series.getOrNull(index + 1) ?: return@mapNotNull null
+                    start to end
+                }
+                if (segments.size != visible.size) continue
+                val steps = mutableSetOf(0f, 1f)
+                segments.forEachIndexed { i, (start, end) ->
+                    segments.drop(i + 1).forEach { (otherStart, otherEnd) ->
+                        val startGap = start.y - otherStart.y
+                        val gapChange = end.y - otherEnd.y - startGap
+                        if (gapChange != 0f) (-startGap / gapChange).takeIf { it > 0f && it < 1f }?.let(steps::add)
+                    }
+                }
+                val xStart = segments.first().first.x
+                val xEnd = segments.first().second.x
+                val envelope = steps.sorted().map { fraction ->
+                    val heights = segments.map { (a, b) -> a.y + (b.y - a.y) * fraction }
+                    Triple(xStart + (xEnd - xStart) * fraction, heights.min(), heights.max())
+                }
                 drawPath(Path().apply {
-                    moveTo(a.x, a.y)
-                    lineTo(b.x, b.y)
-                    lineTo(c.x, c.y)
-                    lineTo(d.x, d.y)
+                    val first = envelope.first()
+                    moveTo(first.first, first.second)
+                    envelope.drop(1).forEach { (x, high, _) -> lineTo(x, high) }
+                    envelope.asReversed().forEach { (x, _, low) -> lineTo(x, low) }
                     close()
                 }, colors.primary.copy(alpha = .14f))
             }
@@ -107,6 +132,11 @@ internal fun ScenarioImpactChart(
             simulated.zipWithNext().forEach { (start, end) ->
                 if (start != null && end != null) drawLine(colors.primary, start, end, 2.dp.toPx())
             }
+            val dots = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
+            third.zipWithNext().forEach { (start, end) ->
+                if (start != null && end != null) drawLine(colors.tertiary, start, end, 2.dp.toPx(), pathEffect = dots)
+            }
+            third.filterNotNull().forEach { drawCircle(colors.tertiary, 2.dp.toPx(), it) }
             original.filterNotNull().forEach { drawCircle(colors.secondary, 3.dp.toPx(), it) }
             simulated.filterNotNull().forEach { drawCircle(colors.primary, 2.dp.toPx(), it) }
         }
@@ -119,6 +149,8 @@ internal fun ScenarioImpactChart(
     }
     OverviewLine(comparedWith?.let { scenario.name } ?: "Margem original", "", selection.originalCents?.let(::formatMoney) ?: "Sem referência")
     OverviewLine(comparedWith?.name ?: "Margem simulada", "", selection.simulatedCents?.let(::formatMoney) ?: "Sem referência")
+    if (thirdScenario != null) OverviewLine(thirdScenario.name, "",
+        thirdValues.getOrNull(selectedIndex)?.simulatedCents?.let(::formatMoney) ?: "Sem referência")
     val impact = selection.impactCents()
     OverviewLine(if (accumulated) "Diferença acumulada" else "Diferença no mês", "",
         impact?.let(::signedScenarioMoney) ?: "Indisponível")

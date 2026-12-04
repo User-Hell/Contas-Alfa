@@ -147,6 +147,9 @@ class FinanceRepository internal constructor(
         val totals = dao.projectionTotals(first.toString(), current.plusMonths(24).toString())
         val bills = mutableListOf<br.com.contasalfa.finance.ScenarioBill>()
         val sources = mutableListOf<br.com.contasalfa.finance.ScenarioOfficialSource>()
+        val reserveDao = database.reserveLedgerDao()
+        val balances = reserveDao.balances().associate { it.accountId to it.savedCents }
+        val fundingAccounts = reserveDao.accounts().map { ReserveAccountBalance(it, balances.getOrDefault(it.id, 0L)) }
         val margins = totals.associate { row ->
             val month = YearMonth.parse(row.month)
             val period = br.com.contasalfa.finance.FinancialMonth(month, startDay)
@@ -169,6 +172,7 @@ class FinanceRepository internal constructor(
             }
             val budget = state.budget(ledger.summary)
             sources += scenarioPlanSources(month, budget, ledger.summary.savingsTargetCents)
+            sources += br.com.contasalfa.finance.scenarioFundingSources(month, fundingAccounts)
             month to br.com.contasalfa.finance.scenarioPeriodMargin(budget, calendar)
         }
         br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(), margins, startDay,

@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.finance.ScenarioChange
 import br.com.contasalfa.finance.ScenarioOfficialChange
 import br.com.contasalfa.finance.ScenarioReference
+import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
+import br.com.contasalfa.finance.ScenarioSourceType
 import br.com.contasalfa.finance.formatBalance
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.parseSettlementMoney
@@ -46,14 +48,14 @@ internal fun ScenarioSourceEditor(
     val hasDuration = recurring && selected?.seriesId != null
     val last = if (hasDuration && end.isNotBlank()) runCatching { YearMonth.parse(end.trim()) }.getOrNull() else null
     val validEnd = !hasDuration || end.isBlank() || last != null && selected != null && last >= selected.month
-    val following = if (hasDuration && selected != null && validEnd) choices.filter {
-        it.id != selected.id && it.seriesId == selected.seriesId && it.type == selected.type &&
-            it.month > selected.month && (last == null || it.month <= last)
+    val recurringSources = if (hasDuration && selected != null && validEnd) reference.officialSources.filter { source ->
+        source.seriesId == selected.seriesId && source.type == selected.type &&
+            (source.month > selected.month ||
+                source.month == selected.month && source.due != null && selected.due != null && source.due > selected.due) &&
+            (last == null || source.month <= last) && reference.margins[source.month] != null
     } else emptyList()
-    val overlaps = hasDuration && selected != null && reference.officialSources.any {
-        it.id in taken && it.seriesId == selected.seriesId && it.type == selected.type &&
-            it.month > selected.month && (last == null || it.month <= last)
-    }
+    val overlaps = recurringSources.any { it.id in taken }
+    val following = recurringSources.filterNot { it.id in taken }
     val adjustment = if (selected != null && cents != null && validEnd && !overlaps)
         runCatching { ScenarioOfficialChange(selected, cents, following) }.getOrNull() else null
     SectionCard {
@@ -81,6 +83,10 @@ internal fun ScenarioSourceEditor(
         selected?.let {
             Text("Valor na referência · ${formatMoney(it.cents)}")
             if (it.minimumCents > 0) Text("Mínimo nesta ocorrência · ${formatMoney(it.minimumCents)}")
+            if (it.maximumCents < MAX_AMOUNT_CENTS) Text("Teto na referência · ${formatMoney(it.maximumCents)}")
+            if (it.type == ScenarioSourceType.RESERVE_DRAW) {
+                Text("Esta retirada hipotética usa apenas o saldo da Reserva capturado na referência.")
+            }
         }
         if (selected?.seriesId != null) {
             Row {
@@ -95,7 +101,8 @@ internal fun ScenarioSourceEditor(
             if (overlaps) Text("Já há hipótese ativa sobre uma ocorrência nessa vigência.")
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
-            label = { Text("Novo valor em aberto") }, singleLine = true, enabled = !busy)
+            label = { Text(if (selected?.type?.isAdditionalFunding == true) "Valor hipotético" else "Novo valor em aberto") },
+            singleLine = true, enabled = !busy)
         Row {
             TextButton(enabled = !busy && adjustment != null, onClick = {
                 val valid = checkNotNull(adjustment)

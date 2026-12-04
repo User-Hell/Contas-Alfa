@@ -61,6 +61,11 @@ internal data class FinancialScenario(
 internal enum class ScenarioSourceType(val label: String, val isIncome: Boolean = false) {
     INCOME("Receita prevista", true), FIXED("Conta fixa"), INSTALLMENT("Parcela avulsa"), STATEMENT("Fatura"),
     EVERYDAY_LIMIT("Limites do dia a dia"), SAVINGS_PLAN("Economia do plano"),
+    GOAL_CONTRIBUTION("Aporte adicional à meta"), RESERVE_CONTRIBUTION("Aporte adicional à Reserva"),
+    RESERVE_DRAW("Uso explícito da Reserva");
+
+    val isAdditionalFunding get() = this == GOAL_CONTRIBUTION || this == RESERVE_CONTRIBUTION || this == RESERVE_DRAW
+    val releasesCash get() = isIncome || this == RESERVE_DRAW
 }
 
 internal data class ScenarioOfficialSource(
@@ -72,13 +77,16 @@ internal data class ScenarioOfficialSource(
     val cents: Long,
     val seriesId: String? = null,
     val minimumCents: Long = if (type.isIncome || type == ScenarioSourceType.SAVINGS_PLAN) 0L else cents,
+    val maximumCents: Long = MAX_AMOUNT_CENTS,
 ) {
     init {
-        require(id.isNotBlank() && title.isNotBlank() && cents in 1..MAX_AMOUNT_CENTS)
-        require(minimumCents in 0..cents && (seriesId == null || seriesId.isNotBlank()))
+        require(id.isNotBlank() && title.isNotBlank() && cents in 0..maximumCents)
+        require(maximumCents in 1..MAX_AMOUNT_CENTS && minimumCents in 0..cents)
+        require(if (type.isAdditionalFunding) cents == 0L && !seriesId.isNullOrBlank() else cents > 0L)
+        require(seriesId == null || seriesId.isNotBlank())
     }
 
-    fun accepts(value: Long): Boolean = value in minimumCents..MAX_AMOUNT_CENTS
+    fun accepts(value: Long): Boolean = value in minimumCents..maximumCents
 }
 
 internal data class ScenarioOfficialChange(
@@ -105,7 +113,7 @@ internal data class ScenarioOfficialChange(
     val impactCents: Long get() = impactByMonth().values.fold(0L, Math::addExact)
 
     fun impactByMonth(): Map<YearMonth, Long> = occurrences.groupingBy { it.month }.fold(0L) { sum, occurrence ->
-        val delta = if (occurrence.type.isIncome) remainingCents - occurrence.cents else occurrence.cents - remainingCents
+        val delta = if (occurrence.type.releasesCash) remainingCents - occurrence.cents else occurrence.cents - remainingCents
         Math.addExact(sum, delta)
     }
 }
@@ -216,19 +224,55 @@ internal data class ScenarioAdvance(val bill: ScenarioBill, val date: LocalDate,
             reference.margins[reference.competence(bill.due)] != null
 }
 
-private fun List<ScenarioChange>.activeFor(reference: ScenarioReference): List<ScenarioChange> {
+internal enum class ScenarioChangeStatus(val label: String) {
+    ACTIVE("Ativa"), DISABLED("Desativada"), MISSING_SOURCE("Fonte mudou ou ficou fora da referência"),
+    CONFLICT("Em conflito com hipótese anterior"), OUTSIDE_CAPACITY("Excede o saldo ou o valor restante congelado"),
+    NO_EFFECT("Sem efeito neste horizonte"),
+}
+
+internal fun FinancialScenario.changeStatuses(): List<ScenarioChangeStatus> = changes.statuses(reference)
+
+private fun List<ScenarioChange>.activeFor(reference: ScenarioReference): List<ScenarioChange> =
+    zip(statuses(reference)).filter { it.second == ScenarioChangeStatus.ACTIVE }.map { it.first }
+
+private fun List<ScenarioChange>.statuses(reference: ScenarioReference): List<ScenarioChangeStatus> {
     val reserved = mutableListOf<ScenarioAdvance>()
     val changedSources = mutableListOf<ScenarioOfficialChange>()
-    return filter { change ->
-        change.enabled && when {
-            change.advance != null -> change.advance.let { move ->
-                move.applies(reference) && reserved.none(move::conflictsWith) && reserved.add(move)
+    val fundingUsed = mutableMapOf<String, Long>()
+    return map { change ->
+        val advance = change.advance
+        val adjustment = change.officialChange
+        when {
+            !change.enabled -> ScenarioChangeStatus.DISABLED
+            advance != null && !advance.applies(reference) -> ScenarioChangeStatus.MISSING_SOURCE
+            adjustment != null && !adjustment.applies(reference) -> ScenarioChangeStatus.MISSING_SOURCE
+            advance != null && reserved.any(advance::conflictsWith) -> ScenarioChangeStatus.CONFLICT
+            adjustment != null && changedSources.any(adjustment::conflictsWith) -> ScenarioChangeStatus.CONFLICT
+            !change.hasEffect(reference) -> ScenarioChangeStatus.NO_EFFECT
+            else -> {
+                if (adjustment != null) {
+                    val source = adjustment.source
+                    if (source.type.isAdditionalFunding) {
+                        val key = checkNotNull(source.seriesId)
+                        val used = fundingUsed.getOrDefault(key, 0L)
+                        val total = Math.multiplyExact(adjustment.remainingCents, adjustment.occurrences.size.toLong())
+                        if (total > source.maximumCents - used) return@map ScenarioChangeStatus.OUTSIDE_CAPACITY
+                        fundingUsed[key] = used + total
+                    }
+                    changedSources.add(adjustment)
+                }
+                if (advance != null) reserved.add(advance)
+                ScenarioChangeStatus.ACTIVE
             }
-            change.officialChange != null -> change.officialChange.let { adjustment ->
-                adjustment.applies(reference) && changedSources.none(adjustment::conflictsWith) && changedSources.add(adjustment)
-            }
-            else -> true
         }
+    }
+}
+
+private fun ScenarioChange.hasEffect(reference: ScenarioReference): Boolean {
+    val scheduled = scheduledImpact(reference)
+    return reference.margins.any { (month, margin) ->
+        margin != null && if (scheduled == null) appliesTo(month) && deltaCents != 0L
+            else scheduled.getOrDefault(month, 0L) != 0L
     }
 }
 

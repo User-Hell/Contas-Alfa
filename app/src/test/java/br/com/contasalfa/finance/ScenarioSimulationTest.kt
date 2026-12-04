@@ -6,6 +6,33 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScenarioSimulationTest {
+    @Test fun individualFundingAndExplicitReserveUseShareFrozenCaps() {
+        val first = YearMonth.of(2027, 1)
+        val next = first.plusMonths(1)
+        val margins = mapOf(first to -900L, next to 300L)
+        val goal = ScenarioOfficialSource("goal:a:$first", "Meta A", ScenarioSourceType.GOAL_CONTRIBUTION,
+            first, null, 0, "goal:a", maximumCents = 300)
+        val reserveFirst = ScenarioOfficialSource("reserve:draw:$first", "Reserva", ScenarioSourceType.RESERVE_DRAW,
+            first, null, 0, "reserve:draw", maximumCents = 500)
+        val reserveNext = reserveFirst.copy(id = "reserve:draw:$next", month = next)
+        val reference = ScenarioReference(first.atDay(1).toEpochDay(), margins, 26,
+            officialSources = listOf(goal, reserveFirst, reserveNext))
+        fun change(source: ScenarioOfficialSource, cents: Long) = ScenarioChange(source.month, source.title, 0,
+            officialChange = ScenarioOfficialChange(source, cents))
+        val base = FinancialScenario("base", "Base", reference)
+        assertEquals(listOf(-900L, 300L), base.months().map { it.simulatedCents })
+        val scenario = base.copy(changes = listOf(
+            change(goal, 150), change(reserveFirst, 400), change(reserveNext, 200), change(goal, 200),
+            ScenarioChange(next.plusMonths(5), "Fora do horizonte", -100),
+        ))
+        assertEquals(listOf(-650L, 300L), scenario.months().map { it.simulatedCents })
+        assertEquals(listOf(ScenarioChangeStatus.ACTIVE, ScenarioChangeStatus.ACTIVE, ScenarioChangeStatus.OUTSIDE_CAPACITY,
+            ScenarioChangeStatus.CONFLICT, ScenarioChangeStatus.NO_EFFECT), scenario.changeStatuses())
+        assertEquals(listOf(-150L, 400L), scenario.contributions(listOf(first)).map { it.cents })
+        assertEquals(margins, scenario.reference.margins)
+        assertEquals(listOf(-900L, 300L), base.months().map { it.simulatedCents })
+    }
+
     @Test fun installmentAdvancesReconcileAndCannotStackWithTheirWholeInvoice() {
         val first = YearMonth.of(2027, 1)
         val origin = first.plusMonths(1)
