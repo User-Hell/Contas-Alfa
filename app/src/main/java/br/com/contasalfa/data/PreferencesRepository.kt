@@ -147,6 +147,33 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         preferences.edit { it[financialMonthKey] = day }
     }
 
+    private val calendarProjectionFilterKey = stringPreferencesKey("calendar_projection_filter")
+    internal val calendarProjectionFilter = preferences.data.map {
+        it[calendarProjectionFilterKey]?.let { saved ->
+            br.com.contasalfa.finance.CalendarProjectionFilter.entries.firstOrNull { entry -> entry.name == saved }
+        } ?: br.com.contasalfa.finance.CalendarProjectionFilter.ALL
+    }
+
+    internal suspend fun setCalendarProjectionFilter(value: br.com.contasalfa.finance.CalendarProjectionFilter) {
+        preferences.edit { it[calendarProjectionFilterKey] = value.name }
+    }
+
+    private val limitPresentationKey = stringPreferencesKey("limit_presentation")
+    internal val limitPresentation = preferences.data.map { stored ->
+        stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty()
+    }
+
+    internal suspend fun setLimitPresentation(name: String, value: LimitPresentation?) {
+        val key = limitCategoryKey(name)
+        require(key.isNotBlank())
+        preferences.edit { stored ->
+            val options = stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty().toMutableMap()
+            if (value == null) options.remove(key) else options[key] = value
+            if (options.isEmpty()) stored.remove(limitPresentationKey)
+            else stored[limitPresentationKey] = encodeLimitPresentation(options)
+        }
+    }
+
     private val insightSensitivityKey = stringPreferencesKey(br.com.contasalfa.finance.INSIGHT_SENSITIVITY_KEY)
     internal val insightSensitivity = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -244,10 +271,21 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
 
     internal suspend fun backupPreferences(): Map<String, Any> =
         preferences.data.first().asMap().mapKeys { it.key.name }
-            .filterKeys { it in setOf(insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
+            .filterKeys { it in setOf(calendarProjectionFilterKey.name, limitPresentationKey.name, insightSensitivityKey.name, "light_theme", "accent_seed", "mascot_enabled", "private_home", "financial_month_start", "home_layout", agendaListKey.name, systemThemeKey.name, lightSeedKey.name, darkSeedKey.name, navKey.name, organizationKey.name, insightsKey.name, lightRolesKey.name, darkRolesKey.name, motionKey.name) || it in displayKeys.values.map { key -> key.name } || it in moduleKeys.values.map { key -> key.name } || it in phraseKeys.values.map { key -> key.name } || it in mediaKeys.values.map { key -> key.name } }
 
     internal suspend fun restorePreferences(values: Map<String, Any>, replace: Boolean) {
         preferences.edit { stored ->
+            val calendarFilter = (values[calendarProjectionFilterKey.name] as? String)?.takeIf { saved ->
+                br.com.contasalfa.finance.CalendarProjectionFilter.entries.any { it.name == saved }
+            }
+            if (calendarFilter != null && (replace || !stored.contains(calendarProjectionFilterKey))) {
+                stored[calendarProjectionFilterKey] = calendarFilter
+            } else if (replace && calendarFilter == null) stored.remove(calendarProjectionFilterKey)
+            val incomingLimits = (values[limitPresentationKey.name] as? String)?.let(::decodeLimitPresentation).orEmpty()
+            val localLimits = stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty()
+            val limits = if (replace) incomingLimits else incomingLimits + localLimits
+            if (limits.isEmpty()) stored.remove(limitPresentationKey)
+            else stored[limitPresentationKey] = encodeLimitPresentation(limits)
             val sensitivity = (values[insightSensitivityKey.name] as? String)
                 ?.let { br.com.contasalfa.finance.InsightSensitivity.decode(it) }
             if (sensitivity != null && (replace || !stored.contains(insightSensitivityKey))) {

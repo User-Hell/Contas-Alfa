@@ -201,6 +201,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     fun monthSummary(month: YearMonth) = today.flatMapLatest { finance.observeSummary(month) }
     fun monthTransactions(month: YearMonth) = finance.observeTransactions(month)
     internal fun monthLedger(month: YearMonth) = analysisLedger(month)
+    internal val calendarProjectionFilter = preferences.calendarProjectionFilter
+    internal fun setCalendarProjectionFilter(filter: br.com.contasalfa.finance.CalendarProjectionFilter) =
+        write(_settingsState, "Não foi possível salvar o filtro do Calendário.") { preferences.setCalendarProjectionFilter(filter) }
+
+    internal val limitPresentation = preferences.limitPresentation
+    internal fun setLimitPresentation(name: String, presentation: br.com.contasalfa.data.LimitPresentation?) =
+        write(_settingsState, "Não foi possível salvar a apresentação do limite.") { preferences.setLimitPresentation(name, presentation) }
+
     internal val insightSensitivity = preferences.insightSensitivity
 
     internal fun setInsightSensitivity(value: br.com.contasalfa.finance.InsightSensitivity) =

@@ -348,9 +348,15 @@ class BackupRegressionTest {
             preferences.setFinancialMonthStart(12)
             val sensitivity = br.com.contasalfa.finance.InsightSensitivity(1000, 500, 4)
             preferences.setInsightSensitivity(sensitivity)
+            val filter = br.com.contasalfa.finance.CalendarProjectionFilter.DUE
+            val limit = LimitPresentation(0x123456, 80)
+            preferences.setCalendarProjectionFilter(filter)
+            preferences.setLimitPresentation("Transporte", limit)
             val backup = backups.readBackup(export(backups).inputStream())
             preferences.setFinancialMonthStart(1)
             preferences.setInsightSensitivity(br.com.contasalfa.finance.InsightSensitivity())
+            preferences.setCalendarProjectionFilter(br.com.contasalfa.finance.CalendarProjectionFilter.ALL)
+            preferences.setLimitPresentation("Transporte", null)
             backups.restore(backup, replace = true)
             backups.restore(backup, replace = false)
             val restored = checkNotNull(repository.checkoutDraft("1"))
@@ -362,6 +368,10 @@ class BackupRegressionTest {
             assertEquals("3,", body.getJSONObject("goalAmounts").getString("trip"))
             assertEquals(12, preferences.backupPreferences()["financial_month_start"])
             assertEquals(sensitivity, preferences.insightSensitivity.first())
+            assertEquals(filter, preferences.calendarProjectionFilter.first())
+            assertEquals(limit, preferences.limitPresentation.first()[limitCategoryKey("Transporte")])
+            assertTrue(limit.warns(80, 100))
+            assertFalse(limit.warns(79, 100))
         }
     }
 

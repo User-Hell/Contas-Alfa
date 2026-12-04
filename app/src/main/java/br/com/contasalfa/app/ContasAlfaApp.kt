@@ -385,6 +385,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onTools = showTools,
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
                                 onAdjustPlan = { openDetail(PLAN_EDITOR_ROUTE) },
+                                limitPresentation = model.limitPresentation.collectAsStateWithLifecycle(initialValue = emptyMap()).value,
+                                onLimitPresentation = model::setLimitPresentation,
                                 onDueTool = { openDetail(ToolPage.DUE.route) },
                                 upcoming = due,
                                 onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
@@ -425,9 +427,14 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             remember(model, month) { model.monthCalendar(month) }
                                 .collectAsStateWithLifecycle(initialValue = null).value
                         }
+                        val projectionFilter by model.calendarProjectionFilter.collectAsStateWithLifecycle(
+                            initialValue = br.com.contasalfa.finance.CalendarProjectionFilter.ALL,
+                        )
                         if (data == null) Loading() else CalendarScreen(
                             month, data,
                             shopping = model.shopping,
+                            savedProjectionFilter = projectionFilter,
+                            onProjectionFilter = model::setCalendarProjectionFilter,
                             onMonthChange = { reportMonth = it.toString() },
                             onOpenDay = { date -> openExtract(month, fromReport = true, day = date) },
                             onOpenEvent = { source ->

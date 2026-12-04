@@ -75,9 +75,12 @@ internal fun PlanningScreen(
     onGoals: (() -> Unit)? = null,
     onReserve: (() -> Unit)? = null,
     onAdjustPlan: (() -> Unit)? = null,
+    limitPresentation: Map<String, br.com.contasalfa.data.LimitPresentation> = emptyMap(),
+    onLimitPresentation: (String, br.com.contasalfa.data.LimitPresentation?) -> Unit = { _, _ -> },
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
+    var configureLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var editing by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val limitsPosition = remember { BringIntoViewRequester() }
     val planPosition = remember { BringIntoViewRequester() }
@@ -178,7 +181,9 @@ internal fun PlanningScreen(
         val selectedLimit = selectedUsage?.first
         val colors = MaterialTheme.colorScheme
         val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
-        fun categoryColor(name: String) = palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
+        fun categoryColor(name: String) = limitPresentation[limitCategoryKey(name)]?.color?.let {
+            androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
+        } ?: palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
         fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
         SectionCard {
             Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
@@ -296,6 +301,9 @@ internal fun PlanningScreen(
                                 }
                                 Text("${if (remaining < 0) "Excedido" else "Restante"}: ${formatMoney(remaining)}",
                                     style = MaterialTheme.typography.labelMedium, color = tint)
+                                if (remaining >= 0 && limitPresentation[limitCategoryKey(limit.name)]?.warns(spending.cents, limit.cents) == true) {
+                                    Text("Faixa de atenção", style = MaterialTheme.typography.labelSmall)
+                                }
                                 HorizontalDivider()
                                 Text("Limite: ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall)
                             }
@@ -307,11 +315,18 @@ internal fun PlanningScreen(
             selectedUsage?.let { (limit, spending) ->
                 LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
                 TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
+                TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
             }
         }
         SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
         projection?.let { FinancialProjectionCard(it) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    configureLimit?.let { name ->
+        LimitPresentationEditor(name, limitPresentation[limitCategoryKey(name)], { configureLimit = null }) { value ->
+            onLimitPresentation(name, value)
+            configureLimit = null
+        }
     }
     if (creatingFixed) FixedDialog({ creatingFixed = false }) { draft ->
         onCreateFixed(draft)

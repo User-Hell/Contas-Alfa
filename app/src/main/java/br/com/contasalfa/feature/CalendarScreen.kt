@@ -57,6 +57,8 @@ internal fun CalendarScreen(
     onOpenDay: (LocalDate) -> Unit,
     onOpenEvent: (CalendarEventSource) -> Unit,
     shopping: ShoppingRepository? = null,
+    savedProjectionFilter: CalendarProjectionFilter? = null,
+    onProjectionFilter: (CalendarProjectionFilter) -> Unit = {},
 ) {
     val habitState = rememberSaveableStateHolder()
     val today = LocalDate.now()
@@ -70,7 +72,8 @@ internal fun CalendarScreen(
     val flow = view == 1
     val habits = view == 2
     val projections = view == 3
-    var projectionFilter by rememberSaveable { mutableIntStateOf(0) }
+    var localProjectionFilter by rememberSaveable { mutableIntStateOf(0) }
+    val projectionFilter = savedProjectionFilter?.ordinal ?: localProjectionFilter
     val filteredCalendar = remember(calendar, projectionFilter) {
         calendar.projectedEvents(CalendarProjectionFilter.entries[projectionFilter])
     }
@@ -91,7 +94,10 @@ internal fun CalendarScreen(
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
         }
         if (projections) {
-            AlfaSegments(listOf("Tudo", "Receitas", "Vencimentos"), projectionFilter) { projectionFilter = it }
+            AlfaSegments(listOf("Tudo", "Receitas", "Vencimentos"), projectionFilter) { index ->
+                localProjectionFilter = index
+                onProjectionFilter(CalendarProjectionFilter.entries[index])
+            }
         }
         if (habits) {
             if (shopping == null) Text("Histórico de aquisições indisponível.")

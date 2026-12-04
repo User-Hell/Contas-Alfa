@@ -8,6 +8,7 @@ import br.com.contasalfa.data.ReserveAccountBalance
 import br.com.contasalfa.finance.ReserveReplenishment
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.isDesiredMonth
+import br.com.contasalfa.finance.goalSchedule
 import br.com.contasalfa.finance.parseSettlementMoney
 import br.com.contasalfa.finance.reserveCoverageMonths
 import java.time.YearMonth
@@ -53,11 +54,9 @@ internal fun ContributionPlanEditor(
         if (action == "goal") {
             AlfaField(deadline, { deadline = it }, { Text("Prazo desejado · AAAA-MM (opcional)") },
                 enabled = !busy, singleLine = true)
-            val remaining = (account.targetCents - balance.savedCents).coerceAtLeast(0)
-            if ((parsed ?: 0) > 0 && validAmount) {
-                val contribution = checkNotNull(parsed)
-                val months = remaining / contribution + if (remaining % contribution == 0L) 0 else 1
-                OverviewLine("Previsão pelo aporte", "", monthLabel(month.plusMonths(months)))
+            if (parsed != null && parsed > 0L && validAmount) {
+                val estimate = goalSchedule(account.targetCents, balance.savedCents, parsed, emptyList()).planMonths
+                if (estimate != null) OverviewLine("Previsão pelo aporte", "", "$estimate meses")
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
