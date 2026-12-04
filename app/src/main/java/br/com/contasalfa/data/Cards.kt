@@ -7,6 +7,11 @@ import br.com.contasalfa.finance.cardFirstInvoice
 import br.com.contasalfa.finance.cardDue
 import br.com.contasalfa.finance.creditRemainder
 import br.com.contasalfa.finance.installmentAmounts
+import br.com.contasalfa.finance.CardAdvance
+import br.com.contasalfa.finance.advances
+import br.com.contasalfa.finance.encodeCardAdvances
+import br.com.contasalfa.finance.previewCardAdvance
+import br.com.contasalfa.finance.requireInvoicesEditable
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
@@ -35,6 +40,7 @@ internal data class CardPurchase(
     val category: String,
     val stopMonth: String? = null,
     val stoppedAs: String? = null,
+    val advancedParts: String? = null,
 ) {
     val start get() = YearMonth.parse(firstInvoice)
     val end get() = start.plusMonths(count.toLong() - 1)
@@ -98,11 +104,17 @@ internal data class CardSnapshot(
 ) {
     private val invoiceIndex = invoices.associateBy { it.cardId to it.month }
 
-    fun parts(purchase: CardPurchase): List<CardPart> = installmentAmounts(purchase.totalCents, purchase.count)
-        .mapIndexed { offset, cents -> CardPart(purchase, purchase.start.plusMonths(offset.toLong()), offset + 1, cents) }.filter { part ->
+    fun parts(purchase: CardPurchase): List<CardPart> {
+        val advances = purchase.advances().associateBy { it.index }
+        return installmentAmounts(purchase.totalCents, purchase.count).mapIndexed { offset, cents ->
+            val advance = advances[offset + 1]
+            CardPart(purchase, advance?.destination ?: purchase.start.plusMonths(offset.toLong()),
+                offset + 1, cents - (advance?.discountCents ?: 0L))
+        }.filter { part ->
         purchase.stopMonth == null || part.month.toString() < purchase.stopMonth ||
             invoiceIndex[purchase.cardId to part.month.toString()]?.paidEpochDay != null ||
             paymentHistory.rows(invoicePaymentKey(purchase.cardId, part.month)).isNotEmpty()
+        }
     }
 
     fun invoice(card: BankCard, month: YearMonth) = CardInvoice(card, month, invoiceIndex[card.id to month.toString()],
@@ -223,6 +235,31 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
     suspend fun revertPayment(card: BankCard, month: YearMonth, date: LocalDate) =
         database.withTransaction { database.planningDao().revertMovement(invoicePaymentKey(card.id, month), date) }
 
+    suspend fun advance(id: String, move: CardAdvance, today: LocalDate = LocalDate.now()) = database.withTransaction {
+        val purchase = requireNotNull(dao.purchase(id))
+        val existing = purchase.advances()
+        existing.firstOrNull { it.index == move.index }?.let {
+            require(it == move) { "Esta parcela já tem uma antecipação." }
+            return@withTransaction
+        }
+        require(database.checkoutDao().records().none { id in it.cardPurchaseIds() }) {
+            "A parcela pertence a uma aquisição registrada em Compras."
+        }
+        val card = requireNotNull(dao.card(purchase.cardId))
+        database.cardSnapshot().previewCardAdvance(card, purchase, move, today)
+        dao.save(purchase.copy(advancedParts = encodeCardAdvances(existing + move)))
+    }
+
+    suspend fun reverseAdvance(id: String, index: Int) = database.withTransaction {
+        val purchase = requireNotNull(dao.purchase(id))
+        val advances = purchase.advances()
+        val move = advances.firstOrNull { it.index == index } ?: return@withTransaction
+        val card = requireNotNull(dao.card(purchase.cardId))
+        val original = purchase.start.plusMonths(index.toLong() - 1)
+        database.cardSnapshot().requireInvoicesEditable(card, listOf(original, move.destination))
+        dao.save(purchase.copy(advancedParts = encodeCardAdvances(advances.filterNot { it.index == index })))
+    }
+
     suspend fun stop(id: String, cutoff: YearMonth, status: String): (suspend () -> Unit)? =
         database.withTransaction {
             require(status == "Cancelado" || status == "Finalizado")
@@ -230,6 +267,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             require(database.checkoutDao().records().none { id in it.cardPurchaseIds() }) {
                 "Este componente pertence a uma aquisição. Estorne a compra em Compras."
             }
+            require(old.advancedParts == null) { "Estorne as antecipações antes de alterar o parcelamento." }
             if (old.stopMonth != null) return@withTransaction null
             dao.save(old.copy(stopMonth = cutoff.toString(), stoppedAs = status))
             suspend { dao.undoStop(id, old.stopMonth, old.stoppedAs, cutoff.toString(), status) }

@@ -75,6 +75,7 @@ internal fun CardsScreen(
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var fixing by rememberSaveable { mutableStateOf(false) }
     var paying by rememberSaveable { mutableStateOf(false) }
+    var advancingId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val feedback = remember { SnackbarHostState() }
@@ -173,7 +174,7 @@ internal fun CardsScreen(
                     0 -> InvoiceDetail(invoice, exposure, { fixing = true }, { form = card.id }, busy, { paying = true }) {
                         write { repository.setPaid(card, month, !invoice.paid) }
                     }
-                    1 -> InstallmentList(data, card, month) { item, status ->
+                    1 -> InstallmentList(data, card, month, { advancingId = it.id; error = null }) { item, status ->
                         write {
                             val start = if (status == "Cancelado") month else month.plusMonths(1)
                             val undo = repository.stop(item.id, start, status)
@@ -203,6 +204,16 @@ internal fun CardsScreen(
             CardForm(data.cards.firstOrNull { it.id == id }, busy, error, { if (!busy) form = null }) { name, color, close, due, limit ->
                 write { repository.saveCard(name, color, close, due, limit, id.ifBlank { null }); form = null }
             }
+        }
+    }
+    advancingId?.let { id ->
+        val purchase = data.purchases.firstOrNull { it.id == id }
+        val issuer = purchase?.let { item -> data.cards.firstOrNull { it.id == item.cardId } }
+        if (purchase != null && issuer != null) key(id) {
+            CardAdvanceEditor(data, issuer, purchase, today, busy, error, { if (!busy) advancingId = null },
+                onAdvance = { move -> write { repository.advance(id, move, today); advancingId = null } },
+                onUndo = { index -> write { repository.reverseAdvance(id, index); advancingId = null } },
+            )
         }
     }
     if (paying && invoice != null) {
@@ -380,7 +391,10 @@ private fun CreditExposure(exposure: CardCreditExposure) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth, stop: (CardPurchase, String) -> Unit) {
+private fun InstallmentList(
+    data: CardSnapshot, card: BankCard, month: YearMonth, onAdvance: (CardPurchase) -> Unit,
+    stop: (CardPurchase, String) -> Unit,
+) {
     var filter by rememberSaveable(card.id) { mutableIntStateOf(0) }
     var pendingId by rememberSaveable(card.id, month.toString()) { mutableStateOf<String?>(null) }
     var pendingStatus by rememberSaveable(card.id, month.toString()) { mutableStateOf("Finalizado") }
@@ -416,13 +430,16 @@ private fun InstallmentList(data: CardSnapshot, card: BankCard, month: YearMonth
                     Text("$remainderLabel · ${formatMoney(overview.remainingAmount)}")
                     overview.end?.let { Text("Término · ${monthLabel(it)}") }
                     LinearProgressIndicator(progress = { cleared.toFloat() / purchase.count }, modifier = Modifier.fillMaxWidth())
-                    if (status == "Ativo") {
+                    if (purchase.stopMonth == null) {
+                        TextButton(onClick = { onAdvance(purchase) }) { Text("Antecipar ou estornar parcelas") }
+                    }
+                    if (status == "Ativo" && purchase.advancedParts == null) {
                         TextButton(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
                         TextButton(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
                     }
                 }
             }
-            if (status == "Ativo") {
+            if (status == "Ativo" && purchase.advancedParts == null) {
                 SwipeToDismissBox(
                     state = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
                         when (target) {

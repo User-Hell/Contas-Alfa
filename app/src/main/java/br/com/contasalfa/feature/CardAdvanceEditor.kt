@@ -1,0 +1,72 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import br.com.contasalfa.data.BankCard
+import br.com.contasalfa.data.CardPurchase
+import br.com.contasalfa.data.CardSnapshot
+import br.com.contasalfa.finance.*
+import java.time.LocalDate
+import java.time.YearMonth
+
+@Composable
+internal fun CardAdvanceEditor(
+    data: CardSnapshot, card: BankCard, purchase: CardPurchase, today: LocalDate, busy: Boolean,
+    error: String?, close: () -> Unit, onAdvance: (CardAdvance) -> Unit, onUndo: (Int) -> Unit,
+) {
+    val advances = remember(purchase) { purchase.advances() }
+    val earliest = maxOf(purchase.start, cardFirstInvoice(today, card.closeDay))
+    val candidates = data.parts(purchase).filter { part ->
+        part.index > 1 && part.month > earliest && advances.none { it.index == part.index }
+    }
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    var target by rememberSaveable { mutableStateOf(earliest.toString()) }
+    var discount by rememberSaveable { mutableStateOf("") }
+    var undoIndex by rememberSaveable { mutableIntStateOf(0) }
+    val destination = runCatching { YearMonth.parse(target) }.getOrNull()
+    val cents = if (discount.isBlank()) 0L else parseSettlementMoney(discount)
+    val move = if (index > 0 && destination != null && cents != null) CardAdvance(index, destination, cents) else null
+    val preview = move?.let { runCatching { data.previewCardAdvance(card, purchase, it, today) } }
+    val undo = advances.firstOrNull { it.index == undoIndex }
+    val undoAllowed = undo?.let {
+        runCatching { data.requireInvoicesEditable(card, listOf(it.destination, purchase.start.plusMonths(it.index.toLong() - 1))) }
+    }
+    ArcanumSheet(onDismissRequest = close, title = { Text("Antecipação de parcelas") }, text = {
+        Text("A parcela muda de fatura. O pagamento continua no gerenciador da fatura.")
+        advances.forEach { saved ->
+            TextButton(enabled = !busy, onClick = { undoIndex = saved.index; index = 0 }) {
+                Text("Estornar parcela ${saved.index} · ${monthLabel(saved.destination)}")
+            }
+        }
+        if (undo != null) {
+            OverviewLine("Retorno à fatura", "", monthLabel(purchase.start.plusMonths(undo.index.toLong() - 1)))
+            undoAllowed?.exceptionOrNull()?.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        } else {
+            if (candidates.isEmpty()) Text("Sem parcelas futuras neste recorte.")
+            candidates.forEach { part ->
+                TextButton(enabled = !busy, onClick = { index = part.index; target = earliest.toString() }) {
+                    Text("${if (index == part.index) "Selecionada · " else ""}Parcela ${part.index} · ${monthLabel(part.month)} · ${formatMoney(part.cents)}")
+                }
+            }
+            if (index > 0) {
+                AlfaField(target, { target = it }, label = { Text("Fatura de destino · AAAA-MM") }, enabled = !busy, singleLine = true)
+                SheetMoneyField(discount, { discount = it }, "Desconto", !busy)
+                val original = preview?.getOrNull()
+                if (original != null && move != null) {
+                    OverviewLine("Nova cobrança", cardDue(move.destination, card.closeDay, card.dueDay).format(transactionDateFormat),
+                        formatMoney(original.cents - move.discountCents))
+                } else Text(preview?.exceptionOrNull()?.message?.takeUnless { it == "Failed requirement." }
+                    ?: "Confira a fatura de destino e o desconto.", color = MaterialTheme.colorScheme.error)
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }, confirmButton = {
+        if (undo != null) SheetButton(enabled = !busy && undoAllowed?.isSuccess == true,
+            onClick = { onUndo(undo.index) }) { Text("Confirmar estorno") }
+        else SheetButton(enabled = !busy && preview?.isSuccess == true,
+            onClick = { move?.let(onAdvance) }) { Text("Confirmar antecipação") }
+    })
+}

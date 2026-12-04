@@ -317,7 +317,15 @@ private fun validateRow(table: String, row: ContentValues) {
             require(convertedOn != null || obligationIds.isEmpty() && row.getAsLong("convertedExpenseId") == null)
         }
         "bank_cards" -> require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
-        "card_purchases" -> require(row.getAsInteger("count") in 1..24 && row.getAsLong("totalCents") >= row.getAsInteger("count").toLong())
+        "card_purchases" -> {
+            val count = row.getAsInteger("count")
+            val total = row.getAsLong("totalCents")
+            require(count in 1..24 && total >= count.toLong())
+            row.getAsString("advancedParts")?.let { encoded ->
+                require(row.getAsString("stopMonth") == null && row.getAsString("stoppedAs") == null)
+                br.com.contasalfa.finance.decodeCardAdvances(encoded, YearMonth.parse(row.getAsString("firstInvoice")), count, total)
+            }
+        }
         "transactions" -> {
             require(row.getAsLong("id") > 0)
             require(row.getAsString("type") in setOf("INCOME", "EXPENSE"))

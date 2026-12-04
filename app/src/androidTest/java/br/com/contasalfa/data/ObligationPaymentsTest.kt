@@ -139,6 +139,33 @@ class ObligationPaymentsTest {
         }
     }
 
+    @Test fun realAdvanceMovesOnlyOnePartProtectsPaidBillsAndCanBeReversed() = runBlocking {
+        useRepositories { _, finance, cards, _ ->
+            val month = YearMonth.of(2026, 6)
+            val day = month.atDay(10)
+            cards.saveCard("Cartão", 0, 20, 25, 10_000)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 3_000, 3, month.atDay(1), "Compra", "", purchaseId = "advance")
+            val move = br.com.contasalfa.finance.CardAdvance(3, month, 100)
+            val before = finance.observeTransactions(month).first()
+            repeat(2) { cards.advance("advance", move, day) }
+            val after = cards.state.first()
+            assertEquals(1_900L, after.invoice(card, month).total)
+            assertEquals(0L, after.invoice(card, month.plusMonths(2)).total)
+            assertEquals(2_900L, after.creditExposure(card).usedCents)
+            assertEquals(before, finance.observeTransactions(month).first())
+            cards.recordPayment(card, month, 100, false, month.atDay(25))
+            assertTrue(runCatching { cards.reverseAdvance("advance", 3) }.isFailure)
+            assertTrue(runCatching { cards.advance("advance", move.copy(index = 2), day) }.isFailure)
+            cards.revertPayment(card, month, month.atDay(25))
+            repeat(2) { cards.reverseAdvance("advance", 3) }
+            val restored = cards.state.first()
+            assertEquals(1_000L, restored.invoice(card, month.plusMonths(2)).total)
+            assertEquals(3_000L, restored.creditExposure(card).usedCents)
+            assertEquals(before, finance.observeTransactions(month).first())
+        }
+    }
+
     @Test fun installmentStopPreviewMatchesTheWriteAndUndoWithAnInvoiceAlreadyPaid() = runBlocking {
         useRepositories { _, finance, cards, _ ->
             val month = YearMonth.of(2025, 10)

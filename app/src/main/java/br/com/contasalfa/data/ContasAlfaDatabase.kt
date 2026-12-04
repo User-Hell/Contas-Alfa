@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-internal const val DATABASE_SCHEMA = 25
+internal const val DATABASE_SCHEMA = 26
 
 @Database(
     entities = [TransactionEntity::class, MonthlyBudgetEntity::class, CreditStatement::class, ShoppingItem::class, MonthlySavings::class,
@@ -250,5 +250,11 @@ internal val migrateFinance23To24 = object : Migration(23, 24) {
 internal val migrateFinance24To25 = object : Migration(24, 25) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE fixed_items ADD COLUMN subscription INTEGER")
+    }
+}
+
+internal val migrateFinance25To26 = object : Migration(25, 26) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE card_purchases ADD COLUMN advancedParts TEXT")
     }
 }
