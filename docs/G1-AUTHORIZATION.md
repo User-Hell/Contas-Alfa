@@ -69,3 +69,7 @@ Preservar testes e acrescentar cobertura de novos contratos. Distinguir testes e
 A autorização original registrou a retomada em `dca5353`, com 73 unitários aprovados e instrumentação compilada. Esse checkpoint antecede a validação do trabalho local em Room 15. A evolução e as evidências correspondentes estão no [arquivo histórico](WORK-HISTORY.md).
 
 Commits rastreáveis na branch dedicada, preservando o histórico. Atualizar [WORK-STATE.md](WORK-STATE.md) ao final de cada bloco substancial e usar esse documento, esta autorização e o HEAD real para futuras retomadas. Sem merge em `main`, APKs intermediários, releases ou atualizações públicas. Uma única atualização abrangente, com autorização explícita posterior, validação integrada e aceite para publicação.
+
+## Precedência visual vigente em 05/12/2026
+
+A autorização do mantenedor permite reconstruir integralmente a apresentação em Compose. As decisões explícitas mais recentes e os contratos aprovados do pacote 93 regem a entrega. A orientação do arquivo `Arcanum-Referencias-Visuais-Continuidade-REV2.zip` e as composições detalhadas em `Arcanum-App-Completo.html` orientam a tradução visual, com prioridade sobre as aproximações duplicadas. A referência Figma recuperada complementa Home e Extrato. As capturas do Preview documentam divergências. Preserve Kyu, a geometria do arco, os assets e as animações protegidas conforme as decisões aprovadas. A aceitação visual depende do confronto da composição renderizada.

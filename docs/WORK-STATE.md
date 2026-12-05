@@ -2,23 +2,21 @@
 
 | Referência | Estado |
 |---|---|
-| Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `9ff6c7d`. |
-| Último checkpoint verde | `8afbec1` · [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), compilação, 133 unitários e 116/116 instrumentados. |
-| Código do Calendário | `d35ff83` e `bfa127f`, validados em `8afbec1`. |
-| Workspace | A pasta inicial não tinha checkout Git nem patches locais. O código está no remoto. |
+| Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
+| Último checkpoint funcional aprovado | `b26af6a` · [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643), compilação e unitários aprovados, 118/118 instrumentados. |
 | Persistência | Room 28, ZIP 2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
+| Implementação visual | Tokens, navegação e fileira de filtros em `94084aa`. Extrato em `f262260`, com verificação renderizada pendente no [CI 47570365793](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570365793). |
 
-## Entregas e evidência
+## Entrega e evidência
 
-- `d35ff83` registra saldo inicial assinado por competência e início, sem movimentar caixa. Na competência em curso combina a referência com o realizado sem reservas. Nas futuras usa a referência explícita. Adiciona filtros de cartão e estado na Agenda e de loja em Hábitos. Loja e categoria incidem sobre o mesmo produto.
-- `8afbec1` manteve o acesso ao Extrato junto da competência no Histórico. As falhas intermediárias e a intermitência Compose foram preservadas no WORK-HISTORY.
+- D12 exibe espaço por grupo e limpa temporários antigos no cache. Redefinições de preferências, finanças e dados locais têm escopo explícito e oferecem backup. A operação usa o mecanismo recuperável da restauração. Os testes instrumentados cobrem preservação do catálogo, recomposição por ZIP e cache recente.
+- A REV2 prioriza a composição detalhada no HTML sobre aproximações. Pacote 93 e decisões aprovadas regem os contratos. Preserve geometria e animações do arco, Kyu e assets protegidos.
+- A fileira horizontal compartilhada foi aplicada às opções de tipo e categoria do Extrato, aos modos do Calendário e aos filtros de status e prioridade de Compras. A galeria de coleções mantém seus cards. O Extrato mantém um único acesso ao painel avançado, consulta e exportações do mesmo recorte.
 
+## Pendências
 
-## Próximas ações e pendências
+1. Comparar as composições renderizadas com a referência e continuar pelos módulos inteiros. O aceite visual exige tema, tamanho e escala de fonte identificados. A captura do Preview `44c9edc` documenta divergências.
+2. Fixos: transição de periodicidade com movimentos. Planejar: rateio entre categorias. Reserva: atribuição de pagamentos parciais da fatura a parcelas individuais. D09: origem extraordinária e critérios remanescentes de histórico e antecipação.
+3. Manter abertas as validações de Compras §16.13, invariância de D10, notificações, navegação e backup SAF. Para PDF, conferir paginação, descrições extensas, valores grandes e reconciliação com o recorte. Para D09, medir base persistente, frio/quente, renderização e memória.
 
-1. Concluir gestão de dados, caches e redefinições de D12. Em seguida, reconstruir o sistema visual compartilhado e os módulos com o pacote 93 e a REV2.
-2. Fixos: definir transição de âncora e periodicidade para séries com movimentos, inclusive pagamentos futuros. D09: falta uma fonte explícita para receitas extraordinárias, regra de antecipação e persistência da primeira evidência dos novos diagnósticos. Planejar conserva a edição por categoria até existir regra de rateio aprovada.
-3. Exercitar Compras/§16.13 na interface e após recriação, invariância de D10 com Kyu, notificações e falha/reinício, navegação Compose e backup SAF com revogação ou interrupção. No PDF, conferir descrições extensas, paginação, valores grandes e recorte do Extrato.
-4. Medir tela de Análises em base persistente, casos frio/quente e memória. O benchmark anterior usou Room em memória e excluiu renderização. O Preview serve como evidência de divergências. A precedência visual vigente é pacote 93, orientação REV2 e composições detalhadas do HTML. Preservar Kyu, geometria do arco, assets e animações protegidos. O aceite exige comparação da composição renderizada. O mantenedor identificou divergências em `44c9edc`. O aceite visual continua aberto.
-
-[Decisões D01–D12](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [Histórico de evidências](WORK-HISTORY.md)
+[Autorização e decisões](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [WORK-HISTORY](WORK-HISTORY.md)
