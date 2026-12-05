@@ -98,9 +98,9 @@ class FinancialScreensTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Fatura · ${monthLabel(month)}").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(formatMoney(20_000L)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("card-current-invoice-total").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(20_000L))
         compose.onNodeWithText("Crédito comprometido agora").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText(formatMoney(60_000L))[0].performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("card-credit-exposure-used").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(60_000L))
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()

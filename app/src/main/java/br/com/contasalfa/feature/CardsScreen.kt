@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -373,7 +374,8 @@ private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, co
             }, color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium)
         }
-        Text(formatMoney(invoice.total), style = MaterialTheme.typography.headlineLarge,
+        Text(formatMoney(invoice.total), modifier = Modifier.testTag("card-current-invoice-total"),
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (invoice.paidCents > 0L) {
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
@@ -439,7 +441,8 @@ private fun CreditExposure(exposure: CardCreditExposure) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Crédito comprometido agora", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(exposure.usedCents), style = MaterialTheme.typography.titleMedium)
+            Text(formatMoney(exposure.usedCents), modifier = Modifier.testTag("card-credit-exposure-used"),
+                style = MaterialTheme.typography.titleMedium)
             val available = exposure.availableCents
             Text(if (available == null) "Limite não informado" else "Disponível: ${formatMoney(available)}",
                 style = MaterialTheme.typography.bodySmall)
