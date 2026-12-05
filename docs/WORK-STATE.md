@@ -3,20 +3,24 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Último checkpoint funcional aprovado | `b26af6a` · [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643), compilação e unitários aprovados, 118/118 instrumentados. |
-| Persistência | Room 28, ZIP 2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
-| Implementação visual | Tokens, navegação e fileira de filtros em `94084aa`. Extrato em `f262260`, com verificação renderizada pendente no [CI 47570365793](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570365793). |
+| Checkpoint funcional aprovado | `078699a`, [CI 47570999229](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570999229), compilação, unitários e 118/118 instrumentados. |
+| Código em verificação | `3f2fe0d`, [CI 47574599012](https://github.com/User-Hell/Contas-Alfa/actions/runs/47574599012) em execução. |
+| Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
+| Persistência | Room 28, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
+| Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
 
-## Entrega e evidência
+## Entregas
 
-- D12 exibe espaço por grupo e limpa temporários antigos no cache. Redefinições de preferências, finanças e dados locais têm escopo explícito e oferecem backup. A operação usa o mecanismo recuperável da restauração. Os testes instrumentados cobrem preservação do catálogo, recomposição por ZIP e cache recente.
-- A REV2 prioriza a composição detalhada no HTML sobre aproximações. Pacote 93 e decisões aprovadas regem os contratos. Preserve geometria e animações do arco, Kyu e assets protegidos.
-- A fileira horizontal compartilhada foi aplicada às opções de tipo e categoria do Extrato, aos modos do Calendário e aos filtros de status e prioridade de Compras. A galeria de coleções mantém seus cards. O Extrato mantém um único acesso ao painel avançado, consulta e exportações do mesmo recorte.
+- **D12** — `b26af6a` adicionou ocupação por grupo, limpeza seletiva de temporários e redefinições de preferências, finanças e dados locais, com oferta de backup e recuperação da operação. O [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643) verificou os três escopos, preservação do catálogo, restauração por ZIP e cache recente, com 118/118 instrumentados.
+- **REV2** — `94084aa` consolidou tokens, filtros, barra inferior e folhas. Extrato `f262260`/`80679ec`, Home e Drawer `078699a`, Planejar `9f6d458` e primeira composição de Cartões `087bab5` reutilizam operações e valores do domínio. A geometria e as animações protegidas do arco foram preservadas. O [CI 47570999229](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570999229) aprovou 118/118 no checkpoint da Home.
+- **Evidência visual** — Extrato e início de Planejar comparados com M02/M04 em Android 320×640, mdpi, fonte 1,0. O topo da Home e as áreas inferiores dos quatro presets foram capturados em estado vazio. A carteira e a fatura foram comparadas com M03 com dados sintéticos. A captura de Planejar usa competência vazia. Os subfluxos e as variações de tema, tamanho, fonte e dados seguem na [matriz](G1-MATRIZ.md).
+- **Falhas intermediárias** — Testes de baixa parcial, navegação para registros de Planejar e seleção do valor da fatura exigiram ajustes de interação ou de seleção semântica. Resultados, análises e capturas no [WORK-HISTORY](WORK-HISTORY.md).
 
-## Pendências
+## Próximas ações e portões
 
-1. Comparar as composições renderizadas com a referência e continuar pelos módulos inteiros. O aceite visual exige tema, tamanho e escala de fonte identificados. A captura do Preview `44c9edc` documenta divergências.
-2. Fixos: transição de periodicidade com movimentos. Planejar: rateio entre categorias. Reserva: atribuição de pagamentos parciais da fatura a parcelas individuais. D09: origem extraordinária e critérios remanescentes de histórico e antecipação.
-3. Manter abertas as validações de Compras §16.13, invariância de D10, notificações, navegação e backup SAF. Para PDF, conferir paginação, descrições extensas, valores grandes e reconciliação com o recorte. Para D09, medir base persistente, frio/quente, renderização e memória.
+1. Concluir Cartões, inclusive percentual ideal informativo e marcador radial, composição dos subfluxos e comparação renderizada. Ampliar a comparação de Home, Drawer, Extrato e Planejar. Reconstruir os módulos restantes pelas composições detalhadas da REV2 e pelo pacote 93.
+2. Manter as decisões pendentes de Fixos (transição de periodicidade com movimentos), Planejar (rateio) e Reserva (atribuição de pagamentos parciais às parcelas). Em D09, registrar a limitação de origem extraordinária e completar evidências de novos diagnósticos conforme a matriz.
+3. Exercitar Compras §16.13, invariância oficial de D10, notificações com processo ausente, navegação Compose e backup SAF sob revogação ou interrupção. No PDF, conferir descrições extensas, paginação, valores grandes e reconciliação do recorte do Extrato.
+4. Medir D09 em Room persistente, tela renderizada, carga fria e quente e consumo de memória. A medição existente usou Room em memória e excluiu renderização.
 
-[Autorização e decisões](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [WORK-HISTORY](WORK-HISTORY.md)
+[Decisões e precedência](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [WORK-HISTORY](WORK-HISTORY.md)

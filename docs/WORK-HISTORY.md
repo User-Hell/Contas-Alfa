@@ -763,3 +763,36 @@ A [autorização G1](G1-AUTHORIZATION.md) reúne D01–D12 e a precedência do p
 4. Medir tela de Análises em base persistente, casos frio/quente e memória. O benchmark anterior usou Room em memória e excluiu renderização. O Preview serve como evidência de divergências. A precedência visual vigente é pacote 93, orientação REV2 e composições detalhadas do HTML. Preservar Kyu, geometria do arco, assets e animações protegidos. O aceite exige comparação da composição renderizada. O mantenedor identificou divergências em `44c9edc`. O aceite visual continua aberto.
 
 [Decisões D01–D12](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [Histórico de evidências](WORK-HISTORY.md)
+
+## Primeiro checkpoint de D12 e sistema visual REV2
+
+# Estado operacional do Arcanum
+
+| Referência | Estado |
+|---|---|
+| Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
+| Último checkpoint funcional aprovado | `b26af6a` · [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643), compilação e unitários aprovados, 118/118 instrumentados. |
+| Persistência | Room 28, ZIP 2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
+| Implementação visual | Tokens, navegação e fileira de filtros em `94084aa`. Extrato em `f262260`, com verificação renderizada pendente no [CI 47570365793](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570365793). |
+
+## Entrega e evidência
+
+- D12 exibe espaço por grupo e limpa temporários antigos no cache. Redefinições de preferências, finanças e dados locais têm escopo explícito e oferecem backup. A operação usa o mecanismo recuperável da restauração. Os testes instrumentados cobrem preservação do catálogo, recomposição por ZIP e cache recente.
+- A REV2 prioriza a composição detalhada no HTML sobre aproximações. Pacote 93 e decisões aprovadas regem os contratos. Preserve geometria e animações do arco, Kyu e assets protegidos.
+- A fileira horizontal compartilhada foi aplicada às opções de tipo e categoria do Extrato, aos modos do Calendário e aos filtros de status e prioridade de Compras. A galeria de coleções mantém seus cards. O Extrato mantém um único acesso ao painel avançado, consulta e exportações do mesmo recorte.
+
+## Pendências
+
+1. Comparar as composições renderizadas com a referência e continuar pelos módulos inteiros. O aceite visual exige tema, tamanho e escala de fonte identificados. A captura do Preview `44c9edc` documenta divergências.
+2. Fixos: transição de periodicidade com movimentos. Planejar: rateio entre categorias. Reserva: atribuição de pagamentos parciais da fatura a parcelas individuais. D09: origem extraordinária e critérios remanescentes de histórico e antecipação.
+3. Manter abertas as validações de Compras §16.13, invariância de D10, notificações, navegação e backup SAF. Para PDF, conferir paginação, descrições extensas, valores grandes e reconciliação com o recorte. Para D09, medir base persistente, frio/quente, renderização e memória.
+
+[Autorização e decisões](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [WORK-HISTORY](WORK-HISTORY.md)
+
+### Execução intermediária de Planejar
+
+- [CI 47571770076](https://github.com/User-Hell/Contas-Alfa/actions/runs/47571770076), `9f6d458`, compilou e aprovou os unitários. A instrumentação terminou em 117/118. O teste de baixa parcial da Home expandiu o bloco de detalhes, mas não entrou na linha do fixo antes de aguardar “Previsto originalmente”. `914c7d7` acrescentou o clique explícito no fixo. As verificações de valores, estorno e geometria do arco foram mantidas.
+- As capturas de Extrato e Planejar deste CI foram geradas em Android, 320×640, mdpi, fonte 1,0. SHA-256 do Extrato `e493cd83b7fbd88b671483172fd697b0b965212abc6abb86651866d4a174ff98` e de Planejar `6b358d47fabe18a3ee3967bc1e60e22b34fb48f47e7a477308cd7b1a93fa8f8d`. A captura de Planejar representa competência vazia, com resumo e início da distribuição. Os objetivos, as ferramentas e o editor exigem confronto separado.
+- [CI 47572519689](https://github.com/User-Hell/Contas-Alfa/actions/runs/47572519689), `087bab5`: 118/119, com a mesma falha de entrada na baixa parcial de Fixos. [CI 47572713391](https://github.com/User-Hell/Contas-Alfa/actions/runs/47572713391), `914c7d7`: a baixa parcial passou, mas o teste de navegação procurou “Ver registros do plano” antes de a transição expor o controle na árvore mesclada. Resultado 119/120. `4226d51` aguarda o controle semântico do botão antes de rolar e tocar. A intermitência Compose histórica continua aberta.
+- A captura Android do topo da Home em `914c7d7` mostrou o chevron do mês comprimido a 320 px. `4226d51` preserva os alvos dos dois chevrons e usa o Drawer para Ajustes quando o atalho de tema ocupa o terceiro controle do cabeçalho, conforme a composição da REV2. A captura da carteira separou a fatura de R$ 200,00 do comprometimento de R$ 600,00. Seu fundo claro vinha do fixture isolado. `4226d51` aplicou o fundo temático do aplicativo ao fixture e removeu o título duplicado no editor do Extrato.
+- [CI 47573773407](https://github.com/User-Hell/Contas-Alfa/actions/runs/47573773407), `4226d51`, aprovou os unitários, a navegação e a baixa parcial. A instrumentação ficou em 119/120 porque o novo teste buscou R$ 200,00 na tela inteira. O valor aparece na fatura do cartão e no resumo da carteira. `3f2fe0d` passou a localizar os respectivos indicadores por identificadores semânticos antes de conferir os dois valores. Capturas renderizadas do topo da Home e da carteira com fundo temático, chevrons do mês visíveis e fatura distinta da exposição: Home `cf2f1a86a5044114496ae83c97a70d14e28854eb8a51060f797c452fc63f0e60`, Cartões `43b9625fd7ac566eb86764041adb349a1d45b177a5acd5a2dd7e437be43e1ce5`.
