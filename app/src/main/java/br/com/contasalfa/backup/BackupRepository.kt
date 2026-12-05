@@ -9,6 +9,13 @@ import android.net.Uri
 import android.util.AtomicFile
 import androidx.room.withTransaction
 import br.com.contasalfa.data.ContasAlfaDatabase
+import br.com.contasalfa.data.CALENDAR_PREFERENCES_KEY
+import br.com.contasalfa.data.INSIGHT_HISTORY_KEY
+import br.com.contasalfa.data.CalendarPreferences
+import br.com.contasalfa.data.decodeCalendarPreferences
+import br.com.contasalfa.mascot.MascotExpression
+import br.com.contasalfa.mascot.mediaKey
+import java.nio.file.Files
 import br.com.contasalfa.data.PreferencesRepository
 import br.com.contasalfa.data.ScenarioStore
 import br.com.contasalfa.data.decodeScenarioBackup
@@ -133,6 +140,23 @@ internal class BackupRepository(
         automatic.record(BackupHistoryKind.MANUAL)
     }
 
+    internal suspend fun storageUsage(): AppStorageUsage = withContext(Dispatchers.IO) {
+        fun File.bytes() = walkTopDown().onEnter { !Files.isSymbolicLink(it.toPath()) }
+            .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }.sumOf(File::length)
+        val main = database.openHelper.databaseName?.let(context::getDatabasePath)
+        val dbBytes = main?.let { it.length() + File(it.path + "-wal").length() + File(it.path + "-shm").length() } ?: 0L
+        AppStorageUsage(dbBytes, context.filesDir.bytes(), context.cacheDir.bytes())
+    }
+
+    internal suspend fun clearRecreatableCache(now: Instant = Instant.now()): Int = withContext(Dispatchers.IO) {
+        previewCacheLock.withLock {
+            val cutoff = now.minusSeconds(86_400).toEpochMilli()
+            context.cacheDir.walkTopDown().onEnter { !Files.isSymbolicLink(it.toPath()) }.count {
+                it.isFile && !Files.isSymbolicLink(it.toPath()) && it.lastModified() in 1..cutoff && it.delete()
+            }
+        }
+    }
+
     internal suspend fun storageIntegrity(): Boolean = withContext(Dispatchers.IO) {
         database.withTransaction {
             database.openHelper.readableDatabase.query("PRAGMA quick_check(1)").use {
@@ -224,37 +248,75 @@ internal class BackupRepository(
     private val restoreRunning = MutableStateFlow(false)
     internal val restoring = restoreRunning.asStateFlow()
 
-    suspend fun restore(backup: ValidatedBackup, replace: Boolean) = withContext(Dispatchers.IO) {
-        mascotMediaMutex.withLock {
-            recoverMascotDraftLocked(context) { settings.committedKyuMedia() }
-            scenarioWriteMutex.withLock {
-                restoreRunning.value = true
-                try { restoreLocked(backup, replace) } finally { restoreRunning.value = false }
-            }
-        }
-    }
-
-    private suspend fun restoreLocked(backup: ValidatedBackup, replace: Boolean) = withContext(NonCancellable) {
-        preparePlanning()
-        recoverRestore()
+    suspend fun restore(backup: ValidatedBackup, replace: Boolean) = guardedChange {
         val mergedMediaBytes = files.entries.sumOf { (key, file) ->
             if (!replace && file.isFile) file.length() else backup.media[key]?.size?.toLong() ?: 0L
         }
         require(mergedMediaBytes <= KYU_MEDIA_BYTES) { "As mídias combinadas excedem o limite de 60 MB." }
+        changeRecoverably { db ->
+            restoreTables(db, backup, replace)
+            settings.restorePreferences(backup.preferences, replace)
+            backup.toolPreferences?.let { toolSettings.restore(it, replace) }
+            backup.scenarios?.let { scenarioStore.restoreBackupLocked(it, replace) }
+            files.forEach { (key, file) ->
+                val incoming = backup.media[key]
+                if (replace || incoming != null && !file.exists()) writeImage(file, incoming)
+            }
+        }
+    }
+
+    internal suspend fun resetData(scope: DataResetScope) = guardedChange {
+        changeRecoverably { db ->
+            val previous = settings.backupPreferences()
+            val calendarKey = CALENDAR_PREFERENCES_KEY
+            val calendar = (previous[calendarKey] as? String)?.let(::decodeCalendarPreferences)
+            val retained = when (scope) {
+                DataResetScope.PREFERENCES -> previous.filterKeys { key ->
+                    key == INSIGHT_HISTORY_KEY || MascotExpression.entries.any { it.mediaKey == key }
+                } + (calendar?.openings?.takeIf { it.isNotEmpty() }
+                    ?.let { mapOf(calendarKey to CalendarPreferences(openings = it).encode()) }.orEmpty())
+                DataResetScope.FINANCE -> previous - INSIGHT_HISTORY_KEY - calendarKey +
+                    (calendar?.copy(openings = emptyMap())?.takeUnless { it == CalendarPreferences() }
+                        ?.let { mapOf(calendarKey to it.encode()) }.orEmpty())
+                DataResetScope.ALL_LOCAL -> emptyMap()
+            }
+            if (scope != DataResetScope.PREFERENCES) {
+                clearBackupTables(db, keepCatalog = scope == DataResetScope.FINANCE)
+                scenarioStore.restoreBackupLocked(emptyList(), replace = true)
+            }
+            settings.restorePreferences(retained, replace = true)
+            if (scope != DataResetScope.FINANCE) toolSettings.restore(emptyMap(), replace = true)
+            if (scope == DataResetScope.ALL_LOCAL) files.values.forEach { writeImage(it, null) }
+        }
+        if (scope == DataResetScope.ALL_LOCAL && backupFolder.value != null) {
+            withContext(NonCancellable) { setAutomaticBackupFolder(context, this@BackupRepository, null) }
+        }
+    }
+
+    private suspend fun guardedChange(block: suspend () -> Unit) = withContext(Dispatchers.IO) {
+        mascotMediaMutex.withLock {
+            recoverMascotDraftLocked(context) { settings.committedKyuMedia() }
+            scenarioWriteMutex.withLock {
+                restoreRunning.value = true
+                try {
+                    preparePlanning()
+                    recoverRestore()
+                    block()
+                } finally {
+                    restoreRunning.value = false
+                }
+            }
+        }
+    }
+
+    private suspend fun changeRecoverably(change: suspend (androidx.sqlite.db.SupportSQLiteDatabase) -> Unit) = withContext(NonCancellable) {
         val db = database.openHelper.writableDatabase
         db.execSQL("CREATE TABLE IF NOT EXISTS restore_commit_marker (id INTEGER PRIMARY KEY)")
         db.execSQL("DELETE FROM restore_commit_marker")
         saveRecovery(settings.backupPreferences(), toolSettings.snapshot(), scenarioStore.backupSnapshot())
         try {
             database.withTransaction {
-                restoreTables(db, backup, replace)
-                settings.restorePreferences(backup.preferences, replace)
-                backup.toolPreferences?.let { toolSettings.restore(it, replace) }
-                backup.scenarios?.let { scenarioStore.restoreBackupLocked(it, replace) }
-                files.forEach { (key, file) ->
-                    val incoming = backup.media[key]
-                    if (replace || incoming != null && !file.exists()) writeImage(file, incoming)
-                }
+                change(db)
                 db.execSQL("INSERT INTO restore_commit_marker VALUES (1)")
             }
         } catch (error: Exception) {

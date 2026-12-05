@@ -385,10 +385,16 @@ private fun validateRow(table: String, row: ContentValues) {
     }
 }
 
-internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
-    if (replace) {
-        tables.asReversed().forEach { db.execSQL("DELETE FROM ${it.name}") }
+internal fun clearBackupTables(db: SupportSQLiteDatabase, keepCatalog: Boolean = false) {
+    val catalog = setOf("shopping_items", "shopping_collections", "shopping_collection_products", "shopping_product_photos")
+    if (keepCatalog) db.execSQL("UPDATE shopping_items SET expenseId = NULL WHERE expenseId IS NOT NULL")
+    tables.asReversed().filterNot { keepCatalog && it.name in catalog }.forEach {
+        db.execSQL("DELETE FROM ${it.name}")
     }
+}
+
+internal fun restoreTables(db: SupportSQLiteDatabase, backup: ValidatedBackup, replace: Boolean) {
+    if (replace) clearBackupTables(db)
     if (!replace) {
         backup.rows.getValue("reserve_movements").groupBy { it.getAsString("operationId") }.forEach { (id, incoming) ->
             val expected = incoming.associate { it.getAsString("accountId") to (it.getAsLong("epochDay") to it.getAsLong("cents")) }

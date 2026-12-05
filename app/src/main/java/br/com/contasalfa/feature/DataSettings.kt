@@ -14,6 +14,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.backup.BackupRepository
+import br.com.contasalfa.backup.DataResetScope
+import br.com.contasalfa.backup.AppStorageUsage
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.background
 import br.com.contasalfa.backup.ValidatedBackup
 import br.com.contasalfa.backup.AutomaticFrequency
 import br.com.contasalfa.backup.hasBackupFolderAccess
@@ -46,6 +50,11 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
     var failed by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<ValidatedBackup?>(null) }
     var replace by remember { mutableStateOf(false) }
+    var resetName by rememberSaveable { mutableStateOf<String?>(null) }
+    var usage by remember { mutableStateOf<AppStorageUsage?>(null) }
+    LaunchedEffect(backups, busy) {
+        if (!busy) usage = try { backups.storageUsage() } catch (_: java.io.IOException) { null }
+    }
 
     fun run(failure: String, action: suspend () -> Unit) {
         if (busy) return
@@ -137,7 +146,28 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
             TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
         }
         TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
-        TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache de importação") }
+        SectionCard {
+            Text("Gerenciar dados", style = MaterialTheme.typography.titleMedium)
+            usage?.let { storage ->
+                val colors = MaterialTheme.colorScheme
+                val entries = listOf(Triple("Banco local", storage.database, colors.primary),
+                    Triple("Arquivos do aplicativo", storage.files, colors.tertiary),
+                    Triple("Cache", storage.cache, colors.secondary))
+                val total = entries.sumOf { it.second }
+                if (total > 0) Row(Modifier.fillMaxWidth().height(10.dp)) {
+                    entries.forEach { (_, bytes, color) ->
+                        if (bytes > 0) Box(Modifier.weight((bytes.toDouble() / total).toFloat()).fillMaxHeight().background(color))
+                    }
+                }
+                entries.forEach { (label, bytes, _) ->
+                    OverviewLine(label, "", android.text.format.Formatter.formatShortFileSize(context, bytes))
+                }
+            }
+            TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache") }
+            DataResetScope.entries.forEach { choice ->
+                TextButton(enabled = !busy, onClick = { resetName = choice.name }) { Text(choice.label) }
+            }
+        }
         TextButton(enabled = !busy, onClick = {
             run("Não foi possível verificar a integridade local.") {
                 val integrity = backups.storageIntegrity()
@@ -191,18 +221,47 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
         },
         dismissButton = { TextButton(onClick = { showRetention = false }) { Text("Cancelar") } })
     if (confirmCacheCleanup) AlertDialog(onDismissRequest = { confirmCacheCleanup = false },
-        title = { Text("Limpar cache de importação?") },
-        text = { Text("Remove somente ZIPs temporários de prévias de importação com mais de 24 horas.") },
+        title = { Text("Limpar cache?") },
+        text = { Text("Remove arquivos do cache com mais de 24 horas.") },
         confirmButton = {
             TextButton(enabled = !busy, onClick = {
                 confirmCacheCleanup = false
                 run("Não foi possível limpar o cache de importação.") {
-                    val removed = backups.clearStaleBackupCache()
+                    val removed = backups.clearRecreatableCache()
                     message = if (removed == 0) "Nenhum arquivo temporário antigo." else "Arquivos temporários removidos: $removed."
                 }
             }) { Text("Limpar") }
         },
         dismissButton = { TextButton(onClick = { confirmCacheCleanup = false }) { Text("Cancelar") } })
+
+    resetName?.let { name ->
+        val reset = DataResetScope.valueOf(name)
+        AlertDialog(
+            onDismissRequest = { if (!busy) resetName = null },
+            title = { Text(reset.label) },
+            text = {
+                Column {
+                    Text(reset.details)
+                    TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") }) {
+                        Text("Criar backup antes")
+                    }
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurface)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    run("Não foi possível concluir a redefinição.") {
+                        backups.resetData(reset)
+                        resetName = null
+                        message = "Redefinição concluída."
+                    }
+                }) { Text("Confirmar redefinição", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { resetName = null }) { Text("Cancelar") } },
+        )
+    }
 
     diagnostic?.let { results ->
         AlertDialog(onDismissRequest = { diagnostic = null }, title = { Text("Diagnóstico local") },

@@ -294,6 +294,53 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun scopedResetsPreserveTheCatalogUntilFullResetAndAllowRestore() = runBlocking {
+        usingBackupWithScenarios { backups, db, preferences, _, scenarios ->
+            seed(db)
+            val month = YearMonth.of(2027, 1)
+            val period = br.com.contasalfa.finance.FinancialMonth(month, 26)
+            preferences.setPrivateHome(true)
+            preferences.updateCalendarContext { it.withOpening(period, 1_200) }
+            val scenario = FinancialScenario("reset", "Teste", ScenarioReference(20_000, mapOf(month to 3_000L)))
+            scenarios.save(scenario)
+            val archive = backups.readBackup(export(backups).inputStream())
+
+            backups.resetData(br.com.contasalfa.backup.DataResetScope.PREFERENCES)
+            assertFalse(preferences.privateHome.first())
+            assertEquals(1_200L, preferences.calendarContext.first().opening(period))
+            assertNotNull(db.financeDao().findTransaction(1L))
+            assertEquals(listOf(scenario), scenarios.scenarios.first())
+
+            backups.resetData(br.com.contasalfa.backup.DataResetScope.FINANCE)
+            assertNull(db.financeDao().findTransaction(1L))
+            assertNull(preferences.calendarContext.first().opening(period))
+            assertTrue(scenarios.scenarios.first().isEmpty())
+            assertNull(ShoppingRepository(db).items.first().single().expenseId)
+            assertTrue(backups.storageIntegrity())
+
+            backups.resetData(br.com.contasalfa.backup.DataResetScope.ALL_LOCAL)
+            assertTrue(ShoppingRepository(db).items.first().isEmpty())
+            backups.restore(archive, replace = true)
+            assertEquals(1L, ShoppingRepository(db).items.first().single().expenseId)
+            assertEquals(listOf(scenario), scenarios.scenarios.first())
+            assertTrue(preferences.privateHome.first())
+        }
+    }
+
+    @Test fun cacheCleanupKeepsRecentFiles() = runBlocking {
+        usingBackup { backups, _, _, directory ->
+            val now = java.time.Instant.now()
+            val old = File(directory, "old-cache.tmp").apply {
+                writeText("old")
+                check(setLastModified(now.minusSeconds(90_000).toEpochMilli()))
+            }
+            val recent = File(directory, "recent-cache.tmp").apply { writeText("new") }
+            assertEquals(1, backups.clearRecreatableCache(now))
+            assertFalse(old.exists())
+            assertTrue(recent.isFile)
+        }
+    }
+
     @Test fun desiredMonthRestoresAfterDeletionAndLegacyBackupLeavesItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val dao = db.reserveLedgerDao()
