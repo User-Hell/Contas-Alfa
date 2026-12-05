@@ -89,6 +89,7 @@ internal fun HistoryScreen(
             ) { Text("Próximo") }
         }
         }
+        TextButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
         FinanceCard {
             Text("Saldo previsto", style = MaterialTheme.typography.labelLarge)
             Text(formatMoney(budget.plannedBalanceCents), style = AlfaTokens.Number,
@@ -200,7 +201,6 @@ internal fun HistoryScreen(
                 }
             }
         }
-        TextButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
     }
 }
 
