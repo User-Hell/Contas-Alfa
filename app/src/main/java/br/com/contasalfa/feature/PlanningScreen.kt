@@ -16,6 +16,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -90,6 +94,7 @@ internal fun PlanningScreen(
     onCalendar: (() -> Unit)? = null,
     onOpenLimits: (() -> Unit)? = null,
     onBackFromLimits: (() -> Unit)? = null,
+    onBackFromRecords: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, LocalDate.now())
@@ -117,13 +122,22 @@ internal fun PlanningScreen(
     val copyCandidates = templates.distinctBy { limitCategoryKey(it.name) }
         .filter { limitCategoryKey(it.name) !in existingKeys }
     val limitsOnly = onBackFromLimits != null
-    val screenTitle = if (limitsOnly) "Limites" else if (onTools == null) "Planejar" else null
+    val recordsOnly = onBackFromRecords != null
+    val splitDestinations = onOpenLimits != null
+    val back = onBackFromLimits ?: onBackFromRecords
+    val showLegacyRecords = recordsOnly || !limitsOnly && !splitDestinations
+    val screenTitle = when {
+        limitsOnly -> "Limites"
+        recordsOnly -> "Registros do plano"
+        onTools == null -> "Planejar"
+        else -> null
+    }
     FinanceScreen(title = screenTitle) {
-        if (onBackFromLimits != null) {
-            TextButton(onClick = onBackFromLimits) { Text("‹ Voltar") }
+        if (back != null) {
+            TextButton(onClick = back) { Text("‹ Voltar") }
             Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
         }
-        if (!limitsOnly) {
+        if (!limitsOnly && !recordsOnly) {
             onTools?.let { open ->
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     ToolsButton(open)
@@ -139,7 +153,16 @@ internal fun PlanningScreen(
                 "Dinheiro a guardar" to budget.plannedSavingsCents,
             )
             SectionCard {
-                Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                    if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
+                        Text(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
+                                else br.com.contasalfa.app.incomeAccent())
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -159,10 +182,18 @@ internal fun PlanningScreen(
                     }
                 }
                 HorizontalDivider()
-                OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
-                OverviewLine("Total planejado", "", formatMoney(distributed))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Entradas previstas", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text("Total planejado", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(distributed), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
             }
-            PlanNotice(budget.planOverrunCents, onPlanTool)
+            PlanNotice(budget.planOverrunCents, onPlanTool, compact = true)
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
@@ -181,10 +212,13 @@ internal fun PlanningScreen(
                     Box(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))) {
                         OverviewLine(label, "", formatMoney(cents))
                     }
-                    LinearProgressIndicator(progress = {
-                        limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f)
-                    }, modifier = Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp)),
-                        color = tint)
+                    val share = if (budget.plannedIncomeCents > 0L)
+                        limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f) else 0f
+                    Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        if (share > 0f) Box(Modifier.fillMaxWidth(share).fillMaxHeight()
+                            .background(tint, RoundedCornerShape(9.dp)))
+                    }
                 }
             }
             if (onGoals != null && onReserve != null) SectionCard {
@@ -213,18 +247,19 @@ internal fun PlanningScreen(
                 SectionCard {
                     Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
                     val openLimits = onOpenLimits ?: { scrollScope.launch { limitsPosition.bringIntoView() }; Unit }
-                    val shortcuts = listOf("Limites" to openLimits,
-                        "Metas" to onGoals, "Simulador" to onSimulator, "Projeções" to onProjections, "Calendário" to onCalendar)
-                    shortcuts.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (label, action) ->
-                                OutlinedButton(onClick = action, modifier = Modifier.weight(1f)) { Text(label) }
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlanningTool("Limites", "Orçamento por categoria", Icons.Default.Settings, openLimits, Modifier.weight(1f))
+                        PlanningTool("Metas", "Acompanhar objetivos", Icons.Default.Star, onGoals, Modifier.weight(1f))
                     }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlanningTool("Simulador", "Testar hipóteses", Icons.Default.Info, onSimulator, Modifier.weight(1f))
+                        PlanningTool("Projeções", "Ver próximos meses", Icons.Default.List, onProjections, Modifier.weight(1f))
+                    }
+                    PlanningTool("Calendário", "Vencimentos e eventos", Icons.Default.DateRange, onCalendar, Modifier.fillMaxWidth())
                 }
             }
+        }
+        if (showLegacyRecords) {
             OutlinedButton(onClick = onCards, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(planPosition)) { Text("Cartões") }
             FixedCard(fixed, true, {}, { creatingFixed = true }, onFixedPaid, onEndFixed,
                 budget.statementCents, summary.creditPaid, onStatementPaid, saving, onManageFixed = onManageFixed,
@@ -232,190 +267,192 @@ internal fun PlanningScreen(
             if (fixed.isNotEmpty()) Text("A competência define o plano. A data do pagamento define o mês do saldo real.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        var limitOrder by rememberSaveable { mutableStateOf(0) }
-        var selectedLimitName by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
-        val categoryUsage = remember(limits, transactions, limitOrder) {
-            val usage = limits.map { limit -> limit to categorySpending(transactions, limit.name) }
-            when (limitOrder) {
-                1 -> usage.sortedWith(compareBy<Pair<CategoryLimit, br.com.contasalfa.finance.CategoryLimitSpending>> {
-                    it.first.cents - it.second.cents
-                }.thenBy { limitCategoryKey(it.first.name) })
-                2 -> usage.sortedWith(compareByDescending<Pair<CategoryLimit, br.com.contasalfa.finance.CategoryLimitSpending>> {
-                    limitUsageRatio(it.second.cents, it.first.cents)
-                }.thenBy { limitCategoryKey(it.first.name) })
-                else -> usage.sortedBy { limitCategoryKey(it.first.name) }
-            }
-        }
-        val selectedUsage = categoryUsage.firstOrNull { (limit, _) -> limit.name == selectedLimitName }
-        val selectedLimit = selectedUsage?.first
-        val colors = MaterialTheme.colorScheme
-        val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
-        fun categoryColor(name: String) = limitPresentation[limitCategoryKey(name)]?.color?.let {
-            androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
-        } ?: palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
-        fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
-        SectionCard {
-            Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
-                SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
-            }
-            val effective = selectedLimit?.cents ?: summary.limitCents
-            val used = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(selectedLimit?.name ?: "Orçamento de gastos", style = MaterialTheme.typography.titleMedium)
-                    Text(effective?.let(::formatMoney) ?: "Sem limite", style = MaterialTheme.typography.headlineSmall)
-                    Text("Utilizado: ${formatMoney(used)}")
-                    if (effective != null) {
-                        val remaining = effective - used
-                        Text(if (remaining < 0) "Excedido: ${formatMoney(-remaining)}"
-                            else "Restante: ${formatMoney(remaining)}",
-                            color = if (remaining < 0) colors.error else colors.onSurfaceVariant)
-                    }
-                    if (selectedLimit != null) {
-                        TextButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
-                        TextButton(onClick = { editing = selectedLimit.name }) { Text("Ajustar") }
-                    }
+        if (limitsOnly || !splitDestinations) {
+            var limitOrder by rememberSaveable { mutableStateOf(0) }
+            var selectedLimitName by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
+            val categoryUsage = remember(limits, transactions, limitOrder) {
+                val usage = limits.map { limit -> limit to categorySpending(transactions, limit.name) }
+                when (limitOrder) {
+                    1 -> usage.sortedWith(compareBy<Pair<CategoryLimit, br.com.contasalfa.finance.CategoryLimitSpending>> {
+                        it.first.cents - it.second.cents
+                    }.thenBy { limitCategoryKey(it.first.name) })
+                    2 -> usage.sortedWith(compareByDescending<Pair<CategoryLimit, br.com.contasalfa.finance.CategoryLimitSpending>> {
+                        limitUsageRatio(it.second.cents, it.first.cents)
+                    }.thenBy { limitCategoryKey(it.first.name) })
+                    else -> usage.sortedBy { limitCategoryKey(it.first.name) }
                 }
-                if (effective != null && effective > 0) {
-                    val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
-                    val plotted = segments.sumOf { it.second.cents }
-                    val free = (effective - plotted).coerceAtLeast(0L)
-                    Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant) {
-                        Column(Modifier.width(80.dp).padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Column(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))) {
-                                if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
-                                    .background(br.com.contasalfa.app.incomeAccent().copy(alpha = .55f)))
-                                segments.forEach { (limit, spending) ->
-                                    if (spending.cents > 0) Box(Modifier.fillMaxWidth().weight(spending.cents.toFloat())
-                                        .background(if (selectedLimit != null && used > effective) colors.error
-                                            else categoryColor(limit.name))
-                                        .clickable(onClickLabel = limit.name) { select(limit.name) })
-                                }
-                            }
-                            Text("${(limitUsageRatio(used, effective) * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelMedium)
+            }
+            val selectedUsage = categoryUsage.firstOrNull { (limit, _) -> limit.name == selectedLimitName }
+            val selectedLimit = selectedUsage?.first
+            val colors = MaterialTheme.colorScheme
+            val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
+            fun categoryColor(name: String) = limitPresentation[limitCategoryKey(name)]?.color?.let {
+                androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
+            } ?: palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
+            fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
+            SectionCard {
+                Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
+                    SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
+                }
+                val effective = selectedLimit?.cents ?: summary.limitCents
+                val used = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(selectedLimit?.name ?: "Orçamento de gastos", style = MaterialTheme.typography.titleMedium)
+                        Text(effective?.let(::formatMoney) ?: "Sem limite", style = MaterialTheme.typography.headlineSmall)
+                        Text("Utilizado: ${formatMoney(used)}")
+                        if (effective != null) {
+                            val remaining = effective - used
+                            Text(if (remaining < 0) "Excedido: ${formatMoney(-remaining)}"
+                                else "Restante: ${formatMoney(remaining)}",
+                                color = if (remaining < 0) colors.error else colors.onSurfaceVariant)
+                        }
+                        if (selectedLimit != null) {
+                            TextButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
+                            TextButton(onClick = { editing = selectedLimit.name }) { Text("Ajustar") }
                         }
                     }
-                }
-            }
-            if (categoryUsage.isNotEmpty()) {
-                HorizontalDivider()
-                categoryUsage.forEach { (limit, _) ->
-                    FilterChip(selected = selectedLimitName == limit.name, onClick = { select(limit.name) },
-                        label = { Text(limit.name) }, leadingIcon = {
-                            Box(Modifier.size(8.dp).background(categoryColor(limit.name), RoundedCornerShape(4.dp)))
-                        })
-                }
-            }
-            val base = summary.categoryLimitBaseCents
-            OverviewLine("Limite do mês", if (base != null) "Limite efetivo das categorias" else "",
-                formatMoney(summary.limitCents ?: 0L), total = true)
-            if (base != null) {
-                OverviewLine("Limite-base", "Valor reservado no plano", formatMoney(base))
-                OverviewLine("Gasto nas categorias com limite", "", formatMoney(summary.categoryLimitUsedCents ?: 0L))
-                OverviewLine("Restante por categoria", "Soma dos saldos positivos", formatMoney(summary.categoryLimitRemainingCents ?: 0L))
-            }
-            summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
-                Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")
-            }
-            if (limits.isEmpty()) {
-                Text("Sem limites por categoria", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
-            }
-            if (copyCandidates.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = { copyPreview = true },
-                    enabled = !saving,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Reaproveitar limites de ${monthLabel(previousMonth).lowercase()}") }
-            }
-            copiedLimits?.let { count ->
-                Text(
-                    when (count) {
-                        0 -> "Nenhum limite novo para copiar."
-                        1 -> "1 limite copiado."
-                        else -> "$count limites copiados."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (categoryUsage.isNotEmpty()) SectionCard {
-            Text("Categorias", style = MaterialTheme.typography.titleMedium)
-            AlfaSegments(listOf("Nome", "Restante", "Uso"), limitOrder) { limitOrder = it }
-            categoryUsage.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (limit, spending) ->
-                        val active = selectedLimitName == limit.name
-                        val remaining = limit.cents - spending.cents
-                        val tint = if (remaining < 0) colors.error else categoryColor(limit.name)
-                        val fraction = limitUsageRatio(spending.cents, limit.cents)
-                        Surface(
-                            onClick = { select(limit.name) },
-                            modifier = Modifier.weight(1f).heightIn(min = 172.dp).semantics { selected = active },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (remaining < 0) colors.errorContainer else colors.surfaceContainer,
-                            border = if (active) BorderStroke(2.dp, tint) else null,
-                        ) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween) {
-                                    LimitGlyph(limit.symbol)
-                                    Box {
-                                        IconButton(onClick = { limitMenu = limit.name }) {
-                                            Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${limit.name}")
-                                        }
-                                        DropdownMenu(expanded = limitMenu == limit.name, onDismissRequest = { limitMenu = null }) {
-                                            DropdownMenuItem(text = { Text("Editar limite e ícone") }, onClick = {
-                                                limitMenu = null
-                                                editing = limit.name
-                                            })
-                                            if (onLimitEntries != null) {
-                                                DropdownMenuItem(text = { Text("Ver lançamentos") }, onClick = {
-                                                    limitMenu = null
-                                                    onLimitEntries(limit.name)
-                                                })
-                                            }
-                                            DropdownMenuItem(text = { Text("Cor e aviso") }, onClick = {
-                                                limitMenu = null
-                                                configureLimit = limit.name
-                                            })
-                                            DropdownMenuItem(text = { Text("Remover") }, onClick = {
-                                                limitMenu = null
-                                                removingLimit = limit.name
-                                            })
-                                        }
+                    if (effective != null && effective > 0) {
+                        val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
+                        val plotted = segments.sumOf { it.second.cents }
+                        val free = (effective - plotted).coerceAtLeast(0L)
+                        Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant) {
+                            Column(Modifier.width(80.dp).padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))) {
+                                    if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
+                                        .background(br.com.contasalfa.app.incomeAccent().copy(alpha = .55f)))
+                                    segments.forEach { (limit, spending) ->
+                                        if (spending.cents > 0) Box(Modifier.fillMaxWidth().weight(spending.cents.toFloat())
+                                            .background(if (selectedLimit != null && used > effective) colors.error
+                                                else categoryColor(limit.name))
+                                            .clickable(onClickLabel = limit.name) { select(limit.name) })
                                     }
                                 }
-                                Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelLarge)
-                                Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxSize(), color = tint)
-                                    Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
-                                }
-                                Text("${if (remaining < 0) "Excedido" else "Restante"}: ${formatMoney(remaining)}",
-                                    style = MaterialTheme.typography.labelMedium, color = tint)
-                                if (remaining >= 0 && limitPresentation[limitCategoryKey(limit.name)]?.warns(spending.cents, limit.cents) == true) {
-                                    Text("Faixa de atenção", style = MaterialTheme.typography.labelSmall)
-                                }
-                                HorizontalDivider()
-                                Text("Limite: ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall)
+                                Text("${(limitUsageRatio(used, effective) * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+                if (categoryUsage.isNotEmpty()) {
+                    HorizontalDivider()
+                    categoryUsage.forEach { (limit, _) ->
+                        FilterChip(selected = selectedLimitName == limit.name, onClick = { select(limit.name) },
+                            label = { Text(limit.name) }, leadingIcon = {
+                                Box(Modifier.size(8.dp).background(categoryColor(limit.name), RoundedCornerShape(4.dp)))
+                            })
+                    }
+                }
+                val base = summary.categoryLimitBaseCents
+                OverviewLine("Limite do mês", if (base != null) "Limite efetivo das categorias" else "",
+                    formatMoney(summary.limitCents ?: 0L), total = true)
+                if (base != null) {
+                    OverviewLine("Limite-base", "Valor reservado no plano", formatMoney(base))
+                    OverviewLine("Gasto nas categorias com limite", "", formatMoney(summary.categoryLimitUsedCents ?: 0L))
+                    OverviewLine("Restante por categoria", "Soma dos saldos positivos", formatMoney(summary.categoryLimitRemainingCents ?: 0L))
+                }
+                summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
+                    Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")
+                }
+                if (limits.isEmpty()) {
+                    Text("Sem limites por categoria", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
+                }
+                if (copyCandidates.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { copyPreview = true },
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Reaproveitar limites de ${monthLabel(previousMonth).lowercase()}") }
+                }
+                copiedLimits?.let { count ->
+                    Text(
+                        when (count) {
+                            0 -> "Nenhum limite novo para copiar."
+                            1 -> "1 limite copiado."
+                            else -> "$count limites copiados."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            selectedUsage?.let { (limit, spending) ->
-                LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
-                TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
-                TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
+            if (categoryUsage.isNotEmpty()) SectionCard {
+                Text("Categorias", style = MaterialTheme.typography.titleMedium)
+                AlfaSegments(listOf("Nome", "Restante", "Uso"), limitOrder) { limitOrder = it }
+                categoryUsage.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (limit, spending) ->
+                            val active = selectedLimitName == limit.name
+                            val remaining = limit.cents - spending.cents
+                            val tint = if (remaining < 0) colors.error else categoryColor(limit.name)
+                            val fraction = limitUsageRatio(spending.cents, limit.cents)
+                            Surface(
+                                onClick = { select(limit.name) },
+                                modifier = Modifier.weight(1f).heightIn(min = 172.dp).semantics { selected = active },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (remaining < 0) colors.errorContainer else colors.surfaceContainer,
+                                border = if (active) BorderStroke(2.dp, tint) else null,
+                            ) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween) {
+                                        LimitGlyph(limit.symbol)
+                                        Box {
+                                            IconButton(onClick = { limitMenu = limit.name }) {
+                                                Icon(Icons.Default.MoreVert, contentDescription = "Opções de ${limit.name}")
+                                            }
+                                            DropdownMenu(expanded = limitMenu == limit.name, onDismissRequest = { limitMenu = null }) {
+                                                DropdownMenuItem(text = { Text("Editar limite e ícone") }, onClick = {
+                                                    limitMenu = null
+                                                    editing = limit.name
+                                                })
+                                                if (onLimitEntries != null) {
+                                                    DropdownMenuItem(text = { Text("Ver lançamentos") }, onClick = {
+                                                        limitMenu = null
+                                                        onLimitEntries(limit.name)
+                                                    })
+                                                }
+                                                DropdownMenuItem(text = { Text("Cor e aviso") }, onClick = {
+                                                    limitMenu = null
+                                                    configureLimit = limit.name
+                                                })
+                                                DropdownMenuItem(text = { Text("Remover") }, onClick = {
+                                                    limitMenu = null
+                                                    removingLimit = limit.name
+                                                })
+                                            }
+                                        }
+                                    }
+                                    Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelLarge)
+                                    Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxSize(), color = tint)
+                                        Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("${if (remaining < 0) "Excedido" else "Restante"}: ${formatMoney(remaining)}",
+                                        style = MaterialTheme.typography.labelMedium, color = tint)
+                                    if (remaining >= 0 && limitPresentation[limitCategoryKey(limit.name)]?.warns(spending.cents, limit.cents) == true) {
+                                        Text("Faixa de atenção", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    HorizontalDivider()
+                                    Text("Limite: ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                selectedUsage?.let { (limit, spending) ->
+                    LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
+                    TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
+                    TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
+                }
             }
         }
-        if (!limitsOnly) {
+        if (showLegacyRecords) {
             SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)
             projection?.let { FinancialProjectionCard(it) }
         }
@@ -473,6 +510,20 @@ internal fun PlanningScreen(
                 current = limits.firstOrNull { it.name == initial }, categories = categories,
                 transactions = transactions, scheduledLimits = scheduledLimits,
             )
+        }
+    }
+}
+
+@Composable
+private fun PlanningTool(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onOpen: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, modifier = modifier.heightIn(min = 86.dp),
+        shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(icon, null, Modifier.size(20.dp), tint = colors.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
 }

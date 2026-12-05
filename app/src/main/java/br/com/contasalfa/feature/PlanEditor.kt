@@ -32,6 +32,7 @@ import java.time.LocalDate
 
 internal const val PLAN_EDITOR_ROUTE = "edit-monthly-plan"
 internal const val PLAN_LIMITS_ROUTE = "planning-limits/{month}"
+internal const val PLAN_RECORDS_ROUTE = "planning-records/{month}"
 
 @Composable
 internal fun PlanEditor(
@@ -47,6 +48,7 @@ internal fun PlanEditor(
     onLimits: () -> Unit,
     onGoals: () -> Unit,
     onSave: (Long?) -> Unit,
+    onOpenRecords: (() -> Unit)? = null,
 ) {
     var target by rememberSaveable(summary.month.toString()) {
         mutableStateOf(summary.savingsTargetCents?.let(::moneyInput).orEmpty())
@@ -116,6 +118,7 @@ internal fun PlanEditor(
             TextButton(onClick = onGoals) { Text("Ver metas") }
             OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
         }
+        onOpenRecords?.let { open -> TextButton(onClick = open, enabled = !busy) { Text("Ver registros do plano") } }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         SheetButton(enabled = valid && !busy && cents != summary.savingsTargetCents, onClick = { onSave(cents) }) {
             Text("Salvar planejamento")

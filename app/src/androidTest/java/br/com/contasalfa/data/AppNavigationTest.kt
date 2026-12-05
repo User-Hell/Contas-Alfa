@@ -75,6 +75,13 @@ class AppNavigationTest {
         compose.onNodeWithText("+ Novo item").assertIsDisplayed()
         compose.onNodeWithText("Desejos").assertDoesNotExist()
         compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar plano").fetchSemanticsNodes().size == 1 }
+        val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.cacheDir, "rev2-planejar.png").outputStream().use {
+            check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+        compose.onNodeWithText("Ver registros do plano").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Fixos e salário").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()

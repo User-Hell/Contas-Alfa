@@ -75,6 +75,7 @@ import br.com.contasalfa.feature.SUBSCRIPTIONS_ROUTE
 import br.com.contasalfa.feature.SubscriptionsScreen
 import br.com.contasalfa.feature.PLAN_EDITOR_ROUTE
 import br.com.contasalfa.feature.PLAN_LIMITS_ROUTE
+import br.com.contasalfa.feature.PLAN_RECORDS_ROUTE
 import br.com.contasalfa.feature.PlanEditor
 import br.com.contasalfa.feature.FIXED_HISTORY_ROUTE
 import br.com.contasalfa.feature.FixedRealizationHistory
@@ -123,7 +124,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var calendarStartsInHabits by rememberSaveable { mutableStateOf(false) }
     var calendarCardId by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarCardMonth by rememberSaveable { mutableStateOf<String?>(null) }
-    var planningLimits by rememberSaveable { mutableStateOf(false) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
@@ -146,7 +146,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun openTab(tab: AppTab) {
         when (nav.currentDestination?.route) {
             in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, SUBSCRIPTIONS_ROUTE -> {
+            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, PLAN_RECORDS_ROUTE, SUBSCRIPTIONS_ROUTE -> {
                 // Save primary tab state only, so switching tabs cannot restore an open report.
                 if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
                     nav.popBackStack(AppTab.HOME.route, inclusive = false)
@@ -175,8 +175,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     }
 
     fun openPlanning(limits: Boolean) {
-        planningLimits = limits
-        openTab(AppTab.PLANNING)
+        if (limits) openDetail("planning-limits/$overviewMonth") else openTab(AppTab.PLANNING)
     }
 
     fun openReport(month: YearMonth, destination: String, calendarHabits: Boolean = false) {
@@ -260,7 +259,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                 onSettings = { coroutineScope.launch { drawer.close(); openDetail(SETTINGS_ROUTE) } },
                 available = drawerBudget?.availability?.nowCents?.takeIf { balancesHidden == false },
                 activeRoute = when {
-                    route == AppTab.PLANNING.route && planningLimits -> "drawer-limits"
+                    route == PLAN_LIMITS_ROUTE -> "drawer-limits"
                     route == "goal-details/{id}" -> "financial-goals"
                     else -> route
                 },
@@ -297,7 +296,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             if (route != OVERVIEW_ROUTE) openReport(overviewMonth, OVERVIEW_ROUTE)
                             return@AppBottomBar
                         }
-                        if (tab == AppTab.PLANNING) planningLimits = false
                         if (tab == AppTab.EXTRACT &&
                             (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE || route == GENERAL_SIMULATOR_ROUTE)) {
                             openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
@@ -634,6 +632,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onFixed = { openDetail(FIXED_CENTER_ROUTE) },
                             onCards = { openDetail(CARDS_ROUTE) },
                             onLimits = { openDetail("planning-limits/$overviewMonth") },
+                            onOpenRecords = { openDetail("planning-records/$overviewMonth") },
                             onGoals = { openDetail("financial-goals") },
                             onSave = { target -> model.saveSavingsTarget(overviewMonth, target) { nav.popBackStack() } },
                         )
@@ -727,9 +726,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         }
                     }
 
-                    listOf(AppTab.PLANNING.route, PLAN_LIMITS_ROUTE).forEach { route ->
+                    listOf(AppTab.PLANNING.route, PLAN_LIMITS_ROUTE, PLAN_RECORDS_ROUTE).forEach { route ->
                         composable(route) { entry ->
                             val limitsOnly = route == PLAN_LIMITS_ROUTE
+                            val recordsOnly = route == PLAN_RECORDS_ROUTE
                             val planningPeriod = entry.arguments?.getString("month")?.let(YearMonth::parse) ?: overviewMonth
                             val state by model.settingsState.collectAsStateWithLifecycle()
                             val categories by model.categories.collectAsStateWithLifecycle()
@@ -749,9 +749,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     onGoals = { openDetail("financial-goals") },
                                     onReserve = { openDetail("emergency-reserve") },
                                     onCopyLimits = { names, done -> model.copyLimitsFromPreviousMonth(planningPeriod, names, done) },
-                                    showLimits = !limitsOnly && planningLimits,
+                                    showLimits = false,
                                     onOpenLimits = { openDetail("planning-limits/$planningPeriod") },
                                     onBackFromLimits = if (limitsOnly) ({ nav.popBackStack() }) else null,
+                                    onBackFromRecords = if (recordsOnly) ({ nav.popBackStack() }) else null,
                                     onStatementPaid = { model.setStatementPaid(planningPeriod, it) },
                                     onSaveSavings = { target, saved -> model.saveSavings(planningPeriod, target, saved) },
                                     onFixedPaid = { id, paid -> model.setCommitmentPaid(planningPeriod, id, paid) },

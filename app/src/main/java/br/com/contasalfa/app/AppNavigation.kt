@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.feature.PLAN_EDITOR_ROUTE
 import br.com.contasalfa.feature.PLAN_LIMITS_ROUTE
+import br.com.contasalfa.feature.PLAN_RECORDS_ROUTE
 
 internal enum class AppTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Início", Icons.Outlined.Home),
@@ -47,7 +48,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
             OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
-            PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, "financial-goals", "emergency-reserve", "goal-details/{id}", "fixed-center" -> PLANNING
+            PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, PLAN_RECORDS_ROUTE, "financial-goals", "emergency-reserve", "goal-details/{id}", "fixed-center" -> PLANNING
             else -> entries.firstOrNull { it.route == route } ?: HOME
         }
     }

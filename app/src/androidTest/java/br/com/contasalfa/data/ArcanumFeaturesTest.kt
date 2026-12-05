@@ -123,6 +123,9 @@ class ArcanumFeaturesTest {
             await("Resultado das movimentações")
             compose.onNodeWithText(name).assertDoesNotExist()
             compose.onNodeWithTag("tab-planning").performClick()
+            await("Ajustar plano")
+            compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+            compose.onNodeWithText("Ver registros do plano").performScrollTo().performClick()
             await("Fixos e salário")
             val pay = "Marcar como pago: $name"
             compose.onNodeWithContentDescription(pay).performScrollTo().assertIsDisplayed().performClick()
