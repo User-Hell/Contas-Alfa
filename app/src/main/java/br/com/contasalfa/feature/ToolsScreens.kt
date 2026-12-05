@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material.icons.outlined.Settings
+import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.R
 import br.com.contasalfa.app.CARDS_ROUTE
 import br.com.contasalfa.app.ColorRole
@@ -59,11 +62,12 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
     setGroup: (Boolean, Boolean) -> Unit, openDestination: (String) -> Unit, onSettings: () -> Unit, available: Long?,
     close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
-        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
-        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        drawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+        drawerContainerColor = MaterialTheme.colorScheme.background,
     ) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(12.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 mascot?.let { MascotAvatar(it, Modifier.size(48.dp), style = avatarStyle) }
@@ -76,12 +80,29 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
                     Icon(Icons.Outlined.Close, contentDescription = "Fechar menu Ferramentas")
                 }
             }
-            available?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
+            available?.let { amount ->
+                FinanceCard {
+                    Text("Disponível agora", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatMoney(amount), style = AlfaTokens.ResultAmount)
+                }
+            }
             listOf(br.com.contasalfa.app.AppTab.HOME, br.com.contasalfa.app.AppTab.EXTRACT,
                 br.com.contasalfa.app.AppTab.PLANNING, br.com.contasalfa.app.AppTab.SHOPPING).chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { tab ->
-                        FilterChip(tab == activeTab, { onPrimary(tab) }, { Text(tab.label) }, Modifier.weight(1f))
+                        val active = tab == activeTab
+                        val colors = MaterialTheme.colorScheme
+                        Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
+                            shape = AlfaTokens.Card,
+                            color = if (active) colors.primaryContainer else colors.surfaceContainer,
+                            contentColor = if (active) colors.onPrimaryContainer else colors.onSurface) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(tab.icon, null, Modifier.size(19.dp))
+                                Text(tab.label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
                 }
             }
@@ -92,8 +113,10 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
                 listOf("Análises" to br.com.contasalfa.app.OVERVIEW_ROUTE, "Calendário" to br.com.contasalfa.app.CALENDAR_ROUTE,
                     "Projeção de compras" to ToolPage.PROJECTION.route, "Simulador" to br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE),
                 activeRoute, openDestination)
-            TextButton(onClick = onSettings) { Text("Ajustes") }
-            HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            NavigationDrawerItem(label = { Text("Ajustes") },
+                icon = { Icon(Icons.Outlined.Settings, null) },
+                selected = activeRoute == "settings", onClick = onSettings)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
             Text("Ferramentas", Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
             ToolPage.entries.filterNot { it == ToolPage.CARDS || it == ToolPage.PROJECTION }.forEach { page ->
                 NavigationDrawerItem(

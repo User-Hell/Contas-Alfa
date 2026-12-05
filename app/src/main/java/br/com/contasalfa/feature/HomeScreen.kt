@@ -60,7 +60,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -68,7 +67,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.filled.Check
 import br.com.contasalfa.app.incomeAccent
 import kotlin.math.cos
@@ -85,7 +83,6 @@ import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.mascot.MascotAvatar
 import br.com.contasalfa.mascot.MascotPresentation
 import br.com.contasalfa.mascot.MascotExpression
-import br.com.contasalfa.R
 import java.time.YearMonth
 import java.time.LocalDate
 import br.com.contasalfa.finance.MonthlyBudget
@@ -164,31 +161,16 @@ internal fun HomeScreen(
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                onTools?.let { ToolsButton(it) }
-                Text(stringResource(R.string.app_name), style = AlfaTokens.Title, color = colors.onSurface)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            onTools?.let { ToolsButton(it) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
+            onToggleTheme?.let { toggle ->
+                val dark = LocalAlfaDark.current
+                IconButton(onClick = toggle, modifier = Modifier.semantics {
+                    contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
+                }) { Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleMedium) }
             }
-            Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
-                Row {
-                    onToggleTheme?.let { toggle ->
-                        val dark = LocalAlfaDark.current
-                        IconButton(onClick = toggle, modifier = Modifier.semantics {
-                            contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
-                        }) { Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleLarge) }
-                    }
-                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(21.dp)) }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { MonthPill(month, onMonth) }
-            AssistChip(
-                onClick = { onPrivateHomeChange(!privateHome) },
-                label = { Text(if (privateHome) "Mostrar valores" else "Ocultar valores") },
-            )
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(20.dp)) }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }
@@ -197,23 +179,13 @@ internal fun HomeScreen(
             onModulesChange(order, updated)
             organizing = false
         }
-        Box {
-            AssistChip(onClick = { layoutMenuOpen = true }, label = { Text("Layout: ${layout.label}") })
-            DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
-                DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
-                    layoutMenuOpen = false
-                    organizing = true
-                })
-                HomeLayout.entries.forEach { option ->
-                    DropdownMenuItem(text = { Text(option.label) }, onClick = {
-                        layoutMenuOpen = false
-                        onLayoutChange(option)
-                    })
-                }
-            }
-        }
         if (onBackupReminder != null) {
             TextButton(onClick = onBackupReminder) { Text("Fazer backup dos dados") }
+        }
+        val privacyAction: @Composable () -> Unit = {
+            TextButton(onClick = { onPrivateHomeChange(!privateHome) }) {
+                Text(if (privateHome) "Mostrar valores" else "Ocultar valores")
+            }
         }
         if (privateHome) {
             SectionCard {
@@ -221,12 +193,19 @@ internal fun HomeScreen(
                     MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp), framed = false,
                 )
                 Text("Valores ocultos", style = MaterialTheme.typography.titleLarge)
+                privacyAction()
             }
-        } else ArcanumPanel(
-            accent = if (negative) colors.error else colors.primary,
-            alignment = Alignment.CenterHorizontally,
+        } else Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
+            AnimatedContent(mascot?.let(phraseFor), label = "Comentário do Kyu") { message ->
+                if (message != null) GojoBubble(message)
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
+            }
             Spacer(Modifier.height(4.dp))
             val supportingText = buildList {
                 if (!negative && status.receivedIncomeCents > 0L) {
@@ -266,9 +245,6 @@ internal fun HomeScreen(
                 Text("$paid de $obligations compromissos pagos", Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
-            AnimatedContent(mascot?.let(phraseFor), label = "Comentário do Kyu") { message ->
-                if (message != null) GojoBubble(message)
-            }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
@@ -284,35 +260,12 @@ internal fun HomeScreen(
         if (!privateHome) {
             onPlanTool?.let { PlanNotice(status.planOverrunCents, it, compact = true) }
         }
+        var showForecastDetails by rememberSaveable { mutableStateOf(false) }
         SectionCard(Modifier.testTag("home-forecast")) {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             HomeForecastChart(status)
-            OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
-            if (status.futureIncomeCents > 0) {
-                OverviewLine("Entradas previstas", "Ainda a receber", formatMoney(status.futureIncomeCents))
-            }
-            if (status.realizedFixedCents > 0) {
-                OverviewLine("Fixos pagos", "", formatMoney(status.realizedFixedCents))
-            }
-            if (status.realizedOtherObligationsCents > 0) {
-                OverviewLine("Parcelas e faturas pagas", "", formatMoney(status.realizedOtherObligationsCents))
-            }
-            OverviewLine("Valor comprometido", "Obrigações em aberto",
+            if (status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
                 formatMoney(status.committedCents))
-            if (status.overdueObligationsCents > 0) {
-                OverviewLine("Em atraso", "Incluído no valor comprometido", formatMoney(status.overdueObligationsCents))
-            }
-            if (obligations > 0) {
-                LinearProgressIndicator(
-                    progress = { (paid.toFloat() / obligations).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(AlfaTokens.Pill),
-                    color = if (paid == obligations) incomeAccent() else colors.primary,
-                    trackColor = colors.surfaceContainer,
-                )
-            }
-            OverviewLine("Dia a dia", if (allowance != null) "Limite planejado de ${formatMoney(allowance)}" else "Gastos avulsos",
-                "−" + formatMoney(status.everydayCents))
-            if (status.reservedCents > 0) OverviewLine("Guardado", "Separado neste mês", formatMoney(status.reservedCents))
             val projectionColor = if (projectedBalance < 0) colors.error else incomeAccent()
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -324,6 +277,54 @@ internal fun HomeScreen(
                 }
             }
             TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
+            TextButton(onClick = { showForecastDetails = !showForecastDetails }) {
+                Text(if (showForecastDetails) "Recolher previsão" else "Detalhar previsão")
+            }
+            if (showForecastDetails) {
+                OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
+                if (status.futureIncomeCents > 0) {
+                    OverviewLine("Entradas previstas", "Ainda a receber", formatMoney(status.futureIncomeCents))
+                }
+                if (status.realizedFixedCents > 0) {
+                    OverviewLine("Fixos pagos", "", formatMoney(status.realizedFixedCents))
+                }
+                if (status.realizedOtherObligationsCents > 0) {
+                    OverviewLine("Parcelas e faturas pagas", "", formatMoney(status.realizedOtherObligationsCents))
+                }
+                if (status.overdueObligationsCents > 0) {
+                    OverviewLine("Em atraso", "Incluído no valor comprometido", formatMoney(status.overdueObligationsCents))
+                }
+                if (obligations > 0) {
+                    LinearProgressIndicator(
+                        progress = { (paid.toFloat() / obligations).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(AlfaTokens.Pill),
+                        color = if (paid == obligations) incomeAccent() else colors.primary,
+                        trackColor = colors.surfaceContainer,
+                    )
+                }
+                OverviewLine("Dia a dia", if (allowance != null) "Limite planejado de ${formatMoney(allowance)}" else "Gastos avulsos",
+                    "−" + formatMoney(status.everydayCents))
+                if (status.reservedCents > 0) OverviewLine("Guardado", "Separado neste mês", formatMoney(status.reservedCents))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                TextButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
+                DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
+                        layoutMenuOpen = false
+                        organizing = true
+                    })
+                    HomeLayout.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                            layoutMenuOpen = false
+                            onLayoutChange(option)
+                        })
+                    }
+                }
+            }
+            privacyAction()
         }
         val renderModule: @Composable (HomeModule) -> Unit = { module ->
             key(layout, module) {
@@ -451,15 +452,18 @@ private val homeLimitIcons = setOf(LimitIcon.GROCERIES, LimitIcon.TRANSPORT, Lim
 @Composable
 private fun GojoBubble(message: String) {
     val colors = MaterialTheme.colorScheme
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Surface(
-        modifier = Modifier.padding(top = 14.dp).widthIn(max = 400.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.surface.copy(alpha = .72f),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        onClick = { expanded = !expanded },
+        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(.9f),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainerHigh,
     ) {
-        Text(message, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        Text(message, Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center)
+            textAlign = TextAlign.Center, minLines = 2,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -497,9 +501,8 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = label },
-        shape = RoundedCornerShape(17.dp),
-        color = lerp(colors.surface, tint, .055f),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        shape = RoundedCornerShape(13.dp),
+        color = lerp(colors.surface, tint, .10f),
     ) {
         Column(Modifier.padding(vertical = 11.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(23.dp)) {

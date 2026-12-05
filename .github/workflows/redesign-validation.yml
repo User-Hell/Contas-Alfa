@@ -43,12 +43,14 @@ jobs:
       - name: Record rendered reference comparison
         if: always() && contains(github.event.head_commit.message, '[visual-check]')
         run: |
-          if adb shell run-as br.com.contasalfa test -s cache/rev2-extrato.png; then
-            capture="$RUNNER_TEMP/arcanum-extrato.png"
-            adb exec-out run-as br.com.contasalfa cat cache/rev2-extrato.png > "$capture"
-            adb shell wm size
-            adb shell wm density
-            adb shell settings get system font_scale
-            sha256sum "$capture"
-            base64 -w 160 "$capture" | sed 's/^/ARCANUM_EXTRATO /'
-          fi
+          adb shell wm size
+          adb shell wm density
+          adb shell settings get system font_scale
+          for composition in extrato home-essential home-bento home-agenda home-analytical; do
+            if adb shell run-as br.com.contasalfa test -s "cache/rev2-$composition.png"; then
+              capture="$RUNNER_TEMP/arcanum-$composition.png"
+              adb exec-out run-as br.com.contasalfa cat "cache/rev2-$composition.png" > "$capture"
+              sha256sum "$capture"
+              base64 -w 160 "$capture" | sed "s/^/ARCANUM_CAPTURE $composition /"
+            fi
+          done

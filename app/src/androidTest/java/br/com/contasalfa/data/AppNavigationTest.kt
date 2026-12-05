@@ -1,6 +1,9 @@
 package br.com.contasalfa.data
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -121,6 +124,10 @@ class AppNavigationTest {
                     compose.onAllNodesWithText(heading, substring = false).fetchSemanticsNodes().size == 1
                 }
                 compose.onNodeWithText(heading, substring = false).performScrollTo().assertIsDisplayed()
+                val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
+                java.io.File(compose.activity.cacheDir, "rev2-home-${layout.name.lowercase()}.png").outputStream().use {
+                    check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
                 if (layout == HomeLayout.AGENDA) {
                     compose.onNodeWithText("Compromissos", substring = false).performScrollTo().performClick()
                     compose.waitUntil(10_000) { runBlocking { preferences.agendaList.first() } }
