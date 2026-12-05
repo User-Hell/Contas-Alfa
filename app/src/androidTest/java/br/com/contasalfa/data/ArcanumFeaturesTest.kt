@@ -51,6 +51,7 @@ class ArcanumFeaturesTest {
     @Test
     fun calendarOpensADayFilterInTheLedgerAndCanGoBack() {
         compose.onNodeWithTag("tab-transactions").performClick()
+        compose.onNodeWithContentDescription("Opções do extrato").performClick()
         compose.onNodeWithText("Calendário").performClick()
         await("Calendário financeiro")
         compose.onNodeWithTag("calendar-day-2").performScrollTo().assertIsDisplayed().performClick()
@@ -72,6 +73,7 @@ class ArcanumFeaturesTest {
 
         try {
             compose.onNodeWithTag("tab-transactions").performClick()
+            compose.onNodeWithContentDescription("Opções do extrato").performClick()
             compose.onNodeWithText("Calendário").performClick()
             await("Calendário financeiro")
             compose.onNodeWithTag("calendar-day-2").performScrollTo().assertIsDisplayed().performClick()
@@ -96,6 +98,7 @@ class ArcanumFeaturesTest {
     fun clearsTheSearchInTheLedger() {
         compose.onNodeWithTag("tab-transactions").performClick()
         await("Resultado das movimentações")
+        compose.onNodeWithContentDescription("Buscar lançamentos").performClick()
         val search = compose.onNodeWithTag("ledger-search")
         search.performScrollTo().performTextInput("consulta teste")
         val clearSearch = compose.onNodeWithContentDescription("Limpar busca")

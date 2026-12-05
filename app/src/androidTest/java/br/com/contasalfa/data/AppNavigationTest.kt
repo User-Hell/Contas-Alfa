@@ -32,6 +32,7 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-home").assertIsDisplayed()
         compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
 
+        compose.onNodeWithContentDescription("Opções do extrato").performClick()
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onNodeWithTag("analysis-screen").isDisplayed() }
         compose.onNodeWithText("Análises", substring = false).assertIsDisplayed()
@@ -40,9 +41,10 @@ class AppNavigationTest {
         // The ledger composes the search field only after its data flow emits.
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isNotEmpty() &&
-                compose.onAllNodesWithTag("ledger-search").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("Resultado das movimentações").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("report-ledger-detail").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Buscar lançamentos").performClick()
         compose.onNodeWithTag("ledger-search").assertIsDisplayed()
         compose.onNodeWithTag("tab-transactions").assertIsSelected()
         compose.waitForIdle()
@@ -56,6 +58,7 @@ class AppNavigationTest {
         compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
+        compose.onNodeWithContentDescription("Opções do extrato").performClick()
         compose.onNodeWithText("Histórico e fatura").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onNodeWithTag("history-screen").isDisplayed() }
         compose.onNodeWithText("Histórico", substring = false).assertIsDisplayed()

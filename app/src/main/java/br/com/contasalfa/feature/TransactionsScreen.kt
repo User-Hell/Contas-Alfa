@@ -6,9 +6,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,7 +25,6 @@ import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,12 +34,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
@@ -59,7 +58,6 @@ import br.com.contasalfa.mascot.MascotPresentation
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -92,7 +90,6 @@ import br.com.contasalfa.data.isManagedPayment
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.summaryFromRealizedLedger
-import br.com.contasalfa.finance.limitUsageRatio
 import br.com.contasalfa.finance.formatMoney
 import java.time.LocalDate
 
@@ -152,6 +149,7 @@ fun TransactionsScreen(
     val categories = remember(transactions) { transactions.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted() }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     val activeCategory = category
     val today = LocalDate.now()
     val firstDate = firstDay?.takeIf { it in 1..dayCount }?.let { period.start.plusDays(it.toLong() - 1) }
@@ -242,27 +240,40 @@ fun TransactionsScreen(
                 }
                 onTools?.let { ToolsButton(it) }
                 Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
+                IconButton(onClick = {
+                    if (showSearch) search = ""
+                    showSearch = !showSearch
+                }) { Icon(if (showSearch) Icons.Default.Close else Icons.Default.Search,
+                    if (showSearch) "Fechar busca" else "Buscar lançamentos") }
                 Box {
-                    AssistChip(
-                        onClick = { exportMenu = true },
-                        enabled = visible.isNotEmpty() && !exporting,
-                        label = { Text("Exportar") },
-                        leadingIcon = { Icon(Icons.Outlined.Share, null, Modifier.size(16.dp)) },
-                    )
+                    IconButton(onClick = { exportMenu = true }) {
+                        Icon(Icons.Default.MoreVert, "Opções do extrato")
+                    }
                     DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
-                        DropdownMenuItem(text = { Text("Exportar CSV") }, onClick = {
-                            exportMenu = false
-                            exportCsv.launch("arcanum-extrato-$month.csv")
-                        })
-                        DropdownMenuItem(text = { Text("Exportar PDF") }, onClick = {
-                            exportMenu = false
-                            exportPdf.launch("arcanum-extrato-$month.pdf")
-                        })
+                        onViewOverview?.let { open ->
+                            DropdownMenuItem(text = { Text("Análises do mês") }, onClick = { exportMenu = false; open() })
+                        }
+                        onViewHistory?.let { open ->
+                            DropdownMenuItem(text = { Text("Histórico e fatura") }, onClick = { exportMenu = false; open() })
+                        }
+                        onViewCalendar?.let { open ->
+                            DropdownMenuItem(text = { Text("Calendário") }, onClick = { exportMenu = false; open() })
+                        }
+                        DropdownMenuItem(text = { Text("Exportar CSV") },
+                            enabled = visible.isNotEmpty() && !exporting, onClick = {
+                                exportMenu = false
+                                exportCsv.launch("arcanum-extrato-$month.csv")
+                            })
+                        DropdownMenuItem(text = { Text("Exportar PDF") },
+                            enabled = visible.isNotEmpty() && !exporting, onClick = {
+                                exportMenu = false
+                                exportPdf.launch("arcanum-extrato-$month.pdf")
+                            })
                     }
                 }
             }
         }
-        if (!loading) item {
+        if (!loading && (showSearch || search.isNotEmpty())) item {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -281,19 +292,12 @@ fun TransactionsScreen(
                 ),
             )
         }
-        if (onMonthChange != null || onViewOverview != null || onViewHistory != null || onViewCalendar != null) item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (onMonthChange != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    MonthPill(month) {
-                        firstDay = null
-                        lastDay = null
-                        onMonthChange(it)
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onViewOverview != null) AssistChip(onClick = onViewOverview, label = { Text("Análises do mês") })
-                    if (onViewHistory != null) AssistChip(onClick = onViewHistory, label = { Text("Histórico e fatura") })
-                    if (onViewCalendar != null) AssistChip(onClick = onViewCalendar, label = { Text("Calendário") })
+        if (onMonthChange != null) item {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                MonthPill(month) {
+                    firstDay = null
+                    lastDay = null
+                    onMonthChange(it)
                 }
             }
         }
@@ -311,7 +315,17 @@ fun TransactionsScreen(
                 scope = scope.joinToString(" · "),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { showFilters = true }, label = { Text("Filtros") })
+                TextButton(onClick = { showFilters = true }) {
+                    val tint = MaterialTheme.colorScheme.primary
+                    Canvas(Modifier.size(18.dp)) {
+                        listOf(.32f, .68f).forEachIndexed { index, fraction ->
+                            val y = size.height * fraction
+                            drawLine(tint, Offset(size.width * .1f, y), Offset(size.width * .9f, y), 1.5.dp.toPx(), StrokeCap.Round)
+                            drawCircle(tint, 2.dp.toPx(), Offset(size.width * if (index == 0) .35f else .65f, y))
+                        }
+                    }
+                    Text("Filtros", Modifier.padding(start = 6.dp))
+                }
                 if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
             }
         }
@@ -328,8 +342,8 @@ fun TransactionsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         formatMoney(calculateMonthlyBudget(summaryFromRealizedLedger(month, entries), today).realBalanceCents),
                         style = MaterialTheme.typography.labelSmall,
@@ -338,6 +352,7 @@ fun TransactionsScreen(
                 }
             }
             items(entries, key = { it.id }) { entry ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
                 TransactionList(listOf(entry), onEdit, showDate = false, integrated = true,
                     requestDelete = onDelete?.let { { id -> deleting = id } })
             }
@@ -433,11 +448,8 @@ private fun LedgerFilterSheet(
         title = { Text("Filtros do extrato") },
         text = {
             Text("Tipo")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LedgerFilterType.entries.forEach { filter ->
-                    FilterChip(selected = selectedType == filter, onClick = { selectedType = filter },
-                        label = { Text(filter.label) })
-                }
+            FilterChipRow(LedgerFilterType.entries.map { it.label }, setOf(selectedType.ordinal)) {
+                selectedType = LedgerFilterType.entries[it]
             }
             Text("Dias 1 a ${monthDays.last} do período, a partir de ${period.start.format(transactionDateFormat)}")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -451,14 +463,17 @@ private fun LedgerFilterSheet(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
             }
             if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = {
+                selectedType = LedgerFilterType.ALL
+                selectedCategory = null
+                start = ""
+                end = ""
+            }) { Text("Limpar seleção") }
             if (categories.isNotEmpty() || selectedCategory != null) {
                 Text("Categoria")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (categories + listOfNotNull(category)).distinct().forEach { name ->
-                        FilterChip(selected = selectedCategory == name,
-                            onClick = { selectedCategory = name.takeUnless { it == selectedCategory } },
-                            label = { Text(name) })
-                    }
+                val choices = (categories + listOfNotNull(category)).distinct()
+                FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
+                    selectedCategory = choices[index].takeUnless { it == selectedCategory }
                 }
             }
         },
@@ -475,25 +490,17 @@ private fun LedgerFilterSheet(
 private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: String) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
-    val accent = if (spare < 0) colors.error else colors.primary
-    val spentShare = limitUsageRatio(expenses, income).coerceIn(0f, 1f)
-    ArcanumPanel(accent) {
-        Text("Resultado das movimentações", style = MaterialTheme.typography.labelLarge,
+    FinanceCard {
+        Text("Resultado das movimentações", style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant)
-        Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.Title,
+        Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
             color = if (spare < 0) colors.error else colors.onSurface)
         Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        when {
-            income == 0L -> Text("Sem entradas neste recorte", style = MaterialTheme.typography.labelSmall)
-            else -> {
-                Row(Modifier.fillMaxWidth().height(6.dp).clip(AlfaTokens.Pill).background(positive)) {
-                    Spacer(Modifier.height(6.dp).fillMaxWidth(spentShare).background(colors.error))
-                }
-                Text(if (spare < 0) "Saídas acima das entradas" else "Saldo restante e saídas sobre as entradas",
-                    style = MaterialTheme.typography.labelSmall)
-            }
+        Row(Modifier.fillMaxWidth().height(9.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (income > 0) Box(Modifier.weight(income.toFloat()).height(9.dp).background(positive, AlfaTokens.Pill))
+            if (expenses > 0) Box(Modifier.weight(expenses.toFloat()).height(9.dp).background(colors.error, AlfaTokens.Pill))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))

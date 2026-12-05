@@ -23,6 +23,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.padding
+import br.com.contasalfa.app.AppBottomBar
+import br.com.contasalfa.app.AppTab
+import br.com.contasalfa.app.NavigationOptions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -64,8 +71,11 @@ class FinancialScreensTest {
         compose.runOnUiThread {
             compose.activity.setContent {
                 ContasAlfaTheme {
-                    TransactionsScreen(entries, {}, month = YearMonth.from(date),
-                        expenseSources = mapOf(2L to LedgerExpenseSource.EVERYDAY, 3L to LedgerExpenseSource.SHOPPING))
+                    Scaffold(bottomBar = { AppBottomBar(AppTab.EXTRACT, NavigationOptions()) {} }) { inset ->
+                        TransactionsScreen(entries, {}, month = YearMonth.from(date),
+                            modifier = Modifier.padding(inset),
+                            expenseSources = mapOf(2L to LedgerExpenseSource.EVERYDAY, 3L to LedgerExpenseSource.SHOPPING))
+                    }
                 }
             }
         }
@@ -74,6 +84,11 @@ class FinancialScreensTest {
         monthScope.assertIsDisplayed()
         compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000))
 
+        val capture = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.cacheDir, "rev2-extrato.png").outputStream().use {
+            check(capture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        compose.onNodeWithContentDescription("Buscar lançamentos").performClick()
         compose.onNodeWithTag("ledger-search").performScrollTo().performTextReplacement("cafe")
         compose.onNodeWithText("Filtros ativos: Busca: cafe").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(-5_000))

@@ -40,3 +40,15 @@ jobs:
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
+      - name: Record rendered reference comparison
+        if: always() && contains(github.event.head_commit.message, '[visual-check]')
+        run: |
+          if adb shell run-as br.com.contasalfa test -s cache/rev2-extrato.png; then
+            capture="$RUNNER_TEMP/arcanum-extrato.png"
+            adb exec-out run-as br.com.contasalfa cat cache/rev2-extrato.png > "$capture"
+            adb shell wm size
+            adb shell wm density
+            adb shell settings get system font_scale
+            sha256sum "$capture"
+            base64 -w 160 "$capture" | sed 's/^/ARCANUM_EXTRATO /'
+          fi
