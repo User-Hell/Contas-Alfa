@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -118,7 +119,11 @@ internal fun PlanEditor(
             TextButton(onClick = onGoals) { Text("Ver metas") }
             OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
         }
-        onOpenRecords?.let { open -> TextButton(onClick = open, enabled = !busy) { Text("Ver registros do plano") } }
+        onOpenRecords?.let { open ->
+            TextButton(onClick = open, enabled = !busy, modifier = Modifier.testTag("plan-open-records")) {
+                Text("Ver registros do plano")
+            }
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         SheetButton(enabled = valid && !busy && cents != summary.savingsTargetCents, onClick = { onSave(cents) }) {
             Text("Salvar planejamento")

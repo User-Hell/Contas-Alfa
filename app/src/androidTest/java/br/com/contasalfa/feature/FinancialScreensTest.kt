@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,7 +28,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.padding
 import br.com.contasalfa.app.AppBottomBar
 import br.com.contasalfa.app.AppTab
@@ -74,16 +77,18 @@ class FinancialScreensTest {
         compose.runOnUiThread {
             compose.activity.setContent {
                 ContasAlfaTheme {
-                    CardsScreen(
-                        repository = repository,
-                        data = br.com.contasalfa.data.CardSnapshot(cards = listOf(card), purchases = listOf(purchase)),
-                        month = month,
-                        changeMonth = {},
-                        commitments = { kotlinx.coroutines.flow.flowOf(emptyList()) },
-                        summary = { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) },
-                        newPurchase = {},
-                        back = {},
-                    )
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        CardsScreen(
+                            repository = repository,
+                            data = br.com.contasalfa.data.CardSnapshot(cards = listOf(card), purchases = listOf(purchase)),
+                            month = month,
+                            changeMonth = {},
+                            commitments = { kotlinx.coroutines.flow.flowOf(emptyList()) },
+                            summary = { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) },
+                            newPurchase = {},
+                            back = {},
+                        )
+                    }
                 }
             }
         }
@@ -93,7 +98,9 @@ class FinancialScreensTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Fatura · ${monthLabel(month)}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(20_000L)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Crédito comprometido agora").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText(formatMoney(60_000L))[0].performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()

@@ -71,7 +71,9 @@ internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
             }
             val monthName = monthLabel(month)
             val label = if (month.year == YearMonth.now().year) monthName.substringBefore(" de ") else monthName
-            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(label, modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
             IconButton(onClick = { change(month.plusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowRight, "Próximo mês")
             }

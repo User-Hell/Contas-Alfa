@@ -373,7 +373,8 @@ private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, co
             }, color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium)
         }
-        Text(formatMoney(invoice.total), style = AlfaTokens.Number)
+        Text(formatMoney(invoice.total), style = MaterialTheme.typography.headlineLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (invoice.paidCents > 0L) {
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))

@@ -81,7 +81,8 @@ class AppNavigationTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
-        compose.onNodeWithText("Ver registros do plano").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("plan-open-records").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Fixos e salário").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
@@ -131,7 +132,7 @@ class AppNavigationTest {
                     compose.onAllNodesWithText(heading, substring = false).fetchSemanticsNodes().size == 1
                 }
                 if (layout == HomeLayout.ESSENTIAL) {
-                    compose.onNodeWithContentDescription("Ajustes").performScrollTo().assertIsDisplayed()
+                    compose.onNodeWithContentDescription("Abrir menu Ferramentas").performScrollTo().assertIsDisplayed()
                     val top = compose.onRoot().captureToImage().asAndroidBitmap()
                     java.io.File(compose.activity.cacheDir, "rev2-home-top.png").outputStream().use {
                         check(top.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))

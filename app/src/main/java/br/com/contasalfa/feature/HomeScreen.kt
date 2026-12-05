@@ -169,8 +169,7 @@ internal fun HomeScreen(
                 IconButton(onClick = toggle, modifier = Modifier.semantics {
                     contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
                 }) { Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleMedium) }
-            }
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(20.dp)) }
+            } ?: IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(20.dp)) }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }

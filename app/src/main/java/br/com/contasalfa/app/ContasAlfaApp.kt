@@ -873,7 +873,6 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         val close = { editorId = null }
         ArcanumSheet(
             onDismissRequest = { if (!state.saving) close() },
-            title = { Text(if (id == 0L) "Novo lançamento" else "Editar lançamento") },
             text = {
                 EditorRoute(model, id, editorType, close, ToolSetting.FREQUENT in config.enabled, editorCardId) { inserted ->
                     feedback.currentSnackbarData?.dismiss()
