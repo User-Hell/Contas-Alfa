@@ -125,6 +125,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     var calendarCardId by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarCardMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editorCardId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorType by rememberSaveable { mutableStateOf(TransactionType.EXPENSE) }
 
     var selectedFixed by remember { mutableStateOf<FixedCommitment?>(null) }
@@ -184,9 +185,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         openDetail(destination)
     }
 
-    fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE) {
+    fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE, cardId: String? = null) {
         model.clearEditorError()
         editorType = type
+        editorCardId = cardId
         editorId = id
     }
 
@@ -565,7 +567,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         }
                         CardsScreen(model.cards, cards, cardMonth, changeCardMonth, model::commitments,
                             model::monthSummary, config.overrides,
-                            { key, days -> tools.setLead(key, days) }, initialCardId = calendarCardId) { nav.popBackStack() }
+                            { key, days -> tools.setLead(key, days) }, initialCardId = calendarCardId,
+                            newPurchase = { openEditor(cardId = it) },
+                        ) { nav.popBackStack() }
                     }
 
                     ToolPage.entries.filter { it != ToolPage.CARDS }.forEach { page ->
@@ -871,7 +875,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             onDismissRequest = { if (!state.saving) close() },
             title = { Text(if (id == 0L) "Novo lançamento" else "Editar lançamento") },
             text = {
-                EditorRoute(model, id, editorType, close, ToolSetting.FREQUENT in config.enabled) { inserted ->
+                EditorRoute(model, id, editorType, close, ToolSetting.FREQUENT in config.enabled, editorCardId) { inserted ->
                     feedback.currentSnackbarData?.dismiss()
                     coroutineScope.launch {
                         if (feedback.showSnackbar("Lançamento salvo", actionLabel = "Desfazer",
@@ -945,7 +949,7 @@ private data class LoadedTransaction(val transactions: List<TransactionEntity>)
 @Composable
 private fun EditorRoute(
     model: FinanceViewModel, id: Long, initialType: TransactionType, close: () -> Unit,
-    suggestionsEnabled: Boolean, onFrequentSaved: (Long) -> Unit,
+    suggestionsEnabled: Boolean, initialCardId: String?, onFrequentSaved: (Long) -> Unit,
 ) {
     val state by model.editorState.collectAsStateWithLifecycle()
     val group = if (id == 0L) {
@@ -983,6 +987,7 @@ private fun EditorRoute(
         savedCategories = categories,
         transaction = transaction,
         initialType = initialType,
+        initialCardId = initialCardId,
         onSave = { cents, description, type, date, category, due, installments ->
             model.saveTransaction(
                 TransactionEntity(cents, description, type, date.toEpochDay(), category, id),

@@ -3,6 +3,8 @@ package br.com.contasalfa.feature
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -59,6 +61,34 @@ import org.junit.Test
 class FinancialScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun cardShortcutOpensEditorInCreditWithTheSelectedCard() {
+        val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L)
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    Box(Modifier.verticalScroll(rememberScrollState())) {
+                        TransactionEditorScreen(
+                            transaction = null,
+                            initialType = TransactionType.EXPENSE,
+                            onSave = { _, _, _, _, _, _, _ -> error("Expected the card purchase route") },
+                            onDelete = null,
+                            onCancel = {},
+                            saving = false,
+                            error = null,
+                            cards = listOf(card),
+                            initialCardId = card.id,
+                            onSaveCard = { _, _, _, _, _, _ -> },
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Nova compra no crédito").assertIsDisplayed()
+        compose.onNodeWithText("Cartão da carteira").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Primeiro vencimento · DD/MM/AAAA").assertDoesNotExist()
+    }
 
     @Test
     fun ledgerSummaryUsesTheVisibleEntriesAndRecoversTheMonthlyResult() {

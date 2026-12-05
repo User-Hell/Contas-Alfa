@@ -60,6 +60,7 @@ internal fun TransactionEditorScreen(
     suggestions: br.com.contasalfa.finance.TransactionSuggestions? = null,
     onFrequent: (TransactionEntity) -> Unit = {},
     onSaveCard: ((String, Long, Int, LocalDate, String, String) -> Unit)? = null,
+    initialCardId: String? = null,
 ) {
     val id = transaction?.id
     val today = LocalDate.now()
@@ -74,7 +75,9 @@ internal fun TransactionEditorScreen(
             ?: today).format(transactionDateFormat))
     }
     var pickingDate by rememberSaveable(id) { mutableStateOf(false) }
-    var credit by rememberSaveable(id) { mutableStateOf(transaction?.creditGroup != null) }
+    var credit by rememberSaveable(id, initialCardId) {
+        mutableStateOf(transaction?.creditGroup != null || initialCardId != null)
+    }
     var due by rememberSaveable(id) {
         mutableStateOf((transaction?.takeIf { it.creditGroup != null }?.let {
             LocalDate.ofEpochDay(it.dateEpochDay)
@@ -84,7 +87,7 @@ internal fun TransactionEditorScreen(
     var details by rememberSaveable(id) { mutableStateOf(true) }
     var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
-    var cardId by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    var cardId by rememberSaveable(id, initialCardId) { mutableStateOf(initialCardId) }
     var byParcel by rememberSaveable(id) { mutableStateOf(false) }
     var chooseCard by rememberSaveable(id) { mutableStateOf(false) }
     var chooseCount by rememberSaveable(id) { mutableStateOf(false) }
@@ -157,6 +160,7 @@ internal fun TransactionEditorScreen(
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             val heading = when {
                 id != null -> "Editar lançamento"
+                initialCardId != null && isCredit -> "Nova compra no crédito"
                 type == TransactionType.INCOME -> "Nova receita"
                 else -> "Novo gasto"
             }
