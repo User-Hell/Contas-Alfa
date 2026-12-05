@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -43,7 +44,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.ResolverStyle
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun TransactionEditorScreen(
     transaction: TransactionEntity?,
@@ -80,7 +81,7 @@ internal fun TransactionEditorScreen(
         } ?: today.plusMonths(1)).format(transactionDateFormat))
     }
     var installments by rememberSaveable(id) { mutableStateOf(installmentCount.toString()) }
-    var details by rememberSaveable(id) { mutableStateOf(false) }
+    var details by rememberSaveable(id) { mutableStateOf(true) }
     var delete by rememberSaveable(id) { mutableStateOf(false) }
     var submitted by rememberSaveable(id) { mutableStateOf(false) }
     var cardId by rememberSaveable(id) { mutableStateOf<String?>(null) }
@@ -153,6 +154,18 @@ internal fun TransactionEditorScreen(
 
     Column(Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            val heading = when {
+                id != null -> "Editar lançamento"
+                type == TransactionType.INCOME -> "Nova receita"
+                else -> "Novo gasto"
+            }
+            Text(heading, Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+                style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = onCancel, enabled = !saving, modifier = Modifier.align(Alignment.CenterEnd)) {
+                Icon(Icons.Outlined.Close, "Fechar lançamento")
+            }
+        }
         Column(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,7 +186,7 @@ internal fun TransactionEditorScreen(
                 enabled = !saving && !scanning) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             AmountField(amount, focus, saving || scanning, submitted, count, ::submit)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
+                if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
                     leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
                     label = { Text(if (purchase == today) "Hoje" else date) })
                 TextButton(onClick = { details = !details }, enabled = !saving) {
@@ -216,8 +229,20 @@ internal fun TransactionEditorScreen(
                             label = { Text("Último valor · ${formatMoney(suggested.amountCents)}") }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
-                AlfaField(category, { category = it }, label = { Text("Categoria") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AlfaField(category, { category = it }, label = { Text("Categoria") },
+                        modifier = Modifier.weight(1f).widthIn(min = 128.dp), singleLine = true, enabled = !saving)
+                    OutlinedButton(onClick = { keyboard?.hide(); pickingDate = true },
+                        enabled = !saving && !scanning, modifier = Modifier.heightIn(min = 54.dp),
+                        shape = MaterialTheme.shapes.medium) {
+                        Icon(Icons.Outlined.DateRange, null, Modifier.size(17.dp))
+                        Text(if (purchase == today) "Hoje" else date, Modifier.padding(start = 6.dp))
+                    }
+                }
                 if (type == TransactionType.EXPENSE) {
                     FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
                     if (credit && cards.isNotEmpty()) AssistChip(

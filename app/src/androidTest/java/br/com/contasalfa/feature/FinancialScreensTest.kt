@@ -73,7 +73,7 @@ class FinancialScreensTest {
                 ContasAlfaTheme {
                     Scaffold(bottomBar = { AppBottomBar(AppTab.EXTRACT, NavigationOptions()) {} }) { inset ->
                         TransactionsScreen(entries, {}, month = YearMonth.from(date),
-                            modifier = Modifier.padding(inset),
+                            modifier = Modifier.padding(inset), onMonthChange = {}, onTools = {},
                             expenseSources = mapOf(2L to LedgerExpenseSource.EVERYDAY, 3L to LedgerExpenseSource.SHOPPING))
                     }
                 }
@@ -150,7 +150,6 @@ class FinancialScreensTest {
             awaitAmount(240_000L)
 
             compose.onNodeWithText("Detalhes do mês").performScrollTo().performClick()
-            compose.onNodeWithText("Detalhes").performScrollTo().performClick()
             awaitText("Previsto originalmente")
             compose.onNode(hasText("Valor efetivo") and hasSetTextAction()).performScrollTo()
                 .performTextReplacement("300,00")
