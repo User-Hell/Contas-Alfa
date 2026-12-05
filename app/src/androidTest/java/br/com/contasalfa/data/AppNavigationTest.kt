@@ -130,6 +130,13 @@ class AppNavigationTest {
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithText(heading, substring = false).fetchSemanticsNodes().size == 1
                 }
+                if (layout == HomeLayout.ESSENTIAL) {
+                    compose.onNodeWithContentDescription("Ajustes").performScrollTo().assertIsDisplayed()
+                    val top = compose.onRoot().captureToImage().asAndroidBitmap()
+                    java.io.File(compose.activity.cacheDir, "rev2-home-top.png").outputStream().use {
+                        check(top.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                }
                 compose.onNodeWithText(heading, substring = false).performScrollTo().assertIsDisplayed()
                 val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
                 java.io.File(compose.activity.cacheDir, "rev2-home-${layout.name.lowercase()}.png").outputStream().use {

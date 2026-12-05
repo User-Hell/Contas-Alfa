@@ -138,7 +138,9 @@ internal fun FixedPaymentRow(
                         else -> colors.onSurfaceVariant
                     })
                 onManagePayment?.let { manage ->
-                    TextButton(onClick = manage, enabled = enabled) { Text("Detalhes") }
+                    TextButton(onClick = manage, enabled = enabled, modifier = Modifier.semantics {
+                        contentDescription = "Detalhes de $name"
+                    }) { Text("Detalhes") }
                 }
             }
             Checkbox(

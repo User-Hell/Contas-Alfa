@@ -46,7 +46,7 @@ jobs:
           adb shell wm size
           adb shell wm density
           adb shell settings get system font_scale
-          for composition in extrato planejar home-essential home-bento home-agenda home-analytical; do
+          for composition in extrato planejar cartoes home-top home-essential home-bento home-agenda home-analytical; do
             if adb shell run-as br.com.contasalfa test -s "cache/rev2-$composition.png"; then
               capture="$RUNNER_TEMP/arcanum-$composition.png"
               adb exec-out run-as br.com.contasalfa cat "cache/rev2-$composition.png" > "$capture"

@@ -63,6 +63,43 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun walletDistinguishesCurrentInvoiceFromTotalCreditAndOpensInstallments() {
+        val month = YearMonth.now()
+        val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L)
+        val purchase = br.com.contasalfa.data.CardPurchase(
+            "wallet-purchase", card.id, 60_000L, 3, month.atDay(1).toEpochDay(),
+            month.toString(), "Notebook", "Tecnologia",
+        )
+        val repository = (compose.activity.application as ContasAlfaApplication).cardRepository
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    CardsScreen(
+                        repository = repository,
+                        data = br.com.contasalfa.data.CardSnapshot(cards = listOf(card), purchases = listOf(purchase)),
+                        month = month,
+                        changeMonth = {},
+                        commitments = { kotlinx.coroutines.flow.flowOf(emptyList()) },
+                        summary = { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) },
+                        newPurchase = {},
+                        back = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Cartão da carteira").assertIsDisplayed()
+        val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.cacheDir, "rev2-cartoes.png").outputStream().use {
+            check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        compose.onNodeWithText("Fatura · ${monthLabel(month)}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Crédito comprometido agora").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun cardShortcutOpensEditorInCreditWithTheSelectedCard() {
         val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L)
         compose.runOnUiThread {
@@ -180,6 +217,7 @@ class FinancialScreensTest {
             awaitAmount(240_000L)
 
             compose.onNodeWithText("Detalhes do mês").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Detalhes de $fixedName").performScrollTo().performClick()
             awaitText("Previsto originalmente")
             compose.onNode(hasText("Valor efetivo") and hasSetTextAction()).performScrollTo()
                 .performTextReplacement("300,00")
