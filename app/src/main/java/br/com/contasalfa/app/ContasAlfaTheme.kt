@@ -22,16 +22,18 @@ import androidx.compose.ui.unit.sp
 
 internal object AlfaTokens {
     val Income = Color(0xFF2FB36D)
-    val ScreenPadding = 18.dp
+    val ScreenPadding = 22.dp
     val Gap = 8.dp
-    val Card = RoundedCornerShape(22.dp)
-    val Sheet = RoundedCornerShape(30.dp)
+    val Card = RoundedCornerShape(16.dp)
+    val Sheet = RoundedCornerShape(26.dp)
     val Pill = CircleShape
     private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
     val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
         fontFamily = Display, fontFeatureSettings = "tnum")
-    val Title = TextStyle(fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-.6).sp,
-        fontWeight = FontWeight.ExtraBold, fontFamily = Display)
+    val Title = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-.35).sp,
+        fontWeight = FontWeight.SemiBold)
+    val ResultAmount = TextStyle(fontSize = 32.sp, lineHeight = 38.sp,
+        fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 }
 
 internal const val DefaultAccent: Int = -6588432
@@ -44,7 +46,8 @@ internal fun readableOn(color: Color): Color {
 internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
     val scheme = SchemeTonalSpot(Hct.fromInt(seed), dark, 0.0)
     val base = if (dark) darkColorScheme() else lightColorScheme()
-    val primary = Color(scheme.primaryPalette.tone(if (dark) 80 else 40))
+    val referenceDark = dark && seed == DefaultAccent
+    val primary = if (referenceDark) Color(0xFFAABEFF) else Color(scheme.primaryPalette.tone(if (dark) 80 else 40))
     fun secondary(light: Int, night: Int) = Color(scheme.secondaryPalette.tone(if (dark) night else light))
     fun neutral(light: Int, night: Int) = Color(scheme.neutralPalette.tone(if (dark) night else light))
     fun variant(light: Int, night: Int) = Color(scheme.neutralVariantPalette.tone(if (dark) night else light))
@@ -59,17 +62,21 @@ internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
         onTertiary = Color(scheme.tertiaryPalette.tone(if (dark) 20 else 100)),
         tertiaryContainer = Color(scheme.tertiaryPalette.tone(if (dark) 30 else 90)),
         onTertiaryContainer = Color(scheme.tertiaryPalette.tone(if (dark) 90 else 10)),
-        background = neutral(98, 6), onBackground = neutral(10, 90),
-        surface = neutral(98, 10), onSurface = neutral(10, 90),
-        surfaceVariant = variant(90, 30), onSurfaceVariant = variant(30, 80),
+        background = if (referenceDark) Color(0xFF0B0D10) else neutral(98, 6),
+        onBackground = if (referenceDark) Color(0xFFF5F6F8) else neutral(10, 90),
+        surface = if (referenceDark) Color(0xFF191C22) else neutral(98, 10),
+        onSurface = if (referenceDark) Color(0xFFF5F6F8) else neutral(10, 90),
+        surfaceVariant = if (referenceDark) Color(0xFF242830) else variant(90, 30),
+        onSurfaceVariant = if (referenceDark) Color(0xFFA0A6B2) else variant(30, 80),
         surfaceTint = primary,
         surfaceDim = neutral(87, 6), surfaceBright = neutral(98, 24),
         surfaceContainerLowest = neutral(100, 4), surfaceContainerLow = neutral(96, 10),
-        surfaceContainer = neutral(94, 12), surfaceContainerHigh = neutral(92, 17),
+        surfaceContainer = if (referenceDark) Color(0xFF191C22) else neutral(94, 12),
+        surfaceContainerHigh = if (referenceDark) Color(0xFF242830) else neutral(92, 17),
         surfaceContainerHighest = neutral(90, 22),
         inverseSurface = neutral(20, 90), inverseOnSurface = neutral(95, 20),
         outline = variant(50, 60), outlineVariant = variant(80, 30),
-        error = if (dark) Color(0xFFFFAABD) else Color(0xFFA42D4B),
+        error = when { referenceDark -> Color(0xFFE7B0D5); dark -> Color(0xFFFFAABD); else -> Color(0xFFA42D4B) },
         onError = if (dark) Color(0xFF531126) else Color.White,
         errorContainer = if (dark) Color(0xFF482338) else Color(0xFFFFDCE6),
         onErrorContainer = if (dark) Color(0xFFFFDCE6) else Color(0xFF531126),

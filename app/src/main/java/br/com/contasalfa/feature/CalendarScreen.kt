@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import br.com.contasalfa.finance.CalendarAgendaStatus
@@ -245,18 +244,8 @@ internal fun CalendarScreen(
 
 @Composable
 private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
-    Column {
-        listOf(listOf("Agenda", "Fluxo financeiro"), listOf("Hábitos de consumo", "Projeções"))
-            .forEachIndexed { row, labels ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    labels.forEachIndexed { column, label ->
-                        val index = row * 2 + column
-                        FilterChip(selectedMode == index, { onSelect(index) }, { Text(label) },
-                            modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-    }
+    FilterChipRow(listOf("Agenda", "Fluxo financeiro", "Hábitos de consumo", "Projeções"),
+        setOf(selectedMode), onSelect = onSelect)
 }
 
 @Composable

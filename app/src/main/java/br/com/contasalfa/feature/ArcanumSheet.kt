@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,14 +38,22 @@ internal fun ArcanumSheet(
         } else {
             Column(
                 Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    .padding(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (title != null) ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold,
-                    )) { title() }
+                    if (title != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Box(Modifier.align(Alignment.Center).padding(horizontal = 48.dp)) {
+                            ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )) { title() }
+                        }
+                        IconButton(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd)) {
+                            Icon(Icons.Default.Close, "Fechar painel")
+                        }
+                    }
                     text?.invoke(this)
                 }
                 confirmButton?.invoke()
@@ -62,8 +74,8 @@ internal fun SheetButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        shape = AlfaTokens.Pill,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (destructive) colors.error else colors.primary,
             contentColor = if (destructive) colors.onError else colors.onPrimary,

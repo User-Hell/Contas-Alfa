@@ -4,6 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,8 +25,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,36 +82,34 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
-            .padding(horizontal = if (options.floating) 12.dp else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
-        shape = RoundedCornerShape(if (options.floating) 27.dp else 0.dp),
+            .padding(horizontal = if (options.floating) AlfaTokens.ScreenPadding else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
+        shape = RoundedCornerShape(if (options.floating) 22.dp else 0.dp),
         color = colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        shadowElevation = 6.dp,
+        border = BorderStroke(.5.dp, colors.outlineVariant),
+        shadowElevation = if (options.floating) 3.dp else 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.tabs.forEach { tab ->
-                NavigationBarItem(
-                    selected = tab == active,
-                    onClick = { onSelect(tab) },
-                    enabled = !preview,
-                    modifier = if (preview) Modifier else Modifier.testTag("tab-${tab.route}"),
-                    icon = { Icon(tab.icon, if (options.labels) null else tab.label, Modifier.size(21.dp)) },
-                    label = if (options.labels) ({
-                        Text(tab.label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            fontWeight = if (tab == active) FontWeight.Bold else FontWeight.Medium)
-                    }) else null,
-                    colors = NavigationBarItemDefaults.colors(
-                        indicatorColor = colors.primaryContainer,
-                        selectedIconColor = colors.onPrimaryContainer,
-                        selectedTextColor = colors.onSurface,
-                        unselectedIconColor = colors.onSurfaceVariant,
-                        unselectedTextColor = colors.onSurfaceVariant,
-                    ),
-                )
+                val selected = tab == active
+                val tint = if (selected) colors.primary else colors.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
+                        .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
+                        .padding(horizontal = 3.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(tab.icon, if (options.labels) null else tab.label, Modifier.size(20.dp), tint = tint)
+                    if (options.labels) Text(tab.label, style = MaterialTheme.typography.labelSmall, color = tint,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+                }
             }
         }
     }

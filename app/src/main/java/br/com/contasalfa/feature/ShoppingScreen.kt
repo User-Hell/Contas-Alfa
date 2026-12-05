@@ -329,17 +329,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
         item {
             val statuses = listOf<ListStatus?>(null) + ListStatus.entries
-            AlfaSegments(statuses.map { it?.label ?: "Todos" }, statuses.indexOf(filter)) {
+            FilterChipRow(statuses.map { it?.label ?: "Todos" }, setOf(statuses.indexOf(filter))) {
                 filter = statuses[it]
             }
-            if (list.isNotEmpty()) Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                FilterChip(priorityFilter == null, { priorityFilter = null }, { Text("Toda prioridade") })
-                ListPriority.entries.forEach { priority ->
-                    FilterChip(priorityFilter == priority,
-                        { priorityFilter = priority.takeUnless { it == priorityFilter } }, { Text(priority.label) })
+            if (list.isNotEmpty()) {
+                val priorities = listOf<ListPriority?>(null) + ListPriority.entries
+                FilterChipRow(priorities.map { it?.label ?: "Toda prioridade" }, setOf(priorities.indexOf(priorityFilter))) {
+                    priorityFilter = priorities[it]?.takeUnless { value -> value == priorityFilter }
                 }
             }
         }

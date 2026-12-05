@@ -102,7 +102,7 @@ internal fun FinanceCard(
         shape = AlfaTokens.Card,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
