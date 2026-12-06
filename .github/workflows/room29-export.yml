@@ -1,0 +1,32 @@
+name: Exporta schema Room 29
+on:
+  push:
+    branches: [maintenance/card-ideal-room29]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0'
+      - name: Export Room schema
+        run: |
+          key="$RUNNER_TEMP/arcanum-ci.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
+          ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only gradle -Parcanum.ciTestSigning=true :app:kspDebugKotlin -x :app:prepareReceiptModel
+          schema=app/schemas/br.com.contasalfa.data.ContasAlfaDatabase/29.json
+          sha256sum "$schema"
+          base64 -w 160 "$schema" | sed 's/^/SCHEMA29 /'

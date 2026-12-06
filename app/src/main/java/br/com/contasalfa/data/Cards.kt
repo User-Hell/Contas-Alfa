@@ -26,6 +26,7 @@ data class BankCard(
     val closeDay: Int,
     val dueDay: Int,
     val limitCents: Long?,
+    val idealUsagePercent: Int? = null,
 )
 
 @Entity(tableName = "card_purchases", indices = [Index("cardId")])
