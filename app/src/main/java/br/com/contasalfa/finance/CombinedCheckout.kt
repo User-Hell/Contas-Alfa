@@ -32,14 +32,15 @@ internal data class CombinedCheckout(
             .fold(0L) { total, card -> Math.addExact(total, card.quote.totalCents) }
 }
 
-internal fun quoteCombinedCheckout(
-    products: List<CheckoutProduct>,
-    freightCents: Long,
-    discountCents: Long,
-    cashCents: Long,
-    cards: List<CheckoutCardComponent>,
-    purchaseDate: LocalDate,
-): CombinedCheckout {
+internal data class CheckoutProductQuote(
+    val prices: Map<String, Long>, val subtotalCents: Long, val principalCents: Long,
+) {
+    val adjustmentCents: Long get() = principalCents - subtotalCents
+}
+
+internal fun checkoutProductQuote(
+    products: List<CheckoutProduct>, freightCents: Long, discountCents: Long,
+): CheckoutProductQuote {
     require(products.isNotEmpty() && freightCents in 0..MAX_AMOUNT_CENTS && discountCents >= 0)
     val unique = products.distinctBy { it.id }
     val prices = unique.associate { it.id to it.priceCents }
@@ -48,7 +49,22 @@ internal fun quoteCombinedCheckout(
     val gross = Math.addExact(subtotal, freightCents)
     require(discountCents <= gross)
     val principal = gross - discountCents
-    require(principal <= MAX_AMOUNT_CENTS && cashCents in 0..principal)
+    require(principal <= MAX_AMOUNT_CENTS)
+    return CheckoutProductQuote(prices, subtotal, principal)
+}
+
+internal fun quoteCombinedCheckout(
+    products: List<CheckoutProduct>,
+    freightCents: Long,
+    discountCents: Long,
+    cashCents: Long,
+    cards: List<CheckoutCardComponent>,
+    purchaseDate: LocalDate,
+): CombinedCheckout {
+    val productQuote = checkoutProductQuote(products, freightCents, discountCents)
+    val prices = productQuote.prices
+    val principal = productQuote.principalCents
+    require(cashCents in 0..principal)
     require(cards.map { it.id }.distinct().size == cards.size)
     var remaining = principal - cashCents
     val payments = cards.mapIndexed { index, card ->

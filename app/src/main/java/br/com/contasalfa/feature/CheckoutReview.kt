@@ -2,12 +2,17 @@ package br.com.contasalfa.feature
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -114,10 +119,19 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
         }
     }
+    val selectedProducts = items.filter { selected[it.id] == true }
+    val products = selectedProducts.mapNotNull { item ->
+        parseMoney(prices[item.id].orEmpty())?.let { item.id to it }
+    }.toMap()
+    val productLines = products.map { CheckoutProduct(it.key.toString(), it.value) }
+    val productQuote = runCatching {
+        require(products.size == selectedProducts.size)
+        checkoutProductQuote(productLines, freight.zeroOrMoney(), discount.zeroOrMoney())
+    }.getOrNull()
     val preview = runCatching {
         val purchaseDate = requireNotNull(date)
         require(purchaseDate <= LocalDate.now())
-        val products = items.filter { selected[it.id] == true }.associate { it.id to requireNotNull(parseMoney(prices[it.id].orEmpty())) }
+        val pricedProducts = requireNotNull(productQuote)
         val shipping = freight.zeroOrMoney()
         val rebate = discount.zeroOrMoney()
         val cardComponents = components.mapIndexed { index, id ->
@@ -128,11 +142,8 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 requireNotNull(interests[id].orEmpty().ifBlank { "0" }.replace(',', '.').toBigDecimalOrNull()),
                 if (index == components.lastIndex) null else requireNotNull(parseMoney(principals[id].orEmpty())))
         }
-        val cashCents = if (cardComponents.isEmpty()) Math.subtractExact(
-            Math.addExact(products.values.fold(0L, Math::addExact), shipping), rebate,
-        ) else cash.zeroOrMoney()
-        val quote = quoteCombinedCheckout(products.map { CheckoutProduct(it.key.toString(), it.value) },
-            shipping, rebate, cashCents, cardComponents, purchaseDate)
+        val cashCents = if (cardComponents.isEmpty()) pricedProducts.principalCents else cash.zeroOrMoney()
+        val quote = quoteCombinedCheckout(productLines, shipping, rebate, cashCents, cardComponents, purchaseDate)
         val caps = quote.goalFundingCaps(goalLinks)
         val withdrawals = if (!record) emptyMap() else goalAmounts.filterValues { it.isNotBlank() }.mapValues { (id, amount) ->
             requireNotNull(parseMoney(amount)).also { cents ->
@@ -153,18 +164,20 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val goalDateError = record && date != null && date != today && goalAmounts.values.any(String::isNotBlank)
     val limitError = preview?.second?.takeIf { record }?.let { cards.checkoutLimitError(it.exposureByCard) }
 
-    val selectedCount = items.count { selected[it.id] == true }
-    val productsReady = selectedCount > 0 && items.filter { selected[it.id] == true }
-        .all { parseMoney(prices[it.id].orEmpty()) != null }
+    val selectedCount = selectedProducts.size
+    val productsReady = selectedCount > 0 && products.size == selectedCount
     BackHandler { back() }
     FinanceScreen(title = if (reviewingPayment) "Confirmação da compra" else "Revisar compra") {
         TextButton(onClick = ::back, enabled = !busy) { Text("‹ Voltar") }
         if (!reviewingPayment) {
-            FinanceCard {
-                Text("Sua próxima compra", style = MaterialTheme.typography.titleLarge)
-                scopeLabel?.let { Text(it) }
-                Text("$selectedCount de ${items.size} produtos selecionados")
-                preview?.second?.let { OverviewLine("Total cotado", "", formatMoney(it.totalCents)) }
+            CheckoutSummary(
+                title = "Sua próxima compra", total = productQuote?.principalCents,
+                detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
+            ) {
+                productQuote?.let { product ->
+                    CheckoutMoneyLine("Subtotal", product.subtotalCents)
+                    CheckoutMoneyLine("Frete e desconto", product.adjustmentCents)
+                }
                 TextButton(enabled = !busy, onClick = {
                     items.forEach { selected[it.id] = selectedCount != items.size }
                 }) {
@@ -195,6 +208,15 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 Text("Continuar para pagamento")
             }
         } else {
+          CheckoutSummary(
+              title = "Total efetivo", total = preview?.second?.totalCents,
+              detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
+          ) {
+              preview?.second?.let { quote ->
+                  CheckoutMoneyLine("Produtos com frete e desconto", quote.principalCents)
+                  CheckoutMoneyLine("Juros", quote.interestCents)
+              }
+          }
           FinanceCard {
             Text("Pagamento", style = MaterialTheme.typography.titleLarge)
             if (components.isEmpty()) {
@@ -202,8 +224,10 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             } else {
                 CheckoutField("À vista (opcional)", cash, !busy) { cash = it }
             }
-            components.forEachIndexed { index, id ->
-                key(id) {
+          }
+          components.forEachIndexed { index, id ->
+            key(id) {
+                FinanceCard {
                     Text("Cartão ${index + 1}")
                     Column {
                         cards.cards.forEach { card ->
@@ -228,6 +252,8 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     }
                 }
             }
+          }
+          FinanceCard {
             TextButton(enabled = !busy && cards.cards.isNotEmpty(), onClick = {
                 val id = UUID.randomUUID().toString()
                 selectedCards[id] = cards.cards.first().id
@@ -266,20 +292,23 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
             limitError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             blockedInvoice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            preview?.second?.let { quote ->
-                Text("Total: ${formatMoney(quote.totalCents)}")
+            if (preview == null) Text("Confira os produtos, valores e pagamentos.")
+            if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+          }
+          preview?.second?.let { quote ->
+            FinanceCard {
+                Text("Custos e vencimentos", style = MaterialTheme.typography.titleMedium)
                 Text("À vista: ${formatMoney(quote.cashCents)} · Juros: ${formatMoney(quote.interestCents)}")
                 quote.cards.forEach { payment ->
                     val card = cards.cards.first { it.id == payment.component.cardId }
                     Text("${card.name} · ${payment.quote.installments.size} parcelas · ${formatMoney(payment.quote.totalCents)}")
                     payment.quote.installments.forEach { installment ->
                         val due = cardDue(installment.month, card.closeDay, card.dueDay)
-                        OverviewLine(monthLabel(installment.month), due.format(transactionDateFormat), formatMoney(installment.cents))
+                        CheckoutMoneyLine("${monthLabel(installment.month)} · ${due.format(transactionDateFormat)}", installment.cents)
                     }
                 }
-            } ?: Text("Confira os produtos, valores e pagamentos.")
-            if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
           }
           SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent &&
               preview != null && limitError == null && blockedInvoice == null && !goalDateError,
@@ -287,6 +316,35 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         }
     }
 
+}
+
+@Composable
+private fun CheckoutSummary(
+    title: String, total: Long?, detail: String, scopeLabel: String?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        color = lerp(colors.surfaceContainerHigh, colors.primary, .12f)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+            scopeLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun CheckoutMoneyLine(label: String, cents: Long) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(formatMoney(cents), Modifier.widthIn(max = 140.dp).horizontalScroll(rememberScrollState()),
+            maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable

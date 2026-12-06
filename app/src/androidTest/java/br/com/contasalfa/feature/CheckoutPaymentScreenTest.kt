@@ -2,6 +2,13 @@ package br.com.contasalfa.feature
 
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
+import br.com.contasalfa.app.ContasAlfaTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -52,13 +59,26 @@ class CheckoutPaymentScreenTest {
             }
             compose.runOnUiThread {
                 compose.activity.setContent {
-                    MaterialTheme {
-                        CheckoutReview(repository, "payment-test", listOf(product), false, null, {}) { command.set(it) }
+                    ContasAlfaTheme {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            CheckoutReview(repository, "payment-test", listOf(product), false, null, {}) { command.set(it) }
+                        }
                     }
                 }
             }
+            fun capture(name: String) {
+                val rendered = compose.onRoot().captureToImage().asAndroidBitmap()
+                java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                    check(rendered.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
             await("Continuar para pagamento")
+            compose.onNodeWithText("Subtotal").assertIsDisplayed()
+            capture("compras-revisao")
             click("Continuar para pagamento")
+            await("Total efetivo")
+            compose.onNodeWithText("Total efetivo").performScrollTo().assertIsDisplayed()
+            capture("compras-confirmacao")
             await("Adicionar cartão")
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Adicionar cartão").fetchSemanticsNodes().any { node ->
