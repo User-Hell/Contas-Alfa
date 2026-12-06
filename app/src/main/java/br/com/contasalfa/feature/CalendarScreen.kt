@@ -1,6 +1,11 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,15 +108,18 @@ internal fun CalendarScreen(
     }
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
-    FinanceScreen(title = "Calendário financeiro") {
+    FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            MonthPill(month, onMonthChange)
+            Text("Calendário financeiro", Modifier.weight(1f), style = AlfaTokens.Title)
             TextButton(onClick = {
                 if (today in period) selectedDate = today.toString()
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
-            if (view == 0 || projections) {
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonthChange) }
+        if (view == 0 || projections) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { editingFilters = true }) { Text("Filtros") }
             }
         }
@@ -244,8 +252,31 @@ internal fun CalendarScreen(
 
 @Composable
 private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
-    FilterChipRow(listOf("Agenda", "Fluxo financeiro", "Hábitos de consumo", "Projeções"),
-        setOf(selectedMode), onSelect = onSelect)
+    val colors = MaterialTheme.colorScheme
+    val modes = listOf("Agenda", "Fluxo financeiro", "Hábitos de consumo", "Projeções")
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        modes.chunked(2).forEachIndexed { row, labels ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                labels.forEachIndexed { column, label ->
+                    val index = row * 2 + column
+                    val active = index == selectedMode
+                    val shape = RoundedCornerShape(12.dp)
+                    Surface(
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("calendar-mode-$index")
+                            .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
+                        shape = shape,
+                        color = if (active) lerp(colors.surfaceContainerHigh, colors.primary, .19f) else colors.surfaceContainer,
+                        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null,
+                    ) {
+                        Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                                color = if (active) colors.primary else colors.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

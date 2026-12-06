@@ -1,5 +1,9 @@
 package br.com.contasalfa.data
 
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -61,6 +65,21 @@ class ArcanumFeaturesTest {
         await("Filtros ativos: $day")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         await("Calendário financeiro")
+        fun capture(name: String) {
+            val rendered = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                check(rendered.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        compose.onNodeWithTag("calendar-mode-0").performScrollTo().assertIsSelected()
+        capture("calendario-agenda")
+        compose.onNodeWithTag("calendar-mode-1").performScrollTo().performClick().assertIsSelected()
+        await("Fluxo financeiro diário")
+        compose.onNodeWithTag("calendar-mode-2").performScrollTo().performClick().assertIsSelected()
+        await("Aquisições registradas em Compras, na data da aquisição.")
+        compose.onNodeWithTag("calendar-mode-3").performScrollTo().performClick().assertIsSelected()
+        await("Concentração de compromissos")
+        capture("calendario-projecoes")
     }
 
     @Test
