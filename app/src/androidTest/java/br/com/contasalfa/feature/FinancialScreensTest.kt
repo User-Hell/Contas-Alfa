@@ -164,6 +164,67 @@ class FinancialScreensTest {
     }
 
     @Test
+    fun goalsAndEmergencyCoverageUseSeparateBalances() {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            compose.activity.applicationContext, br.com.contasalfa.data.ContasAlfaDatabase::class.java,
+        ).build()
+        val month = YearMonth.now()
+        val day = month.atDay(1).toEpochDay()
+        val reserveId = br.com.contasalfa.data.EMERGENCY_RESERVE_ID
+        val reserve = br.com.contasalfa.data.ReserveAccount(
+            reserveId, "Reserva de emergência", 600_000L, 30_000L, "HIGH", "ACTIVE", null,
+            essentialMonthlyCents = 100_000L,
+        )
+        val goal = br.com.contasalfa.data.ReserveAccount(
+            "fixture-goal", "Impressora 3D", 250_000L, 15_000L, "MEDIUM", "ACTIVE", null,
+        )
+        val repository = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
+        val showReserve = mutableStateOf(false)
+        try {
+            runBlocking {
+                val dao = db.reserveLedgerDao()
+                dao.save(reserve)
+                dao.save(goal)
+                dao.insert(listOf(
+                    br.com.contasalfa.data.ReserveMovement("fixture-reserve", reserveId, day, 300_000L),
+                    br.com.contasalfa.data.ReserveMovement("fixture-goal-deposit", goal.id, day, 75_000L),
+                ))
+            }
+            compose.runOnUiThread {
+                compose.activity.setContent {
+                    ContasAlfaTheme {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            val budget = calculateMonthlyBudget(MonthlySummary(month, 0L, 0L, null), month.atDay(1))
+                            FinanceScreen(title = if (showReserve.value) "Reserva de emergência" else "Metas") {
+                                ReserveLedgerPanel(repository, budget, month, 1, emergencyOnly = showReserve.value)
+                            }
+                        }
+                    }
+                }
+            }
+            awaitText("Total reservado para metas")
+            compose.onNodeWithText("Total reservado para metas").performScrollTo().assertIsDisplayed()
+            fun capture(name: String) {
+                val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
+                java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                    check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+            capture("metas")
+            compose.onNodeWithText("30% concluído", substring = true).performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { showReserve.value = true }
+            awaitText("Sua proteção")
+            compose.onNodeWithText("Sua proteção").performScrollTo().assertIsDisplayed()
+            capture("reserva")
+            compose.onNodeWithText("3 meses").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("6 meses").performScrollTo().assertIsDisplayed()
+        } finally {
+            compose.runOnUiThread { compose.activity.setContent {} }
+            db.close()
+        }
+    }
+
+    @Test
     fun cardShortcutOpensEditorInCreditWithTheSelectedCard() {
         val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L)
         compose.runOnUiThread {
