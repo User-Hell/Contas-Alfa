@@ -734,7 +734,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         composable(route) { entry ->
                             val limitsOnly = route == PLAN_LIMITS_ROUTE
                             val recordsOnly = route == PLAN_RECORDS_ROUTE
-                            val planningPeriod = entry.arguments?.getString("month")?.let(YearMonth::parse) ?: overviewMonth
+                            val routePeriod = entry.arguments?.getString("month")
+                            var limitsPeriod by rememberSaveable(routePeriod) { mutableStateOf(routePeriod) }
+                            val planningPeriod = (if (limitsOnly) limitsPeriod else routePeriod)?.let(YearMonth::parse)
+                                ?: overviewMonth
                             val state by model.settingsState.collectAsStateWithLifecycle()
                             val categories by model.categories.collectAsStateWithLifecycle()
                             val previousLimits = key(planningPeriod) {
@@ -746,7 +749,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 Loading()
                             } else {
                                 PlanningScreen(
-                                    data.summary, data.limits, data.transactions, data.commitments, categories, changeMonth,
+                                    data.summary, data.limits, data.transactions, data.commitments, categories,
+                                    if (limitsOnly) ({ limitsPeriod = it.toString() }) else changeMonth,
                                     onSaveLimit = { change, done -> model.saveCategoryLimits(planningPeriod, listOf(change), done) },
                                     scheduledLimits = remember(model, planningPeriod) { model.scheduledCategoryLimits(planningPeriod) },
                                     previousMonthLimits = previousLimits,

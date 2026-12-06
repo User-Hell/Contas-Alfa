@@ -15,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
@@ -127,13 +129,22 @@ internal fun PlanningScreen(
     val back = onBackFromLimits ?: onBackFromRecords
     val showLegacyRecords = recordsOnly || !limitsOnly && !splitDestinations
     val screenTitle = when {
-        limitsOnly -> "Limites"
+        limitsOnly -> null
         recordsOnly -> "Registros do plano"
         onTools == null -> "Planejar"
         else -> null
     }
     FinanceScreen(title = screenTitle) {
-        if (back != null) {
+        if (limitsOnly && back != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = back) { Text("‹ Voltar") }
+                Text("Limites", Modifier.weight(1f), style = br.com.contasalfa.app.AlfaTokens.Title)
+                IconButton(onClick = { editing = "" }, enabled = !saving) {
+                    Icon(Icons.Default.Add, "Adicionar limite")
+                }
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
+        } else if (back != null) {
             TextButton(onClick = back) { Text("‹ Voltar") }
             Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
         }
@@ -285,6 +296,8 @@ internal fun PlanningScreen(
             val selectedUsage = categoryUsage.firstOrNull { (limit, _) -> limit.name == selectedLimitName }
             val selectedLimit = selectedUsage?.first
             val colors = MaterialTheme.colorScheme
+            var showBreakdown by rememberSaveable(month.toString()) { mutableStateOf(false) }
+            var sorting by rememberSaveable { mutableStateOf(false) }
             val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
             fun categoryColor(name: String) = limitPresentation[limitCategoryKey(name)]?.color?.let {
                 androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
@@ -292,7 +305,9 @@ internal fun PlanningScreen(
             fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
             SectionCard {
                 Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
-                    SectionHeading("Limites do dia a dia", Icons.Default.DateRange, "Adicionar") { editing = "" }
+                    SectionHeading("Limites do dia a dia", Icons.Default.DateRange, if (limitsOnly) null else "Adicionar") {
+                        editing = ""
+                    }
                 }
                 val effective = selectedLimit?.cents ?: summary.limitCents
                 val used = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
@@ -337,21 +352,25 @@ internal fun PlanningScreen(
                     }
                 }
                 if (categoryUsage.isNotEmpty()) {
-                    HorizontalDivider()
-                    categoryUsage.forEach { (limit, _) ->
-                        FilterChip(selected = selectedLimitName == limit.name, onClick = { select(limit.name) },
-                            label = { Text(limit.name) }, leadingIcon = {
-                                Box(Modifier.size(8.dp).background(categoryColor(limit.name), RoundedCornerShape(4.dp)))
-                            })
+                    HorizontalDivider(color = colors.outlineVariant)
+                    val selectedIndex = categoryUsage.indexOfFirst { it.first.name == selectedLimitName }
+                    FilterChipRow(categoryUsage.map { it.first.name },
+                        if (selectedIndex >= 0) setOf(selectedIndex) else emptySet(),
+                        leadingColors = categoryUsage.map { categoryColor(it.first.name) },
+                    ) { index ->
+                        select(categoryUsage[index].first.name)
                     }
                 }
-                val base = summary.categoryLimitBaseCents
-                OverviewLine("Limite do mês", if (base != null) "Limite efetivo das categorias" else "",
-                    formatMoney(summary.limitCents ?: 0L), total = true)
-                if (base != null) {
-                    OverviewLine("Limite-base", "Valor reservado no plano", formatMoney(base))
-                    OverviewLine("Gasto nas categorias com limite", "", formatMoney(summary.categoryLimitUsedCents ?: 0L))
-                    OverviewLine("Restante por categoria", "Soma dos saldos positivos", formatMoney(summary.categoryLimitRemainingCents ?: 0L))
+                val baseCents = summary.categoryLimitBaseCents
+                if (baseCents != null) {
+                    TextButton(onClick = { showBreakdown = !showBreakdown }) {
+                        Text(if (showBreakdown) "Ocultar detalhes do orçamento" else "Detalhes do orçamento")
+                    }
+                    if (showBreakdown) {
+                        OverviewLine("Limite-base", "Valor reservado no plano", formatMoney(baseCents))
+                        OverviewLine("Restante por categoria", "Soma dos saldos positivos",
+                            formatMoney(summary.categoryLimitRemainingCents ?: 0L))
+                    }
                 }
                 summary.limitCents?.takeIf { limits.isEmpty() }?.let { previous ->
                     Text("Limite anterior: ${formatMoney(previous)}. Distribua esse valor entre as categorias que quiser.")
@@ -379,9 +398,24 @@ internal fun PlanningScreen(
                     )
                 }
             }
-            if (categoryUsage.isNotEmpty()) SectionCard {
-                Text("Categorias", style = MaterialTheme.typography.titleMedium)
-                AlfaSegments(listOf("Nome", "Restante", "Uso"), limitOrder) { limitOrder = it }
+            if (categoryUsage.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Categorias", style = MaterialTheme.typography.titleMedium)
+                    Box {
+                        TextButton(onClick = { sorting = true }) { Text("Organizar") }
+                        DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                            listOf("Nome", "Restante", "Uso").forEachIndexed { index, label ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    sorting = false
+                                    limitOrder = index
+                                }, leadingIcon = if (limitOrder == index) ({
+                                    Icon(Icons.Default.Check, contentDescription = "Ordenação atual")
+                                }) else null)
+                            }
+                        }
+                    }
+                }
                 categoryUsage.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (limit, spending) ->
@@ -451,6 +485,9 @@ internal fun PlanningScreen(
                     TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
                 }
             }
+            if (limitsOnly) OutlinedButton(
+                onClick = { editing = "" }, enabled = !saving, modifier = Modifier.fillMaxWidth(),
+            ) { Text("Adicionar limite") }
         }
         if (showLegacyRecords) {
             SavingsSettings(month, summary.savingsTargetCents, summary.savedCents, saving, onSaveSavings)

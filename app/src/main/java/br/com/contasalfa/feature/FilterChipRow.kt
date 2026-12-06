@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -45,6 +46,7 @@ internal fun FilterChipRow(
     modifier: Modifier = Modifier,
     multiple: Boolean = false,
     enabled: Boolean = true,
+    leadingColors: List<Color> = emptyList(),
     onSelect: (Int) -> Unit,
 ) {
     val state = rememberScrollState()
@@ -112,9 +114,15 @@ internal fun FilterChipRow(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = foreground.copy(alpha = if (enabled) 1f else .55f),
-                        fontSize = 12.sp, lineHeight = 16.sp,
-                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        leadingColors.getOrNull(index)?.let { swatch ->
+                            val dot = RoundedCornerShape(2.dp)
+                            Box(Modifier.size(8.dp).background(swatch, dot).border(.5.dp, foreground, dot))
+                        }
+                        Text(label, color = foreground.copy(alpha = if (enabled) 1f else .55f),
+                            fontSize = 12.sp, lineHeight = 16.sp,
+                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }

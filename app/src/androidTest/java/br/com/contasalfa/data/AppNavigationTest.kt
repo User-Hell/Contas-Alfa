@@ -97,8 +97,14 @@ class AppNavigationTest {
         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("123,45")
         compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Limites do dia a dia").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("Limites do dia a dia").assertIsDisplayed()
+        compose.onNodeWithText("Limites do dia a dia").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("tab-planning").assertIsSelected()
+        val current = java.time.YearMonth.now()
+        val next = current.plusMonths(1)
+        val nextLabel = br.com.contasalfa.feature.monthLabel(next)
+            .let { if (next.year == current.year) it.substringBefore(" de ") else it }
+        compose.onNodeWithContentDescription("Próximo mês").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(nextLabel, substring = false).fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         val field = compose.onNode(hasSetTextAction()).performScrollTo().fetchSemanticsNode()

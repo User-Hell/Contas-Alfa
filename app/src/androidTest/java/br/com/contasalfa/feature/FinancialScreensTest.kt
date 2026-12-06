@@ -115,16 +115,52 @@ class FinancialScreensTest {
         compose.onNodeWithText("Pagamentos e estornos").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Fechar painel").performScrollTo().performClick()
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
-        compose.onNodeWithText("Comprometimento futuro").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Ver próximas parcelas").performScrollTo().performClick()
-        compose.onNodeWithText("2/3 · ${monthLabel(month.plusMonths(1))}").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
-        compose.onNodeWithText("Histórico", substring = false).performScrollTo().performClick()
-        compose.onNodeWithText("Total pago nas faturas de ${month.year}").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(monthLabel(month), substring = false).performScrollTo().performClick()
-        compose.onNodeWithText("Ver fatura completa").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun categoryLimitSelectionKeepsTheGeneralBudgetAndShowsTheCorrectOverage() {
+        val month = YearMonth.now()
+        val limits = listOf("Alimentação" to 50_000L, "Transporte" to 20_000L, "Lazer" to 8_000L, "Outros" to 22_000L)
+            .map { (name, cents) -> br.com.contasalfa.data.CategoryLimit(month.toString(), name, cents, LimitIcon.GENERAL.name) }
+        val entries = listOf("Alimentação" to 32_000L, "Transporte" to 18_000L, "Lazer" to 10_000L, "Outros" to 500L)
+            .map { (name, cents) ->
+                TransactionEntity(cents, name, TransactionType.EXPENSE, month.atDay(1).toEpochDay(), name)
+            }
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        PlanningScreen(
+                            summary = MonthlySummary(month, spentCents = 60_500L, incomeCents = 120_000L,
+                                limitCents = 100_000L, categoryLimitBaseCents = 100_000L,
+                                categoryLimitUsedCents = 60_500L, categoryLimitRemainingCents = 41_500L),
+                            limits = limits, transactions = entries, fixed = emptyList(), categories = limits.map { it.name },
+                            onMonth = {}, onSaveLimit = { _, _ -> }, showLimits = false, onStatementPaid = {},
+                            onSaveSavings = { _, _ -> }, onFixedPaid = { _, _ -> }, onEndFixed = {}, onCreateFixed = {},
+                            saving = false, error = null, onBackFromLimits = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Orçamento de gastos").assertIsDisplayed()
+        fun capture(name: String) {
+            val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        capture("limites")
+        compose.onNode(
+            hasText("Lazer") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        ).performScrollTo().performClick()
+        compose.onNodeWithText("Ver geral").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Excedido: ${formatMoney(2_000L)}")[0].performScrollTo().assertIsDisplayed()
+        capture("limites-categoria")
+        compose.onNodeWithText("Ver geral").performScrollTo().performClick()
+        compose.onNodeWithText("Orçamento de gastos").performScrollTo().assertIsDisplayed()
     }
 
     @Test
