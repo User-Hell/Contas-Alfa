@@ -362,7 +362,10 @@ private fun validateRow(table: String, row: ContentValues) {
             require(obligationIds.size <= 61)
             require(convertedOn != null || obligationIds.isEmpty() && row.getAsLong("convertedExpenseId") == null)
         }
-        "bank_cards" -> require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
+        "bank_cards" -> {
+            require(row.getAsInteger("closeDay") in 1..31 && row.getAsInteger("dueDay") in 1..31)
+            row.getAsLong("idealUsagePercent")?.let { require(it in 1L..100L) }
+        }
         "card_purchases" -> {
             val count = row.getAsInteger("count")
             val total = row.getAsLong("totalCents")

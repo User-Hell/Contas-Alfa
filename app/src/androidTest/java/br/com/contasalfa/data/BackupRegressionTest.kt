@@ -121,6 +121,34 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun cardIdealUsageSurvivesBackupAndOldArchivesLeaveItUnset() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val cards = CardRepository(db)
+            cards.saveCard("Cartão", 0, 20, 25, 10_000, idealUsagePercent = 40)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 6_000, 1, YearMonth.of(2026, 6).atDay(1), "Compra acima do ideal", "")
+            val archive = backups.readBackup(export(backups).inputStream())
+            cards.saveCard(card.name, card.color, card.closeDay, card.dueDay, card.limitCents, id = card.id)
+            backups.restore(archive, replace = true)
+            val restored = cards.state.first()
+            assertEquals(40, restored.cards.single().idealUsagePercent)
+            assertEquals(6_000L, restored.invoice(restored.cards.single(), YearMonth.of(2026, 6)).total)
+
+            val manifest = db.withTransaction { db.openHelper.readableDatabase.backupManifest(emptyMap()) }
+                .put("schema", 28)
+            val row = manifest.getJSONObject("tables").getJSONArray("bank_cards").getJSONObject(0)
+            row.remove("idealUsagePercent")
+            val bytes = ByteArrayOutputStream()
+            ZipOutputStream(bytes).use {
+                it.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                it.write(manifest.toString().toByteArray())
+                it.closeEntry()
+            }
+            backups.restore(backups.readBackup(bytes.toByteArray().inputStream()), replace = true)
+            assertNull(cards.state.first().cards.single().idealUsagePercent)
+        }
+    }
+
     @Test fun realCardAdvanceSurvivesBackupWithoutGeneratingPayment() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val cards = CardRepository(db)

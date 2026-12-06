@@ -68,7 +68,7 @@ class FinancialScreensTest {
     @Test
     fun walletDistinguishesCurrentInvoiceFromTotalCreditAndOpensInstallments() {
         val month = YearMonth.now()
-        val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L)
+        val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L, idealUsagePercent = 40)
         val purchase = br.com.contasalfa.data.CardPurchase(
             "wallet-purchase", card.id, 60_000L, 3, month.atDay(1).toEpochDay(),
             month.toString(), "Notebook", "Tecnologia",
@@ -101,6 +101,7 @@ class FinancialScreensTest {
         compose.onNodeWithTag("card-current-invoice-total").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(20_000L))
         compose.onNodeWithText("Crédito comprometido agora").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("card-credit-exposure-used").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(60_000L))
+        compose.onNodeWithText("Uso ideal: 40%").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Gerenciar fatura").performScrollTo().performClick()
         compose.onNodeWithTag("card-invoice-management").assertIsDisplayed()
         val invoicePanel = compose.onNodeWithTag("card-invoice-management").captureToImage().asAndroidBitmap()
@@ -114,8 +115,16 @@ class FinancialScreensTest {
         compose.onNodeWithText("Pagamentos e estornos").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Fechar painel").performScrollTo().performClick()
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("Comprometimento futuro").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ver próximas parcelas").performScrollTo().performClick()
+        compose.onNodeWithText("2/3 · ${monthLabel(month.plusMonths(1))}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+        compose.onNodeWithText("Histórico", substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("Total pago nas faturas de ${month.year}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(monthLabel(month), substring = false).performScrollTo().performClick()
+        compose.onNodeWithText("Ver fatura completa").performScrollTo().assertIsDisplayed()
     }
 
     @Test

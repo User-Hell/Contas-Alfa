@@ -97,3 +97,28 @@ internal data class CardWallet(val entries: List<CardWalletEntry>) {
 
 internal fun buildCardWallet(snapshot: CardSnapshot, month: YearMonth): CardWallet =
     CardWallet(snapshot.cards.map { card -> CardWalletEntry(card, snapshot.invoice(card, month), snapshot.creditExposure(card)) })
+
+internal fun idealCardUsageCents(limitCents: Long?, targetPercent: Int?): Long? {
+    val limit = limitCents?.takeIf { it in 1..MAX_AMOUNT_CENTS } ?: return null
+    val percent = targetPercent?.takeIf { it in 1..100 } ?: return null
+    return (limit * percent + 50L) / 100L
+}
+
+internal data class AnnualInvoiceOverview(
+    val invoices: List<CardInvoice>, val paidCents: Long, val settled: Int, val open: Int,
+)
+
+internal fun CardSnapshot.annualInvoiceOverview(card: BankCard, year: Int): AnnualInvoiceOverview {
+    val invoices = invoiceHistory(card, year).values.sortedByDescending(CardInvoice::month)
+    return AnnualInvoiceOverview(invoices, invoices.sumOf(CardInvoice::paidCents), invoices.count { it.paid },
+        invoices.count { !it.paid && it.remainingCents > 0L })
+}
+
+internal data class ActiveInstallmentTotals(val count: Int, val originalCents: Long, val futureCents: Long)
+
+internal fun CardSnapshot.activeInstallmentTotals(card: BankCard, month: YearMonth): ActiveInstallmentTotals {
+    val active = purchases.asSequence().filter { it.cardId == card.id && it.count > 1 && it.stoppedAs == null }
+        .map { it to installmentOverview(it, month) }.filter { (_, overview) -> overview.remainingCount > 0 }.toList()
+    return ActiveInstallmentTotals(active.size, active.sumOf { (purchase, _) -> purchase.totalCents },
+        active.sumOf { (_, overview) -> overview.remainingAmount })
+}

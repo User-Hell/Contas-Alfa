@@ -26,6 +26,7 @@ data class BankCard(
     val closeDay: Int,
     val dueDay: Int,
     val limitCents: Long?,
+    val idealUsagePercent: Int? = null,
 )
 
 @Entity(tableName = "card_purchases", indices = [Index("cardId")])
@@ -171,10 +172,14 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
     val state: Flow<CardSnapshot> = database.invalidationTracker.createFlow(*cardTables)
         .map { database.withTransaction { database.cardSnapshot() } }
 
-    suspend fun saveCard(name: String, color: Long, closeDay: Int, dueDay: Int, limit: Long?, id: String? = null) {
+    suspend fun saveCard(
+        name: String, color: Long, closeDay: Int, dueDay: Int, limit: Long?, id: String? = null,
+        idealUsagePercent: Int? = null,
+    ) {
         require(name.isNotBlank() && closeDay in 1..31 && dueDay in 1..31)
         require(limit == null || limit in 1..MAX_AMOUNT_CENTS)
-        dao.save(BankCard(id ?: UUID.randomUUID().toString(), name.trim(), color, closeDay, dueDay, limit))
+        require(idealUsagePercent == null || idealUsagePercent in 1..100)
+        dao.save(BankCard(id ?: UUID.randomUUID().toString(), name.trim(), color, closeDay, dueDay, limit, idealUsagePercent))
     }
 
     suspend fun purchase(cardId: String, total: Long, count: Int, date: LocalDate, description: String, category: String,
