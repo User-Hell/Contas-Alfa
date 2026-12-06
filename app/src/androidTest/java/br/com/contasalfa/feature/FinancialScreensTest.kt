@@ -101,6 +101,18 @@ class FinancialScreensTest {
         compose.onNodeWithTag("card-current-invoice-total").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(20_000L))
         compose.onNodeWithText("Crédito comprometido agora").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("card-credit-exposure-used").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(60_000L))
+        compose.onNodeWithText("Gerenciar fatura").performScrollTo().performClick()
+        compose.onNodeWithTag("card-invoice-management").assertIsDisplayed()
+        val invoicePanel = compose.onNodeWithTag("card-invoice-management").captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.cacheDir, "rev2-cartoes-fatura.png").outputStream().use {
+            check(invoicePanel.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        compose.onNodeWithText("Composição").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ver lançamentos").performScrollTo().performClick()
+        compose.onNode(hasText("Notebook") and hasAnyAncestor(hasTestTag("card-invoice-management")))
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pagamentos e estornos").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Fechar painel").performScrollTo().performClick()
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()
