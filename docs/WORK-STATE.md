@@ -3,8 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `078699a`, [CI 47570999229](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570999229), compilação, unitários e 118/118 instrumentados. |
-| Código em verificação | `3f2fe0d`, [CI 47574599012](https://github.com/User-Hell/Contas-Alfa/actions/runs/47574599012) em execução. |
+| Checkpoint funcional aprovado | `3f2fe0d`, [CI 47574599012](https://github.com/User-Hell/Contas-Alfa/actions/runs/47574599012/attempts/2), compilação, unitários e 120/120 instrumentados. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 28, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
