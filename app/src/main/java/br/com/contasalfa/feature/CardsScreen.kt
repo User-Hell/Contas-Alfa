@@ -439,7 +439,12 @@ private fun InvoiceManagement(
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(invoice.card.name, style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FinanceCard { InvoiceSummary(invoice) }
+            Surface(
+                Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
+                color = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primary, .09f),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) { InvoiceSummary(invoice) }
+            }
             FinanceCard {
                 Text("Composição", style = MaterialTheme.typography.titleMedium)
                 OverviewLine("Compras e parcelas", "", formatMoney(invoice.detailed))

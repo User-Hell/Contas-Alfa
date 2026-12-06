@@ -44,7 +44,7 @@ class PurchaseSimulatorScreenTest {
             runBlocking { shopping.setProductPhoto(item.id, android.util.Base64.encodeToString(bytes.toByteArray(),
                 android.util.Base64.NO_WRAP)) }
             compose.onNodeWithTag("tab-lists").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Listas", substring = false).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithContentDescription("Foto de $name").fetchSemanticsNodes().size == 1
