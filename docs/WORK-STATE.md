@@ -3,7 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `3067f4d`, [CI 48846740066](https://github.com/User-Hell/Contas-Alfa/actions/runs/48846740066), compilação, unitários e 127/127 instrumentados. |
+| Checkpoint funcional aprovado | `d77a8b9`, [CI 48856495545](https://github.com/User-Hell/Contas-Alfa/actions/runs/48856495545), compilação, unitários e 128/128 instrumentados. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
@@ -25,6 +25,13 @@ O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 inst
 ## Reconstrução após a rejeição do Preview 2
 
 O mantenedor rejeitou a fidelidade visual do Preview 2 e determinou a reconstrução das composições pela especificação 93 e pela REV2. `0e2bc3b` recompôs os acessos de Ajustes e separou Backup de Dados e aplicativo. `51054cc` introduziu o horizonte tracejado em Projeções e `70656c7` adicionou minigráficos aos quatro indicadores de Análises. Em `3067f4d`, a captura Android escura em 320 × 640 mostrou a correção do resumo verde e das duas ações de Backup e das colunas positivas verdes em Projeções. As capturas também mostram que a densidade ainda diverge: a automação fica abaixo da primeira tela, falta o botão de voltar da referência e o cabeçalho de Projeções repete o título. Faltam os estados preenchidos de Backup, os subfluxos completos de Ajustes e os gráficos restantes de M09/M10. O [CI 48846740066](https://github.com/User-Hell/Contas-Alfa/actions/runs/48846740066) aprovou 127/127 instrumentados. O bloco não recebeu aceite visual integral.
+
+## Reconstrução por módulo · M02
+
+- **Implementação** — M02 em andamento. Resultado com barra de saldo restante/saídas, filtros por período e tipo em folha, pagamento no editor e diálogo central de exclusão. A linha em repouso esconde o fundo do gesto e o leitor de tela ignora seu texto auxiliar.
+- **Validação funcional** — `d77a8b9`, [CI 48856495545](https://github.com/User-Hell/Contas-Alfa/actions/runs/48856495545), 128/128 instrumentados. O teste parte da aba real e captura Extrato, filtros, editor e exclusão. As duas execuções anteriores falharam, respectivamente, pela captura com duas raízes Compose e pela seleção ambígua de “Excluir”; ambas foram corrigidas.
+- **Comparação visual** — as capturas Android de 320 × 640 incluem barras do sistema e navegação quando visíveis. Confrontadas com a estrutura do HTML, mostram a barra 65/35 e o diálogo central. Ainda há quebra de categoria em largura estreita, diferença no cabeçalho, estados e fluxos de editor a conferir. O navegador bloqueou a abertura local da REV2 por política de URL, portanto a comparação renderizada lado a lado permanece aberta.
+- **Aceite** — o mantenedor ainda não aprovou visualmente o M02. O próximo módulo não foi iniciado.
 
 ## Entregas
 
