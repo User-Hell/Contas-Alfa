@@ -130,7 +130,8 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
     var dayRoles by rememberSaveable { mutableStateOf(semantic.light.encodeRoles()) }
     var nightRoles by rememberSaveable { mutableStateOf(semantic.dark.encodeRoles()) }
     var role by rememberSaveable { mutableStateOf(ColorRole.ACCENT) }
-    val previewLight = mode == 0 || (mode == 2 && deviceLight)
+    var systemPreviewLight by rememberSaveable { mutableStateOf(deviceLight) }
+    val previewLight = if (mode == 2) systemPreviewLight else mode == 0
     val seed = if (previewLight) day else night
     val overrides = decodeRoles(if (previewLight) dayRoles else nightRoles).orEmpty()
     fun override(value: Int?) {
@@ -143,6 +144,12 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         "Grafite" to 0xFF626673.toInt(), "Âmbar" to 0xFFB17620.toInt())
     ArcanumSheet(onDismissRequest = close, title = { Text("Aparência") }, text = {
         AlfaSegments(listOf("Claro", "Escuro", "Sistema"), mode) { mode = it }
+        if (mode == 2) {
+            Text("Editar variante", style = MaterialTheme.typography.labelLarge)
+            AlfaSegments(listOf("Paleta clara", "Paleta escura"), if (systemPreviewLight) 0 else 1) {
+                systemPreviewLight = it == 0
+            }
+        }
         Text(if (previewLight) "Paleta do tema claro" else "Paleta do tema escuro")
         palettes.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,12 +175,9 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         }
         TextButton(onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
         if (custom) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ColorRole.entries.forEach { option ->
-                    androidx.compose.material3.FilterChip(option == role, { role = option }, { Text(option.label) })
-                }
-            }
+            FilterChipRow(ColorRole.entries.map { it.label }, setOf(role.ordinal), onSelect = {
+                role = ColorRole.entries[it]
+            })
             val chosen = overrides[role]
             val swatches = listOf(0xFF6558BD, 0xFF126E92, 0xFF228064, 0xFFC54770, 0xFFB17620, 0xFF494954)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -215,12 +219,13 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         }
         TextButton(onClick = {
             mode = 1
+            systemPreviewLight = deviceLight
             day = DefaultAccent
             night = DefaultAccent
             dayRoles = ""
             nightRoles = ""
         }) { Text("Restaurar aparência original") }
     }, confirmButton = {
-        SheetButton(onClick = { apply(mode == 2, previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
+        SheetButton(onClick = { apply(mode == 2, if (mode == 2) deviceLight else previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
     }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
 }

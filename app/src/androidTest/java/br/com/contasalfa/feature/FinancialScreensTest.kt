@@ -66,6 +66,28 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun appearanceEditsBothPalettesWithoutLeavingSystemTheme() {
+        var applied: Triple<Boolean, Int, Int>? = null
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    SettingsScreen(false, {}, false, {}, null, followsSystem = true,
+                        applyAppearance = { system, _, day, night, _ -> applied = Triple(system, day, night) })
+                }
+            }
+        }
+        compose.onNodeWithText("Editar aparência").performScrollTo().performClick()
+        compose.onNodeWithText("Paleta clara").performClick()
+        compose.onNodeWithText("Oceano").performScrollTo().performClick()
+        compose.onNodeWithText("Paleta escura").performScrollTo().performClick()
+        compose.onNodeWithText("Ametista").performScrollTo().performClick()
+        compose.onNodeWithText("Aplicar aparência").performClick()
+        compose.runOnIdle {
+            assertEquals(Triple(true, 0xFF126E92.toInt(), 0xFF9253AC.toInt()), applied)
+        }
+    }
+
+    @Test
     fun subscriptionBreakdownChangesWithPeriodAndFiltersEndedServices() {
         val month = YearMonth.of(2026, 12)
         val active = br.com.contasalfa.data.FixedSubscription("a", "Streaming", 1, 5500, null, null, "Lazer")
