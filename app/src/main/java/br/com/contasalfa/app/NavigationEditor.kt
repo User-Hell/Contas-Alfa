@@ -48,8 +48,12 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                         modifier = Modifier.semantics { contentDescription = "Remover ${tab.label} da barra" }) { Text("−") }
                 }
             }
+            if (options.tabs.size == 5) Text("A barra está com cinco destinos. Remova um para adicionar outro.")
             AppTab.entries.filterNot { it in options.tabs }.forEach { tab ->
-                TextButton(onClick = { encoded = options.copy(tabs = options.tabs + tab).encode() }) { Text("Adicionar ${tab.label}") }
+                TextButton(enabled = options.tabs.size < 5,
+                    onClick = { encoded = options.copy(tabs = options.tabs + tab).encode() }) {
+                    Text("Adicionar ${tab.label}")
+                }
             }
         }
         TextButton(onClick = { encoded = NavigationOptions().encode() }) { Text("Restaurar navegação original") }

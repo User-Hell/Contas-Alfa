@@ -54,3 +54,25 @@ jobs:
               base64 -w 160 "$capture" | sed "s/^/ARCANUM_CAPTURE $composition /"
             fi
           done
+
+      - name: Build isolated Preview 2
+        if: contains(github.event.head_commit.message, '[preview-2]')
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/arcanum-ci.p12"
+          ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only gradle -Parcanum.ciTestSigning=true -Parcanum.preview=true -Parcanum.versionName=0.19.0-preview.2 :app:assembleRelease
+          mkdir -p preview
+          cp app/build/outputs/apk/release/app-release.apk preview/Arcanum-Preview-2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify preview/Arcanum-Preview-2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging preview/Arcanum-Preview-2.apk > preview/package.txt
+          grep -F "package: name='br.com.contasalfa.preview'" preview/package.txt
+          adb install preview/Arcanum-Preview-2.apk
+          (cd preview && sha256sum Arcanum-Preview-2.apk > SHA256SUMS.txt)
+      - name: Upload Preview 2
+        if: contains(github.event.head_commit.message, '[preview-2]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arcanum-Preview-2
+          path: preview/
+          if-no-files-found: error
+          retention-days: 30

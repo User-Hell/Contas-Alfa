@@ -91,11 +91,12 @@ class FinancialScreensTest {
     fun subscriptionBreakdownChangesWithPeriodAndFiltersEndedServices() {
         val month = YearMonth.of(2026, 12)
         val active = br.com.contasalfa.data.FixedSubscription("a", "Streaming", 1, 5500, null, null, "Lazer")
+        val annual = br.com.contasalfa.data.FixedSubscription("c", "Domínio", 12, 18000, null, null, "Serviços")
         val ended = br.com.contasalfa.data.FixedSubscription("b", "Arquivo antigo", 12, 24000, month, null, null)
         compose.runOnUiThread {
             compose.activity.setContent {
                 ContasAlfaTheme {
-                    SubscriptionsScreen(listOf(active, ended), month, false, null,
+                    SubscriptionsScreen(listOf(active, annual, ended), month, false, null,
                         onBack = {}, onAdd = {}, onManage = {}, onEnd = {}, onResume = {}, onHistory = {})
                 }
             }
@@ -106,7 +107,8 @@ class FinancialScreensTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Anual").performClick()
-        compose.onAllNodesWithText(formatMoney(active.annualCents))[0].assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(active.annualCents + annual.annualCents)).assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(annual.annualCents)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Encerradas").performScrollTo().performClick()
         compose.onNodeWithText("Arquivo antigo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Detalhes").performScrollTo().performClick()

@@ -99,6 +99,9 @@ internal fun SubscriptionsScreen(
                 }
                 if (expanded) {
                     OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
+                    item.next?.reminderDays?.let { days ->
+                        OverviewLine("Lembrete", "", if (days == 0) "No dia da cobrança" else "$days dia(s) antes")
+                    }
                     TextButton(onClick = onHistory) { Text("Histórico") }
                     item.next?.let { TextButton(enabled = !busy, onClick = { onManage(it) }) { Text("Gerenciar cobrança") } }
                     if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
