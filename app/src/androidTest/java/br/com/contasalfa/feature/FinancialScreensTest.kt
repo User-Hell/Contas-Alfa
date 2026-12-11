@@ -66,6 +66,50 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun capturesLedgerAndItsSheetsThroughRealNavigation() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val today = LocalDate.now()
+        val expenseName = "Mercado da comparação M02"
+        val ids = runBlocking {
+            listOf(
+                app.financeRepository.saveTransaction(entry(100_000L, TransactionType.INCOME, today)
+                    .copy(description = "Salário da comparação M02"), null, 1),
+                app.financeRepository.saveTransaction(entry(35_000L, TransactionType.EXPENSE, today)
+                    .copy(description = expenseName, category = "Alimentação"), null, 1),
+            )
+        }
+        fun capture(name: String) {
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        try {
+            compose.onNodeWithTag("tab-transactions").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(expenseName).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000L))
+            capture("extrato-navegacao")
+            compose.onNodeWithText("Filtros").performScrollTo().performClick()
+            compose.onNodeWithText("Filtros do extrato").assertIsDisplayed()
+            capture("extrato-filtros")
+            compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+            compose.onNodeWithText(expenseName).performScrollTo().performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Editar lançamento").fetchSemanticsNodes().isNotEmpty()
+            }
+            capture("extrato-editor")
+            compose.onNodeWithText("Excluir").performScrollTo().performClick()
+            compose.onNodeWithText("Excluir lançamento?").assertIsDisplayed()
+            capture("extrato-exclusao")
+            compose.onNodeWithText("Excluir lançamento?").assertIsDisplayed()
+        } finally {
+            runBlocking { ids.forEach { app.financeRepository.deleteTransaction(it) } }
+        }
+    }
+
+    @Test
     fun projectionHorizonSeparatesAccumulatedMarginFromMissingMonths() {
         val today = LocalDate.of(2026, 12, 1)
         val month = YearMonth.from(today)

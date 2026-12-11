@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -188,7 +189,8 @@ internal fun TransactionEditorScreen(
             }
             AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
                 enabled = !saving && !scanning) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
-            AmountField(amount, focus, saving || scanning, submitted, count, ::submit)
+            val valueTint = if (type == TransactionType.INCOME) incomeAccent() else MaterialTheme.colorScheme.error
+            AmountField(amount, focus, saving || scanning, submitted, count, valueTint, ::submit)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
                     leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
@@ -248,7 +250,10 @@ internal fun TransactionEditorScreen(
                     }
                 }
                 if (type == TransactionType.EXPENSE) {
-                    FilterChip(credit, { credit = !credit }, { Text("Crédito") }, enabled = !saving)
+                    Text("Forma de pagamento", style = MaterialTheme.typography.labelLarge)
+                    AlfaSegments(listOf("À vista", "Crédito"), if (credit) 1 else 0, !saving) {
+                        credit = it == 1
+                    }
                     if (credit && cards.isNotEmpty()) AssistChip(
                         onClick = { keyboard?.hide(); chooseCard = true },
                         label = { Text(selectedCard?.name ?: "Selecionar cartão") },
@@ -339,13 +344,9 @@ internal fun TransactionEditorScreen(
         )
     }
     if (delete && onDelete != null) {
-        ArcanumSheet(
-            onDismissRequest = { delete = false },
-            title = { Text("Excluir lançamento?") },
-            text = { Text(if (installmentCount > 1) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.") },
-            confirmButton = { SheetButton(onClick = { delete = false; onDelete() }, destructive = true) { Text("Excluir") } },
-            dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancelar") } },
-        )
+        LedgerDeleteDialog(transaction, installmentCount > 1,
+            dismiss = { delete = false },
+            confirm = { delete = false; onDelete() })
     }
 }
 
@@ -356,20 +357,22 @@ private fun AmountField(
     saving: Boolean,
     submitted: Boolean,
     count: Int?,
+    tint: androidx.compose.ui.graphics.Color,
     onSubmit: () -> Unit,
 ) {
     val value = amount.value
     BasicTextField(
         value = value,
         onValueChange = { amount.value = it },
-        textStyle = AlfaTokens.Number.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 42.sp),
+        textStyle = AlfaTokens.Number.copy(color = tint, fontSize = 42.sp),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
             Surface(
                 shape = AlfaTokens.Card,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("R$  ", style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

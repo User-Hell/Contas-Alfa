@@ -7,6 +7,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -315,7 +322,7 @@ fun TransactionsScreen(
                 scope = scope.joinToString(" · "),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { showFilters = true }) {
+                androidx.compose.material3.OutlinedButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
                     val tint = MaterialTheme.colorScheme.primary
                     Canvas(Modifier.size(18.dp)) {
                         listOf(.32f, .68f).forEachIndexed { index, fraction ->
@@ -332,8 +339,8 @@ fun TransactionsScreen(
         groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
             val label = when (date) {
-                today -> "Hoje"
-                today.minusDays(1) -> "Ontem"
+                today -> "Hoje · ${date.format(DateTimeFormatter.ofPattern("d MMM", brazil))}"
+                today.minusDays(1) -> "Ontem · ${date.format(DateTimeFormatter.ofPattern("d MMM", brazil))}"
                 else -> date.format(DateTimeFormatter.ofPattern("d MMM", brazil))
             }
             item(key = "day-$day") {
@@ -344,8 +351,9 @@ fun TransactionsScreen(
                 ) {
                     Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val daily = calculateMonthlyBudget(summaryFromRealizedLedger(month, entries), today).realBalanceCents
                     Text(
-                        formatMoney(calculateMonthlyBudget(summaryFromRealizedLedger(month, entries), today).realBalanceCents),
+                        (if (daily > 0) "+" else "") + formatMoney(daily),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -354,7 +362,8 @@ fun TransactionsScreen(
             items(entries, key = { it.id }) { entry ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
                 TransactionList(listOf(entry), onEdit, showDate = false, integrated = true,
-                    requestDelete = onDelete?.let { { id -> deleting = id } })
+                    requestDelete = onDelete?.let { { id -> deleting = id } },
+                    sourceLabel = LedgerFilterType.entries.firstOrNull { it.source != null && it.source == expenseSources[entry.id] }?.label)
             }
         }
         if (groups.isEmpty()) item {
@@ -393,31 +402,10 @@ fun TransactionsScreen(
     }
     deleting?.let { id ->
         val entry = transactions.firstOrNull { it.id == id && !it.isManagedPayment }
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Excluir lançamento?") },
-            text = {
-                if (entry == null) {
-                    Text("Este lançamento não está mais disponível.")
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${entry.description.ifBlank { "Lançamento" }} · ${formatMoney(entry.amountCents)}")
-                        if (entry.creditGroup != null) Text("Todas as parcelas serão removidas.")
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = entry != null,
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    onClick = { deleting = null; onDelete?.invoke(id) },
-                ) { Text("Excluir") }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
-        )
+        LedgerDeleteDialog(entry, entry?.creditGroup != null,
+            dismiss = { deleting = null },
+            confirm = { deleting = null; onDelete?.invoke(id) })
+
     }
 }
 
@@ -447,22 +435,34 @@ private fun LedgerFilterSheet(
         onDismissRequest = onDismiss,
         title = { Text("Filtros do extrato") },
         text = {
-            Text("Tipo")
-            FilterChipRow(LedgerFilterType.entries.map { it.label }, setOf(selectedType.ordinal)) {
-                selectedType = LedgerFilterType.entries[it]
+            LedgerFilterGroup("Período") {
+                Text("Dias 1 a ${monthDays.last} da competência, desde ${period.start.format(transactionDateFormat)}",
+                    style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
+                        label = { Text("Dia inicial") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                    OutlinedTextField(end, { end = it }, Modifier.weight(1f), singleLine = true,
+                        label = { Text("Dia final") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                }
+                if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
             }
-            Text("Dias 1 a ${monthDays.last} do período, a partir de ${period.start.format(transactionDateFormat)}")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
-                    label = { Text("Dia inicial") },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-                OutlinedTextField(end, { end = it }, Modifier.weight(1f), singleLine = true,
-                    label = { Text("Dia final") },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            LedgerFilterGroup("Tipos") {
+                LedgerFilterType.entries.forEachIndexed { index, option ->
+                    if (index > 0) HorizontalDivider()
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(option == selectedType, role = Role.RadioButton) { selectedType = option },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(option.label, Modifier.weight(1f))
+                        RadioButton(selected = option == selectedType, onClick = null)
+                    }
+                }
             }
-            if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
             TextButton(onClick = {
                 selectedType = LedgerFilterType.ALL
                 selectedCategory = null
@@ -470,10 +470,11 @@ private fun LedgerFilterSheet(
                 end = ""
             }) { Text("Limpar seleção") }
             if (categories.isNotEmpty() || selectedCategory != null) {
-                Text("Categoria")
-                val choices = (categories + listOfNotNull(category)).distinct()
-                FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
-                    selectedCategory = choices[index].takeUnless { it == selectedCategory }
+                LedgerFilterGroup("Categoria") {
+                    val choices = (categories + listOfNotNull(category)).distinct()
+                    FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
+                        selectedCategory = choices[index].takeUnless { it == selectedCategory }
+                    }
                 }
             }
         },
@@ -490,7 +491,7 @@ private fun LedgerFilterSheet(
 private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: String) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
-    FinanceCard {
+    LedgerFilterGroup {
         Text("Resultado das movimentações", style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant)
         Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
@@ -499,9 +500,17 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: Stri
             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().height(9.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant),
             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (income > 0) Box(Modifier.weight(income.toFloat()).height(9.dp).background(positive, AlfaTokens.Pill))
-            if (expenses > 0) Box(Modifier.weight(expenses.toFloat()).height(9.dp).background(colors.error, AlfaTokens.Pill))
+            val remaining = spare.coerceAtLeast(0L)
+            val spent = expenses.coerceAtLeast(0L)
+            if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).height(9.dp).background(positive))
+            if (spent > 0) Box(Modifier.weight(spent.toFloat()).height(9.dp).background(colors.error))
         }
+        Text(when {
+            income <= 0L && expenses > 0L -> "Saídas sem entradas no recorte"
+            spare < 0L -> "Saídas acima das entradas"
+            income > 0L -> "Saldo restante e saídas sobre as entradas"
+            else -> "Sem movimentações no recorte"
+        }, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))
             LedgerMetric("Saídas realizadas", expenses, colors.error, Modifier.weight(1f))
@@ -526,6 +535,7 @@ internal fun TransactionList(
     showDate: Boolean = true,
     requestDelete: ((Long) -> Unit)? = null,
     integrated: Boolean = false,
+    sourceLabel: String? = null,
 ) {
     if (transactions.isEmpty()) {
         Text("Nenhum lançamento encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -577,9 +587,13 @@ internal fun TransactionList(
                 if (transaction.isManagedPayment && transaction.category == "Fixos") {
                     Text(if (income) "Fixo · Recebido" else "Fixo · Pago",
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                } else if (integrated) {
+                    val detail = listOfNotNull(transaction.category.takeUnless { it == "Sem categoria" },
+                        if (income) "Recebido" else sourceLabel).distinct().joinToString(" · ")
+                    if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant)
                 } else if (transaction.category != "Sem categoria" && transaction.description.isNotBlank()) {
-                    if (integrated) Text(transaction.category, style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant) else CategoryTag(transaction.category)
+                    CategoryTag(transaction.category)
                 }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -639,4 +653,52 @@ internal fun TransactionList(
         }
         if (index < transactions.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+@Composable
+private fun LedgerFilterGroup(title: String? = null, content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun LedgerDeleteDialog(
+    entry: TransactionEntity?, bundled: Boolean, dismiss: () -> Unit, confirm: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = dismiss,
+        icon = {
+            Box(Modifier.size(44.dp).background(colors.errorContainer, AlfaTokens.Pill),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Delete, contentDescription = null, tint = colors.onErrorContainer)
+            }
+        },
+        title = { Text("Excluir lançamento?") },
+        text = {
+            if (entry == null) Text("Este lançamento não está mais disponível.")
+            else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (bundled) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.")
+                Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLow) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.description.ifBlank { "Lançamento" }, Modifier.weight(1f))
+                        Text(formatMoney(entry.amountCents), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = confirm, enabled = entry != null,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
+                Text("Excluir")
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancelar") } },
+    )
 }
