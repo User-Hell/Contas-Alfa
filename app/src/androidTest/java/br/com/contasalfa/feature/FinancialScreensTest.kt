@@ -131,13 +131,13 @@ class FinancialScreensTest {
         java.io.File(compose.activity.cacheDir, "rev2-projecoes.png").outputStream().use {
             check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
+        compose.onNodeWithText("6 meses").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Margem acumulada indisponível. 3 de 6 meses têm base de cálculo.")
+            .assertIsDisplayed()
         compose.onNodeWithText("Composição").performScrollTo().performClick()
         compose.onNodeWithText("Composição (Sankey)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Margem livre", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("100,0% da receita prevista").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("6 meses").performScrollTo().performClick()
-        compose.onNodeWithText("Margem acumulada indisponível. 3 de 6 meses têm base de cálculo.")
-            .performScrollTo().assertIsDisplayed()
     }
 
     @Test
