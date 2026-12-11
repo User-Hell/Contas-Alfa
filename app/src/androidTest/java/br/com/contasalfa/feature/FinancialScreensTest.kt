@@ -66,6 +66,31 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun projectionHorizonSeparatesAccumulatedMarginFromMissingMonths() {
+        val today = LocalDate.of(2026, 12, 1)
+        val month = YearMonth.from(today)
+        val periods = (1L..3L).map { MonthlySummary(month.plusMonths(it), 0L, 10_000L, null) }
+        val projection = br.com.contasalfa.finance.ShoppingProjection(periods, today)
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        FinanceScreen(title = "Projeções") { FinancialProjectionCard(projection) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Margem livre acumulada").assertIsDisplayed()
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.cacheDir, "rev2-projecoes.png").outputStream().use {
+            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        compose.onNodeWithText("6 meses").performClick()
+        compose.onNodeWithText("Margem acumulada indisponível. 3 de 6 meses têm base de cálculo.")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun rendersSeparateSettingsBackupAndStorageCompositions() {
         val application = compose.activity.application as ContasAlfaApplication
         val screen = mutableStateOf(0)

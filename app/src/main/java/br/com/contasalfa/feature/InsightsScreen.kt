@@ -9,6 +9,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,8 +147,10 @@ internal fun InsightsScreen(
             val colors = MaterialTheme.colorScheme
             val negative = budget.realBalanceCents < 0L
             Surface(
+                modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
                 color = if (negative) colors.errorContainer else colors.tertiaryContainer,
+                contentColor = if (negative) colors.onErrorContainer else colors.onTertiaryContainer,
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     InsightHeading("Resultado realizado")
@@ -165,14 +169,19 @@ internal fun InsightsScreen(
                     InsightAmount("Saídas realizadas", budget.cashExpenseCents)
                 }
             }
+            val recent = trend.filter { it.month <= month && it.month > month.minusMonths(6) }.sortedBy { it.month }
             InsightHeading("Seu desempenho")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InsightMetric("Resultado", formatMoney(budget.realBalanceCents), Modifier.weight(1f))
-                InsightMetric("Despesas", formatMoney(budget.cashExpenseCents), Modifier.weight(1f))
+                InsightMetric("Resultado", formatMoney(budget.realBalanceCents), Modifier.weight(1f),
+                    recent.map { it.month to it.realBalanceCents }, colors.tertiary)
+                InsightMetric("Despesas", formatMoney(budget.cashExpenseCents), Modifier.weight(1f),
+                    recent.map { it.month to it.cashExpenseCents }, colors.error)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InsightMetric("Receitas", formatMoney(budget.receivedIncomeCents), Modifier.weight(1f))
-                InsightMetric("Taxa de resultado", marginLabel, Modifier.weight(1f))
+                InsightMetric("Receitas", formatMoney(budget.receivedIncomeCents), Modifier.weight(1f),
+                    recent.map { it.month to it.receivedIncomeCents }, colors.primary)
+                InsightMetric("Taxa de resultado", marginLabel, Modifier.weight(1f),
+                    recent.map { it.month to it.realizedMarginBasisPoints() }, colors.secondary)
             }
             FinanceCard {
                 InsightHeading("Compromissos e saldo previsto")
@@ -488,11 +497,39 @@ internal fun InsightsScreen(
 }
 
 @Composable
-private fun InsightMetric(label: String, value: String, modifier: Modifier) {
+private fun InsightMetric(
+    label: String, value: String, modifier: Modifier,
+    history: List<Pair<YearMonth, Long?>>, color: Color,
+) {
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium)
             Text(value, style = MaterialTheme.typography.titleMedium)
+            val known = history.mapNotNull { it.second }
+            if (known.size >= 2) {
+                Canvas(Modifier.fillMaxWidth().height(32.dp)) {
+                    val first = history.first().first
+                    val span = java.time.temporal.ChronoUnit.MONTHS.between(first, history.last().first)
+                        .coerceAtLeast(1L)
+                    val low = known.min().toDouble()
+                    val range = known.max().toDouble() - low
+                    fun point(month: YearMonth, amount: Long): Offset {
+                        val x = size.width * java.time.temporal.ChronoUnit.MONTHS.between(first, month) / span
+                        val level = if (range == 0.0) 0.5f else ((amount.toDouble() - low) / range).toFloat()
+                        return Offset(x, size.height * (0.9f - 0.8f * level))
+                    }
+                    history.zipWithNext().forEach { (left, right) ->
+                        val start = left.second
+                        val end = right.second
+                        if (start != null && end != null && right.first == left.first.plusMonths(1)) {
+                            drawLine(color, point(left.first, start), point(right.first, end), 2.dp.toPx())
+                        }
+                    }
+                    history.forEach { (month, amount) ->
+                        if (amount != null) drawCircle(color, 2.dp.toPx(), point(month, amount))
+                    }
+                }
+            }
         }
     }
 }
