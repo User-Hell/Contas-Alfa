@@ -3,7 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `1385507`, [CI 48724268618](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618), compilação, unitários e 125/125 instrumentados. |
+| Checkpoint funcional aprovado | `b28d624`, [CI 48727379473](https://github.com/User-Hell/Contas-Alfa/actions/runs/48727379473), compilação, unitários e 125/125 instrumentados. Upload de Preview bloqueado pela cota. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
@@ -17,6 +17,10 @@ O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, 
 Assinaturas `859e3e1` ganhou barra proporcional, legenda e lista integrada. Fixos mostra quantidade ativa e custo mensal equivalente. Aparência `7fbff60` edita as duas variantes no modo Sistema. Home `606f3ba` compartilha a grade responsiva entre o editor e a tela principal. A captura de Assinaturas no [CI 48722824425](https://github.com/User-Hell/Contas-Alfa/actions/runs/48722824425) mostrou o resumo, a barra, a legenda, o filtro e o início da lista em 320 × 640, com um serviço ativo. Faltam o confronto com vários serviços e cobrança próxima, outras configurações de tela e a revisão dos fluxos restantes antes de declarar o Preview 2 pronto.
 
 O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/48723002451) executou 125 instrumentados e registrou 1 falha no teste novo de Aparência ao confirmar a folha. `1385507` passou a rolar até o botão e verificar sua visibilidade antes de tocar. [CI 48724268618](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618) aprovou compilação, unitários e 125/125 instrumentados em `1385507`.
+
+## Build do Preview 2
+
+O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 instrumentados. O [CI 48727379473](https://github.com/User-Hell/Contas-Alfa/actions/runs/48727379473) gerou, verificou e instalou o Preview 2 (`br.com.contasalfa.preview`, `0.19.0-preview.2`). A entrega falhou na etapa Upload Preview 2 por cota de artefatos do GitHub Actions. O build é isolado e usa chave temporária de CI. A cobertura de Assinaturas compara dois serviços ativos e distingue o custo da legenda do valor da cobrança. As tentativas [48726673644](https://github.com/User-Hell/Contas-Alfa/actions/runs/48726673644) e [48726749024](https://github.com/User-Hell/Contas-Alfa/actions/runs/48726749024) falharam na compilação por acesso a campo ausente no modelo de assinatura, retirado no checkpoint aprovado.
 
 ## Entregas
 

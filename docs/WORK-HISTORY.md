@@ -22,6 +22,10 @@ Assinaturas `859e3e1` ganhou barra proporcional, legenda e lista integrada. Fixo
 
 O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/48723002451) executou 125 instrumentados e registrou 1 falha no teste novo de Aparência ao confirmar a folha. `1385507` passou a rolar até o botão e verificar sua visibilidade antes de tocar. [CI 48724268618](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618) aprovou compilação, unitários e 125/125 instrumentados em `1385507`.
 
+## Build e distribuição do Preview 2
+
+O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 instrumentados. O [CI 48727379473](https://github.com/User-Hell/Contas-Alfa/actions/runs/48727379473) gerou, verificou e instalou o Preview 2 (`br.com.contasalfa.preview`, `0.19.0-preview.2`). A entrega falhou na etapa Upload Preview 2 por cota de artefatos do GitHub Actions. O build é isolado e usa chave temporária de CI. A cobertura de Assinaturas compara dois serviços ativos e distingue o custo da legenda do valor da cobrança. As tentativas [48726673644](https://github.com/User-Hell/Contas-Alfa/actions/runs/48726673644) e [48726749024](https://github.com/User-Hell/Contas-Alfa/actions/runs/48726749024) falharam na compilação por acesso a campo ausente no modelo de assinatura, retirado no checkpoint aprovado.
+
 ## Retomada a partir de a67c2f4
 
 - **Cartões e Compras** · `07c67b6`, `b20bf80`, `367a3c1`: antecipar e estornar uma parcela atualiza o componente vinculado e o checkout no mesmo commit Room. Os valores originais permanecem no histórico. O custo atual é reconciliado em centavos entre produtos, inclusive após remapeamento. A proteção de pagamentos e ajustes é mantida. A leitura de históricos legados sem ID de produto foi restabelecida.
