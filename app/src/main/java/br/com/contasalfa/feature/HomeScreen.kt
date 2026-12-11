@@ -73,6 +73,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.MonthlySummary
@@ -352,32 +353,7 @@ internal fun HomeScreen(
             HomeDensity.SPACIOUS -> 24.dp
         }
         val visibleModules = modules.filter { it != HomeModule.DUE || onDueTool != null }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val canSplit = maxWidth >= 340.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.2f
-            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                val rows = buildList {
-                    var index = 0
-                    while (index < visibleModules.size) {
-                        val module = visibleModules[index++]
-                        val next = visibleModules.getOrNull(index)
-                        if (canSplit && module in display.halfWidth && next != null && next in display.halfWidth) {
-                            add(listOf(module, next))
-                            index++
-                        } else add(listOf(module))
-                    }
-                }
-                rows.forEach { row ->
-                    key(row.first()) {
-                        if (canSplit && row.first() in display.halfWidth) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                                row.forEach { module -> Box(Modifier.weight(1f)) { renderModule(module) } }
-                                if (row.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        } else renderModule(row.first())
-                    }
-                }
-            }
-        }
+        HomeModuleGrid(visibleModules, display.halfWidth, spacing, renderModule)
         var showDetails by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showDetails = !showDetails }) {
             Text(if (showDetails) "Recolher detalhes" else "Detalhes do mês")
@@ -602,6 +578,41 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
                     Text("${(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
                 } else if (negative) {
                     Text("!", style = MaterialTheme.typography.titleLarge, color = accent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeModuleGrid(
+    modules: List<HomeModule>,
+    halfWidth: Set<HomeModule>,
+    spacing: Dp,
+    renderModule: @Composable (HomeModule) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val canSplit = maxWidth >= 340.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.2f
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            val rows = buildList {
+                var index = 0
+                while (index < modules.size) {
+                    val module = modules[index++]
+                    val next = modules.getOrNull(index)
+                    if (canSplit && module in halfWidth && next != null && next in halfWidth) {
+                        add(listOf(module, next))
+                        index++
+                    } else add(listOf(module))
+                }
+            }
+            rows.forEach { row ->
+                key(row.first()) {
+                    if (canSplit && row.first() in halfWidth) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                            row.forEach { module -> Box(Modifier.weight(1f)) { renderModule(module) } }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    } else renderModule(row.first())
                 }
             }
         }

@@ -107,13 +107,11 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
             HomeDensity.BALANCED -> 8.dp
             HomeDensity.SPACIOUS -> 12.dp
         }
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            order.forEach { module ->
-                Box(Modifier.fillMaxWidth(if (module in display.halfWidth) .5f else 1f)
-                    .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(8.dp)) {
-                    Text(if (module == HomeModule.LIMITS) "${module.label} · ${display.limits.label}" else module.label,
-                        style = MaterialTheme.typography.labelMedium)
-                }
+        HomeModuleGrid(order.filter { it in available }, display.halfWidth, gap) { module ->
+            Box(Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(8.dp)) {
+                Text(if (module == HomeModule.LIMITS) "${module.label} · ${display.limits.label}" else module.label,
+                    style = MaterialTheme.typography.labelMedium)
             }
         }
         TextButton(onClick = {
