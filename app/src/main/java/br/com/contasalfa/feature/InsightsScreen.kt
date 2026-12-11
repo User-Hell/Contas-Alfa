@@ -88,6 +88,7 @@ internal fun InsightsScreen(
     onOpenProtection: (() -> Unit)? = null,
     onOpenCommitments: (() -> Unit)? = null,
     fullTrend: kotlinx.coroutines.flow.Flow<List<br.com.contasalfa.finance.RealizedMonth>>? = null,
+    onOpenProjections: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -460,6 +461,12 @@ internal fun InsightsScreen(
             InsightSpendingPatterns(insights, result.value?.second, onOpenSpendingDay)
         }
         if (isOverview) {
+            onOpenProjections?.let { open ->
+                FinanceCard {
+                    InsightHeading("Próximos meses")
+                    TextButton(onClick = open) { Text("Abrir projeções") }
+                }
+            }
             FinanceCard {
                 InsightHeading("O que merece sua atenção")
                 val signals = listOfNotNull(diagnostics.realizedDeficit, diagnostics.increaseInPaidSpending,

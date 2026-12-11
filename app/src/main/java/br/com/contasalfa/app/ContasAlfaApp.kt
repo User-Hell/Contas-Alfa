@@ -507,6 +507,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 maxMonth = maxOf(currentMonth, month),
                                 onOpenHistory = { openReport(month, HISTORY_ROUTE) },
                                 onOpenSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
+                                onOpenProjections = { openDetail(ToolPage.PROJECTION.route) },
                                 onOpenCalendarHabits = { openReport(month, CALENDAR_ROUTE, calendarHabits = true) },
                                 onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
                             )
