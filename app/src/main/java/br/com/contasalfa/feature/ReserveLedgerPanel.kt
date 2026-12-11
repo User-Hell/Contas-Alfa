@@ -785,14 +785,54 @@ private fun ReserveMovementEditor(balance: ReserveAccountBalance, initialDirecti
     var amount by rememberSaveable { mutableStateOf("") }
     var direction by rememberSaveable { mutableIntStateOf(initialDirection) }
     val cents = parseMoney(amount)
-    ArcanumSheet(onDismissRequest = close, title = { Text(balance.account.name) }, text = {
-        Text("Movimento de hoje · guardado: ${formatMoney(balance.savedCents)}")
-        AlfaSegments(listOf("Aporte", "Retirada"), direction) { direction = it }
+    val emergency = balance.account.id == EMERGENCY_RESERVE_ID
+    val colors = MaterialTheme.colorScheme
+    val tint = if (direction == 0) br.com.contasalfa.app.incomeAccent() else colors.error
+    val after = cents?.let { if (direction == 0) balance.savedCents + it else balance.savedCents - it }
+    val fraction = limitUsageRatio(balance.savedCents, balance.account.targetCents).coerceIn(0f, 1f)
+    ArcanumSheet(onDismissRequest = close,
+        title = { Text(if (emergency) "Movimentar reserva" else "Movimentar dinheiro") }, text = {
+        AlfaSegments(listOf("Aporte", "Retirada"), direction, enabled = !busy) { direction = it }
         SheetMoneyField(amount, { amount = it }, "Valor", !busy)
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            color = lerp(colors.surfaceContainer, tint, 0.10f)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(balance.account.name, style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Guardado", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.titleSmall)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text("Alvo", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(balance.account.targetCents), style = MaterialTheme.typography.titleSmall)
+                    }
+                    if (emergency) ProtectionShield(fraction, Modifier.size(38.dp, 44.dp))
+                }
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = tint)
+            }
+        }
+        if (after != null && after >= 0L) {
+            val projected = limitUsageRatio(after, balance.account.targetCents)
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                color = colors.surfaceContainerLow) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (emergency) "Impacto na proteção" else "Novo progresso",
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(formatMoney(after), style = MaterialTheme.typography.headlineSmall)
+                    LinearProgressIndicator(progress = { projected.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(), color = tint)
+                    Text("Prévia · ${(projected * 100).toInt()}% do alvo", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("Data · hoje", style = MaterialTheme.typography.bodySmall)
+        error?.let { Text(it, color = colors.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && cents != null && cents > 0,
-            onClick = { confirm(operation, checkNotNull(cents) * if (direction == 0) 1 else -1) }) { Text("Confirmar") }
+            onClick = { confirm(operation, checkNotNull(cents) * if (direction == 0) 1 else -1) }) {
+            Text(if (direction == 0) "Confirmar aporte" else "Confirmar retirada")
+        }
     })
 }
 

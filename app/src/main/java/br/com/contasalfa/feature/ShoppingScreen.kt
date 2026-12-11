@@ -69,6 +69,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var acquisitionHistory by rememberSaveable { mutableStateOf(false) }
+    var showingFilters by rememberSaveable { mutableStateOf(false) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
     var scopedCartIds by rememberSaveable { mutableStateOf(longArrayOf()) }
     var platform by rememberSaveable { mutableStateOf<String?>(null) }
@@ -128,6 +129,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             { id, name, icon, tint -> update { repository.saveCollection(id, name, icon, tint) } },
             { item -> update { repository.deleteCollection(item) } })
         return
+    }
+    if (showingFilters) {
+        ShoppingSelectionSheet(filter, priorityFilter, onClose = { showingFilters = false }) { status, priority ->
+            filter = status
+            priorityFilter = priority
+            showingFilters = false
+        }
     }
     if (acquisitionHistory) {
         AcquisitionHistory(repository) { acquisitionHistory = false }
@@ -277,6 +285,25 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         item {
+            ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
+            val scopedCart = visible.filter { it.status == ListStatus.CART }
+            if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
+                TextButton(enabled = !busy, onClick = {
+                    scopedCartIds = scopedCart.map { it.id }.toLongArray()
+                    purchaseId = SCOPED_CART_DRAFT_ID
+                }) { Text("Revisar itens do recorte · ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}") }
+            }
+        }
+
+        item {
+            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
+                { collectionId = it }, { managingCollections = true })
+            if (collection != null) Text("Filtrando: ${collection.name}")
+            TextButton(onClick = { acquisitionHistory = true }) { Text("Histórico de aquisições") }
+            var showSummary by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { showSummary = !showSummary }) {
+                Text(if (showSummary) "Ocultar resumo do recorte" else "Resumo do recorte")
+            }
             val costs = visible.associate { item ->
                 item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
             }
@@ -285,7 +312,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
             val known = sections.sumOf { it.second }
             val colors = MaterialTheme.colorScheme
-            FinanceCard {
+            if (showSummary) FinanceCard {
                 SectionHeading("Resumo de compras", Icons.Outlined.ShoppingCart)
                 Text(formatMoney(known), style = AlfaTokens.Title)
                 Text("Total conhecido no recorte", style = MaterialTheme.typography.labelMedium)
@@ -303,40 +330,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
                 if (costs.values.any { it == null }) Text("Itens sem preço ficam fora do total.",
                     style = MaterialTheme.typography.bodySmall)
-                if (cart.isNotEmpty()) {
-                    HorizontalDivider()
-                    OverviewLine("Carrinho completo", "", formatMoney(total))
-                    monthlyBalance?.let { balance ->
-                        OverviewLine("Sobra estimada após o carrinho", "", formatMoney(balance - total))
-                    }
-                    val scopedCart = visible.filter { it.status == ListStatus.CART }
-                    if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
-                        OverviewLine("Carrinho no recorte", "", formatMoney(scopedCart.sumOf { it.price ?: 0L }))
-                        Button(enabled = !busy, onClick = {
-                            scopedCartIds = scopedCart.map { it.id }.toLongArray()
-                            purchaseId = SCOPED_CART_DRAFT_ID
-                        }) { Text("Revisar itens do recorte") }
-                    }
-                    Button(enabled = !busy, onClick = { purchaseId = -1L }) { Text("Revisar carrinho") }
-                }
             }
         }
         item {
-            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
-                { collectionId = it }, { managingCollections = true })
-            if (collection != null) Text("Filtrando: ${collection.name}")
-            TextButton(onClick = { acquisitionHistory = true }) { Text("Histórico de aquisições") }
-        }
-        item {
-            val statuses = listOf<ListStatus?>(null) + ListStatus.entries
-            FilterChipRow(statuses.map { it?.label ?: "Todos" }, setOf(statuses.indexOf(filter))) {
-                filter = statuses[it]
-            }
-            if (list.isNotEmpty()) {
-                val priorities = listOf<ListPriority?>(null) + ListPriority.entries
-                FilterChipRow(priorities.map { it?.label ?: "Toda prioridade" }, setOf(priorities.indexOf(priorityFilter))) {
-                    priorityFilter = priorities[it]?.takeUnless { value -> value == priorityFilter }
-                }
+            val activeFilters = listOfNotNull(filter?.label, priorityFilter?.label)
+            OutlinedButton(onClick = { showingFilters = true }) {
+                Text(if (activeFilters.isEmpty()) "Filtros de compras" else "Filtros · ${activeFilters.joinToString(" · ")}")
             }
         }
         if (list.isNotEmpty()) item {
@@ -632,4 +631,67 @@ internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.
         }
     }
     return bitmap
+}
+
+@Composable
+private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy: Boolean, review: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val income = br.com.contasalfa.app.incomeAccent()
+    Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surfaceContainerHigh) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Seu carrinho", style = MaterialTheme.typography.titleSmall)
+            Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+            Text(if (count == 0) "Nenhum produto no carrinho" else "$count produtos",
+                style = MaterialTheme.typography.bodySmall)
+            if (count > 0 && available != null) {
+                val remaining = available - total
+                Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surfaceContainerLow) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Disponível agora", style = MaterialTheme.typography.labelMedium)
+                                Text(formatMoney(available))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("Após a compra", style = MaterialTheme.typography.labelMedium)
+                                Text(formatMoney(remaining), color = if (remaining < 0L) colors.error else colors.onSurface)
+                            }
+                        }
+                        if (available > 0L) LinearProgressIndicator(
+                            progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = if (remaining < 0L) colors.error else colors.primary,
+                            trackColor = income,
+                        )
+                        Text("Estimativa dos preços conhecidos", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (count > 0) Button(review, Modifier.fillMaxWidth(), enabled = !busy) { Text("Revisar carrinho") }
+        }
+    }
+}
+
+@Composable
+private fun ShoppingSelectionSheet(
+    initialStatus: ListStatus?, initialPriority: ListPriority?, onClose: () -> Unit,
+    apply: (ListStatus?, ListPriority?) -> Unit,
+) {
+    var status by rememberSaveable { mutableStateOf(initialStatus) }
+    var priority by rememberSaveable { mutableStateOf(initialPriority) }
+    val statuses = ListStatus.entries
+    val priorities = ListPriority.entries
+    ArcanumSheet(onDismissRequest = onClose, title = { Text("Filtros") }, text = {
+        Text("Status", style = MaterialTheme.typography.titleMedium)
+        FilterChipRow(statuses.map { it.label }, setOf(statuses.indexOfFirst { it == status })) {
+            status = statuses[it].takeUnless { selected -> status == selected }
+        }
+        Text("Prioridade", style = MaterialTheme.typography.titleMedium)
+        FilterChipRow(priorities.map { it.label }, setOf(priorities.indexOfFirst { it == priority })) {
+            priority = priorities[it].takeUnless { selected -> priority == selected }
+        }
+        TextButton(onClick = { status = null; priority = null }) { Text("Limpar seleção") }
+    }, confirmButton = {
+        SheetButton(onClick = { apply(status, priority) }) { Text("Aplicar filtros") }
+    })
 }
