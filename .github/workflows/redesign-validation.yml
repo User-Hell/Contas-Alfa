@@ -72,6 +72,22 @@ jobs:
         with:
           ref: ${{ env.PREVIEW_COMMIT }}
           persist-credentials: false
+      - name: Verify permission to create the exact Preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --jq .object.sha 2>/dev/null)"; then
+            [[ "$existing" == "$PREVIEW_COMMIT" ]]
+          else
+            gh auth setup-git
+            git push "https://github.com/$GITHUB_REPOSITORY.git" "$PREVIEW_COMMIT:refs/tags/$PREVIEW_TAG"
+          fi
+          if ! gh release view "$PREVIEW_TAG" >/dev/null 2>&1; then
+            gh release create "$PREVIEW_TAG" --verify-tag --target "$PREVIEW_COMMIT" --draft --prerelease --latest=false --title 'Arcanum — Preview 2' --notes "APK de testes do commit $PREVIEW_COMMIT. Pacote separado: br.com.contasalfa.preview. Assinatura de teste exclusiva deste build."
+          else
+            test "$(gh release view "$PREVIEW_TAG" --json isDraft --jq .isDraft)" = true
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -125,7 +141,7 @@ jobs:
           release=(--repo "$GITHUB_REPOSITORY")
           status="$(gh release view "$PREVIEW_TAG" "${release[@]}" --json isDraft,targetCommitish --jq '[.isDraft, .targetCommitish] | @tsv' 2>/dev/null || true)"
           if [[ -z "$status" ]]; then
-            gh release create "$PREVIEW_TAG" "${release[@]}" --target "$PREVIEW_COMMIT" --draft --prerelease --latest=false --title 'Arcanum — Preview 2' --notes "APK de testes do commit $PREVIEW_COMMIT. Pacote separado: br.com.contasalfa.preview. Assinatura de teste exclusiva deste build."
+            gh release create "$PREVIEW_TAG" "${release[@]}" --verify-tag --target "$PREVIEW_COMMIT" --draft --prerelease --latest=false --title 'Arcanum — Preview 2' --notes "APK de testes do commit $PREVIEW_COMMIT. Pacote separado: br.com.contasalfa.preview. Assinatura de teste exclusiva deste build."
           else
             [[ "$status" == $'true\t'"$PREVIEW_COMMIT" ]]
           fi
