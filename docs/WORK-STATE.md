@@ -3,7 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `b28d624`, [CI 48727379473](https://github.com/User-Hell/Contas-Alfa/actions/runs/48727379473), compilação, unitários e 125/125 instrumentados. Upload de Preview bloqueado pela cota. |
+| Checkpoint funcional aprovado | `3067f4d`, [CI 48846740066](https://github.com/User-Hell/Contas-Alfa/actions/runs/48846740066), compilação, unitários e 127/127 instrumentados. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
@@ -21,6 +21,10 @@ O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/4872300
 ## Build do Preview 2
 
 O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 instrumentados. O [CI 48727379473](https://github.com/User-Hell/Contas-Alfa/actions/runs/48727379473) gerou, verificou e instalou o Preview 2 (`br.com.contasalfa.preview`, `0.19.0-preview.2`). A entrega falhou na etapa Upload Preview 2 por cota de artefatos do GitHub Actions. O build é isolado e usa chave temporária de CI. A cobertura de Assinaturas compara dois serviços ativos e distingue o custo da legenda do valor da cobrança. As tentativas [48726673644](https://github.com/User-Hell/Contas-Alfa/actions/runs/48726673644) e [48726749024](https://github.com/User-Hell/Contas-Alfa/actions/runs/48726749024) falharam na compilação por acesso a campo ausente no modelo de assinatura, retirado no checkpoint aprovado.
+
+## Reconstrução após a rejeição do Preview 2
+
+O mantenedor rejeitou a fidelidade visual do Preview 2 e determinou a reconstrução das composições pela especificação 93 e pela REV2. `0e2bc3b` recompôs os acessos de Ajustes e separou Backup de Dados e aplicativo. `51054cc` introduziu o horizonte tracejado em Projeções e `70656c7` adicionou minigráficos aos quatro indicadores de Análises. Em `3067f4d`, a captura Android escura em 320 × 640 mostrou a correção do resumo verde e das duas ações de Backup e das colunas positivas verdes em Projeções. As capturas também mostram que a densidade ainda diverge: a automação fica abaixo da primeira tela, falta o botão de voltar da referência e o cabeçalho de Projeções repete o título. Faltam os estados preenchidos de Backup, os subfluxos completos de Ajustes e os gráficos restantes de M09/M10. O [CI 48846740066](https://github.com/User-Hell/Contas-Alfa/actions/runs/48846740066) aprovou 127/127 instrumentados. O bloco não recebeu aceite visual integral.
 
 ## Entregas
 
