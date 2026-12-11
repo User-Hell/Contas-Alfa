@@ -6,6 +6,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import br.com.contasalfa.finance.parseSettlementMoney
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -67,6 +71,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
                 ProjectionSankey(active)
             }
         }
+        ProjectionCorridor(periods, active) { expanded = it }
         ProjectionPanel("Liberação de compromissos") {
             val commitments = periods.map { it.budget?.plannedCommitmentsCents?.toDouble() }
             ProjectionSeries(commitments, periods.indexOfFirst { it.month == active?.month },
@@ -79,13 +84,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
         }
         ProjectionPanel("Comprometimento da renda") {
             AlfaSegments(listOf("Compromissos", "Plano completo"), commitmentMode) { commitmentMode = it }
-            val ratios = periods.map { period ->
-                val income = period.incomeCents?.takeIf { it > 0 } ?: return@map null
-                val budget = period.budget ?: return@map null
-                val total = if (commitmentMode == 0) budget.plannedCommitmentsCents
-                    else income - (period.freeMarginCents ?: return@map null)
-                total.toDouble() / income * 100
-            }
+            val ratios = periods.map { it.commitmentPercentage(fullPlan = commitmentMode == 1) }
             val index = periods.indexOfFirst { it.month == active?.month }
             ProjectionSeries(ratios, index, stepped = false, reference = 100.0)
             ProjectionMonthChoices(periods, active) { expanded = it }
@@ -414,3 +413,113 @@ private fun ProjectionSankey(period: ProjectedBudgetMonth?) {
             Modifier.padding(10.dp), style = MaterialTheme.typography.labelLarge)
     }
 }
+
+@Composable
+private fun ProjectionCorridor(
+    periods: List<ProjectedBudgetMonth>,
+    active: ProjectedBudgetMonth?,
+    onSelect: (String) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var saving by rememberSaveable { mutableStateOf("0") }
+    var reserve by rememberSaveable { mutableStateOf("0") }
+    var draftSaving by rememberSaveable { mutableStateOf("") }
+    var draftReserve by rememberSaveable { mutableStateOf("") }
+    val scenarios = periods.map { it.scenarioMargins(projectionMarginInput(saving) ?: 0L,
+        projectionMarginInput(reserve) ?: 0L) }
+    val colors = MaterialTheme.colorScheme
+    val economicalColor = incomeAccent()
+    val prudentColor = colors.tertiary
+    val plannedColor = colors.primary
+    val names = listOf("Econômico", "Planejado", "Prudente")
+    val inks = listOf(economicalColor, plannedColor, prudentColor)
+    val lines = listOf(
+        scenarios.map { it?.economical },
+        scenarios.map { it?.planned },
+        scenarios.map { it?.prudent },
+    )
+    val activeIndex = periods.indexOfFirst { it.month == active?.month }
+    ProjectionPanel("Corredor de cenários") {
+        TextButton(onClick = { open = !open }) { Text(if (open) "Recolher comparação" else "Comparar cenários") }
+        if (open) {
+            val samples = lines.flatten().filterNotNull()
+            if (samples.isEmpty()) Text("Receita ou planejamento indisponível no horizonte.")
+            else {
+                val low = minOf(0L, samples.min()).toDouble()
+                val high = maxOf(0L, samples.max()).toDouble()
+                val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+                Canvas(Modifier.fillMaxWidth().height(126.dp).pointerInput(periods) {
+                    detectTapGestures { point ->
+                        val index = kotlin.math.round(point.x / size.width * periods.lastIndex).toInt()
+                            .coerceIn(periods.indices)
+                        select(periods[index].month.toString())
+                    }
+                }) {
+                    fun x(i: Int) = size.width * i / periods.lastIndex.coerceAtLeast(1)
+                    fun y(cents: Long) = size.height * (.94f - .88f *
+                        ((cents.toDouble() - low) / (high - low).coerceAtLeast(1.0)).toFloat())
+                    drawLine(colors.outlineVariant, Offset(0f, y(0)), Offset(size.width, y(0)))
+                    if (activeIndex >= 0) drawLine(colors.outline,
+                        Offset(x(activeIndex), 0f), Offset(x(activeIndex), size.height))
+                    for (i in 0 until periods.lastIndex) {
+                        val top = lines[0][i]
+                        val nextTop = lines[0][i + 1]
+                        val bottom = lines[2][i]
+                        val nextBottom = lines[2][i + 1]
+                        if (top != null && nextTop != null && bottom != null && nextBottom != null) {
+                            drawPath(Path().apply {
+                                moveTo(x(i), y(top))
+                                lineTo(x(i + 1), y(nextTop))
+                                lineTo(x(i + 1), y(nextBottom))
+                                lineTo(x(i), y(bottom))
+                                close()
+                            }, plannedColor.copy(alpha = .14f))
+                        }
+                    }
+                    lines.forEachIndexed { series, values ->
+                        values.zipWithNext().forEachIndexed { i, (first, last) ->
+                            if (first != null && last != null) drawLine(inks[series],
+                                Offset(x(i), y(first)), Offset(x(i + 1), y(last)), 2.dp.toPx())
+                        }
+                        values.getOrNull(activeIndex)?.let {
+                            drawCircle(inks[series], 4.dp.toPx(), Offset(x(activeIndex), y(it)))
+                        }
+                    }
+                }
+            }
+            ProjectionMonthChoices(periods, active, onSelect)
+            names.forEachIndexed { i, name ->
+                val values = lines[i]
+                val amount = values.getOrNull(activeIndex)?.let(::formatMoney) ?: "Sem base"
+                Text("$name · $amount", color = inks[i], style = MaterialTheme.typography.titleSmall)
+                Text("${values.count { it != null && it < 0L }} em déficit · ${values.count { it == null }} sem base",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            Text("Economia mensal de até ${formatMoney(projectionMarginInput(saving) ?: 0L)} no cotidiano. " +
+                "Imprevistos de ${formatMoney(projectionMarginInput(reserve) ?: 0L)} por mês.",
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                draftSaving = saving
+                draftReserve = reserve
+                editing = true
+            }) { Text("Ajustar margens do corredor") }
+        }
+    }
+    if (editing) ArcanumSheet(
+        onDismissRequest = { editing = false },
+        title = { Text("Margens do corredor") },
+        text = {
+            OutlinedTextField(draftSaving, { draftSaving = it }, label = { Text("Economia no cotidiano") }, singleLine = true)
+            OutlinedTextField(draftReserve, { draftReserve = it }, label = { Text("Imprevistos mensais") }, singleLine = true)
+            Text("Estas margens valem apenas para a comparação. A economia respeita o valor planejado para o cotidiano.")
+        },
+        confirmButton = {
+            SheetButton(enabled = projectionMarginInput(draftSaving) != null && projectionMarginInput(draftReserve) != null,
+                onClick = { saving = draftSaving; reserve = draftReserve; editing = false }) { Text("Aplicar margens") }
+        },
+    )
+}
+
+private fun projectionMarginInput(input: String): Long? =
+    if (input.trim() in setOf("0", "0,00")) 0L else parseSettlementMoney(input)?.takeIf { it >= 0L }

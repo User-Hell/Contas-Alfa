@@ -22,8 +22,28 @@ internal data class ProjectedBudgetMonth(
         .coerceIn(0, budget?.plannedOtherObligationsCents ?: 0)
     val otherObligationsCents: Long? get() = budget?.plannedOtherObligationsCents?.minus(installmentCents)
     val freeMarginCents: Long? get() = budget?.freeMarginCents?.takeIf { evidence.incomeKnown }
+    fun commitmentPercentage(fullPlan: Boolean): Double? {
+        val income = incomeCents?.takeIf { it > 0 } ?: return null
+        val commitments = budget?.plannedCommitmentsCents ?: return null
+        val total = if (fullPlan) income - (freeMarginCents ?: return null) else commitments
+        return total.toDouble() / income * 100
+    }
+
+    fun scenarioMargins(savingCents: Long, contingencyCents: Long): ProjectionScenarioMargins? {
+        require(savingCents >= 0 && contingencyCents >= 0)
+        val planned = freeMarginCents ?: return null
+        val everyday = budget?.plannedEverydayLimitCents
+        return ProjectionScenarioMargins(
+            economical = if (savingCents == 0L) planned else everyday?.let { planned + savingCents.coerceAtMost(it.coerceAtLeast(0)) },
+            planned = planned,
+            prudent = planned - contingencyCents,
+        )
+    }
+
     val deficitCents: Long? get() = freeMarginCents?.let { (-it).coerceAtLeast(0) }
 }
+
+internal data class ProjectionScenarioMargins(val economical: Long?, val planned: Long, val prudent: Long)
 
 internal class ShoppingProjection(
     summaries: List<MonthlySummary>,
