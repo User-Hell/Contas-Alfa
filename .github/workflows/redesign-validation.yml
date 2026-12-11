@@ -107,7 +107,9 @@ jobs:
       - name: Verify installation on Android
         run: |
           set -euo pipefail
-          source .github/scripts/start-offline-emulator.sh
+          launcher="$RUNNER_TEMP/start-preview-emulator.sh"
+          sed '/^# This launcher/i\printf "\\ndisk.dataPartition.size=2G\\n" >> "$ANDROID_AVD_HOME/sobra.avd/config.ini"' .github/scripts/start-offline-emulator.sh > "$launcher"
+          source "$launcher"
           adb install "$RUNNER_TEMP/preview/Arcanum-Preview-2.apk"
           adb shell pm path br.com.contasalfa.preview | grep -F 'package:'
       - name: Publish checked APK to GitHub Releases
