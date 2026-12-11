@@ -5,6 +5,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,9 +49,8 @@ internal fun ScenarioImpactChart(
     val values = remember(months, accumulated) {
         if (accumulated) months.accumulatedScenarioMargins() else months
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!accumulated, { accumulated = false }, { Text("Mensal") })
-        FilterChip(accumulated, { accumulated = true }, { Text("Acumulado") })
+    AlfaSegments(listOf("Mensal", "Acumulado"), if (accumulated) 1 else 0) {
+        accumulated = it == 1
     }
     if (accumulated) {
         Text("Soma das margens desde o início. Uma referência ausente interrompe a série acumulada.",
@@ -177,13 +179,27 @@ internal fun ScenarioBudgetPressure(months: List<ScenarioMonth>) {
         if (pressure.missingMonths > 0) {
             Text("${pressure.missingMonths} mês(es) sem referência", style = MaterialTheme.typography.bodySmall)
         }
-        months.forEach { month ->
-            val cents = month.simulatedCents
-            OverviewLine(monthLabel(month.month), when {
-                cents == null -> ""
-                cents < 0L -> "Déficit"
-                else -> ""
-            }, cents?.let(::formatMoney) ?: "Sem referência")
+        val colors = MaterialTheme.colorScheme
+        months.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { month ->
+                    val cents = month.simulatedCents
+                    val container = when {
+                        cents == null -> colors.surfaceContainerLow
+                        cents < 0L -> colors.errorContainer
+                        cents > 0L -> colors.tertiaryContainer
+                        else -> colors.surfaceContainerHigh
+                    }
+                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = container) {
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            Text(monthLabel(month.month), style = MaterialTheme.typography.labelSmall)
+                            Text(cents?.let(::formatMoney) ?: "Sem referência",
+                                style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                if (row.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
