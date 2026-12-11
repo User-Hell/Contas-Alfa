@@ -3,7 +3,6 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +74,9 @@ internal fun FixedCenter(
             OverviewLine("Pago", "${expenses.count { it.settled }} de ${expenses.size} contas", formatMoney(paid))
             OverviewLine("Em aberto", "", formatMoney(remaining))
             TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
+        }
+        SectionCard {
+            OverviewLine("Assinaturas", "Cobranças recorrentes", "")
             TextButton(onClick = onSubscriptions) { Text("Assinaturas") }
         }
         SectionCard {
@@ -84,21 +86,15 @@ internal fun FixedCenter(
         TextButton(onClick = onLimits) { Text("Limites do mês") }
         SectionCard {
             Text("Recorrências", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                FixedKind.entries.forEach { choice ->
-                    FilterChip(selected = kind == choice, onClick = { kind = choice }, label = { Text(choice.label) })
-                }
+            FilterChipRow(FixedKind.entries.map { it.label }, setOf(kind.ordinal), onSelect = {
+                kind = FixedKind.entries[it]
+            })
+            val labels = when (kind) {
+                FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
+                FixedKind.EXPENSES -> listOf("Em aberto", "Todas", "Pagas")
+                FixedKind.INCOME -> listOf("A receber", "Todas", "Recebidas")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                val labels = when (kind) {
-                    FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
-                    FixedKind.EXPENSES -> listOf("Em aberto", "Todas", "Pagas")
-                    FixedKind.INCOME -> listOf("A receber", "Todas", "Recebidas")
-                }
-                FixedStatus.entries.forEachIndexed { index, choice ->
-                    FilterChip(selected = status == choice, onClick = { status = choice }, label = { Text(labels[index]) })
-                }
-            }
+            FilterChipRow(labels, setOf(status.ordinal), onSelect = { status = FixedStatus.entries[it] })
             if (visible.isEmpty()) Text("Nenhuma recorrência neste recorte.")
             visible.groupBy { it.income }.forEach { (receipt, group) ->
                 Text(if (receipt) "Receitas" else "Despesas", style = MaterialTheme.typography.titleSmall)

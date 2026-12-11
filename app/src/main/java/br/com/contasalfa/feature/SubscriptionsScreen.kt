@@ -1,13 +1,19 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedSubscription
@@ -39,13 +45,22 @@ internal fun SubscriptionsScreen(
             TextButton(onClick = onBack) { Text("‹ Voltar") }
             TextButton(enabled = !busy, onClick = { adding = true }) { Text("+ Assinatura") }
         }
-        SectionCard {
-            AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
-            val monthly = active.sumOf { it.monthlyCents }
-            val yearly = active.sumOf { it.annualCents }
-            Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
-            OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
-                "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Custo das assinaturas", style = MaterialTheme.typography.titleMedium)
+                AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
+                val monthly = active.sumOf { it.monthlyCents }
+                val yearly = active.sumOf { it.annualCents }
+                Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
+                OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
+                    "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
+            }
         }
         next?.let { item ->
             SectionCard {
@@ -53,7 +68,7 @@ internal fun SubscriptionsScreen(
                 TextButton(onClick = { onManage(item) }) { Text(item.name) }
             }
         }
-        AlfaSegments(listOf("Ativas", "Todas", "Encerradas"), filter) { filter = it }
+        FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
         if (visible.isEmpty()) Text("Nenhuma assinatura neste recorte.")
         visible.forEach { item ->
             SectionCard {
