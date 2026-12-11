@@ -2,6 +2,14 @@
 
 > Arquivo histórico integral do WORK-STATE até `f47e87d`. Checkpoints, pendências e instruções abaixo descrevem seus respectivos momentos. A retomada vigente está no [WORK-STATE](WORK-STATE.md).
 
+## Reconstrução com as capturas renderizadas da REV2
+
+- O bloco retomou `3752f78` (133 unitários e 128/128 instrumentados confirmados pela supervisão). As capturas PNG passaram a permitir a comparação local direta com a REV2. O pacote 93 manteve precedência.
+- Em `75cf829` e `93b03a9`, as alterações cobriram M02–M08. O [CI 48861480615](https://github.com/User-Hell/Contas-Alfa/actions/runs/48861480615) falhou em um dos 128 instrumentados após a revisão de Compras incorporar o valor ao rótulo do botão. `baa5d1e` separou o valor do rótulo. O [CI 48863822232](https://github.com/User-Hell/Contas-Alfa/actions/runs/48863822232) passou. A captura do Extrato revelou o ano repetido. `ffe847e` corrigiu a duplicidade, recompôs a central de Análises e passou 128/128 no [CI 48864321472](https://github.com/User-Hell/Contas-Alfa/actions/runs/48864321472).
+- `e92f246` introduziu Sankey, degraus e comprometimento de renda, além da grade de pressão do Simulador. Passou 128/128 no [CI 48893459871](https://github.com/User-Hell/Contas-Alfa/actions/runs/48893459871). `230d26d`, `70fe799`, `3dc8d47` e `9dbbf89` ampliaram M11–M14 e M01. Calendário e Fixos passaram com 128/128 nos CIs 48893786326 e 48894056778. O teste de Projeções passou a percorrer a seleção de um destino no Sankey.
+- A comparação em 320 × 640 identificou quebra do saldo na Reserva e cabeçalhos repetidos de Projeções. A correção cumulativa está em `02c3c4f` com [CI 48895116894](https://github.com/User-Hell/Contas-Alfa/actions/runs/48895116894). Os subfluxos e testes visuais restantes constam da matriz. Nenhuma distribuição foi disparada.
+- O CI 48894463323 registrou 127/128. A nova verificação do Sankey passou até a seleção e o percentual, mas a troca para seis meses, feita depois de rolar, não mostrou o estado esperado. `8ce8187` verifica os horizontes enquanto a faixa está visível e preserva a seleção e o percentual do Sankey no mesmo teste. [CI 48896267280](https://github.com/User-Hell/Contas-Alfa/actions/runs/48896267280).
+
 ## Consolidação de 11/12/2026
 
 - Entre `925bf5b` e `f3554ea` entraram os blocos de Cartões (`3700952`), Limites e navegação (`8cf1932`), Metas e Reserva (`3a2c744`), Compras (`670b160`) e Calendário (`7bfb2bc`). A branch passou a declarar Room 29, com migração 28→29 e JSON versionado. ZIP v2 e cenários v8 permanecem registrados.

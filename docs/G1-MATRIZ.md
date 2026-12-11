@@ -29,6 +29,27 @@ Os resultados de CI e o protocolo de medição de D09 estão registrados no [WOR
 
 ## Reconciliação visual REV2
 
+### Reconstrução a partir das capturas renderizadas
+
+| Módulo | Implementação desta rodada | Comparação visual e pendências |
+|---|---|---|
+| M02 Extrato | Cabeçalho e competência, linha integrada e ordem dos campos no editor. | Aba e folha confrontadas em 320 × 640. Ano duplicado corrigido e verificado. Categoria e descrições longas ainda comprimem a lista. |
+| M03 Cartões | Composição proporcional da fatura, atalhos e segmentos de parcelas. | Folha com uma única categoria inspecionada. Fatura mista, editor e histórico aguardam confronto atualizado. |
+| M04 Planejar | Editor com receitas e compromissos em grupos próprios. | Captura da central vazia conferida. Faltam editor renderizado e competência preenchida. |
+| M05 Limites | Resumo tonal, seleção e grade de categorias com estado excedido. | Estado excedido verificado na captura. Grade preenchida e editor aguardam confronto atualizado. |
+| M06 Metas e M07 Reserva | Folha de movimentação com valor, contexto e projeção antes da confirmação. Reserva com saldo na largura do painel. | Capturas da central e proteção inspecionadas. Correção da quebra monetária e folhas atualizadas aguardam confronto. |
+| M08 Compras | Resumo do carrinho, revisão por recorte e filtros editados em folha. | Revisão preenchida inspecionada. Grade, filtros e estados pós-checkout aguardam confronto atualizado. |
+| M09 Análises | Resultado com anel e totais lado a lado. Donut selecionável com legenda lateral na central. | Modos e subfluxos de análise, gráficos restantes e navegação real aguardam confronto. |
+| M10 Projeções e Simulador | Sankey reconciliado, série em degraus, comprometimento com referência de 100% e grade de pressão no Simulador. | Topo em 320 × 640 inspecionado e título duplicado corrigido. Corredor, Gantt individual, economia e premissas pendentes. |
+| M11 Calendário | Panorama de Agenda antes dos modos, seleção distinta e próximos compromissos. | Captura anterior do modo Agenda inspecionada. Capturas atualizadas dos quatro modos e filtros continuam necessárias. |
+| M12 Fixos | Total comprometido com divisão pago/em aberto, atalhos compactos e gráfico anual com seleção. | Histórico atualizado e editores aguardam confronto. |
+| M13 Ajustes | Acesso direto à exportação existente e agrupamento de visibilidade, movimento e expressões do Kyu. | Central, navegação, personalização e editores exigem confronto pelos fluxos reais. |
+| M14 Backup | Automação antes do inventário, histórico em folha e conteúdo de restauração discriminado. | Histórico preenchido, permissão revogada e restauração aguardam captura. |
+| M01 Home | Ícone gráfico da fatura distinto no Analítico e indicador segmentado dos compromissos. | Quatro presets vazios inspecionados antes da alteração do Analítico. Continuam pendentes os quatro presets preenchidos. |
+
+Validação funcional do primeiro bloco corrigido e do M10 em `ffe847e` e `e92f246` com 128/128 instrumentados em ambos. [CI cumulativo 48896267280](https://github.com/User-Hell/Contas-Alfa/actions/runs/48896267280). Aceite visual do mantenedor em aberto.
+
+
 | Superfície | Implementação visual | Aceite visual |
 |---|---|---|
 | Sistema compartilhado | Tokens, barra inferior, folhas e fileira horizontal de filtros em `94084aa`. | Pendente em claro, escuro, paletas personalizadas, larguras estreitas e fontes ampliadas. |

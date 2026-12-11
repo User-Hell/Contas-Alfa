@@ -3,7 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `d77a8b9`, [CI 48856495545](https://github.com/User-Hell/Contas-Alfa/actions/runs/48856495545), compilação, unitários e 128/128 instrumentados. |
+| Checkpoint funcional aprovado | `70fe799`, [CI 48894056778](https://github.com/User-Hell/Contas-Alfa/actions/runs/48894056778), compilação, unitários e 128/128 instrumentados. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
@@ -26,12 +26,12 @@ O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 inst
 
 O mantenedor rejeitou a fidelidade visual do Preview 2 e determinou a reconstrução das composições pela especificação 93 e pela REV2. `0e2bc3b` recompôs os acessos de Ajustes e separou Backup de Dados e aplicativo. `51054cc` introduziu o horizonte tracejado em Projeções e `70656c7` adicionou minigráficos aos quatro indicadores de Análises. Em `3067f4d`, a captura Android escura em 320 × 640 mostrou a correção do resumo verde e das duas ações de Backup e das colunas positivas verdes em Projeções. As capturas também mostram que a densidade ainda diverge: a automação fica abaixo da primeira tela, falta o botão de voltar da referência e o cabeçalho de Projeções repete o título. Faltam os estados preenchidos de Backup, os subfluxos completos de Ajustes e os gráficos restantes de M09/M10. O [CI 48846740066](https://github.com/User-Hell/Contas-Alfa/actions/runs/48846740066) aprovou 127/127 instrumentados. O bloco não recebeu aceite visual integral.
 
-## Reconstrução por módulo · M02
+## Reconstrução estrutural com capturas REV2
 
-- **Implementação** — M02 em andamento. Resultado com barra de saldo restante/saídas, filtros por período e tipo em folha, pagamento no editor e diálogo central de exclusão. A linha em repouso esconde o fundo do gesto e o leitor de tela ignora seu texto auxiliar.
-- **Validação funcional** — `d77a8b9`, [CI 48856495545](https://github.com/User-Hell/Contas-Alfa/actions/runs/48856495545), 128/128 instrumentados. O teste parte da aba real e captura Extrato, filtros, editor e exclusão. As duas execuções anteriores falharam, respectivamente, pela captura com duas raízes Compose e pela seleção ambígua de “Excluir”; ambas foram corrigidas.
-- **Comparação visual** — as capturas Android de 320 × 640 incluem barras do sistema e navegação quando visíveis. Confrontadas com a estrutura do HTML, mostram a barra 65/35 e o diálogo central. Ainda há quebra de categoria em largura estreita, diferença no cabeçalho, estados e fluxos de editor a conferir. O navegador bloqueou a abertura local da REV2 por política de URL, portanto a comparação renderizada lado a lado permanece aberta.
-- **Aceite** — o mantenedor ainda não aprovou visualmente o M02. O próximo módulo não foi iniciado.
+- **Implementação** — Base `3752f78`. Extrato, Cartões, Planejar e Limites em `75cf829`; movimentações de Metas/Reserva e carrinho/filtros de Compras em `93b03a9`; rótulo restaurado em `baa5d1e`. Seguiram Análises `ffe847e`, Projeções e Simulador `e92f246`, Calendário `230d26d`, Fixos `70fe799`, Ajustes e Backup `3dc8d47`, Home `9dbbf89` e correções de Reserva e Projeções em `02c3c4f`.
+- **Validação funcional** — [CI 48861480615](https://github.com/User-Hell/Contas-Alfa/actions/runs/48861480615) passou na compilação e nos unitários e registrou 127/128 instrumentados. A única falha foi a mudança do rótulo de revisão do carrinho filtrado. O rótulo foi restaurado em `baa5d1e`. [CI 48864321472](https://github.com/User-Hell/Contas-Alfa/actions/runs/48864321472) e [CI 48893459871](https://github.com/User-Hell/Contas-Alfa/actions/runs/48893459871) aprovaram 128/128 instrumentados. Os CIs 48893786326 e 48894056778 também passaram com 128/128, após Calendário e Fixos. O CI 48894463323 registrou 127/128. A nova verificação do Sankey passou até a seleção e o percentual, mas a troca para seis meses, feita depois de rolar, não mostrou o estado esperado. `8ce8187` verifica os horizontes enquanto a faixa está visível e preserva a seleção e o percentual do Sankey no mesmo teste. Validação cumulativa em [CI 48896267280](https://github.com/User-Hell/Contas-Alfa/actions/runs/48896267280).
+- **Comparação visual** — Extrato pela aba real em Android 320 × 640, com correção do ano duplicado confirmada. A edição abriu como folha. Descrições e categorias longas ainda quebram em largura estreita. A captura da Reserva revelou quebra monetária no saldo e Projeções repetia o título no topo. As duas correções estão em `02c3c4f`. A matriz distingue a evidência de cada composição dos subfluxos ainda abertos.
+- **Aceite** — A etapa de aceite visual integral permanece aberta. O pacote 93 continua normativo e os PNGs renderizados servem como evidência da interpretação REV2.
 
 ## Entregas
 
@@ -45,7 +45,7 @@ O mantenedor rejeitou a fidelidade visual do Preview 2 e determinou a reconstru�
 
 ## Próximas ações e portões
 
-1. Recompor Análises, Projeções e Simulador, Fixos e Assinaturas, Ajustes e Backup conforme REV2 e pacote 93. Comparar as composições existentes e os subfluxos renderizados, incluindo os últimos blocos registrados acima.
+1. Completar os subfluxos e estados ainda abertos na matriz visual. Em M10 seguem pendentes o Gantt individual, o corredor oficial de cenários, a economia projetada e a folha de premissas.
 2. Manter as decisões pendentes de Fixos (transição de periodicidade com movimentos), Planejar (rateio) e Reserva (atribuição de pagamentos parciais às parcelas). Em D09, registrar a limitação de origem extraordinária e completar evidências de novos diagnósticos conforme a matriz.
 3. Exercitar Compras §16.13, invariância oficial de D10, notificações com processo ausente, navegação Compose e backup SAF sob revogação ou interrupção. No PDF, conferir descrições extensas, paginação, valores grandes e reconciliação do recorte do Extrato.
 4. Medir D09 em Room persistente, tela renderizada, carga fria e quente e consumo de memória. A medição existente usou Room em memória e excluiu renderização.
