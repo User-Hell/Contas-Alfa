@@ -3,7 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `76bbeae`, [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762), compilação, unitários e 123/123 instrumentados na primeira execução. |
+| Checkpoint funcional aprovado | `1385507`, [CI 48724268618](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618), compilação, unitários e 125/125 instrumentados. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
@@ -16,7 +16,7 @@ O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, 
 
 Assinaturas `859e3e1` ganhou barra proporcional, legenda e lista integrada. Fixos mostra quantidade ativa e custo mensal equivalente. Aparência `7fbff60` edita as duas variantes no modo Sistema. Home `606f3ba` compartilha a grade responsiva entre o editor e a tela principal. A captura de Assinaturas no [CI 48722824425](https://github.com/User-Hell/Contas-Alfa/actions/runs/48722824425) mostrou o resumo, a barra, a legenda, o filtro e o início da lista em 320 × 640, com um serviço ativo. Faltam o confronto com vários serviços e cobrança próxima, outras configurações de tela e a revisão dos fluxos restantes antes de declarar o Preview 2 pronto.
 
-O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/48723002451) executou 125 instrumentados e registrou 1 falha no teste novo de Aparência ao confirmar a folha. `1385507` passou a rolar até o botão e verificar sua visibilidade antes de tocar. [CI da correção](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618).
+O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/48723002451) executou 125 instrumentados e registrou 1 falha no teste novo de Aparência ao confirmar a folha. `1385507` passou a rolar até o botão e verificar sua visibilidade antes de tocar. [CI 48724268618](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618) aprovou compilação, unitários e 125/125 instrumentados em `1385507`.
 
 ## Entregas
 
