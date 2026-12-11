@@ -81,7 +81,7 @@ class FinancialScreensTest {
         compose.onNodeWithText("Oceano").performScrollTo().performClick()
         compose.onNodeWithText("Paleta escura").performScrollTo().performClick()
         compose.onNodeWithText("Ametista").performScrollTo().performClick()
-        compose.onNodeWithText("Aplicar aparência").performClick()
+        compose.onNodeWithText("Aplicar aparência").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals(Triple(true, 0xFF126E92.toInt(), 0xFF9253AC.toInt()), applied)
         }
