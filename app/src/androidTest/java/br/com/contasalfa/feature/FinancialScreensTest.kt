@@ -66,6 +66,32 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun subscriptionBreakdownChangesWithPeriodAndFiltersEndedServices() {
+        val month = YearMonth.of(2026, 12)
+        val active = br.com.contasalfa.data.FixedSubscription("a", "Streaming", 1, 5500, null, null, "Lazer")
+        val ended = br.com.contasalfa.data.FixedSubscription("b", "Arquivo antigo", 12, 24000, month, null, null)
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    SubscriptionsScreen(listOf(active, ended), month, false, null,
+                        onBack = {}, onAdd = {}, onManage = {}, onEnd = {}, onResume = {}, onHistory = {})
+                }
+            }
+        }
+        compose.onNodeWithText("Custo das assinaturas").assertIsDisplayed()
+        val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(compose.activity.cacheDir, "rev2-assinaturas.png").outputStream().use {
+            check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        compose.onNodeWithText("Anual").performClick()
+        compose.onAllNodesWithText(formatMoney(active.annualCents))[0].assertIsDisplayed()
+        compose.onNodeWithText("Encerradas").performScrollTo().performClick()
+        compose.onNodeWithText("Arquivo antigo").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Detalhes").performScrollTo().performClick()
+        compose.onNodeWithText("Reativar assinatura").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun walletDistinguishesCurrentInvoiceFromTotalCreditAndOpensInstallments() {
         val month = YearMonth.now()
         val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L, idealUsagePercent = 40)

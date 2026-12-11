@@ -1,5 +1,14 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,7 +42,7 @@ internal fun SubscriptionsScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var ending by rememberSaveable { mutableStateOf<String?>(null) }
-    val active = services.filter { it.endsBefore == null || it.endsBefore > month }
+    val active = services.activeSubscriptions(month)
     val visible = when (filter) {
         0 -> active
         2 -> services - active.toSet()
@@ -60,6 +69,7 @@ internal fun SubscriptionsScreen(
                 Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
                 OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
                     "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
+                SubscriptionCostBreakdown(active, annual)
             }
         }
         next?.let { item ->
@@ -68,10 +78,12 @@ internal fun SubscriptionsScreen(
                 TextButton(onClick = { onManage(item) }) { Text(item.name) }
             }
         }
+        Text("Seus serviços", style = MaterialTheme.typography.titleMedium)
         FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
         if (visible.isEmpty()) Text("Nenhuma assinatura neste recorte.")
-        visible.forEach { item ->
-            SectionCard {
+        if (visible.isNotEmpty()) SectionCard {
+            visible.forEachIndexed { index, item ->
+                if (index != 0) HorizontalDivider()
                 val expanded = opened == item.id
                 val subtitle = listOfNotNull(item.category, when {
                     item.endsBefore != null -> "Encerramento em ${monthLabel(item.endsBefore)}"
@@ -79,13 +91,15 @@ internal fun SubscriptionsScreen(
                     item.intervalDays == 14 -> "Quinzenal"
                     item.intervalMonths == 1 -> "Mensal"
                     else -> "A cada ${item.intervalMonths} meses"
-                }).joinToString(" · ")
-                OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents))
+                }, item.next?.due?.takeIf { item in active }?.let { "Próxima: ${it.format(transactionDateFormat)}" })
+                    .joinToString(" · ")
+                OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents), total = false)
                 TextButton(onClick = { opened = item.id.takeUnless { expanded } }) {
                     Text(if (expanded) "Recolher detalhes" else "Detalhes")
                 }
                 if (expanded) {
                     OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
+                    TextButton(onClick = onHistory) { Text("Histórico") }
                     item.next?.let { TextButton(enabled = !busy, onClick = { onManage(it) }) { Text("Gerenciar cobrança") } }
                     if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
                         Text("Encerrar assinatura")
@@ -106,5 +120,31 @@ internal fun SubscriptionsScreen(
             text = { Text("A previsão termina a partir de ${monthLabel(month.plusMonths(1))}. Para cancelar o serviço, fale com o fornecedor.") },
             confirmButton = { TextButton(enabled = !busy, onClick = { ending = null; onEnd(id) }) { Text("Encerrar") } },
             dismissButton = { TextButton(onClick = { ending = null }) { Text("Voltar") } })
+    }
+}
+
+internal fun List<FixedSubscription>.activeSubscriptions(month: YearMonth): List<FixedSubscription> =
+    filter { it.endsBefore == null || it.endsBefore > month }
+
+@Composable
+private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual: Boolean) {
+    val amounts = services.map { if (annual) it.annualCents else it.monthlyCents }
+    if (amounts.none { it > 0L }) return
+
+    val colors = MaterialTheme.colorScheme
+    val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
+    Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)) {
+        amounts.forEachIndexed { index, amount ->
+            if (amount > 0L) {
+                Box(Modifier.weight(amount.toFloat()).fillMaxHeight().background(palette[index % palette.size]))
+            }
+        }
+    }
+    services.forEachIndexed { index, service ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(palette[index % palette.size]))
+            Text(service.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Text(formatMoney(amounts[index]), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

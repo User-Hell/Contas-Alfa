@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.data.FixedSubscription
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.finance.formatMoney
@@ -44,6 +45,7 @@ internal fun FixedCenter(
     busy: Boolean,
     onSubscriptions: () -> Unit = {},
     subscriptionIds: Set<String> = emptySet(),
+    subscriptions: List<FixedSubscription> = emptyList(),
     onSubscriptionChange: (String, Boolean) -> Unit = { _, _ -> },
     error: String?,
 ) {
@@ -76,7 +78,9 @@ internal fun FixedCenter(
             TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
         }
         SectionCard {
-            OverviewLine("Cobranças recorrentes", "", "")
+            val active = subscriptions.activeSubscriptions(month)
+            val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
+            OverviewLine(count, "Custo mensal equivalente", formatMoney(active.sumOf { it.monthlyCents }))
             TextButton(onClick = onSubscriptions) { Text("Assinaturas") }
         }
         SectionCard {

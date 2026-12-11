@@ -664,6 +664,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onHistory = { openDetail(FIXED_HISTORY_ROUTE) },
                             onSubscriptions = { openDetail(SUBSCRIPTIONS_ROUTE) },
                             subscriptionIds = subscriptions.mapTo(hashSetOf()) { it.id },
+                            subscriptions = subscriptions,
                             onSubscriptionChange = model::markSubscription,
                             onLimits = {
                                 nav.popBackStack()
