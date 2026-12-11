@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import br.com.contasalfa.data.encodeProductPhoto
 import androidx.compose.foundation.border
@@ -187,12 +188,19 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("Autonomia estimada", style = MaterialTheme.typography.labelMedium)
-                        Text(coverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
-                            style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            coverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
+                            modifier = Modifier.testTag("reserve-autonomy"),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
                     Column(Modifier.weight(1f)) {
                         Text("Cobertura do objetivo", style = MaterialTheme.typography.labelMedium)
-                        Text(targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
+                            modifier = Modifier.testTag("reserve-target-coverage"),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
                 }
                 val description = "$covered meses completos cobertos, objetivo de $months meses"

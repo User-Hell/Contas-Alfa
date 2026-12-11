@@ -216,8 +216,10 @@ class FinancialScreensTest {
             awaitText("Sua proteção")
             compose.onNodeWithText("Sua proteção").performScrollTo().assertIsDisplayed()
             capture("reserva")
-            compose.onNodeWithText("3 meses").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("6 meses").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("reserve-autonomy").performScrollTo().assertIsDisplayed()
+                .assertTextEquals("3 meses")
+            compose.onNodeWithTag("reserve-target-coverage").performScrollTo().assertIsDisplayed()
+                .assertTextEquals("6 meses")
         } finally {
             compose.runOnUiThread { compose.activity.setContent {} }
             db.close()
