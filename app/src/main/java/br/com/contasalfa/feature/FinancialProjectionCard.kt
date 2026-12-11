@@ -45,6 +45,7 @@ import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.finance.ProjectedBudgetMonth
 import br.com.contasalfa.finance.ProjectionAssumption
 import androidx.compose.material3.Switch
+import androidx.compose.material3.LinearProgressIndicator
 import br.com.contasalfa.finance.ShoppingProjection
 import br.com.contasalfa.finance.formatMoney
 
@@ -161,6 +162,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
                     style = MaterialTheme.typography.bodySmall)
             }
         }
+        ProjectionSavingsPanel(projection, periods, active) { expanded = it }
         periods.forEach { period ->
             val id = period.month.toString()
             val open = expanded == id
@@ -638,4 +640,63 @@ private fun ProjectionAssumptionsSheet(
             }
         },
     )
+}
+
+@Composable
+private fun ProjectionSavingsPanel(
+    projection: ShoppingProjection,
+    periods: List<ProjectedBudgetMonth>,
+    active: ProjectedBudgetMonth?,
+    onSelect: (String) -> Unit,
+) {
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var goalsExtra by rememberSaveable { mutableStateOf("0") }
+    var reserveExtra by rememberSaveable { mutableStateOf("0") }
+    val rawExtra = if (mode == 0) goalsExtra else reserveExtra
+    val extra = projectionMarginInput(rawExtra)
+    val track = projection.savingsTrack(periods, emergency = mode == 1, extraCents = extra ?: 0L)
+    val colors = MaterialTheme.colorScheme
+    ProjectionPanel("Economia projetada") {
+        AlfaSegments(listOf("Metas", "Reserva"), mode) { mode = it }
+        if (track == null) {
+            Text(if (mode == 0) "Nenhuma meta ativa." else "Nenhuma reserva configurada.")
+        } else {
+            val ink = incomeAccent()
+            val values = listOf(track.starting) + track.points.map { it.balance }
+            val ceiling = maxOf(1L, track.target, values.filterNotNull().max())
+            Canvas(Modifier.fillMaxWidth().height(95.dp)) {
+                fun y(cents: Long) = size.height * (.94f - .88f * (cents.toDouble() / ceiling).toFloat())
+                val dash = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 4.dp.toPx()))
+                val step = size.width / periods.size
+                drawLine(colors.outline, Offset(0f, y(track.target)), Offset(size.width, y(track.target)),
+                    pathEffect = dash)
+                values.zipWithNext().forEachIndexed { index, (first, next) ->
+                    if (first != null && next != null) {
+                        drawLine(ink, Offset(index * step, y(first)), Offset((index + 1) * step, y(next)),
+                            strokeWidth = 3.dp.toPx(), pathEffect = dash)
+                        if (periods[index].month == active?.month) {
+                            drawCircle(ink, 4.dp.toPx(), Offset((index + 1) * step, y(next)))
+                        }
+                    }
+                }
+            }
+            ProjectionMonthChoices(periods, active, onSelect)
+            OverviewLine("Saldo inicial", "", formatMoney(track.starting))
+            OverviewLine("Objetivo", "", formatMoney(track.target))
+            LinearProgressIndicator(progress = { track.progress(track.starting) }, modifier = Modifier.fillMaxWidth())
+            val point = track.points.firstOrNull { it.month == active?.month } ?: track.points.first()
+            val balance = point.balance
+            if (balance != null) {
+                OverviewLine("Saldo projetado", monthLabel(point.month), formatMoney(balance))
+                LinearProgressIndicator(progress = { track.progress(balance) }, modifier = Modifier.fillMaxWidth(), color = ink)
+            } else Text(if (point.fits == false) "Os aportes não cabem na margem da competência."
+                else "Sem saldo projetado contínuo até esta competência.")
+            OverviewLine("Aportes planejados nas contas", "", formatMoney(point.planned))
+            OverviewLine("Aportes novos", "", formatMoney(point.additional))
+            OutlinedTextField(rawExtra, { if (mode == 0) goalsExtra = it else reserveExtra = it },
+                label = { Text("Aporte novo mensal") }, isError = extra == null, singleLine = true)
+            Text("Os aportes das contas são testados contra a margem após o plano mensal. A projeção não movimenta dinheiro.",
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }

@@ -89,6 +89,7 @@ internal class ShoppingProjection(
     private val evidenceByMonth: Map<YearMonth, ProjectionEvidence> = summaries.associate { summary ->
         summary.month to ProjectionEvidence(explicit = true, recurring = false, incomeKnown = true)
     },
+    private val savingsAccounts: List<br.com.contasalfa.data.ReserveAccountBalance> = emptyList(),
 ) {
     private val month = YearMonth.from(today)
     private val budgets = summaries.associate { it.month to calculateMonthlyBudget(it, today) }
@@ -104,6 +105,47 @@ internal class ShoppingProjection(
     fun months(horizon: Int): List<ProjectedBudgetMonth> {
         require(horizon in setOf(3, 6, 12))
         return (1L..horizon.toLong()).map { period(month.plusMonths(it)) }
+    }
+
+    fun savingsTrack(periods: List<ProjectedBudgetMonth>, emergency: Boolean, extraCents: Long): ProjectedSavings? {
+        val accounts = savingsAccounts.filter { it.account.status == GoalStatus.ACTIVE.name }
+        val chosen = accounts.filter { (it.account.id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID) == emergency }
+        if (chosen.isEmpty()) return null
+        val starting = chosen.sumOf { it.savedCents }
+        val target = chosen.sumOf { it.account.targetCents }
+        val balances = accounts.associate { it.account.id to it.savedCents }.toMutableMap()
+        var accumulated = starting
+        var interrupted = false
+        val points = periods.map { period ->
+            val planned = accounts.associate { (account, _) ->
+                val saved = balances.getValue(account.id)
+                val monthly = if (account.referenceCents != null && saved < account.referenceCents)
+                    account.temporaryMonthlyCents ?: account.monthlyCents else account.monthlyCents
+                account.id to monthly.coerceAtMost((account.targetCents - saved).coerceAtLeast(0))
+            }
+            val selectedPlanned = chosen.sumOf { planned.getValue(it.account.id) }
+            val additional = extraCents.coerceAtMost((target - accumulated - selectedPlanned).coerceAtLeast(0))
+            val margin = period.freeMarginCents
+            val required = planned.values.sum() + additional
+            val fits = margin?.let { required == 0L || it >= required }
+            if (interrupted || fits != true) {
+                interrupted = true
+                SavingsProjectionPoint(period.month, null, selectedPlanned, additional, fits)
+            } else {
+                planned.forEach { (id, cents) -> balances[id] = balances.getValue(id) + cents }
+                accumulated += selectedPlanned
+                var left = additional
+                chosen.forEach { (account, _) ->
+                    val saved = balances.getValue(account.id)
+                    val contribution = left.coerceAtMost((account.targetCents - saved).coerceAtLeast(0))
+                    balances[account.id] = saved + contribution
+                    left -= contribution
+                }
+                accumulated += additional - left
+                SavingsProjectionPoint(period.month, accumulated, selectedPlanned, additional - left, true)
+            }
+        }
+        return ProjectedSavings(starting, target, points)
     }
 
     fun installmentTimeline(horizon: Int): List<ProjectionInstallmentTimeline> {
@@ -152,6 +194,18 @@ internal class ShoppingProjection(
             val available = if (period == month) spare else affordability(period)
             ProjectedInstallment(period, amount, available?.minus(amount) ?: 0L, available != null)
         }
+}
+
+internal data class SavingsProjectionPoint(
+    val month: YearMonth,
+    val balance: Long?,
+    val planned: Long,
+    val additional: Long,
+    val fits: Boolean?,
+)
+
+internal data class ProjectedSavings(val starting: Long, val target: Long, val points: List<SavingsProjectionPoint>) {
+    fun progress(cents: Long): Float = limitUsageRatio(cents, target).coerceIn(0f, 1f)
 }
 
 internal data class ProjectedInstallment(

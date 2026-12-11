@@ -188,8 +188,11 @@ class FinanceRepository internal constructor(
         return observeFinancialState { state ->
             val totals = dao.projectionTotals(month.minusMonths(3).toString(), month.plusMonths(24).toString())
             val months = totals.map { state.ledger(it, includeProjectionEvidence = true) }
+            val reserves = database.reserveLedgerDao()
+            val balances = reserves.balances().associate { it.accountId to it.savedCents }
+            val accounts = reserves.accounts().map { ReserveAccountBalance(it, balances.getOrDefault(it.id, 0L)) }
             ShoppingProjection(months.map { it.summary }, today,
-                months.associate { it.summary.month to checkNotNull(it.projectionEvidence) })
+                months.associate { it.summary.month to checkNotNull(it.projectionEvidence) }, accounts)
         }
     }
 
