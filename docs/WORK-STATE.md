@@ -3,14 +3,14 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `7ccd1cb`, [CI 48717262150](https://github.com/User-Hell/Contas-Alfa/actions/runs/48717262150), compilação, unitários e 123/123 instrumentados na primeira execução. |
+| Checkpoint funcional aprovado | `76bbeae`, [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762), compilação, unitários e 123/123 instrumentados na primeira execução. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
 
-## Bloco REV2 em validação
+## Bloco REV2 com validação funcional
 
-O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762). O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
+O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762) aprovou a compilação, os unitários e 123/123 instrumentados na primeira execução. O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
 
 ## Entregas
 

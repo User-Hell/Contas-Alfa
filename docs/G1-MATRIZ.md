@@ -46,4 +46,4 @@ Validação funcional em `ee934a4`, [CI 48715191714](https://github.com/User-Hel
 
 ### Bloco posterior a `1556c43`
 
-O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762). O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
+O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762) aprovou a compilação, os unitários e 123/123 instrumentados na primeira execução. O aceite visual e a cobertura integral dos subfluxos permanecem abertos.

@@ -12,7 +12,9 @@
 
 ## Redesign após `1556c43`
 
-O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762). O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
+O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762) aprovou a compilação, os unitários e 123/123 instrumentados na primeira execução. O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
+
+No commit intermediário `f4e473e`, o [CI 48720281219](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720281219) aprovou a compilação e os unitários, mas o emulador encerrou antes de rodar os testes por falta de espaço para a partição de dados.
 
 ## Retomada a partir de a67c2f4
 
