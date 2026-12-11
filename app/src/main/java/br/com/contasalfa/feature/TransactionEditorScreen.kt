@@ -176,52 +176,10 @@ internal fun TransactionEditorScreen(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val frequent = suggestions?.frequent.orEmpty()
-            if (id == null && frequent.isNotEmpty()) {
-                Text("Frequentes", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    frequent.forEach { item ->
-                        AssistChip(onClick = { keyboard?.hide(); onFrequent(item) },
-                            enabled = !saving && !scanning,
-                            label = { Text("${item.description} · ${formatMoney(item.amountCents)} · ${item.category}") },
-                            modifier = Modifier.heightIn(min = 48.dp))
-                    }
-                }
-            }
             AlfaSegments(listOf("Gasto", "Receita"), if (type == TransactionType.EXPENSE) 0 else 1,
                 enabled = !saving && !scanning) { type = if (it == 0) TransactionType.EXPENSE else TransactionType.INCOME }
             val valueTint = if (type == TransactionType.INCOME) incomeAccent() else MaterialTheme.colorScheme.error
             AmountField(amount, focus, saving || scanning, submitted, count, valueTint, ::submit)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
-                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
-                    label = { Text(if (purchase == today) "Hoje" else date) })
-                TextButton(onClick = { details = !details }, enabled = !saving) {
-                    Text(if (details) "Ocultar detalhes" else "Detalhes")
-                }
-            }
-            if (id == null && type == TransactionType.EXPENSE) {
-                OutlinedButton(
-                    onClick = { keyboard?.hide(); pickReceipt.launch("image/*") },
-                    enabled = !saving && !scanning, modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (scanning) "Lendo comprovante…" else "Ler foto do comprovante") }
-            }
-            scanMessage?.let { message ->
-                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
-                        Text(message, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            if (savedCategories.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    savedCategories.forEach { tag ->
-                        CategoryTag(tag, tag == category) { if (!saving) category = if (category == tag) "" else tag }
-                    }
-                }
-            }
             if (details) {
                 AlfaField(description, { description = it }, label = { Text("Descrição") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
@@ -236,15 +194,12 @@ internal fun TransactionEditorScreen(
                             label = { Text("Último valor · ${formatMoney(suggested.amountCents)}") }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     AlfaField(category, { category = it }, label = { Text("Categoria") },
-                        modifier = Modifier.weight(1f).widthIn(min = 128.dp), singleLine = true, enabled = !saving)
+                        modifier = Modifier.weight(1f), singleLine = true, enabled = !saving)
                     OutlinedButton(onClick = { keyboard?.hide(); pickingDate = true },
-                        enabled = !saving && !scanning, modifier = Modifier.heightIn(min = 54.dp),
+                        enabled = !saving && !scanning, modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                         shape = MaterialTheme.shapes.medium) {
                         Icon(Icons.Outlined.DateRange, null, Modifier.size(17.dp))
                         Text(if (purchase == today) "Hoje" else date, Modifier.padding(start = 6.dp))
@@ -284,6 +239,48 @@ internal fun TransactionEditorScreen(
                         "Confira o vencimento e o número de parcelas.",
                         color = MaterialTheme.colorScheme.error,
                     )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
+                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
+                    label = { Text(if (purchase == today) "Hoje" else date) })
+                TextButton(onClick = { details = !details }, enabled = !saving) {
+                    Text(if (details) "Ocultar detalhes" else "Detalhes")
+                }
+            }
+            if (id == null && type == TransactionType.EXPENSE) {
+                OutlinedButton(
+                    onClick = { keyboard?.hide(); pickReceipt.launch("image/*") },
+                    enabled = !saving && !scanning, modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (scanning) "Lendo comprovante…" else "Ler foto do comprovante") }
+            }
+            scanMessage?.let { message ->
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (savedCategories.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    savedCategories.forEach { tag ->
+                        CategoryTag(tag, tag == category) { if (!saving) category = if (category == tag) "" else tag }
+                    }
+                }
+            }
+            val frequent = suggestions?.frequent.orEmpty()
+            if (id == null && frequent.isNotEmpty()) {
+                Text("Frequentes", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    frequent.forEach { item ->
+                        AssistChip(onClick = { keyboard?.hide(); onFrequent(item) },
+                            enabled = !saving && !scanning,
+                            label = { Text("${item.description} · ${formatMoney(item.amountCents)} · ${item.category}") },
+                            modifier = Modifier.heightIn(min = 48.dp))
+                    }
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -371,13 +368,12 @@ private fun AmountField(
         decorationBox = { field ->
             Surface(
                 shape = AlfaTokens.Card,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surface,
             ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("R$  ", style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("R$ ", style = AlfaTokens.Number.copy(fontSize = 42.sp), color = tint)
                 Box {
                     if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 42.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)

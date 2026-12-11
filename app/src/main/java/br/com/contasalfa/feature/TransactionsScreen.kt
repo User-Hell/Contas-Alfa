@@ -46,6 +46,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
@@ -239,22 +241,22 @@ fun TransactionsScreen(
         modifier = Modifier.fillMaxSize().testTag("ledger-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
-            top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
+            top = 12.dp, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
         ),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 onBack?.let { back ->
                     TextButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail")) { Text("‹ Voltar") }
                 }
-                onTools?.let { ToolsButton(it) }
                 Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
                 IconButton(onClick = {
                     if (showSearch) search = ""
                     showSearch = !showSearch
                 }) { Icon(if (showSearch) Icons.Default.Close else Icons.Default.Search,
                     if (showSearch) "Fechar busca" else "Buscar lançamentos") }
+                onTools?.let { ToolsButton(it) }
                 Box {
                     IconButton(onClick = { exportMenu = true }) {
                         Icon(Icons.Default.MoreVert, "Opções do extrato")
@@ -304,10 +306,19 @@ fun TransactionsScreen(
         }
         if (onMonthChange != null) item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MonthPill(month) {
-                    firstDay = null
-                    lastDay = null
-                    onMonthChange(it)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    fun select(value: YearMonth) {
+                        firstDay = null
+                        lastDay = null
+                        onMonthChange(value)
+                    }
+                    IconButton(onClick = { select(month.minusMonths(1)) }) {
+                        Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
+                    }
+                    Text("${monthLabel(month)} ${month.year}", style = MaterialTheme.typography.titleSmall)
+                    IconButton(onClick = { select(month.plusMonths(1)) }) {
+                        Icon(Icons.Default.KeyboardArrowRight, "Próximo mês")
+                    }
                 }
             }
         }
@@ -348,7 +359,7 @@ fun TransactionsScreen(
             }
             item(key = "day-$day") {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 7.dp, start = 4.dp, end = 4.dp),
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -569,12 +580,14 @@ internal fun TransactionList(
         var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().then(rowStyle)
-                .then(action).padding(start = if (showDate) 0.dp else 12.dp, end = if (deleteEntry == null) 12.dp else 5.dp, top = 10.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .then(action).padding(start = if (showDate || integrated) 0.dp else 12.dp,
+                    end = if (integrated) 0.dp else if (deleteEntry == null) 12.dp else 5.dp,
+                    top = if (integrated) 5.dp else 10.dp, bottom = if (integrated) 5.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (integrated) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(38.dp).background(lerp(colors.surface, tint, .15f), RoundedCornerShape(13.dp)),
+                Modifier.size(if (integrated) 32.dp else 38.dp).background(lerp(colors.surface, tint, .15f), RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 when {
@@ -583,7 +596,7 @@ internal fun TransactionList(
                     else -> Text(sign, style = MaterialTheme.typography.titleMedium, color = tint)
                 }
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (integrated) 2.dp else 5.dp)) {
                 Text(transaction.description.ifBlank {
                     transaction.category.takeUnless { it == "Sem categoria" }.orEmpty()
                         .ifBlank { if (income) "Entrada" else "Gasto" }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.data.*
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
@@ -188,15 +189,7 @@ internal fun CardsScreen(
                     if (activePurchases.isEmpty()) {
                         Text("Nenhum parcelamento ativo", style = MaterialTheme.typography.bodySmall)
                     } else activePurchases.take(2).forEach { purchase ->
-                        val overview = data.installmentOverview(purchase, month)
-                        FinanceCard {
-                            Text(purchase.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${overview.elapsed} de ${purchase.count} parcelas transcorridas", style = MaterialTheme.typography.bodySmall)
-                            LinearProgressIndicator(
-                                progress = { overview.elapsed.toFloat().div(purchase.count).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        InstallmentCard(data, card, purchase, month)
                     }
                     TextButton(onClick = { tab = 2 }) { Text("Linha do tempo") }
                     FinanceCard {
@@ -312,11 +305,14 @@ internal fun CardsScreen(
 private fun CardShortcut(
     modifier: Modifier, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit,
 ) {
-    Surface(onClick = open, modifier = modifier.heightIn(min = 68.dp), shape = AlfaTokens.Card,
-        color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(onClick = open, modifier = modifier.heightIn(min = 60.dp), shape = AlfaTokens.Card,
+        color = MaterialTheme.colorScheme.background) {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
-            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, AlfaTokens.Card),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            }
             Text(label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -414,7 +410,7 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
 
 @Composable
 private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, busy: Boolean, manage: () -> Unit) {
-    FinanceCard {
+    CardSection {
         InvoiceSummary(invoice, amountModifier = Modifier.testTag("card-current-invoice-total"))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         CreditExposure(exposure, invoice.card.idealUsagePercent)
@@ -475,27 +471,25 @@ private fun InvoiceManagement(
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) { InvoiceSummary(invoice) }
             }
-            FinanceCard {
-                Text("Composição", style = MaterialTheme.typography.titleMedium)
-                OverviewLine("Compras e parcelas", "", formatMoney(invoice.detailed))
-                if (invoice.remainder > 0L) OverviewLine("Valor sem detalhamento", "", formatMoney(invoice.remainder))
-                if (invoice.parts.isNotEmpty()) {
-                    TextButton(onClick = { showEntries = !showEntries }) {
-                        Text(if (showEntries) "Ocultar lançamentos" else "Ver lançamentos")
-                    }
-                    if (showEntries) invoice.parts.forEach { part ->
-                        OverviewLine(part.purchase.name, "${part.index}/${part.purchase.count}", formatMoney(part.cents))
-                    }
-                }
-            }
-            FinanceCard {
+            InvoiceComposition(invoice)
+            CardSection {
                 OverviewLine("Valor calculado", "", formatMoney(invoice.detailed))
                 val declared = invoice.saved?.actualCents ?: invoice.saved?.expectedCents
-                declared?.let {
+                if (declared != null) {
                     OverviewLine(if (invoice.saved?.actualCents != null) "Valor informado pelo banco" else "Valor previsto",
-                        "", formatMoney(it))
+                        "", formatMoney(declared))
+                    OverviewLine("Diferença", "", formatMoney(declared - invoice.detailed))
                 }
                 TextButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
+            }
+            if (invoice.parts.isNotEmpty()) {
+                TextButton(onClick = { showEntries = !showEntries }) {
+                    Text(if (showEntries) "Ocultar lançamentos" else "Ver lançamentos")
+                }
+                if (showEntries) invoice.parts.forEach { part ->
+                    HorizontalDivider()
+                    OverviewLine(part.purchase.name, "${part.index}/${part.purchase.count}", formatMoney(part.cents))
+                }
             }
             if (invoice.total > 0L || invoice.paidCents > 0L) {
                 SheetButton(onClick = payment, enabled = !busy) { Text("Pagamentos e estornos") }
@@ -604,22 +598,20 @@ private fun InstallmentList(
     purchases.forEach { purchase ->
         key(purchase.id) {
             val overview = data.installmentOverview(purchase, month)
-            val cleared = overview.elapsed
             val status = purchase.stoppedAs ?: if (isActive(purchase)) "Ativo" else "Finalizado"
             val current = overview.current
             var showingSchedule by rememberSaveable(purchase.id) { mutableStateOf(false) }
             val futureParts = remember(data, purchase, month) { data.parts(purchase).filter { it.month > month } }
             val row: @Composable () -> Unit = {
-                FinanceCard {
-                    Text(purchase.name, style = MaterialTheme.typography.titleMedium)
-                    Text("$cleared/${purchase.count} · $status")
+                CardSection {
+                    InstallmentSummary(data, card, purchase, month)
+                    Text(status, style = MaterialTheme.typography.labelMedium)
                     current?.let { Text("Parcela de ${formatMoney(it.cents)}") }
                     val value = overview.remainingUniformAmount
                     val remainderLabel = if (value != null) "${overview.remainingCount} × ${formatMoney(value)}"
                         else "${overview.remainingCount} restantes"
                     Text("$remainderLabel · ${formatMoney(overview.remainingAmount)}")
                     overview.end?.let { Text("Término · ${monthLabel(it)}") }
-                    LinearProgressIndicator(progress = { cleared.toFloat() / purchase.count }, modifier = Modifier.fillMaxWidth())
                     if (futureParts.isNotEmpty()) {
                         TextButton(onClick = { showingSchedule = !showingSchedule }) {
                             Text(if (showingSchedule) "Ocultar próximas parcelas" else "Ver próximas parcelas")
@@ -834,4 +826,84 @@ private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, 
             (lead.isBlank() || lead.toIntOrNull()?.let { it in 0..30 } == true),
             onClick = { save(e, a, lead.toIntOrNull()) }) { Text("Salvar valores") }
     })
+}
+
+@Composable
+private fun CardSection(content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun InvoiceComposition(invoice: CardInvoice) {
+    val colors = MaterialTheme.colorScheme
+    val income = incomeAccent()
+    val paidInParts = invoice.parts.filter { it.purchase.count > 1 }.sumOf { it.cents }
+    val oneTime = invoice.parts.filter { it.purchase.count == 1 }.sumOf { it.cents }
+    val slices = listOf(
+        Triple("Parcelas", paidInParts, colors.primary),
+        Triple("À vista", oneTime, income),
+        Triple("Sem detalhamento", invoice.remainder, colors.outline),
+    ).filter { it.second > 0L }
+    CardSection {
+        Text("Composição", style = MaterialTheme.typography.titleMedium)
+        if (slices.isEmpty()) Text("Nenhuma cobrança nesta fatura.")
+        else {
+            Row(Modifier.fillMaxWidth().height(10.dp).clip(AlfaTokens.Pill),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                slices.forEach { (_, cents, color) -> Box(Modifier.weight(cents.toFloat()).fillMaxHeight().background(color)) }
+            }
+            slices.forEach { (label, cents, color) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(7.dp).clip(AlfaTokens.Pill).background(color))
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text(formatMoney(cents), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstallmentCard(data: CardSnapshot, card: BankCard, purchase: CardPurchase, month: YearMonth) {
+    CardSection { InstallmentSummary(data, card, purchase, month) }
+}
+
+@Composable
+private fun InstallmentSummary(data: CardSnapshot, card: BankCard, purchase: CardPurchase, month: YearMonth) {
+    val colors = MaterialTheme.colorScheme
+    val paidColor = incomeAccent()
+    val parts = remember(data, purchase) { data.parts(purchase) }
+    val paid = remember(data, card, parts) {
+        parts.filter { data.invoice(card, it.month).paid }.mapTo(hashSetOf()) { it.index }
+    }
+    val overview = remember(data, purchase, month) { data.installmentOverview(purchase, month) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(34.dp).background(colors.surfaceContainerHighest, AlfaTokens.Card),
+            contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ShoppingCart, null, Modifier.size(16.dp)) }
+        Column(Modifier.weight(1f)) {
+            Text(purchase.name, style = MaterialTheme.typography.titleSmall)
+            Text("${paid.size} de ${purchase.count} pagas", style = MaterialTheme.typography.bodySmall)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            (overview.current?.cents ?: overview.remainingUniformAmount)?.let {
+                Text(formatMoney(it), style = MaterialTheme.typography.labelLarge)
+            }
+            Text("Resta ${formatMoney(overview.remainingAmount)}", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Canvas(Modifier.fillMaxWidth().height(6.dp).clip(AlfaTokens.Pill)) {
+        val count = purchase.count.coerceAtLeast(1)
+        val cell = size.width / count
+        val gap = minOf(2.dp.toPx(), cell * 0.25f)
+        repeat(count) { index ->
+            drawRect(
+                color = if (index + 1 in paid) paidColor else colors.surfaceContainerHighest,
+                topLeft = androidx.compose.ui.geometry.Offset(index * cell, 0f),
+                size = androidx.compose.ui.geometry.Size(cell - if (index == count - 1) 0f else gap, size.height),
+            )
+        }
+    }
 }

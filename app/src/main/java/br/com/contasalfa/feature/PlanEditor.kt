@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import br.com.contasalfa.app.incomeAccent
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -81,7 +86,8 @@ internal fun PlanEditor(
                 if (budget.plannedIncomeCents > 0L) {
                     val ratio = limitUsageRatio(total, budget.plannedIncomeCents)
                     Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(progress = { ratio.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize())
+                        CircularProgressIndicator(progress = { ratio.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize(),
+                            color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error else incomeAccent())
                         Text("${(ratio * 100).toInt()}%")
                     }
                 }
@@ -89,21 +95,42 @@ internal fun PlanEditor(
             OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
             OverviewLine("Total planejado", "", formatMoney(total))
         }
-        SectionCard {
-            Text("Entradas previstas", style = MaterialTheme.typography.titleMedium)
-            TextButton(enabled = !busy, onClick = { adding = true }) { Text("Adicionar receita recorrente") }
-            fixed.filter { it.income && it.competence == summary.month }.sortedBy { it.due }.forEach { income ->
-                OverviewLine(income.name, if (income.settled) "Recebida" else "Prevista",
-                    formatMoney(income.paidCents + income.remainingCents))
-                TextButton(enabled = !busy, onClick = { onIncome(income) }) { Text("Gerenciar ${income.name}") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Entradas previstas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(enabled = !busy, onClick = { adding = true }) { Text("+ Adicionar") }
+        }
+        val receipts = fixed.filter { it.income && it.competence == summary.month }.sortedBy { it.due }
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                if (receipts.isEmpty()) Text("Nenhuma receita recorrente nesta competência.", Modifier.padding(vertical = 12.dp))
+                receipts.forEachIndexed { index, item ->
+                    if (index != 0) HorizontalDivider()
+                    Surface(onClick = { onIncome(item) }, enabled = !busy,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, style = MaterialTheme.typography.titleSmall)
+                                Text(listOfNotNull(item.due?.format(transactionDateFormat),
+                                    if (item.settled) "Recebida" else "Prevista").joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(formatMoney(item.paidCents + item.remainingCents), color = incomeAccent(),
+                                style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
         }
-        SectionCard {
-            OverviewLine("Contas fixas", "", formatMoney(budget.plannedFixedCents))
-            TextButton(onClick = onFixed) { Text("Gerenciar fixos") }
-            OverviewLine("Cartões e parcelas", "", formatMoney(budget.plannedOtherObligationsCents))
-            TextButton(onClick = onCards) { Text("Gerenciar cartões") }
+        Text("Compromissos", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlanCommitment("Contas fixas", budget.plannedFixedCents, Modifier.weight(1f), onFixed)
+            PlanCommitment("Cartões e parcelas", budget.plannedOtherObligationsCents, Modifier.weight(1f), onCards)
         }
+        Text("Distribuição ajustável", style = MaterialTheme.typography.titleMedium)
         SectionCard {
             OverviewLine("Limites de gastos", "", budget.plannedEverydayLimitCents?.let(::formatMoney) ?: "Sem limite")
             TextButton(onClick = onLimits) { Text("Ajustar categorias") }
@@ -132,5 +159,16 @@ internal fun PlanEditor(
     if (adding) FixedDialog(onClose = { adding = false }, initialIncome = true) {
         adding = false
         onAddIncome(it)
+    }
+}
+
+@Composable
+private fun PlanCommitment(label: String, amount: Long, modifier: Modifier, open: () -> Unit) {
+    Surface(onClick = open, modifier = modifier, shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall)
+        }
     }
 }

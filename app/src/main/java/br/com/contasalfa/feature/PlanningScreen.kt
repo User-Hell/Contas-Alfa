@@ -303,14 +303,19 @@ internal fun PlanningScreen(
                 androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
             } ?: palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
             fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
-            SectionCard {
+            val budgetLimit = selectedLimit?.cents ?: summary.limitCents
+            val budgetUsed = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
+            val beyondBudget = budgetLimit != null && budgetUsed > budgetLimit
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                color = if (beyondBudget) colors.errorContainer else colors.surfaceContainerLow) {
+              Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
                     SectionHeading("Limites do dia a dia", Icons.Default.DateRange, if (limitsOnly) null else "Adicionar") {
                         editing = ""
                     }
                 }
-                val effective = selectedLimit?.cents ?: summary.limitCents
-                val used = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
+                val effective = budgetLimit
+                val used = budgetUsed
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,8 +337,9 @@ internal fun PlanningScreen(
                         val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
                         val plotted = segments.sumOf { it.second.cents }
                         val free = (effective - plotted).coerceAtLeast(0L)
-                        Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant) {
-                            Column(Modifier.width(80.dp).padding(8.dp),
+                        Surface(shape = RoundedCornerShape(14.dp), color = colors.background,
+                            border = BorderStroke(1.dp, colors.outlineVariant)) {
+                            Column(Modifier.width(92.dp).padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Column(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))) {
                                     if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
@@ -397,6 +403,7 @@ internal fun PlanningScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+              }
             }
             if (categoryUsage.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -428,6 +435,7 @@ internal fun PlanningScreen(
                                 modifier = Modifier.weight(1f).heightIn(min = 172.dp).semantics { selected = active },
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (remaining < 0) colors.errorContainer else colors.surfaceContainer,
+                                contentColor = if (remaining < 0) colors.onErrorContainer else colors.onSurface,
                                 border = if (active) BorderStroke(2.dp, tint) else null,
                             ) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -461,13 +469,18 @@ internal fun PlanningScreen(
                                         }
                                     }
                                     Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelLarge)
-                                    Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
-                                            modifier = Modifier.fillMaxSize(), color = tint)
-                                        Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
+                                                modifier = Modifier.fillMaxSize(), color = tint, strokeWidth = 5.dp)
+                                            Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                            Text(formatMoney(remaining), style = MaterialTheme.typography.labelMedium, color = tint)
+                                            Text(if (remaining < 0) "Excedido" else "Restante", style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
-                                    Text("${if (remaining < 0) "Excedido" else "Restante"}: ${formatMoney(remaining)}",
-                                        style = MaterialTheme.typography.labelMedium, color = tint)
                                     if (remaining >= 0 && limitPresentation[limitCategoryKey(limit.name)]?.warns(spending.cents, limit.cents) == true) {
                                         Text("Faixa de atenção", style = MaterialTheme.typography.labelSmall)
                                     }
