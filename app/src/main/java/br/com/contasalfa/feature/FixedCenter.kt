@@ -76,7 +76,7 @@ internal fun FixedCenter(
             TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
         }
         SectionCard {
-            OverviewLine("Assinaturas", "Cobranças recorrentes", "")
+            OverviewLine("Cobranças recorrentes", "", "")
             TextButton(onClick = onSubscriptions) { Text("Assinaturas") }
         }
         SectionCard {

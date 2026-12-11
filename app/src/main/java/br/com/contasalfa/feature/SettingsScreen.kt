@@ -64,8 +64,15 @@ fun SettingsScreen(
     agendaList: Boolean = false,
     onAgendaList: (Boolean) -> Unit = {},
     dataSettings: @Composable () -> Unit = {},
+    onOpenData: (() -> Unit)? = null,
 ) {
     FinanceScreen(title = "Ajustes") {
+        val colors = MaterialTheme.colorScheme
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+            color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+            Text("Arcanum", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineSmall)
+        }
+        Text("Personalização", style = MaterialTheme.typography.titleMedium)
         FinanceCard {
             Text("Aparência", style = MaterialTheme.typography.titleMedium)
             var editing by rememberSaveable { mutableStateOf(false) }
@@ -76,10 +83,10 @@ fun SettingsScreen(
                 editing = false
             }
         }
-        navigationSettings()
         FinanceCard {
             Text("Agenda da Home", style = MaterialTheme.typography.titleMedium)
             AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) { onAgendaList(it == 1) }
+            navigationSettings()
         }
         FinanceCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -93,6 +100,7 @@ fun SettingsScreen(
             }
             MascotMediaSettings(expressionEditor)
         }
+        Text("Preferências financeiras", style = MaterialTheme.typography.titleMedium)
         FinanceCard {
             Text("Mês financeiro", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -103,7 +111,10 @@ fun SettingsScreen(
                     enabled = financialMonthStart < 31) { Text("+") }
             }
         }
-        dataSettings()
+        Text("Dados", style = MaterialTheme.typography.titleMedium)
+        if (onOpenData != null) FinanceCard {
+            TextButton(onClick = onOpenData) { Text("Backup e restauração") }
+        } else dataSettings()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }

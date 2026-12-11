@@ -607,7 +607,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                             onAgendaList = model::setAgendaList,
                             onFinancialMonthStart = model::setFinancialMonthStart,
-                            dataSettings = { DataSettings(model.backups) { openExtract(overviewMonth, fromReport = true) } })
+                            onOpenData = { openDetail("backup-settings") })
+                    }
+
+                    composable("backup-settings") {
+                        FinanceScreen(title = "Backup e restauração") {
+                            DataSettings(model.backups) { openExtract(overviewMonth, fromReport = true) }
+                        }
                     }
 
                     composable("navigation-settings") {
