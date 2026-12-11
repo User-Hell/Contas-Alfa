@@ -12,6 +12,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
@@ -65,57 +67,114 @@ fun SettingsScreen(
     onAgendaList: (Boolean) -> Unit = {},
     dataSettings: @Composable () -> Unit = {},
     onOpenData: (() -> Unit)? = null,
+    onOpenStorage: (() -> Unit)? = null,
 ) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     FinanceScreen(title = "Ajustes") {
         val colors = MaterialTheme.colorScheme
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-            Text("Arcanum", Modifier.padding(16.dp), style = MaterialTheme.typography.headlineSmall)
-        }
-        Text("Personalização", style = MaterialTheme.typography.titleMedium)
-        FinanceCard {
-            Text("Aparência", style = MaterialTheme.typography.titleMedium)
-            var editing by rememberSaveable { mutableStateOf(false) }
-            Text(if (followsSystem) "Seguir tema do sistema" else if (lightTheme) "Tema claro" else "Tema escuro")
-            TextButton(onClick = { editing = true }) { Text("Editar aparência") }
-            if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
-                applyAppearance(system, light, day, night, semantic)
-                editing = false
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary,
+                    modifier = Modifier.size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("A", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                Column {
+                    Text("Arcanum", style = MaterialTheme.typography.headlineSmall)
+                    Text("Organização financeira", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
-        FinanceCard {
-            Text("Agenda da Home", style = MaterialTheme.typography.titleMedium)
-            AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) { onAgendaList(it == 1) }
+        SettingsGroup("Personalização") {
+            val theme = if (followsSystem) "Sistema" else if (lightTheme) "Claro" else "Escuro"
+            SettingsDestination("Editar aparência", theme) { editing = true }
+            HorizontalDivider()
+            SettingsDestination("Agenda da Home", if (agendaList) "Compromissos" else "Mensal") { sheet = "home" }
+            HorizontalDivider()
+            SettingsDestination("Kyu", if (mascotEnabled) "Ativo" else "Oculto") { sheet = "kyu" }
             navigationSettings()
         }
-        FinanceCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Mascote", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
-                    modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Reduzir movimento do Kyu", Modifier.weight(1f))
-                Switch(kyuReduceMotion, setKyuReduceMotion)
-            }
-            MascotMediaSettings(expressionEditor)
+        SettingsGroup("Preferências financeiras") {
+            SettingsDestination("Mês financeiro", "Início no dia $financialMonthStart") { sheet = "month" }
         }
-        Text("Preferências financeiras", style = MaterialTheme.typography.titleMedium)
-        FinanceCard {
-            Text("Mês financeiro", style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
-                    enabled = financialMonthStart > 1) { Text("−") }
-                Text("Início no dia $financialMonthStart")
-                TextButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
-                    enabled = financialMonthStart < 31) { Text("+") }
+        SettingsGroup("Dados") {
+            if (onOpenData != null) SettingsDestination("Backup e restauração", "Arquivo ZIP", onOpenData)
+            else dataSettings()
+            if (onOpenStorage != null) {
+                if (onOpenData != null) HorizontalDivider()
+                SettingsDestination("Dados e aplicativo", "Armazenamento e diagnóstico", onOpenStorage)
             }
         }
-        Text("Dados", style = MaterialTheme.typography.titleMedium)
-        if (onOpenData != null) FinanceCard {
-            TextButton(onClick = onOpenData) { Text("Backup e restauração") }
-        } else dataSettings()
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
+        applyAppearance(system, light, day, night, semantic)
+        editing = false
+    }
+    if (sheet != null) {
+        val title = when (sheet) {
+            "home" -> "Agenda da Home"
+            "kyu" -> "Kyu"
+            else -> "Mês financeiro"
+        }
+        ArcanumSheet(onDismissRequest = { sheet = null }, title = { Text(title) }, text = {
+            when (sheet) {
+                "home" -> AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) {
+                    onAgendaList(it == 1)
+                }
+                "kyu" -> {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mascote", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
+                            modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Reduzir movimento do Kyu", Modifier.weight(1f))
+                        Switch(kyuReduceMotion, setKyuReduceMotion)
+                    }
+                    MascotMediaSettings(expressionEditor?.let { open ->
+                        { expression -> sheet = null; open(expression) }
+                    })
+                }
+                else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                        enabled = financialMonthStart > 1) { Text("−") }
+                    Text("Início no dia $financialMonthStart")
+                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                        enabled = financialMonthStart < 31) { Text("+") }
+                }
+            }
+        })
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(horizontal = 12.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun SettingsDestination(title: String, supporting: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(supporting, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = null)
+        }
     }
 }
 

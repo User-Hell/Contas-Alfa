@@ -593,7 +593,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
-                            navigationSettings = { androidx.compose.material3.TextButton(onClick = { openDetail("navigation-settings") }) { androidx.compose.material3.Text("Personalizar navegação") } },
+                            navigationSettings = {
+                                br.com.contasalfa.feature.SettingsDestination("Personalizar navegação", "Barra inferior") {
+                                    openDetail("navigation-settings")
+                                }
+                            },
                             expressionEditor = { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },
@@ -607,12 +611,21 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             agendaList = model.agendaList.collectAsStateWithLifecycle().value,
                             onAgendaList = model::setAgendaList,
                             onFinancialMonthStart = model::setFinancialMonthStart,
-                            onOpenData = { openDetail("backup-settings") })
+                            onOpenData = { openDetail("backup-settings") },
+                            onOpenStorage = { openDetail("storage-settings") })
                     }
 
                     composable("backup-settings") {
                         FinanceScreen(title = "Backup e restauração") {
-                            DataSettings(model.backups) { openExtract(overviewMonth, fromReport = true) }
+                            DataSettings(model.backups)
+                        }
+                    }
+
+                    composable("storage-settings") {
+                        FinanceScreen(title = "Dados e aplicativo") {
+                            DataSettings(model.backups, storageScreen = true) {
+                                openExtract(overviewMonth, fromReport = true)
+                            }
                         }
                     }
 

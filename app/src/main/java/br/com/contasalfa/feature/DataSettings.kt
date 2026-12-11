@@ -4,6 +4,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -33,7 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)? = null) {
+internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = false, onOpenExports: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lastBackup by backups.lastBackup.collectAsStateWithLifecycle()
@@ -53,7 +60,7 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
     var resetName by rememberSaveable { mutableStateOf<String?>(null) }
     var usage by remember { mutableStateOf<AppStorageUsage?>(null) }
     LaunchedEffect(backups, busy) {
-        if (!busy) usage = try { backups.storageUsage() } catch (_: java.io.IOException) { null }
+        if (storageScreen && !busy) usage = try { backups.storageUsage() } catch (_: java.io.IOException) { null }
     }
 
     fun run(failure: String, action: suspend () -> Unit) {
@@ -109,103 +116,132 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val colors = MaterialTheme.colorScheme
-        val last = if (lastBackup == 0L) "Nenhum backup" else Instant.ofEpochMilli(lastBackup)
-            .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = colors.tertiaryContainer,
-            contentColor = colors.onTertiaryContainer,
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Último backup", style = MaterialTheme.typography.labelLarge)
-                Text(last, style = MaterialTheme.typography.titleLarge)
-            }
-        }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message, color = if (failed) colors.error else colors.onSurface)
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") },
-                enabled = !busy, modifier = Modifier.weight(1f)) { Text("Exportar ZIP") }
-            OutlinedButton(onClick = { import.launch(arrayOf("*/*")) },
-                enabled = !busy, modifier = Modifier.weight(1f)) { Text("Importar ZIP") }
-        }
-        FinanceCard {
-            Text("O que entra no backup", style = MaterialTheme.typography.titleMedium)
-            Text("Finanças e lançamentos, compras e coleções, cenários, preferências e mídias do Kyu.")
-            Text("O ZIP contém seus dados financeiros. Escolha um destino privado.",
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-        FinanceCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Backup automático", Modifier.weight(1f))
-                Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
-                    if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
-                    else run("Não foi possível desativar o agendamento.") { setAutomaticBackupFolder(context, backups, null) }
-                })
-            }
-            if (folder != null) {
-                if (folder?.let { context.hasBackupFolderAccess(Uri.parse(it)) } == false) {
-                    Text("A pasta perdeu a permissão. Selecione a pasta novamente.", color = MaterialTheme.colorScheme.error)
-                }
-                AlfaSegments(AutomaticFrequency.entries.map { it.label }, automatic.frequency.ordinal, !busy) {
-                    val frequency = AutomaticFrequency.entries[it]
-                    run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
-                }
-                Text("Próxima data elegível · ${automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
-                TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
-                    Text("Trocar pasta")
-                }
-                TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
-                    Text("Retenção · ${automatic.retention} cópias gerenciadas")
+        if (!storageScreen) {
+            val last = if (lastBackup == 0L) "Nenhum backup" else Instant.ofEpochMilli(lastBackup)
+                .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Último backup", style = MaterialTheme.typography.titleMedium)
+                            Text(last, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (lastBackup != 0L) Icon(Icons.Default.Check, contentDescription = null)
+                    }
+                    Text("Arquivo ZIP com finanças, compras, metas, cenários e personalizações.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
-        }
-        FinanceCard {
-            Text("Histórico", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
-        }
-        if (onOpenExports != null) {
-            TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
-        }
-        SectionCard {
-            Text("Gerenciar dados", style = MaterialTheme.typography.titleMedium)
-            usage?.let { storage ->
-                val colors = MaterialTheme.colorScheme
-                val entries = listOf(Triple("Banco local", storage.database, colors.primary),
-                    Triple("Arquivos do aplicativo", storage.files, colors.tertiary),
-                    Triple("Cache", storage.cache, colors.secondary))
-                val total = entries.sumOf { it.second }
-                if (total > 0) Row(Modifier.fillMaxWidth().height(10.dp)) {
-                    entries.forEach { (_, bytes, color) ->
-                        if (bytes > 0) Box(Modifier.weight((bytes.toDouble() / total).toFloat()).fillMaxHeight().background(color))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackupAction("Criar backup", "Arquivo ZIP", Icons.Default.KeyboardArrowUp, !busy,
+                    Modifier.weight(1f)) { export.launch("Arcanum-${LocalDate.now()}.zip") }
+                BackupAction("Restaurar", "De um ZIP", Icons.Default.KeyboardArrowDown, !busy,
+                    Modifier.weight(1f)) { import.launch(arrayOf("*/*")) }
+            }
+            DataPanel("O que entra no backup") {
+                val sections = listOf("Finanças e lançamentos", "Compras e coleções", "Metas e reserva",
+                    "Cenários do simulador", "Preferências e layouts", "Mídias e frases do Kyu")
+                sections.forEachIndexed { index, label ->
+                    if (index != 0) HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f))
+                        Icon(Icons.Default.Check, contentDescription = null, tint = colors.tertiary)
                     }
                 }
-                entries.forEach { (label, bytes, _) ->
-                    OverviewLine(label, "", android.text.format.Formatter.formatShortFileSize(context, bytes))
+            }
+            DataPanel("Backup automático") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (folder == null) "Desativado" else "Ativado", Modifier.weight(1f))
+                    Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
+                        if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
+                        else run("Não foi possível desativar o agendamento.") { setAutomaticBackupFolder(context, backups, null) }
+                    })
+                }
+                if (folder != null) {
+                    if (folder?.let { context.hasBackupFolderAccess(Uri.parse(it)) } == false) {
+                        Surface(color = colors.errorContainer, contentColor = colors.onErrorContainer,
+                            shape = MaterialTheme.shapes.medium) {
+                            Text("Acesso à pasta revogado. Escolha a pasta novamente.", Modifier.padding(12.dp))
+                        }
+                    }
+                    AlfaSegments(AutomaticFrequency.entries.map { it.label }, automatic.frequency.ordinal, !busy) {
+                        val frequency = AutomaticFrequency.entries[it]
+                        run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
+                    }
+                    Text("Próxima data elegível · ${automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
+                    TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                        Text("Trocar pasta")
+                    }
+                    TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
+                        Text("Retenção · ${automatic.retention} cópias gerenciadas")
+                    }
                 }
             }
-            TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache") }
-            DataResetScope.entries.forEach { choice ->
-                TextButton(enabled = !busy, onClick = { resetName = choice.name }) { Text(choice.label) }
+            DataPanel("Histórico") {
+                val dates = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
+                if (history.isEmpty()) Text("Nenhuma operação registrada.")
+                history.take(3).forEach { entry ->
+                    HorizontalDivider()
+                    Text("${dates.format(Instant.ofEpochMilli(entry.dateMillis))} · ${entry.kind.label}")
+                }
+                if (history.size > 3) TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
+            }
+        } else {
+            DataPanel("Armazenamento") {
+                if (usage == null) Text("Armazenamento indisponível.")
+                usage?.let { storage ->
+                    val colors = MaterialTheme.colorScheme
+                    val entries = listOf(Triple("Banco local", storage.database, colors.primary),
+                        Triple("Arquivos do aplicativo", storage.files, colors.tertiary),
+                        Triple("Cache", storage.cache, colors.secondary))
+                    val total = entries.sumOf { it.second }
+                    Text(android.text.format.Formatter.formatShortFileSize(context, total),
+                        style = MaterialTheme.typography.headlineSmall)
+                    if (total > 0) Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
+                        entries.forEach { (_, bytes, color) ->
+                            if (bytes > 0) Box(Modifier.weight((bytes.toDouble() / total).toFloat()).fillMaxHeight().background(color))
+                        }
+                    }
+                    entries.forEach { (label, bytes, color) ->
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                            Text(label, Modifier.weight(1f))
+                            Text(android.text.format.Formatter.formatShortFileSize(context, bytes))
+                        }
+                    }
+                }
+            }
+            if (onOpenExports != null) DataPanel("Exportar") {
+                TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
+            }
+            DataPanel("Gerenciar dados") {
+                TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache") }
+                DataResetScope.entries.forEach { choice ->
+                    TextButton(enabled = !busy, onClick = { resetName = choice.name }) { Text(choice.label) }
+                }
+            }
+            DataPanel("Diagnóstico técnico") {
+                TextButton(enabled = !busy, onClick = {
+                    run("Não foi possível verificar a integridade local.") {
+                        val integrity = backups.storageIntegrity()
+                        diagnostic = listOf(
+                            "Versão do banco: $DATABASE_SCHEMA",
+                            if (integrity) "Integridade da base: verificação SQLite aprovada." else "Integridade da base: SQLite encontrou inconsistências.",
+                            if (backups.hasInterruptedRestore()) "Recuperação de importação pendente." else "Nenhuma recuperação de importação pendente.",
+                            when (val uri = folder) {
+                                null -> "Cópia automática desativada."
+                                else -> if (context.hasBackupFolderAccess(Uri.parse(uri))) "Pasta automática autorizada."
+                                    else "Pasta automática sem permissão."
+                            },
+                        )
+                    }
+                }) { Text("Diagnóstico local") }
             }
         }
-        TextButton(enabled = !busy, onClick = {
-            run("Não foi possível verificar a integridade local.") {
-                val integrity = backups.storageIntegrity()
-                diagnostic = listOf(
-                    "Versão do banco: $DATABASE_SCHEMA",
-                    if (integrity) "Integridade da base: verificação SQLite aprovada." else "Integridade da base: SQLite encontrou inconsistências.",
-                    if (backups.hasInterruptedRestore()) "Recuperação de importação pendente." else "Nenhuma recuperação de importação pendente.",
-                    when (val uri = folder) {
-                        null -> "Cópia automática desativada."
-                        else -> if (context.hasBackupFolderAccess(Uri.parse(uri))) "Pasta automática autorizada."
-                            else "Pasta automática sem permissão."
-                    },
-                )
-            }
-        }) { Text("Diagnóstico local") }
     }
 
     if (showHistory) AlertDialog(onDismissRequest = { showHistory = false },
@@ -293,9 +329,17 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
     preview?.let { file ->
         ArcanumSheet(
             onDismissRequest = { if (!busy) preview = null },
-            title = { Text("Importar backup") },
+            title = { Text("Restaurar backup") },
             text = {
                 val summary = file.summary
+                Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Arquivo válido", style = MaterialTheme.typography.titleMedium)
+                        Text("Integridade e versão conferidas.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("Resumo do arquivo", style = MaterialTheme.typography.titleMedium)
                 Text("${summary.transactions} lançamentos · ${summary.fixed} fixos · ${summary.cards} cartões")
                 Text("${summary.shopping} itens de lista · ${summary.images} imagens do Gojo · esquema ${summary.schema}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -306,7 +350,11 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (failed) Text(message, color = MaterialTheme.colorScheme.error)
+                TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") }) {
+                    Text("Criar backup antes")
+                }
+                if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface)
             },
             confirmButton = {
                 SheetButton(enabled = !busy, destructive = replace, onClick = {
@@ -319,5 +367,32 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
             },
             dismissButton = { TextButton(onClick = { preview = null }, enabled = !busy) { Text("Cancelar") } },
         )
+    }
+}
+
+@Composable
+private fun BackupAction(
+    title: String, supporting: String, icon: ImageVector, enabled: Boolean, modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier,
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(supporting, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun DataPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
     }
 }

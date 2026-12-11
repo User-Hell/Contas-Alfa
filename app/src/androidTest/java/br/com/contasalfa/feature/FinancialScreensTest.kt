@@ -66,6 +66,44 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun rendersSeparateSettingsBackupAndStorageCompositions() {
+        val application = compose.activity.application as ContasAlfaApplication
+        val screen = mutableStateOf(0)
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                ContasAlfaTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        when (screen.value) {
+                            0 -> SettingsScreen(false, {}, false, {}, null,
+                                onOpenData = { screen.value = 1 }, onOpenStorage = { screen.value = 2 })
+                            1 -> FinanceScreen(title = "Backup e restauração") { DataSettings(application.backups) }
+                            else -> FinanceScreen(title = "Dados e aplicativo") {
+                                DataSettings(application.backups, storageScreen = true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun capture(name: String) {
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        compose.onNodeWithText("Personalização").assertIsDisplayed()
+        capture("ajustes")
+        compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
+        compose.onNodeWithText("Criar backup").assertIsDisplayed()
+        compose.onNodeWithText("Restaurar").assertIsDisplayed()
+        capture("backup")
+        compose.runOnIdle { screen.value = 2 }
+        compose.onNodeWithText("Armazenamento").assertIsDisplayed()
+        capture("armazenamento")
+        compose.onNodeWithText("Gerenciar dados").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun appearanceEditsBothPalettesWithoutLeavingSystemTheme() {
         var applied: Triple<Boolean, Int, Int>? = null
         compose.runOnUiThread {
