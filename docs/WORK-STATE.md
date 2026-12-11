@@ -12,6 +12,12 @@
 
 O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762) aprovou a compilação, os unitários e 123/123 instrumentados na primeira execução. O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
 
+## Complementos para o Preview 2
+
+Assinaturas `859e3e1` ganhou barra proporcional, legenda e lista integrada. Fixos mostra quantidade ativa e custo mensal equivalente. Aparência `7fbff60` edita as duas variantes no modo Sistema. Home `606f3ba` compartilha a grade responsiva entre o editor e a tela principal. A captura de Assinaturas no [CI 48722824425](https://github.com/User-Hell/Contas-Alfa/actions/runs/48722824425) mostrou o resumo, a barra, a legenda, o filtro e o início da lista em 320 × 640, com um serviço ativo. Faltam o confronto com vários serviços e cobrança próxima, outras configurações de tela e a revisão dos fluxos restantes antes de declarar o Preview 2 pronto.
+
+O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/48723002451) executou 125 instrumentados e registrou 1 falha no teste novo de Aparência ao confirmar a folha. `1385507` passou a rolar até o botão e verificar sua visibilidade antes de tocar. [CI da correção](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618).
+
 ## Entregas
 
 - **D12** — `b26af6a` adicionou ocupação por grupo, limpeza seletiva de temporários e redefinições de preferências, finanças e dados locais, com oferta de backup e recuperação da operação. O [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643) verificou os três escopos, preservação do catálogo, restauração por ZIP e cache recente, com 118/118 instrumentados.

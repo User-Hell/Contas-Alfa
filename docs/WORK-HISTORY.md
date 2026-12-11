@@ -16,6 +16,12 @@ O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, 
 
 No commit intermediário `f4e473e`, o [CI 48720281219](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720281219) aprovou a compilação e os unitários, mas o emulador encerrou antes de rodar os testes por falta de espaço para a partição de dados.
 
+## Complementos do Preview 2
+
+Assinaturas `859e3e1` ganhou barra proporcional, legenda e lista integrada. Fixos mostra quantidade ativa e custo mensal equivalente. Aparência `7fbff60` edita as duas variantes no modo Sistema. Home `606f3ba` compartilha a grade responsiva entre o editor e a tela principal. A captura de Assinaturas no [CI 48722824425](https://github.com/User-Hell/Contas-Alfa/actions/runs/48722824425) mostrou o resumo, a barra, a legenda, o filtro e o início da lista em 320 × 640, com um serviço ativo. Faltam o confronto com vários serviços e cobrança próxima, outras configurações de tela e a revisão dos fluxos restantes antes de declarar o Preview 2 pronto.
+
+O [CI 48723002451](https://github.com/User-Hell/Contas-Alfa/actions/runs/48723002451) executou 125 instrumentados e registrou 1 falha no teste novo de Aparência ao confirmar a folha. `1385507` passou a rolar até o botão e verificar sua visibilidade antes de tocar. [CI da correção](https://github.com/User-Hell/Contas-Alfa/actions/runs/48724268618).
+
 ## Retomada a partir de a67c2f4
 
 - **Cartões e Compras** · `07c67b6`, `b20bf80`, `367a3c1`: antecipar e estornar uma parcela atualiza o componente vinculado e o checkout no mesmo commit Room. Os valores originais permanecem no histórico. O custo atual é reconciliado em centavos entre produtos, inclusive após remapeamento. A proteção de pagamentos e ajustes é mantida. A leitura de históricos legados sem ID de produto foi restabelecida.
