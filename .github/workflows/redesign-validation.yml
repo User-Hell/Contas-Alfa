@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   test:
+    if: "!contains(github.event.head_commit.message, '[publish-preview]')"
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -55,24 +56,77 @@ jobs:
             fi
           done
 
-      - name: Build isolated Preview 2
-        if: contains(github.event.head_commit.message, '[preview-2]')
+
+  publish-preview:
+    if: contains(github.event.head_commit.message, '[publish-preview]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    env:
+      PREVIEW_COMMIT: b28d62473af30e4142291708672fb8e941c783bb
+      PREVIEW_TAG: v0.19.0-preview.2
+      PREVIEW_VERSION: 0.19.0-preview.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PREVIEW_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Build isolated Preview APK
         run: |
           set -euo pipefail
-          key="$RUNNER_TEMP/arcanum-ci.p12"
-          ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only gradle -Parcanum.ciTestSigning=true -Parcanum.preview=true -Parcanum.versionName=0.19.0-preview.2 :app:assembleRelease
-          mkdir -p preview
-          cp app/build/outputs/apk/release/app-release.apk preview/Arcanum-Preview-2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify preview/Arcanum-Preview-2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging preview/Arcanum-Preview-2.apk > preview/package.txt
-          grep -F "package: name='br.com.contasalfa.preview'" preview/package.txt
-          adb install preview/Arcanum-Preview-2.apk
-          (cd preview && sha256sum Arcanum-Preview-2.apk > SHA256SUMS.txt)
-      - name: Upload Preview 2
-        if: contains(github.event.head_commit.message, '[preview-2]')
-        uses: actions/upload-artifact@v4
-        with:
-          name: Arcanum-Preview-2
-          path: preview/
-          if-no-files-found: error
-          retention-days: 30
+          test "$(git rev-parse HEAD)" = "$PREVIEW_COMMIT"
+          key="$RUNNER_TEMP/arcanum-preview.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Arcanum Preview 2'
+          ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only gradle -Parcanum.ciTestSigning=true -Parcanum.preview=true "-Parcanum.versionName=$PREVIEW_VERSION" :app:assembleRelease
+          mkdir -p "$RUNNER_TEMP/preview"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/preview/Arcanum-Preview-2.apk"
+          cd "$RUNNER_TEMP/preview"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Arcanum-Preview-2.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Arcanum-Preview-2.apk | sed -n '1p' > package.txt
+          grep -F "package: name='br.com.contasalfa.preview'" package.txt
+          grep -F "versionName='$PREVIEW_VERSION'" package.txt
+          sha256sum Arcanum-Preview-2.apk > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify installation on Android
+        run: |
+          set -euo pipefail
+          source .github/scripts/start-offline-emulator.sh
+          adb install "$RUNNER_TEMP/preview/Arcanum-Preview-2.apk"
+          adb shell pm path br.com.contasalfa.preview | grep -F 'package:'
+      - name: Publish checked APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/preview"
+          release=(--repo "$GITHUB_REPOSITORY")
+          status="$(gh release view "$PREVIEW_TAG" "${release[@]}" --json isDraft,targetCommitish --jq '[.isDraft, .targetCommitish] | @tsv' 2>/dev/null || true)"
+          if [[ -z "$status" ]]; then
+            gh release create "$PREVIEW_TAG" "${release[@]}" --target "$PREVIEW_COMMIT" --draft --prerelease --latest=false --title 'Arcanum — Preview 2' --notes "APK de testes do commit $PREVIEW_COMMIT. Pacote separado: br.com.contasalfa.preview. Assinatura de teste exclusiva deste build."
+          else
+            [[ "$status" == $'true\t'"$PREVIEW_COMMIT" ]]
+          fi
+          if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --jq .object.sha 2>/dev/null)"; then
+            [[ "$existing" == "$PREVIEW_COMMIT" ]]
+          fi
+          gh release upload "$PREVIEW_TAG" Arcanum-Preview-2.apk SHA256SUMS.txt "${release[@]}" --clobber
+          gh release edit "$PREVIEW_TAG" "${release[@]}" --draft=false --prerelease --latest=false
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --jq .object.sha)" = "$PREVIEW_COMMIT"
+          gh release view "$PREVIEW_TAG" "${release[@]}" --json url,isDraft,isPrerelease,assets

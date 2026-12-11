@@ -40,3 +40,7 @@ O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 inst
 4. Medir D09 em Room persistente, tela renderizada, carga fria e quente e consumo de memória. A medição existente usou Room em memória e excluiu renderização.
 
 [Decisões e precedência](G1-AUTHORIZATION.md) · [Matriz G1](G1-MATRIZ.md) · [Compras §16.13](G1-COMPRAS-D07.md) · [WORK-HISTORY](WORK-HISTORY.md)
+
+## Distribuição de previews
+
+O job `publish-preview` em `.github/workflows/redesign-validation.yml` é a rota de distribuição dos APKs de preview. Na branch `redesign/arcanum`, use o marcador `[publish-preview]` no commit de distribuição após fixar no job o SHA completo já validado, uma tag de preview expressamente autorizada, a versão e o título. O checkout usa esse SHA. O job verifica assinatura de teste, pacote, versão, instalação e SHA-256, envia diretamente os dois arquivos a uma pré-release e mantém a release oficial como latest. A permissão de escrita fica no job de publicação. A chave temporária de cada build não atualiza instalações de previews com outro certificado. Nenhuma suíte completa é repetida em um commit exclusivamente de distribuição.
