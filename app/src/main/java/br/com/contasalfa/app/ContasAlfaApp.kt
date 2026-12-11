@@ -612,7 +612,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onAgendaList = model::setAgendaList,
                             onFinancialMonthStart = model::setFinancialMonthStart,
                             onOpenData = { openDetail("backup-settings") },
-                            onOpenStorage = { openDetail("storage-settings") })
+                            onOpenStorage = { openDetail("storage-settings") },
+                            onOpenExports = { openExtract(overviewMonth, fromReport = true) })
                     }
 
                     composable("backup-settings") {

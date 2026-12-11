@@ -68,6 +68,7 @@ fun SettingsScreen(
     dataSettings: @Composable () -> Unit = {},
     onOpenData: (() -> Unit)? = null,
     onOpenStorage: (() -> Unit)? = null,
+    onOpenExports: (() -> Unit)? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,6 +109,10 @@ fun SettingsScreen(
                 if (onOpenData != null) HorizontalDivider()
                 SettingsDestination("Dados e aplicativo", "Armazenamento e diagnóstico", onOpenStorage)
             }
+            if (onOpenExports != null) {
+                HorizontalDivider()
+                SettingsDestination("Exportar relatórios", "CSV e PDF no Extrato", onOpenExports)
+            }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
@@ -127,15 +132,28 @@ fun SettingsScreen(
                     onAgendaList(it == 1)
                 }
                 "kyu" -> {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Mascote", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
-                            modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
+                    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Mascote", style = MaterialTheme.typography.titleMedium)
+                                    Text("Mostrar o Kyu na Home", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
+                                    modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
+                            }
+                            HorizontalDivider()
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Reduzir movimento do Kyu", Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium)
+                                Switch(kyuReduceMotion, setKyuReduceMotion)
+                            }
+                        }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Reduzir movimento do Kyu", Modifier.weight(1f))
-                        Switch(kyuReduceMotion, setKyuReduceMotion)
-                    }
+                    Text("Expressões", style = MaterialTheme.typography.titleMedium)
                     MascotMediaSettings(expressionEditor?.let { open ->
                         { expression -> sheet = null; open(expression) }
                     })

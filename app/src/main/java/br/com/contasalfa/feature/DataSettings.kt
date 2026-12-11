@@ -147,20 +147,14 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 BackupAction("Restaurar", "De um ZIP", Icons.Default.KeyboardArrowDown, !busy,
                     Modifier.weight(1f)) { import.launch(arrayOf("*/*")) }
             }
-            DataPanel("O que entra no backup") {
-                val sections = listOf("Finanças e lançamentos", "Compras e coleções", "Metas e reserva",
-                    "Cenários do simulador", "Preferências e layouts", "Mídias e frases do Kyu")
-                sections.forEachIndexed { index, label ->
-                    if (index != 0) HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, Modifier.weight(1f))
-                        Icon(Icons.Default.Check, contentDescription = null, tint = verified)
-                    }
-                }
-            }
             DataPanel("Backup automático") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (folder == null) "Desativado" else "Ativado", Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (folder == null) "Desativado" else "Ativado", style = MaterialTheme.typography.titleSmall)
+                        Text(if (folder == null) "Escolha uma pasta para agendar cópias."
+                            else automatic.frequency.label,
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
                     Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
                         if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
                         else run("Não foi possível desativar o agendamento.") { setAutomaticBackupFolder(context, backups, null) }
@@ -186,12 +180,23 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     }
                 }
             }
+            DataPanel("O que entra no backup") {
+                val sections = listOf("Finanças e lançamentos", "Compras e coleções", "Metas e reserva",
+                    "Cenários do simulador", "Preferências e layouts", "Mídias e frases do Kyu")
+                sections.forEachIndexed { index, label ->
+                    if (index != 0) HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f))
+                        Icon(Icons.Default.Check, contentDescription = null, tint = verified)
+                    }
+                }
+            }
             DataPanel("Histórico") {
                 val dates = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
                 if (history.isEmpty()) Text("Nenhuma operação registrada.")
                 history.take(3).forEach { entry ->
                     HorizontalDivider()
-                    Text("${dates.format(Instant.ofEpochMilli(entry.dateMillis))} · ${entry.kind.label}")
+                    BackupHistoryRow(entry.kind.label, dates.format(Instant.ofEpochMilli(entry.dateMillis)))
                 }
                 if (history.size > 3) TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
             }
@@ -250,17 +255,17 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         }
     }
 
-    if (showHistory) AlertDialog(onDismissRequest = { showHistory = false },
+    if (showHistory) ArcanumSheet(onDismissRequest = { showHistory = false },
         title = { Text("Histórico de backup") },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (history.isEmpty()) Text("Nenhuma operação registrada.")
                 val dates = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
                 history.forEach { entry ->
-                    Text("${dates.format(Instant.ofEpochMilli(entry.dateMillis))} · ${entry.kind.label}")
+                    BackupHistoryRow(entry.kind.label, dates.format(Instant.ofEpochMilli(entry.dateMillis)))
                 }
             }
-        }, confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Fechar") } })
+        }, confirmButton = { SheetButton(onClick = { showHistory = false }) { Text("Fechar") } })
     if (showRetention) AlertDialog(onDismissRequest = { if (!busy) showRetention = false },
         title = { Text("Retenção automática") },
         text = {
@@ -347,9 +352,22 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     }
                 }
                 Text("Resumo do arquivo", style = MaterialTheme.typography.titleMedium)
-                Text("${summary.transactions} lançamentos · ${summary.fixed} fixos · ${summary.cards} cartões")
-                Text("${summary.shopping} itens de lista · ${summary.images} imagens do Gojo · esquema ${summary.schema}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DataPanel("Conteúdo validado") {
+                    listOf(
+                        "Lançamentos" to summary.transactions,
+                        "Fixos" to summary.fixed,
+                        "Cartões" to summary.cards,
+                        "Itens de lista" to summary.shopping,
+                        "Imagens do Kyu" to summary.images,
+                    ).forEach { (label, count) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                            Text(count.toString(), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    Text("Esquema ${summary.schema}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 AlfaSegments(listOf("Mesclar", "Substituir tudo"), if (replace) 1 else 0, !busy) { replace = it == 1 }
                 Text(
                     if (replace) "Substitui os dados e as imagens atuais pelo conteúdo do ZIP."
@@ -401,5 +419,14 @@ private fun DataPanel(title: String, content: @Composable ColumnScope.() -> Unit
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
         }
+    }
+}
+
+@Composable
+private fun BackupHistoryRow(action: String, date: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(action, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
