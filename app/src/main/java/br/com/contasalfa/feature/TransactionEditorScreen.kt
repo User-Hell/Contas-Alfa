@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -293,7 +294,8 @@ internal fun TransactionEditorScreen(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             TextButton(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
-            if (onDelete != null) TextButton(onClick = { delete = true }, enabled = !saving) { Text("Excluir") }
+            if (onDelete != null) TextButton(onClick = { delete = true }, enabled = !saving,
+                modifier = Modifier.testTag("ledger-editor-delete")) { Text("Excluir") }
         }
     }
     if (chooseCard) ArcanumSheet(

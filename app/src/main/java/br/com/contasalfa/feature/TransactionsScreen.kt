@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material.icons.filled.Close
@@ -365,7 +366,10 @@ fun TransactionsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
                 TransactionList(listOf(entry), onEdit, showDate = false, integrated = true,
                     requestDelete = onDelete?.let { { id -> deleting = id } },
-                    sourceLabel = LedgerFilterType.entries.firstOrNull { it.source != null && it.source == expenseSources[entry.id] }?.label)
+                    sourceLabel = when (expenseSources[entry.id]) {
+                        LedgerExpenseSource.EVERYDAY -> "Avulso"
+                        else -> LedgerFilterType.entries.firstOrNull { it.source != null && it.source == expenseSources[entry.id] }?.label
+                    })
             }
         }
         if (groups.isEmpty()) item {
@@ -644,7 +648,7 @@ internal fun TransactionList(
                     state = swipeState, enableDismissFromStartToEnd = false,
                     modifier = Modifier.clip(AlfaTokens.Card),
                     backgroundContent = {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer)
+                        Box(Modifier.fillMaxSize().clearAndSetSemantics { }.background(MaterialTheme.colorScheme.errorContainer)
                             .padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
                             Text("Excluir", color = MaterialTheme.colorScheme.onErrorContainer)
                         }

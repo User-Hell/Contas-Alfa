@@ -102,7 +102,7 @@ class FinancialScreensTest {
                 compose.onAllNodesWithText("Editar lançamento").fetchSemanticsNodes().isNotEmpty()
             }
             capture("extrato-editor")
-            compose.onNodeWithText("Excluir").performScrollTo().performClick()
+            compose.onNodeWithTag("ledger-editor-delete").performScrollTo().performClick()
             compose.onNodeWithText("Excluir lançamento?").assertIsDisplayed()
             capture("extrato-exclusao")
             compose.onNodeWithText("Excluir lançamento?").assertIsDisplayed()
