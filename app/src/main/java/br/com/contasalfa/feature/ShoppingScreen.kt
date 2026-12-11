@@ -291,7 +291,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 TextButton(enabled = !busy, onClick = {
                     scopedCartIds = scopedCart.map { it.id }.toLongArray()
                     purchaseId = SCOPED_CART_DRAFT_ID
-                }) { Text("Revisar itens do recorte · ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}") }
+                }) { Text("Revisar itens do recorte") }
+                Text(
+                    "Total no recorte: ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}",
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
 
