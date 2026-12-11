@@ -3,9 +3,9 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `925bf5b`, [CI 47611534660](https://github.com/User-Hell/Contas-Alfa/actions/runs/47611534660), compilação, unitários e 120/120 instrumentados. |
+| Checkpoint funcional aprovado | `ee934a4`, [CI 48715191714](https://github.com/User-Hell/Contas-Alfa/actions/runs/48715191714), compilação, unitários e 123/123 instrumentados na primeira execução. |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
-| Persistência | Room 28, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
+| Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
 
 ## Entregas
@@ -13,12 +13,13 @@
 - **D12** — `b26af6a` adicionou ocupação por grupo, limpeza seletiva de temporários e redefinições de preferências, finanças e dados locais, com oferta de backup e recuperação da operação. O [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643) verificou os três escopos, preservação do catálogo, restauração por ZIP e cache recente, com 118/118 instrumentados.
 - **REV2** — `94084aa` consolidou tokens, filtros, barra inferior e folhas. Extrato `f262260`/`80679ec`, Home e Drawer `078699a`, Planejar `9f6d458` e primeira composição de Cartões `087bab5` reutilizam operações e valores do domínio. A geometria e as animações protegidas do arco foram preservadas. O [CI 47570999229](https://github.com/User-Hell/Contas-Alfa/actions/runs/47570999229) aprovou 118/118 no checkpoint da Home.
 - **Cartões** — `2a6b8cb` reuniu composição, lançamentos, correção e acesso aos pagamentos da fatura em uma folha dedicada. O editor de cartão ganhou prévia ao vivo, seis cores e ajuste de matiz. A captura confirmou a hierarquia geral e o contraste do resumo após `925bf5b`. As variações de dados, a separação dos demais blocos e o aceite visual integral permanecem abertos.
+- **Últimos blocos** — Cartões `3700952` (referência de crédito, parcelas e histórico), Limites e navegação `8cf1932`, Metas e Reserva `3a2c744`, revisão e confirmação de Compras `670b160` e quatro modos do Calendário `7bfb2bc`. O CI consolidado validou as regressões automatizadas. O aceite visual dessas composições continua aberto.
 - **Evidência visual** — Extrato e início de Planejar comparados com M02/M04 em Android 320×640, mdpi, fonte 1,0. O topo da Home e as áreas inferiores dos quatro presets foram capturados em estado vazio. A carteira e a fatura foram comparadas com M03 com dados sintéticos. A captura de Planejar usa competência vazia. Os subfluxos e as variações de tema, tamanho, fonte e dados seguem na [matriz](G1-MATRIZ.md).
 - **Falhas intermediárias** — Testes de baixa parcial, navegação para registros de Planejar e seleção do valor da fatura exigiram ajustes de interação ou de seleção semântica. Resultados, análises e capturas no [WORK-HISTORY](WORK-HISTORY.md).
 
 ## Próximas ações e portões
 
-1. Concluir Cartões, inclusive percentual ideal informativo e marcador radial, composição dos subfluxos e comparação renderizada. Ampliar a comparação de Home, Drawer, Extrato e Planejar. Reconstruir os módulos restantes pelas composições detalhadas da REV2 e pelo pacote 93.
+1. Recompor Análises, Projeções e Simulador, Fixos e Assinaturas, Ajustes e Backup conforme REV2 e pacote 93. Comparar as composições existentes e os subfluxos renderizados, incluindo os últimos blocos registrados acima.
 2. Manter as decisões pendentes de Fixos (transição de periodicidade com movimentos), Planejar (rateio) e Reserva (atribuição de pagamentos parciais às parcelas). Em D09, registrar a limitação de origem extraordinária e completar evidências de novos diagnósticos conforme a matriz.
 3. Exercitar Compras §16.13, invariância oficial de D10, notificações com processo ausente, navegação Compose e backup SAF sob revogação ou interrupção. No PDF, conferir descrições extensas, paginação, valores grandes e reconciliação do recorte do Extrato.
 4. Medir D09 em Room persistente, tela renderizada, carga fria e quente e consumo de memória. A medição existente usou Room em memória e excluiu renderização.

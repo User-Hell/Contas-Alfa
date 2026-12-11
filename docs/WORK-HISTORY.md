@@ -2,6 +2,12 @@
 
 > Arquivo histórico integral do WORK-STATE até `f47e87d`. Checkpoints, pendências e instruções abaixo descrevem seus respectivos momentos. A retomada vigente está no [WORK-STATE](WORK-STATE.md).
 
+## Consolidação de 11/12/2026
+
+- Entre `925bf5b` e `f3554ea` entraram os blocos de Cartões (`3700952`), Limites e navegação (`8cf1932`), Metas e Reserva (`3a2c744`), Compras (`670b160`) e Calendário (`7bfb2bc`). A branch passou a declarar Room 29, com migração 28→29 e JSON versionado. ZIP v2 e cenários v8 permanecem registrados.
+- O [CI 47692530669](https://github.com/User-Hell/Contas-Alfa/actions/runs/47692530669) aprovou compilação e unitários e terminou em 122/123 instrumentados. `goalsAndEmergencyCoverageUseSeparateBalances` encontrou dois nós com o texto “3 meses”. Em `ee934a4`, o teste passou a usar as tags dos dois indicadores e a conferir os mesmos valores após a rolagem.
+- [CI 48715191714](https://github.com/User-Hell/Contas-Alfa/actions/runs/48715191714) aprovou a compilação, os unitários e 123/123 instrumentados na primeira execução. As novas composições continuam com aceite visual em aberto.
+
 ## Retomada a partir de a67c2f4
 
 - **Cartões e Compras** · `07c67b6`, `b20bf80`, `367a3c1`: antecipar e estornar uma parcela atualiza o componente vinculado e o checkout no mesmo commit Room. Os valores originais permanecem no histórico. O custo atual é reconciliado em centavos entre produtos, inclusive após remapeamento. A proteção de pagamentos e ajustes é mantida. A leitura de históricos legados sem ID de produto foi restabelecida.
