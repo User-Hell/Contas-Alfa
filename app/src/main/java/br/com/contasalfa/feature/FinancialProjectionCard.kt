@@ -1,6 +1,12 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Alignment
@@ -37,13 +44,15 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
 
-    SectionCard {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Projeção financeira", style = MaterialTheme.typography.titleLarge)
         FilterChipRow(horizons.map { "$it meses" }, setOf(selected), onSelect = {
             selected = it
             expanded = null
         })
         val periods = projection.months(horizons[selected])
+        ProjectionHorizon(periods)
+        Text("Trajetória prevista", style = MaterialTheme.typography.titleMedium)
         ProjectionMarginChart(periods, expanded) { expanded = it }
         periods.forEach { period ->
             val id = period.month.toString()
@@ -74,6 +83,63 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
                     if (open) ProjectionMonthDetails(period)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProjectionHorizon(periods: List<ProjectedBudgetMonth>) {
+    val colors = MaterialTheme.colorScheme
+    val values = periods.map { it.freeMarginCents }
+    val known = values.filterNotNull()
+    val complete = periods.isNotEmpty() && known.size == periods.size
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Horizonte financeiro", style = MaterialTheme.typography.titleMedium)
+            if (periods.isNotEmpty()) {
+                Text("${monthLabel(periods.first().month)} a ${monthLabel(periods.last().month)}",
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            if (complete) {
+                val accumulated = known.runningFold(0L, Long::plus)
+                Text("Margem livre acumulada", style = MaterialTheme.typography.labelLarge)
+                Text(formatMoney(accumulated.last()), style = MaterialTheme.typography.headlineSmall)
+                Canvas(Modifier.fillMaxWidth().height(76.dp)) {
+                    val low = accumulated.min().toDouble()
+                    val range = (accumulated.max().toDouble() - low).coerceAtLeast(1.0)
+                    fun y(value: Long) = size.height * (0.92f - 0.84f * ((value.toDouble() - low) / range).toFloat())
+                    val points = accumulated.mapIndexed { index, value ->
+                        Offset(size.width * index / accumulated.lastIndex, y(value))
+                    }
+                    val zero = y(0L)
+                    val line = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                    }
+                    val area = Path().apply {
+                        addPath(line)
+                        lineTo(points.last().x, zero)
+                        lineTo(points.first().x, zero)
+                        close()
+                    }
+                    drawPath(area, colors.onPrimaryContainer.copy(alpha = 0.12f))
+                    drawLine(colors.onPrimaryContainer.copy(alpha = 0.32f), Offset(0f, zero), Offset(size.width, zero))
+                    drawPath(line, colors.onPrimaryContainer,
+                        style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+                }
+                Text("Média mensal: ${formatMoney(accumulated.last() / known.size)}")
+                Text("${known.count { it < 0 }} meses deficitários", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("Margem acumulada indisponível. ${known.size} de ${periods.size} meses têm base de cálculo.")
+            }
+            Text("Estimativa do planejamento. Saldo disponível é apurado no mês em curso.",
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }
