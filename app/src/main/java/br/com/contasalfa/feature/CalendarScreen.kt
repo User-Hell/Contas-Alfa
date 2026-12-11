@@ -1,6 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,20 +111,20 @@ internal fun CalendarScreen(
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
     FinanceScreen(title = null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Calendário financeiro", Modifier.weight(1f), style = AlfaTokens.Title)
+            if (view == 0 || projections) {
+                TextButton(onClick = { editingFilters = true }) { Text("Filtros") }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { MonthPill(month, onMonthChange) }
             TextButton(onClick = {
                 if (today in period) selectedDate = today.toString()
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonthChange) }
-        if (view == 0 || projections) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { editingFilters = true }) { Text("Filtros") }
-            }
-        }
+        if (view == 0) CalendarAgendaPanorama(calendar)
         CalendarModePicker(view) { view = it }
         contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (view == 0) {
@@ -241,10 +243,72 @@ internal fun CalendarScreen(
             }
             TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
         }
+        if (view == 0 && !chronological) {
+            val upcoming = days.asSequence().filter { it.date >= today }.flatMap { item ->
+                item.events.asSequence().filter { it.scheduleAmount().due > 0L }.map { item.date to it }
+            }.take(4).toList()
+            if (upcoming.isNotEmpty()) {
+                Text("Próximos compromissos", style = MaterialTheme.typography.titleMedium)
+                upcoming.forEach { (date, event) ->
+                    Surface(onClick = { onOpenEvent(event.source) }, color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(date.format(transactionDateFormat), style = MaterialTheme.typography.labelSmall)
+                            Text(event.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(formatMoney(event.scheduleAmount().due), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
         if (view == 0 && agendaCalendar.undated.isNotEmpty()) {
             SectionCard {
                 Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
                 agendaCalendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
+    val days = calendar.weeks.flatten().filterNotNull()
+    val income = days.sumOf { it.ledger.incomeCents }
+    val obligations = (days.flatMap { it.events } + calendar.undated).filter {
+        !it.includedInInvoice && it.remainingCents != null && when (it.type) {
+            CalendarEventType.FIXED_DUE, CalendarEventType.INSTALLMENT_DUE, CalendarEventType.INVOICE_DUE -> true
+            else -> false
+        }
+    }
+    val pending = obligations.sumOf { it.scheduleAmount().due }
+    val paid = obligations.count { it.remainingCents == 0L }
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), color = colors.primaryContainer, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Panorama do mês", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Receitas recebidas", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(income), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Contas em aberto", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(pending), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            if (obligations.isEmpty()) {
+                Text("Sem compromissos cadastrados", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Surface(Modifier.fillMaxWidth().height(6.dp), color = colors.surface,
+                    shape = CircleShape) {
+                    Box(Modifier.fillMaxWidth()) {
+                        if (paid > 0) Spacer(Modifier.fillMaxWidth(paid.toFloat() / obligations.size)
+                            .height(6.dp).background(AlfaTokens.Income))
+                    }
+                }
+                Text("$paid de ${obligations.size} compromissos pagos", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -365,9 +429,14 @@ private fun CalendarCell(
                 contentDescription = "${day.date.format(transactionDateFormat)}. $detail"
             },
         shape = MaterialTheme.shapes.small,
+        border = when {
+            isSelected && habitLabel != null -> androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface)
+            today && !isSelected -> androidx.compose.foundation.BorderStroke(1.dp, colors.outline)
+            else -> null
+        },
         color = when {
-            isSelected -> colors.primaryContainer
-            intensity > 0f -> androidx.compose.ui.graphics.lerp(colors.surface, colors.tertiaryContainer, intensity)
+            isSelected && habitLabel == null -> colors.primaryContainer
+            intensity > 0f -> lerp(colors.surface, colors.tertiaryContainer, intensity)
             else -> colors.surface
         },
     ) {
