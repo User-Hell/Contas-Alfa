@@ -107,45 +107,68 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
         }
     }
 
-    FinanceCard {
-        Text("Dados", style = MaterialTheme.typography.titleMedium)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val colors = MaterialTheme.colorScheme
         val last = if (lastBackup == 0L) "Nenhum backup" else Instant.ofEpochMilli(lastBackup)
             .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-        Text("Último backup: $last", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = colors.tertiaryContainer,
+            contentColor = colors.onTertiaryContainer,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Último backup", style = MaterialTheme.typography.labelLarge)
+                Text(last, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, color = if (failed) colors.error else colors.onSurface)
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") },
                 enabled = !busy, modifier = Modifier.weight(1f)) { Text("Exportar ZIP") }
             OutlinedButton(onClick = { import.launch(arrayOf("*/*")) },
                 enabled = !busy, modifier = Modifier.weight(1f)) { Text("Importar ZIP") }
         }
-        HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Backup automático", Modifier.weight(1f))
-            Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
-                if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
-                else run("Não foi possível desativar o agendamento.") { setAutomaticBackupFolder(context, backups, null) }
-            })
+        FinanceCard {
+            Text("O que entra no backup", style = MaterialTheme.typography.titleMedium)
+            Text("Finanças e lançamentos, compras e coleções, cenários, preferências e mídias do Kyu.")
+            Text("O ZIP contém seus dados financeiros. Escolha um destino privado.",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        if (folder != null) {
-            if (folder?.let { context.hasBackupFolderAccess(Uri.parse(it)) } == false) {
-                Text("A pasta perdeu a permissão. Selecione a pasta novamente.", color = MaterialTheme.colorScheme.error)
+        FinanceCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Backup automático", Modifier.weight(1f))
+                Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
+                    if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
+                    else run("Não foi possível desativar o agendamento.") { setAutomaticBackupFolder(context, backups, null) }
+                })
             }
-            AlfaSegments(AutomaticFrequency.entries.map { it.label }, automatic.frequency.ordinal, !busy) {
-                val frequency = AutomaticFrequency.entries[it]
-                run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
+            if (folder != null) {
+                if (folder?.let { context.hasBackupFolderAccess(Uri.parse(it)) } == false) {
+                    Text("A pasta perdeu a permissão. Selecione a pasta novamente.", color = MaterialTheme.colorScheme.error)
+                }
+                AlfaSegments(AutomaticFrequency.entries.map { it.label }, automatic.frequency.ordinal, !busy) {
+                    val frequency = AutomaticFrequency.entries[it]
+                    run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
+                }
+                Text("Próxima data elegível · ${automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
+                TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                    Text("Trocar pasta")
+                }
+                TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
+                    Text("Retenção · ${automatic.retention} cópias gerenciadas")
+                }
             }
-            Text("Próxima data elegível · ${automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
-            TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
-                Text("Trocar pasta")
-            }
-            TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
-                Text("Retenção · ${automatic.retention} cópias gerenciadas")
-            }
+        }
+        FinanceCard {
+            Text("Histórico", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
         }
         if (onOpenExports != null) {
             TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
         }
-        TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
         SectionCard {
             Text("Gerenciar dados", style = MaterialTheme.typography.titleMedium)
             usage?.let { storage ->
@@ -183,11 +206,6 @@ internal fun DataSettings(backups: BackupRepository, onOpenExports: (() -> Unit)
                 )
             }
         }) { Text("Diagnóstico local") }
-        Text("O ZIP contém seus dados financeiros. Escolha um destino privado.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.onSurface)
     }
 
     if (showHistory) AlertDialog(onDismissRequest = { showHistory = false },
