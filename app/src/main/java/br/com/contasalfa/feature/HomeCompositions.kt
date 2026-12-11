@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,16 +66,32 @@ internal fun HomeInvoiceAndMetrics(
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Fatura do mês", style = MaterialTheme.typography.labelMedium)
                 val utilization = exposure?.utilization
-                if (compact && utilization != null) {
-                    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(progress = { utilization.coerceIn(0f, 1f) }, modifier = Modifier.size(96.dp))
-                        Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.labelSmall)
+                if (compact) {
+                    val colors = MaterialTheme.colorScheme
+                    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                        if (utilization == null) {
+                            Canvas(Modifier.size(76.dp)) {
+                                drawCircle(colors.outlineVariant,
+                                    radius = (size.minDimension - 5.dp.toPx()) / 2,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
+                            }
+                        } else CircularProgressIndicator(
+                            progress = { utilization.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(76.dp).semantics { contentDescription = "Crédito comprometido" },
+                            strokeWidth = 5.dp,
+                            color = if ((exposure?.excessCents ?: 0L) > 0L) colors.error else colors.primary,
+                            trackColor = colors.outlineVariant,
+                        )
+                        Text(if (utilization == null) "—" else "${(utilization * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge)
                     }
+                    Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.titleMedium)
                 } else {
                     Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.titleMedium)
-                    if (utilization != null) {
-                        CircularProgressIndicator(progress = { utilization.coerceIn(0f, 1f) }, modifier = Modifier.size(44.dp))
-                    }
+                    if (utilization != null) CircularProgressIndicator(
+                        progress = { utilization.coerceIn(0f, 1f) },
+                        modifier = Modifier.size(44.dp),
+                    )
                 }
                 if (utilization != null) Text(
                     "${(utilization * 100).toInt()}% de ${formatMoney(requireNotNull(exposure?.limitCents))}",
@@ -88,7 +106,19 @@ internal fun HomeInvoiceAndMetrics(
             HomeMetric("Compromissos", "${budget.paymentsSettled} de ${budget.paymentCount} pagos", onFixed) {
                 val progress = if (budget.paymentCount > 0)
                     (budget.paymentsSettled.toFloat() / budget.paymentCount).coerceIn(0f, 1f) else 0f
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                val colors = MaterialTheme.colorScheme
+                val positive = incomeAccent()
+                if (budget.paymentCount in 1..12) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(budget.paymentCount) { index ->
+                            Box(Modifier.weight(1f).height(5.dp).background(
+                                if (index < budget.paymentsSettled) positive else colors.outlineVariant,
+                                RoundedCornerShape(3.dp),
+                            ))
+                        }
+                    }
+                } else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(),
+                    color = positive, trackColor = colors.outlineVariant)
             }
         }
     }
