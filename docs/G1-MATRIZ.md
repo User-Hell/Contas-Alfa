@@ -43,3 +43,7 @@ Os resultados de CI e o protocolo de medição de D09 estão registrados no [WOR
 | Calendário | Quatro modos recompostos em `7bfb2bc`. | Aceite visual dos modos, filtros e estados em aberto. |
 
 Validação funcional em `ee934a4`, [CI 48715191714](https://github.com/User-Hell/Contas-Alfa/actions/runs/48715191714), e em `7ccd1cb`, [CI 48717262150](https://github.com/User-Hell/Contas-Alfa/actions/runs/48717262150), ambas com 123/123 instrumentados. A falha anterior e a correção de seleção estão no [WORK-HISTORY](WORK-HISTORY.md).
+
+### Bloco posterior a `1556c43`
+
+O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762). O aceite visual e a cobertura integral dos subfluxos permanecem abertos.

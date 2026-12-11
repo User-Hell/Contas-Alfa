@@ -8,6 +8,10 @@
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
 
+## Bloco REV2 em validação
+
+O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762). O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
+
 ## Entregas
 
 - **D12** — `b26af6a` adicionou ocupação por grupo, limpeza seletiva de temporários e redefinições de preferências, finanças e dados locais, com oferta de backup e recuperação da operação. O [CI 47569717643](https://github.com/User-Hell/Contas-Alfa/actions/runs/47569717643) verificou os três escopos, preservação do catálogo, restauração por ZIP e cache recente, com 118/118 instrumentados.

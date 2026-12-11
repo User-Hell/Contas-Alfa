@@ -10,6 +10,10 @@
 
 - `7ccd1cb` reforçou o teste existente da barreira de escrita de D10. A referência oficial, o orçamento, o razão, os limiares e o armazenamento são verificados durante o ciclo do cenário, incluindo antes e depois de mesclar ou substituir pelo backup. [CI 48717262150](https://github.com/User-Hell/Contas-Alfa/actions/runs/48717262150) aprovou 123/123 instrumentados na primeira execução.
 
+## Redesign após `1556c43`
+
+O bloco REV2 em `76bbeae` recompõe a central de Análises e separa seus modos, reorganiza a lista e a criação de cenários, introduz o gráfico de margem previsto em Projeções, separa superfícies de Backup e agrupa Ajustes, Fixos e Assinaturas. [CI 48720373762](https://github.com/User-Hell/Contas-Alfa/actions/runs/48720373762). O aceite visual e a cobertura integral dos subfluxos permanecem abertos.
+
 ## Retomada a partir de a67c2f4
 
 - **Cartões e Compras** · `07c67b6`, `b20bf80`, `367a3c1`: antecipar e estornar uma parcela atualiza o componente vinculado e o checkout no mesmo commit Room. Os valores originais permanecem no histórico. O custo atual é reconciliado em centavos entre produtos, inclusive após remapeamento. A proteção de pagamentos e ajustes é mantida. A leitura de históricos legados sem ID de produto foi restabelecida.
