@@ -384,16 +384,20 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val protectionColor = br.com.contasalfa.app.incomeAccent()
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                 color = lerp(colors.surfaceContainerHigh, protectionColor, .14f)) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Sua proteção", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium)
-                        Text("Objetivo ${formatMoney(reserve.account.targetCents)}")
-                        Text("${goalOverview(listOf(reserve.savedCents to reserve.account.targetCents)).percent}% do objetivo",
-                            style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Sua proteção", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium, softWrap = false)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Objetivo", style = MaterialTheme.typography.labelMedium)
+                            Text(formatMoney(reserve.account.targetCents), style = MaterialTheme.typography.titleSmall)
+                            Text("${goalOverview(listOf(reserve.savedCents to reserve.account.targetCents)).percent}% do objetivo",
+                                style = MaterialTheme.typography.labelLarge)
+                        }
+                        ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents),
+                            Modifier.size(70.dp, 82.dp))
                     }
-                    ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents))
                 }
             }
             AccountProgress(reserve)

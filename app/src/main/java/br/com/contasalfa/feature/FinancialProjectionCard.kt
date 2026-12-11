@@ -51,7 +51,6 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
     var commitmentMode by rememberSaveable { mutableIntStateOf(0) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Projeção financeira", style = MaterialTheme.typography.titleLarge)
         FilterChipRow(horizons.map { "$it meses" }, setOf(selected), onSelect = {
             selected = it
             expanded = null
