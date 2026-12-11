@@ -1,9 +1,11 @@
 package br.com.contasalfa.feature
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -123,43 +125,73 @@ internal fun InsightsScreen(
     var view by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
-    FinanceScreen(title = "Análises", modifier = modifier) {
+    var section by rememberSaveable { mutableIntStateOf(0) }
+    val isOverview = section == 0
+    BackHandler(enabled = !isOverview) { section = 0 }
+    FinanceScreen(
+        title = when (section) {
+            1 -> "Análise de gastos"
+            2 -> "Evolução financeira"
+            3 -> "Diagnóstico"
+            else -> "Análises"
+        },
+        modifier = modifier,
+    ) {
         InsightMonthPicker(month, maxMonth, onMonthChange)
-        TextButton(onClick = onOpenSimulator) { Text("Simulador financeiro") }
-        onOpenCalendarHabits?.let { TextButton(onClick = it) { Text("Ver hábitos no Calendário") } }
-        FinanceCard {
-            InsightHeading("Resultado realizado")
-            Text(
-                formatMoney(budget.realBalanceCents),
-                style = MaterialTheme.typography.headlineLarge,
-                color = if (budget.realBalanceCents < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Saldo previsto", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(budget.plannedBalanceCents), style = MaterialTheme.typography.titleMedium)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Disponível agora", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(budget.availability.nowCents), style = MaterialTheme.typography.titleMedium)
+        val margin = realizedMarginBasisPoints(budget.realBalanceCents, budget.receivedIncomeCents)
+        val marginLabel = margin?.let { "${java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString().replace('.', ',')}%" } ?: "Indisponível"
+        if (isOverview) {
+            val colors = MaterialTheme.colorScheme
+            val negative = budget.realBalanceCents < 0L
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = if (negative) colors.errorContainer else colors.tertiaryContainer,
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InsightHeading("Resultado realizado")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatMoney(budget.realBalanceCents), Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineLarge)
+                        if (margin != null) {
+                            CircularProgressIndicator(
+                                progress = { (margin / 10_000f).coerceIn(0f, 1f) },
+                                modifier = Modifier.size(40.dp),
+                                color = if (negative) colors.error else colors.tertiary,
+                            )
+                        }
+                    }
+                    InsightAmount("Entradas recebidas", budget.receivedIncomeCents)
+                    InsightAmount("Saídas realizadas", budget.cashExpenseCents)
                 }
             }
-            HorizontalDivider()
-            InsightAmount("Entradas recebidas", budget.receivedIncomeCents)
-            if (budget.futureIncomeCents > 0L) InsightAmount("Entradas a receber", budget.futureIncomeCents)
-            InsightAmount("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
-            InsightAmount("Saídas realizadas", budget.cashExpenseCents)
-            InsightAmount("Dia a dia", budget.everydayCents)
-            if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
-            TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
+            InsightHeading("Seu desempenho")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightMetric("Resultado", formatMoney(budget.realBalanceCents), Modifier.weight(1f))
+                InsightMetric("Despesas", formatMoney(budget.cashExpenseCents), Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightMetric("Receitas", formatMoney(budget.receivedIncomeCents), Modifier.weight(1f))
+                InsightMetric("Taxa de resultado", marginLabel, Modifier.weight(1f))
+            }
+            FinanceCard {
+                InsightHeading("Compromissos e saldo previsto")
+                if (budget.futureIncomeCents > 0L) InsightAmount("Entradas a receber", budget.futureIncomeCents)
+                InsightAmount("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
+                InsightAmount("Saldo previsto", budget.plannedBalanceCents)
+                InsightAmount("Disponível agora", budget.availability.nowCents)
+                InsightAmount("Dia a dia", budget.everydayCents)
+                if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
+                TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
+            }
+        } else {
+            TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }
         }
         val insights = result.value?.first
         if (insights == null) {
             Text("Calculando análises…", style = MaterialTheme.typography.bodyMedium)
             return@FinanceScreen
         }
-        FinanceCard {
+        if (section == 2) FinanceCard {
             InsightHeading("Comparação mensal")
             val previousMonth = insights.previousMonth
             if (previousMonth != null) {
@@ -197,7 +229,7 @@ internal fun InsightsScreen(
             },
             insights.categories,
         )
-        FinanceCard {
+        if (section == 3) FinanceCard {
             InsightHeading("Diagnóstico do mês")
             TextButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade dos diagnósticos") }
             AlfaSegments(listOf("Todos", "Atenção", "Oportunidades", "Positivos"), diagnosticFilter) {
@@ -346,11 +378,20 @@ internal fun InsightsScreen(
                 }
             }
         }
-        if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
-        AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
-        if (view == 0) {
+        if (isOverview || section == 2) {
+            if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
+            else FinanceCard {
+                InsightHeading("Evolução financeira")
+                Text("Nenhum histórico financeiro disponível.")
+            }
+        }
+        if (section == 1) {
+            AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
+            onOpenCalendarHabits?.let { TextButton(onClick = it) { Text("Ver hábitos no Calendário") } }
+        }
+        if (isOverview || (section == 1 && view == 0)) {
             FinanceCard {
-                InsightHeading("Para onde foi o dinheiro")
+                InsightHeading("Distribuição dos gastos")
                 if (insights.categories.isEmpty()) {
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -401,7 +442,7 @@ internal fun InsightsScreen(
                     InsightAmount("Previsão da fatura sem detalhamento", insights.unitemizedCreditCents)
                 }
             }
-        } else if (view == 1) {
+        } else if (section == 1 && view == 1) {
             FinanceCard {
                 InsightHeading("Entradas e saídas por semana")
                 val weeks = insights.weeklyFlow
@@ -415,9 +456,45 @@ internal fun InsightsScreen(
                     }
                 }
             }
-        } else {
+        } else if (section == 1) {
             InsightSpendingPatterns(insights, result.value?.second, onOpenSpendingDay)
         }
+        if (isOverview) {
+            FinanceCard {
+                InsightHeading("O que merece sua atenção")
+                val signals = listOfNotNull(diagnostics.realizedDeficit, diagnostics.increaseInPaidSpending,
+                    diagnostics.largestCategory).size + trendEvidence.size
+                Text(if (signals == 0) "Nenhum sinal neste recorte." else "$signals sinais neste recorte.")
+                TextButton(onClick = { section = 3 }) { Text("Abrir diagnóstico") }
+            }
+            InsightHeading("Explorar análises")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightLink("Análise de gastos", Modifier.weight(1f)) { section = 1 }
+                InsightLink("Comparar períodos", Modifier.weight(1f)) { section = 2 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightLink("Simulador financeiro", Modifier.weight(1f), onOpenSimulator)
+                InsightLink("Diagnóstico", Modifier.weight(1f)) { section = 3 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightMetric(label: String, value: String, modifier: Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun InsightLink(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer) {
+        Text(label, Modifier.padding(12.dp), style = MaterialTheme.typography.titleSmall)
     }
 }
 

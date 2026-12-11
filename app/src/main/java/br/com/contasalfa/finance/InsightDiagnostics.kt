@@ -137,11 +137,15 @@ internal fun insightEvidenceHistory(
     }
 }
 
-internal fun RealizedMonth.realizedMarginBasisPoints(): Long? = receivedIncomeCents.takeIf { it > 0L }?.let { income ->
-    BigInteger.valueOf(realBalanceCents).multiply(BigInteger.valueOf(10_000L))
-        .divide(BigInteger.valueOf(income)).max(BigInteger.valueOf(Long.MIN_VALUE))
-        .min(BigInteger.valueOf(Long.MAX_VALUE)).toLong()
-}
+internal fun RealizedMonth.realizedMarginBasisPoints(): Long? =
+    realizedMarginBasisPoints(realBalanceCents, receivedIncomeCents)
+
+internal fun realizedMarginBasisPoints(realBalanceCents: Long, receivedIncomeCents: Long): Long? =
+    receivedIncomeCents.takeIf { it > 0L }?.let { income ->
+        BigInteger.valueOf(realBalanceCents).multiply(BigInteger.valueOf(10_000L))
+            .divide(BigInteger.valueOf(income)).max(BigInteger.valueOf(Long.MIN_VALUE))
+            .min(BigInteger.valueOf(Long.MAX_VALUE)).toLong()
+    }
 
 internal data class InsightIncomeSource(val id: String, val title: String, val cents: Long, val scheduled: Boolean)
 
