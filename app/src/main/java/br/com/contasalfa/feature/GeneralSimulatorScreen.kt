@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
     val scenarios by store.scenarios.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -70,17 +73,46 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             finally { busy = false }
         }
     }
-    FinanceScreen(title = "Simulador financeiro") {
+    FinanceScreen(title = if (active == null) "Meus cenários" else "Simulador financeiro") {
         if (active == null) {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome do cenário") }, singleLine = true)
-            TextButton(enabled = !busy && name.isNotBlank() && currentReference != null, onClick = {
-                val scenario = FinancialScenario(UUID.randomUUID().toString(), name.trim(), checkNotNull(currentReference))
-                persist { store.save(scenario); selected = scenario.id; name = "" }
-            }) { Text("Criar cenário") }
+            SectionCard {
+                Text("Cenários salvos neste aparelho", style = MaterialTheme.typography.titleMedium)
+                if (scenarios.isEmpty()) Text("Nenhum cenário salvo.")
+                if (currentReference == null) Text("A referência financeira está indisponível no momento.")
+                Button(enabled = !busy && currentReference != null, onClick = { creating = true }) {
+                    Text("Criar cenário")
+                }
+            }
+            if (creating) AlertDialog(
+                onDismissRequest = { if (!busy) creating = false },
+                title = { Text("Novo cenário") },
+                text = {
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
+                        label = { Text("Nome do cenário") }, singleLine = true, enabled = !busy)
+                },
+                confirmButton = {
+                    TextButton(enabled = !busy && name.isNotBlank() && currentReference != null, onClick = {
+                        val scenario = FinancialScenario(UUID.randomUUID().toString(), name.trim(), checkNotNull(currentReference))
+                        persist {
+                            store.save(scenario)
+                            resetHypothesis()
+                            selected = scenario.id
+                            creating = false
+                            name = ""
+                        }
+                    }) { Text("Criar") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !busy, onClick = { creating = false }) { Text("Cancelar") }
+                },
+            )
             scenarios.forEach { scenario ->
                 SectionCard {
                     Text(scenario.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${scenario.changes.size} hipóteses · Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
+                    val pressure = remember(scenario) { scenario.months().take(12).scenarioPressure() }
+                    Text("${scenario.changes.size} hipóteses · ${pressure.deficitMonths} meses em déficit",
+                        style = MaterialTheme.typography.labelMedium)
+                    Text("Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
@@ -162,6 +194,11 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 )
             }
             val months = remember(active) { active.months().take(12) }
+            SectionCard {
+                Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
+                ScenarioImpactChart(active, months)
+            }
+            if (months.isNotEmpty()) ScenarioBudgetPressure(months)
             val hypothesisStatuses = remember(active) { active.changeStatuses() }
             val editing = editingIndex?.let(active.changes::getOrNull)
             val purchaseEditing = purchaseIndex
@@ -271,11 +308,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                 }
             }
-            SectionCard {
-                Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
-                ScenarioImpactChart(active, months)
-            }
-            if (months.isNotEmpty()) ScenarioBudgetPressure(months)
             val otherScenarios = scenarios.filter { it.id != active.id }
             if (otherScenarios.isNotEmpty()) SectionCard {
                 Text("Corredor de hipóteses", style = MaterialTheme.typography.titleMedium)
