@@ -836,6 +836,15 @@ class BackupRegressionTest {
             val officialBudget = br.com.contasalfa.finance.calculateMonthlyBudget(finance.observeSummary(month).first(), date)
             val officialLedger = finance.observeLedger(month, 25).first()
             val officialWarnings = finance.observeLimitWarnings(month, 25, preferences.limitPresentation.first()).first()
+            suspend fun assertOfficialStateUnchanged() {
+                assertEquals(officialReference, finance.observeScenarioReference(date, 25).first())
+                assertEquals(officialBudget, br.com.contasalfa.finance.calculateMonthlyBudget(finance.observeSummary(month).first(), date))
+                assertEquals(officialLedger, finance.observeLedger(month, 25).first())
+                assertEquals(officialWarnings, finance.observeLimitWarnings(month, 25, preferences.limitPresentation.first()).first())
+                assertEquals(official, snapshot(db))
+                assertEquals(savedPreferences, preferences.backupPreferences())
+            }
+
             assertTrue(officialWarnings.isNotEmpty())
             assertTrue(officialReference.margins.values.any { it != null })
             assertTrue(officialReference.officialSources.any {
@@ -860,18 +869,26 @@ class BackupRegressionTest {
                             java.math.BigDecimal("10"), null, 2_000))))))
             val local = scenario.copy(id = "local", name = "Só local")
             scenarios.save(scenario)
+            assertOfficialStateUnchanged()
             val archive = backups.readBackup(export(backups).inputStream())
             assertEquals(listOf(scenario), archive.scenarios)
 
             scenarios.delete(scenario.id)
             scenarios.save(local)
-            repeat(2) { backups.restore(archive, replace = false) }
+            assertOfficialStateUnchanged()
+            repeat(2) {
+                backups.restore(archive, replace = false)
+                assertOfficialStateUnchanged()
+            }
             assertEquals(listOf(local, scenario), scenarios.scenarios.first())
             scenarios.save(scenario.copy(name = "Editado localmente"))
+            assertOfficialStateUnchanged()
             backups.restore(archive, replace = false)
+            assertOfficialStateUnchanged()
             assertEquals("Editado localmente", scenarios.scenarios.first().single { it.id == scenario.id }.name)
 
             backups.restore(archive, replace = true)
+            assertOfficialStateUnchanged()
             assertEquals(listOf(scenario), scenarios.scenarios.first())
             val legacy = db.withTransaction { db.openHelper.readableDatabase.backupManifest(savedPreferences) }
             val bytes = ByteArrayOutputStream()
@@ -883,18 +900,15 @@ class BackupRegressionTest {
             val older = backups.readBackup(bytes.toByteArray().inputStream())
             assertNull(older.scenarios)
             backups.restore(older, replace = true)
+            assertOfficialStateUnchanged()
             assertEquals(listOf(scenario), scenarios.scenarios.first())
 
             scenarios.save(scenario.copy(name = "Modificado", changes = emptyList()))
             scenarios.save(scenario.copy(id = "copy"))
             scenarios.reviseReference("copy", officialReference)
+            assertOfficialStateUnchanged()
             scenarios.delete("copy")
-            assertEquals(officialReference, finance.observeScenarioReference(date, 25).first())
-            assertEquals(officialBudget, br.com.contasalfa.finance.calculateMonthlyBudget(finance.observeSummary(month).first(), date))
-            assertEquals(officialLedger, finance.observeLedger(month, 25).first())
-            assertEquals(officialWarnings, finance.observeLimitWarnings(month, 25, preferences.limitPresentation.first()).first())
-            assertEquals(official, snapshot(db))
-            assertEquals(savedPreferences, preferences.backupPreferences())
+            assertOfficialStateUnchanged()
         }
     }
 
