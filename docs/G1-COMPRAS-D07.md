@@ -2,6 +2,8 @@
 
 Checkpoint consolidado `6336fbf`, [CI 47404463706](https://github.com/User-Hell/Contas-Alfa/actions/runs/47404463706). Os cenários abaixo registram teste executado e alcance da evidência. O aceite integrado de §16.13 permanece aberto.
 
+A regressão de mudança de cartão e remoção dos componentes de crédito passou no [CI 48715191714](https://github.com/User-Hell/Contas-Alfa/actions/runs/48715191714). O teste `CheckoutPaymentScreenTest.changingCardsAndRemovingComponentsRequotesBeforeConfirmingCashOnly` confere a nova cotação a cada remoção, a ausência de lançamentos durante a prévia e a confirmação final de uma despesa de R$ 20,00, sem compra no cartão. O aceite integrado e a atualização sobre a versão assinada anterior seguem em aberto.
+
 Código validado em `2e4d182`, conforme pacote Arcanum-Entrega-Work-93, M08, §16.12, §16.13 e §16.15. D07 segue com aceite aberto. A coluna de evidência registra a cobertura executada e as lacunas de aceite. Os itens dessa matriz acompanham os critérios do pacote sem substituir a validação visual em Android.
 
 | Cenário de §16.13 | Evidência por teste | Estado / lacuna |

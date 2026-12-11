@@ -34,6 +34,10 @@ A migração 26→27 adiciona colunas opcionais a `fixed_items`, `obligation_pay
 
 A exportação do KSP saiu do [CI 47435730705](https://github.com/User-Hell/Contas-Alfa/actions/runs/47435730705/job/145400268067) na branch `maintenance/reserva-room28`. SHA-256 do arquivo: `e72241358466e7476e18b4600de4d43068874c60d9eca7d5feb6d0724609d5a9`. A migração 27→28 apenas cria `reserve_cost_history`. A verificação SQLite aplicou o SQL ao schema 27, preservou a conta e o movimento de exemplo e conferiu as tabelas com o JSON exportado. A instrumentação do checkpoint testa o caminho de migração e a restauração e mesclagem repetida das confirmações.
 
+## Schema 29 de Cartões
+
+O commit `3700952` versionou o JSON e registrou a migração 28→29. A mudança acrescenta `idealUsagePercent` como inteiro opcional em `bank_cards`. A verificação local em SQLite conferiu as colunas contra o JSON e preservou um cartão anterior com o novo campo vazio. O [CI 48715191714](https://github.com/User-Hell/Contas-Alfa/actions/runs/48715191714) aprovou os testes de migração legada e o teste de preservação da preferência no backup, inclusive quando ela está ausente em arquivos anteriores.
+
 ## Quando o esquema mudar
 
 1. Gere no checkout que contém as entidades e migrações correspondentes. Use JDK 17, Gradle 8.13 e SDK 36, conforme o projeto. A assinatura temporária é exclusiva do CI. Para preparação local autorizada, consulte [Primeiros 30 minutos](PRIMEIROS_30_MINUTOS.md).

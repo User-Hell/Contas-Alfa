@@ -8,6 +8,8 @@
 - O [CI 47692530669](https://github.com/User-Hell/Contas-Alfa/actions/runs/47692530669) aprovou compilação e unitários e terminou em 122/123 instrumentados. `goalsAndEmergencyCoverageUseSeparateBalances` encontrou dois nós com o texto “3 meses”. Em `ee934a4`, o teste passou a usar as tags dos dois indicadores e a conferir os mesmos valores após a rolagem.
 - [CI 48715191714](https://github.com/User-Hell/Contas-Alfa/actions/runs/48715191714) aprovou a compilação, os unitários e 123/123 instrumentados na primeira execução. As novas composições continuam com aceite visual em aberto.
 
+- `7ccd1cb` reforçou o teste existente da barreira de escrita de D10. A referência oficial, o orçamento, o razão, os limiares e o armazenamento são verificados durante o ciclo do cenário, incluindo antes e depois de mesclar ou substituir pelo backup. [CI 48717262150](https://github.com/User-Hell/Contas-Alfa/actions/runs/48717262150) aprovou 123/123 instrumentados na primeira execução.
+
 ## Retomada a partir de a67c2f4
 
 - **Cartões e Compras** · `07c67b6`, `b20bf80`, `367a3c1`: antecipar e estornar uma parcela atualiza o componente vinculado e o checkout no mesmo commit Room. Os valores originais permanecem no histórico. O custo atual é reconciliado em centavos entre produtos, inclusive após remapeamento. A proteção de pagamentos e ajustes é mantida. A leitura de históricos legados sem ID de produto foi restabelecida.
