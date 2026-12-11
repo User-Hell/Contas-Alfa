@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.finance.ProjectedBudgetMonth
 import br.com.contasalfa.finance.ShoppingProjection
 import br.com.contasalfa.finance.formatMoney
@@ -159,6 +160,7 @@ private fun ProjectionMarginChart(
     }
 
     val colors = MaterialTheme.colorScheme
+    val positive = incomeAccent()
     val scale = margins.filterNotNull().maxOf { kotlin.math.abs(it.toDouble()) }.coerceAtLeast(1.0)
     Text("Margem livre prevista", style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -178,7 +180,7 @@ private fun ProjectionMarginChart(
                 Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
                     if (margin != null && margin >= 0L) {
                         Box(Modifier.width(18.dp).height(if (margin == 0L) 2.dp else barHeight)
-                            .background(if (id == selectedMonth) colors.primary else colors.tertiary))
+                            .background(if (id == selectedMonth) colors.primary else positive))
                     }
                 }
                 HorizontalDivider(Modifier.fillMaxWidth())

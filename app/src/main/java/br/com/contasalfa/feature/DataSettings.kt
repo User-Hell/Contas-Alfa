@@ -11,6 +11,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.lerp
+import br.com.contasalfa.app.incomeAccent
+import br.com.contasalfa.app.readableOn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -119,17 +122,20 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message, color = if (failed) colors.error else colors.onSurface)
         if (!storageScreen) {
+            val verified = incomeAccent()
+            val verifiedBackground = lerp(colors.surface, verified, 0.17f)
+            val verifiedText = readableOn(verifiedBackground)
             val last = if (lastBackup == 0L) "Nenhum backup" else Instant.ofEpochMilli(lastBackup)
                 .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                color = colors.tertiaryContainer, contentColor = colors.onTertiaryContainer) {
+                color = verifiedBackground, contentColor = verifiedText) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Último backup", style = MaterialTheme.typography.titleMedium)
                             Text(last, style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (lastBackup != 0L) Icon(Icons.Default.Check, contentDescription = null)
+                        if (lastBackup != 0L) Icon(Icons.Default.Check, contentDescription = null, tint = verified)
                     }
                     Text("Arquivo ZIP com finanças, compras, metas, cenários e personalizações.",
                         style = MaterialTheme.typography.bodySmall)
@@ -148,7 +154,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     if (index != 0) HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(label, Modifier.weight(1f))
-                        Icon(Icons.Default.Check, contentDescription = null, tint = colors.tertiary)
+                        Icon(Icons.Default.Check, contentDescription = null, tint = verified)
                     }
                 }
             }
@@ -332,8 +338,9 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
             title = { Text("Restaurar backup") },
             text = {
                 val summary = file.summary
-                Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer, shape = MaterialTheme.shapes.medium) {
+                val validTone = lerp(MaterialTheme.colorScheme.surface, incomeAccent(), 0.17f)
+                Surface(Modifier.fillMaxWidth(), color = validTone, contentColor = readableOn(validTone),
+                    shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Arquivo válido", style = MaterialTheme.typography.titleMedium)
                         Text("Integridade e versão conferidas.", style = MaterialTheme.typography.bodySmall)
