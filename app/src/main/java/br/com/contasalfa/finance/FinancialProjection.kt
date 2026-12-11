@@ -4,12 +4,17 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+internal data class ProjectionInstallmentItem(val id: String, val name: String, val cents: Long)
+
+internal data class ProjectionInstallmentTimeline(val name: String, val amounts: Map<YearMonth, Long>, val lastMonth: YearMonth)
+
 internal data class ProjectionEvidence(
     val explicit: Boolean,
     val recurring: Boolean,
     val incomeKnown: Boolean,
     val installmentCents: Long = 0,
     val installmentsEnding: List<String> = emptyList(),
+    val installmentItems: List<ProjectionInstallmentItem> = emptyList(),
 )
 
 internal data class ProjectedBudgetMonth(
@@ -66,6 +71,17 @@ internal class ShoppingProjection(
     fun months(horizon: Int): List<ProjectedBudgetMonth> {
         require(horizon in setOf(3, 6, 12))
         return (1L..horizon.toLong()).map { period(month.plusMonths(it)) }
+    }
+
+    fun installmentTimeline(horizon: Int): List<ProjectionInstallmentTimeline> {
+        val shown = months(horizon).map { it.month }.toSet()
+        return evidenceByMonth.flatMap { (period, evidence) ->
+            evidence.installmentItems.map { period to it }
+        }.groupBy { it.second.id }.values.mapNotNull { items ->
+            val amounts = items.groupBy { it.first }.mapValues { (_, rows) -> rows.sumOf { it.second.cents } }
+            if (amounts.keys.none { it in shown }) return@mapNotNull null
+            ProjectionInstallmentTimeline(items.first().second.name, amounts, amounts.keys.max())
+        }.sortedWith(compareBy({ it.lastMonth }, { it.name }))
     }
 
     fun impact(quote: PurchaseQuote): List<PurchaseMonthImpact> {

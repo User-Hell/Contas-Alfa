@@ -16,6 +16,7 @@ import br.com.contasalfa.finance.MAX_AMOUNT_CENTS
 import java.util.UUID
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.ProjectionEvidence
+import br.com.contasalfa.finance.ProjectionInstallmentItem
 import br.com.contasalfa.finance.ShoppingProjection
 import java.time.LocalDate
 import java.time.YearMonth
@@ -535,6 +536,17 @@ private class FinanceRead(
                 installmentCents = nominalInstallments.sumOf(FixedOccurrence::original) +
                     statement.parts.filter { it.count > 1 }.sumOf(ManualPart::amount) +
                     cardParts.filter { it.purchase.count > 1 }.sumOf(CardPart::cents),
+                installmentItems = buildList {
+                    nominalInstallments.forEach {
+                        add(ProjectionInstallmentItem("fixo:${it.item.id}", it.item.name, it.original))
+                    }
+                    statement.parts.filter { it.count > 1 }.forEach {
+                        add(ProjectionInstallmentItem("legado:${it.entry.creditGroup ?: it.entry.id}", it.name, it.amount))
+                    }
+                    cardParts.filter { it.purchase.count > 1 }.forEach {
+                        add(ProjectionInstallmentItem("cartao:${it.purchase.id}", it.purchase.name, it.cents))
+                    }
+                },
                 installmentsEnding = buildList {
                     nominalInstallments.forEach { occurrence ->
                         val item = occurrence.item

@@ -82,6 +82,40 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
                 Text("${monthLabel(active.month)} · ${formatMoney(selectedCommitment)}")
             }
         }
+        ProjectionPanel("Parcelas por compromisso") {
+            val timeline = projection.installmentTimeline(horizons[selected])
+            var expandedRow by rememberSaveable { mutableIntStateOf(-1) }
+            if (timeline.isEmpty()) Text("Nenhuma parcela individual no horizonte.")
+            timeline.forEachIndexed { index, item ->
+                Column(Modifier.fillMaxWidth().clickable { expandedRow = if (expandedRow == index) -1 else index }
+                    .padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val shown = periods.mapNotNull { item.amounts[it.month] }
+                    Text(item.name, style = MaterialTheme.typography.titleSmall)
+                    Text(if (shown.distinct().size == 1) "${formatMoney(shown.first())}/mês" else "Parcelas com valores variáveis",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        periods.forEach { period ->
+                            val colors = MaterialTheme.colorScheme
+                            val tint = when {
+                                period.month == item.lastMonth -> colors.onSurface
+                                period.month in item.amounts -> colors.primary
+                                else -> colors.surfaceContainerHighest
+                            }
+                            Box(Modifier.weight(1f).height(7.dp).background(tint))
+                        }
+                    }
+                    Text("Última parcela na agenda · ${monthLabel(item.lastMonth)}",
+                        style = MaterialTheme.typography.labelSmall)
+                    if (expandedRow == index) {
+                        periods.forEach { period ->
+                            item.amounts[period.month]?.let { OverviewLine(monthLabel(period.month), "", formatMoney(it)) }
+                        }
+                        Text("Liberação desta parcela a partir de ${monthLabel(item.lastMonth.plusMonths(1))}.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
         ProjectionPanel("Comprometimento da renda") {
             AlfaSegments(listOf("Compromissos", "Plano completo"), commitmentMode) { commitmentMode = it }
             val ratios = periods.map { it.commitmentPercentage(fullPlan = commitmentMode == 1) }
