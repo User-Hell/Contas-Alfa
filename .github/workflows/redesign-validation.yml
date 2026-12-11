@@ -72,22 +72,15 @@ jobs:
         with:
           ref: ${{ env.PREVIEW_COMMIT }}
           persist-credentials: false
-      - name: Verify permission to create the exact Preview release
+      - name: Verify tag and existing draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --jq .object.sha 2>/dev/null)"; then
-            [[ "$existing" == "$PREVIEW_COMMIT" ]]
-          else
-            gh auth setup-git
-            git push "https://github.com/$GITHUB_REPOSITORY.git" "$PREVIEW_COMMIT:refs/tags/$PREVIEW_TAG"
-          fi
-          if ! gh release view "$PREVIEW_TAG" >/dev/null 2>&1; then
-            gh release create "$PREVIEW_TAG" --verify-tag --target "$PREVIEW_COMMIT" --draft --prerelease --latest=false --title 'Arcanum — Preview 2' --notes "APK de testes do commit $PREVIEW_COMMIT. Pacote separado: br.com.contasalfa.preview. Assinatura de teste exclusiva deste build."
-          else
-            test "$(gh release view "$PREVIEW_TAG" --json isDraft --jq .isDraft)" = true
-          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --silent
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_TAG" --jq .sha)"
+          test "$actual" = "$PREVIEW_COMMIT"
+          test "$(gh release view "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -132,23 +125,16 @@ jobs:
           source "$launcher"
           adb install "$RUNNER_TEMP/preview/Arcanum-Preview-2.apk"
           adb shell pm path br.com.contasalfa.preview | grep -F 'package:'
-      - name: Publish checked APK to GitHub Releases
+      - name: Upload verified files to existing draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_TAG" --jq .sha)"
+          test "$actual" = "$PREVIEW_COMMIT"
+          test "$(gh release view "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
           cd "$RUNNER_TEMP/preview"
-          release=(--repo "$GITHUB_REPOSITORY")
-          status="$(gh release view "$PREVIEW_TAG" "${release[@]}" --json isDraft,targetCommitish --jq '[.isDraft, .targetCommitish] | @tsv' 2>/dev/null || true)"
-          if [[ -z "$status" ]]; then
-            gh release create "$PREVIEW_TAG" "${release[@]}" --verify-tag --target "$PREVIEW_COMMIT" --draft --prerelease --latest=false --title 'Arcanum — Preview 2' --notes "APK de testes do commit $PREVIEW_COMMIT. Pacote separado: br.com.contasalfa.preview. Assinatura de teste exclusiva deste build."
-          else
-            [[ "$status" == $'true\t'"$PREVIEW_COMMIT" ]]
-          fi
-          if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --jq .object.sha 2>/dev/null)"; then
-            [[ "$existing" == "$PREVIEW_COMMIT" ]]
-          fi
-          gh release upload "$PREVIEW_TAG" Arcanum-Preview-2.apk SHA256SUMS.txt "${release[@]}" --clobber
-          gh release edit "$PREVIEW_TAG" "${release[@]}" --draft=false --prerelease --latest=false
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PREVIEW_TAG" --jq .object.sha)" = "$PREVIEW_COMMIT"
-          gh release view "$PREVIEW_TAG" "${release[@]}" --json url,isDraft,isPrerelease,assets
+          gh release upload "$PREVIEW_TAG" Arcanum-Preview-2.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          gh release view "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets,url |
+            tee "$RUNNER_TEMP/preview-release.json" |
+            jq -e '.isDraft and ([.assets[] | select(.state == "uploaded") | .name] | (index("Arcanum-Preview-2.apk") != null and index("SHA256SUMS.txt") != null))'
