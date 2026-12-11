@@ -48,6 +48,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -498,19 +500,18 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: Stri
             color = if (spare < 0) colors.error else colors.onSurface)
         Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
             style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().height(9.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant),
+        Row(Modifier.fillMaxWidth().height(9.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
+            .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" },
             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             val remaining = spare.coerceAtLeast(0L)
             val spent = expenses.coerceAtLeast(0L)
             if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).height(9.dp).background(positive))
             if (spent > 0) Box(Modifier.weight(spent.toFloat()).height(9.dp).background(colors.error))
         }
-        Text(when {
-            income <= 0L && expenses > 0L -> "Saídas sem entradas no recorte"
-            spare < 0L -> "Saídas acima das entradas"
-            income > 0L -> "Saldo restante e saídas sobre as entradas"
-            else -> "Sem movimentações no recorte"
-        }, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        if (expenses > 0L && spare < 0L) {
+            Text(if (income <= 0L) "Saídas sem entradas no recorte" else "Saídas acima das entradas",
+                style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))
             LedgerMetric("Saídas realizadas", expenses, colors.error, Modifier.weight(1f))
@@ -551,7 +552,7 @@ internal fun TransactionList(
             else -> colors.error
         }
         val rowStyle = when {
-            integrated -> Modifier
+            integrated -> Modifier.background(colors.background)
             showDate -> Modifier.background(colors.surface)
             else -> Modifier.clip(AlfaTokens.Card)
                 .border(1.dp, colors.outlineVariant, AlfaTokens.Card).background(colors.surface)

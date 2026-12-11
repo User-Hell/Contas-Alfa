@@ -69,7 +69,7 @@ class FinancialScreensTest {
     fun capturesLedgerAndItsSheetsThroughRealNavigation() {
         val app = compose.activity.application as ContasAlfaApplication
         val today = LocalDate.now()
-        val expenseName = "Mercado da comparação M02"
+        val expenseName = "Mercado M02"
         val ids = runBlocking {
             listOf(
                 app.financeRepository.saveTransaction(entry(100_000L, TransactionType.INCOME, today)
@@ -79,7 +79,9 @@ class FinancialScreensTest {
             )
         }
         fun capture(name: String) {
-            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            compose.waitForIdle()
+            val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            val bitmap = checkNotNull(automation.takeScreenshot())
             java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
