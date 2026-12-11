@@ -315,7 +315,7 @@ fun TransactionsScreen(
                     IconButton(onClick = { select(month.minusMonths(1)) }) {
                         Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
                     }
-                    Text("${monthLabel(month)} ${month.year}", style = MaterialTheme.typography.titleSmall)
+                    Text(monthLabel(month), style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { select(month.plusMonths(1)) }) {
                         Icon(Icons.Default.KeyboardArrowRight, "Próximo mês")
                     }

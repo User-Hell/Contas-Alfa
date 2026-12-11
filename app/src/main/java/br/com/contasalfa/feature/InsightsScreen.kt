@@ -2,6 +2,11 @@ package br.com.contasalfa.feature
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
@@ -157,16 +162,25 @@ internal fun InsightsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(formatMoney(budget.realBalanceCents), Modifier.weight(1f),
                             style = MaterialTheme.typography.headlineLarge)
-                        if (margin != null) {
+                        if (margin != null) Box(contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(
                                 progress = { (margin / 10_000f).coerceIn(0f, 1f) },
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(58.dp),
                                 color = if (negative) colors.error else colors.tertiary,
                             )
+                            Text(marginLabel, style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    InsightAmount("Entradas recebidas", budget.receivedIncomeCents)
-                    InsightAmount("Saídas realizadas", budget.cashExpenseCents)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Entradas recebidas", style = MaterialTheme.typography.labelMedium)
+                            Text(formatMoney(budget.receivedIncomeCents), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Saídas realizadas", style = MaterialTheme.typography.labelMedium)
+                            Text(formatMoney(budget.cashExpenseCents), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                 }
             }
             val recent = trend.filter { it.month <= month && it.month > month.minusMonths(6) }.sortedBy { it.month }
@@ -414,34 +428,43 @@ internal fun InsightsScreen(
                     if (total > 0) {
                         val colors = MaterialTheme.colorScheme
                         val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.size(156.dp)) {
-                                var start = -90f
-                                val stroke = Stroke(14.dp.toPx())
-                                chartCategories.forEachIndexed { index, category ->
-                                    val angle = (category.cents.toDouble() / total * 360).toFloat()
-                                    drawArc(
-                                        color = palette[index % palette.size].copy(
-                                            alpha = if (selected == null || category == selected) 1f else .24f),
-                                        startAngle = start, sweepAngle = angle, useCenter = false,
-                                        topLeft = androidx.compose.ui.geometry.Offset(stroke.width / 2, stroke.width / 2),
-                                        size = androidx.compose.ui.geometry.Size(size.width - stroke.width, size.height - stroke.width),
-                                        style = stroke,
-                                    )
-                                    start += angle
+                        val select: (String) -> Unit = { name ->
+                            selectedCategory = name.takeUnless { it == selectedCategory }
+                        }
+                        val donut: @Composable () -> Unit = {
+                            SpendingDonut(chartCategories, total, selected, palette, select)
+                        }
+                        if (isOverview) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                donut()
+                                Column(Modifier.weight(1f)) {
+                                    chartCategories.take(5).forEachIndexed { index, category ->
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                                                .clickable { select(category.category) }.padding(vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Box(Modifier.size(8.dp).background(palette[index], AlfaTokens.Pill))
+                                            Text(category.category.ifBlank { "Sem categoria" },
+                                                style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
                                 }
                             }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(formatMoney(selected?.cents ?: total), style = MaterialTheme.typography.titleMedium)
-                                Text(selected?.let { "${(it.cents.toDouble() / total * 100).toInt()}%" } ?: "Total por categoria",
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
                         }
                         if (selected != null) TextButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
                     }
                     val greatest = insights.categories.first().cents
-                    insights.categories.forEach { category ->
-                        FilterChip(selected = selectedCategory == category.category,
+                    val listed = if (isOverview && selected != null) listOf(selected) else insights.categories
+                    listed.forEach { category ->
+                        if (!isOverview || chartCategories.indexOf(category) >= 5) FilterChip(selected = selectedCategory == category.category,
                             onClick = { selectedCategory = category.category.takeUnless { it == selectedCategory } },
                             label = { Text(category.category) })
                         InsightCategoryRow(category, greatest) { onOpenTransactions(category.category) }
@@ -492,6 +515,63 @@ internal fun InsightsScreen(
                 InsightLink("Simulador financeiro", Modifier.weight(1f), onOpenSimulator)
                 InsightLink("Diagnóstico", Modifier.weight(1f)) { section = 3 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SpendingDonut(
+    categories: List<CategorySpending>,
+    total: Long,
+    selected: CategorySpending?,
+    palette: List<Color>,
+    onSelect: (String) -> Unit,
+) {
+    val sweeps = remember(categories, total) {
+        categories.map { (it.cents.toDouble() / total * 360).toFloat() }
+    }
+    val currentSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    Box(contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(132.dp).pointerInput(categories, sweeps) {
+            detectTapGestures { point ->
+                val x = point.x - size.width / 2f
+                val y = point.y - size.height / 2f
+                val radius = size.width / 2f
+                val distance = kotlin.math.sqrt(x * x + y * y)
+                if (distance !in (radius - 26.dp.toPx())..radius) return@detectTapGestures
+                val degrees = (Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble())) + 450) % 360
+                var end = 0f
+                for (index in categories.indices) {
+                    end += sweeps[index]
+                    if (degrees < end) {
+                        currentSelect(categories[index].category)
+                        break
+                    }
+                }
+            }
+        }) {
+            var start = -90f
+            val stroke = Stroke(16.dp.toPx())
+            sweeps.forEachIndexed { index, sweep ->
+                val gap = minOf(2f, sweep / 4f)
+                drawArc(
+                    color = palette[index % palette.size].copy(
+                        alpha = if (selected == null || categories[index] == selected) 1f else .26f,
+                    ),
+                    startAngle = start + gap / 2,
+                    sweepAngle = sweep - gap,
+                    useCenter = false,
+                    topLeft = Offset(stroke.width / 2, stroke.width / 2),
+                    size = androidx.compose.ui.geometry.Size(size.width - stroke.width, size.height - stroke.width),
+                    style = stroke,
+                )
+                start += sweep
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(formatMoney(selected?.cents ?: total), style = MaterialTheme.typography.labelLarge)
+            Text(selected?.let { "${(it.cents.toDouble() / total * 100).toInt()}%" } ?: "Total",
+                style = MaterialTheme.typography.labelSmall)
         }
     }
 }
