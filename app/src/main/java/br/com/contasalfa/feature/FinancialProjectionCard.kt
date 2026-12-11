@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.finance.ProjectedBudgetMonth
+import br.com.contasalfa.finance.ProjectionAssumption
+import androidx.compose.material3.Switch
 import br.com.contasalfa.finance.ShoppingProjection
 import br.com.contasalfa.finance.formatMoney
 
@@ -54,12 +56,22 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
     var composition by rememberSaveable { mutableIntStateOf(0) }
     var commitmentMode by rememberSaveable { mutableIntStateOf(0) }
 
+    var assumptionMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var assumptionValues by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var editMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    val originals = projection.months(horizons[selected])
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FilterChipRow(horizons.map { "$it meses" }, setOf(selected), onSelect = {
             selected = it
             expanded = null
         })
-        val periods = projection.months(horizons[selected])
+        val changes = ProjectionAssumption.entries.mapNotNull { kind ->
+            assumptionValues.getOrNull(kind.ordinal)?.let(::projectionMarginInput)?.let { kind to it }
+        }.toMap()
+        val periods = originals.map { original ->
+            if (original.month.toString() == assumptionMonth) original.withAssumptions(changes) else original
+        }
         ProjectionHorizon(periods)
         val active = periods.firstOrNull { it.month.toString() == expanded }
             ?: periods.firstOrNull { it.freeMarginCents != null }
@@ -70,6 +82,24 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
                 ProjectionMonthChoices(periods, active) { expanded = it }
                 ProjectionSankey(active)
             }
+        }
+        val editable = active ?: originals.firstOrNull { it.budget != null }
+        if (editable?.budget != null) TextButton(onClick = { editMonth = editable.month.toString() }) {
+            Text("Premissas da projeção")
+        }
+        if (assumptionMonth != null && changes.isNotEmpty()) {
+            Text("Hipóteses locais · ${monthLabel(java.time.YearMonth.parse(checkNotNull(assumptionMonth)))}",
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { assumptionMonth = null; assumptionValues = arrayListOf() }) { Text("Restaurar base") }
+        }
+        originals.firstOrNull { it.month.toString() == editMonth }?.let { original ->
+            ProjectionAssumptionsSheet(original, if (assumptionMonth == editMonth) assumptionValues else emptyList(),
+                onDismiss = { editMonth = null },
+                onApply = { values ->
+                    assumptionMonth = original.month.toString()
+                    assumptionValues = ArrayList(values)
+                    editMonth = null
+                })
         }
         ProjectionCorridor(periods, active) { expanded = it }
         ProjectionPanel("Liberação de compromissos") {
@@ -557,3 +587,55 @@ private fun ProjectionCorridor(
 
 private fun projectionMarginInput(input: String): Long? =
     if (input.trim() in setOf("0", "0,00")) 0L else parseSettlementMoney(input)?.takeIf { it >= 0L }
+
+@Composable
+private fun ProjectionAssumptionsSheet(
+    original: ProjectedBudgetMonth,
+    previous: List<String>,
+    onDismiss: () -> Unit,
+    onApply: (List<String>) -> Unit,
+) {
+    val fields = ProjectionAssumption.entries
+    var inputs by rememberSaveable(original.month.toString()) {
+        mutableStateOf(ArrayList(fields.map { previous.getOrNull(it.ordinal).orEmpty() }))
+    }
+    var enabled by rememberSaveable(original.month.toString()) {
+        mutableStateOf(ArrayList(fields.map { previous.getOrNull(it.ordinal)?.isNotBlank() == true }))
+    }
+    val labels = listOf("Receitas", "Fixos", "Parcelas", "Gastos cotidianos", "Aportes")
+    val sources = listOf("Cadastros da competência e recorrências", "Recorrências cadastradas",
+        "Agenda de parcelas", "Limites planejados", "Planejamento de economia")
+    ArcanumSheet(
+        onDismissRequest = onDismiss,
+        title = { Text("Premissas da projeção") },
+        text = {
+            Text(monthLabel(original.month), style = MaterialTheme.typography.titleSmall)
+            fields.forEach { kind ->
+                val index = kind.ordinal
+                val amount = original.assumptionAmount(kind)
+                ProjectionPanel(labels[index]) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(sources[index], style = MaterialTheme.typography.bodySmall)
+                            Text(amount?.let(::formatMoney) ?: "Base indisponível",
+                                style = MaterialTheme.typography.titleSmall)
+                        }
+                        Switch(enabled[index], { value ->
+                            enabled = ArrayList(enabled).apply { set(index, value) }
+                        }, Modifier.semantics { contentDescription = "Ajustar ${labels[index]}" })
+                    }
+                    if (enabled[index]) OutlinedTextField(inputs[index], { value ->
+                        inputs = ArrayList(inputs).apply { set(index, value) }
+                    }, label = { Text("Valor hipotético") }, singleLine = true)
+                }
+            }
+            Text("Aplicar altera só esta competência na projeção. Os registros reais e a agenda de parcelas permanecem intactos.")
+        },
+        confirmButton = {
+            SheetButton(enabled = fields.all { !enabled[it.ordinal] || projectionMarginInput(inputs[it.ordinal]) != null },
+                onClick = { onApply(inputs.mapIndexed { index, value -> value.takeIf { enabled[index] }.orEmpty() }) }) {
+                Text("Aplicar premissas")
+            }
+        },
+    )
+}

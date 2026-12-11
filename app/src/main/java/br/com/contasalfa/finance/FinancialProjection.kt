@@ -27,6 +27,37 @@ internal data class ProjectedBudgetMonth(
         .coerceIn(0, budget?.plannedOtherObligationsCents ?: 0)
     val otherObligationsCents: Long? get() = budget?.plannedOtherObligationsCents?.minus(installmentCents)
     val freeMarginCents: Long? get() = budget?.freeMarginCents?.takeIf { evidence.incomeKnown }
+    // The adjusted budget belongs exclusively to the projection screen.
+    fun withAssumptions(changes: Map<ProjectionAssumption, Long>): ProjectedBudgetMonth {
+        val original = budget ?: return this
+        if (changes.isEmpty()) return this
+        val income = changes[ProjectionAssumption.INCOME] ?: original.plannedIncomeCents
+        val fixed = changes[ProjectionAssumption.FIXED] ?: original.plannedFixedCents
+        val installments = changes[ProjectionAssumption.INSTALLMENTS] ?: installmentCents
+        val other = (otherObligationsCents ?: 0L) + installments
+        val everyday = changes[ProjectionAssumption.EVERYDAY] ?: original.plannedEverydayLimitCents
+        val savings = changes[ProjectionAssumption.SAVINGS] ?: original.plannedSavingsCents
+        return copy(budget = original.copy(
+            plannedIncomeCents = income,
+            plannedFixedCents = fixed,
+            plannedOtherObligationsCents = other,
+            plannedEverydayLimitCents = everyday,
+            plannedSavingsCents = savings,
+            freeMarginCents = income - fixed - other - (everyday ?: 0L) - savings,
+        ), evidence = evidence.copy(
+            incomeKnown = evidence.incomeKnown || ProjectionAssumption.INCOME in changes,
+            installmentCents = installments,
+        ))
+    }
+
+    fun assumptionAmount(kind: ProjectionAssumption): Long? = when (kind) {
+        ProjectionAssumption.INCOME -> incomeCents
+        ProjectionAssumption.FIXED -> budget?.plannedFixedCents
+        ProjectionAssumption.INSTALLMENTS -> installmentCents.takeIf { budget != null }
+        ProjectionAssumption.EVERYDAY -> budget?.plannedEverydayLimitCents
+        ProjectionAssumption.SAVINGS -> budget?.plannedSavingsCents
+    }
+
     fun commitmentPercentage(fullPlan: Boolean): Double? {
         val income = incomeCents?.takeIf { it > 0 } ?: return null
         val commitments = budget?.plannedCommitmentsCents ?: return null
@@ -47,6 +78,8 @@ internal data class ProjectedBudgetMonth(
 
     val deficitCents: Long? get() = freeMarginCents?.let { (-it).coerceAtLeast(0) }
 }
+
+internal enum class ProjectionAssumption { INCOME, FIXED, INSTALLMENTS, EVERYDAY, SAVINGS }
 
 internal data class ProjectionScenarioMargins(val economical: Long?, val planned: Long, val prudent: Long)
 
