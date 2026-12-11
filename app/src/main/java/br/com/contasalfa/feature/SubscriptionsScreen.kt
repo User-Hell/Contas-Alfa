@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.data.FixedCommitment
@@ -147,7 +148,8 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(palette[index % palette.size]))
             Text(service.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            Text(formatMoney(amounts[index]), style = MaterialTheme.typography.bodySmall)
+            Text(formatMoney(amounts[index]), Modifier.testTag("subscription-cost-${service.id}"),
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }

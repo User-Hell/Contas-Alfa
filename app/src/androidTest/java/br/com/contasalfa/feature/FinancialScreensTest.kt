@@ -108,7 +108,8 @@ class FinancialScreensTest {
         }
         compose.onNodeWithText("Anual").performClick()
         compose.onNodeWithText(formatMoney(active.annualCents + annual.annualCents)).assertIsDisplayed()
-        compose.onNodeWithText(formatMoney(annual.annualCents)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("subscription-cost-c").performScrollTo().assertIsDisplayed()
+            .assertTextEquals(formatMoney(annual.annualCents))
         compose.onNodeWithText("Encerradas").performScrollTo().performClick()
         compose.onNodeWithText("Arquivo antigo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Detalhes").performScrollTo().performClick()
