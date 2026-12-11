@@ -1,6 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,11 +82,19 @@ internal fun FixedRealizationHistory(
             Text("Carregando realizações…")
         } else {
             SectionCard {
-                OverviewLine("Realizado no ano", "", formatMoney(totals.total))
-                OverviewLine("Média mensal", "${totals.monthly.size} meses com registros",
-                    totals.average?.let(::formatMoney) ?: "Indisponível")
-                if (selectedMonth != null) OverviewLine("Realizado no mês", monthLabel(selectedMonth),
-                    totals.monthly[selectedMonth]?.let(::formatMoney) ?: "Sem registros")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Realizado no ano", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(totals.total), style = MaterialTheme.typography.headlineSmall)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Média mensal", style = MaterialTheme.typography.labelMedium)
+                        Text(totals.average?.let(::formatMoney) ?: "Indisponível",
+                            style = MaterialTheme.typography.titleSmall)
+                        Text("${totals.monthly.size} meses com registros", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 val largest = totals.monthly.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     (1..12).forEach { index ->
@@ -97,19 +107,22 @@ internal fun FixedRealizationHistory(
                                 selected = selection == index
                                 contentDescription = "${monthLabel(month)}. ${cents?.let(::formatMoney) ?: "Sem registros"}"
                             },
-                            color = if (selection == index) colors.primaryContainer else colors.surface,
+                            color = androidx.compose.ui.graphics.Color.Transparent,
                         ) {
                             Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.height(38.dp), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.height(66.dp), contentAlignment = Alignment.BottomCenter) {
                                     if (cents != null) Box(Modifier.fillMaxWidth(.7f)
-                                        .height(((cents.toDouble() / largest) * 36).dp)
-                                        .background(colors.primary))
+                                         .height(((cents.toDouble() / largest) * 62).dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(colors.primary.copy(alpha = if (selection == index) 1f else .55f)))
                                 }
-                                Text(index.toString(), style = MaterialTheme.typography.labelSmall)
+                                Text(monthLabel(month).take(1), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
                 }
+                if (selectedMonth != null) OverviewLine("Realizado no mês", monthLabel(selectedMonth),
+                    totals.monthly[selectedMonth]?.let(::formatMoney) ?: "Sem registros")
             }
             if (totals.byMonth.isEmpty()) Text("Nenhuma realização registrada neste recorte.")
             totals.byMonth.toSortedMap(compareByDescending { it }).forEach { (month, entries) ->

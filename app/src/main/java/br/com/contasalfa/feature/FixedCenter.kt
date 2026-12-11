@@ -1,9 +1,16 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,7 +27,6 @@ import br.com.contasalfa.data.FixedSubscription
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.limitUsageRatio
 import java.time.YearMonth
 
 internal const val FIXED_CENTER_ROUTE = "fixed-center"
@@ -68,26 +74,50 @@ internal fun FixedCenter(
             TextButton(onClick = { adding = true }) { Text("+ Novo") }
         }
         MonthPill(month, onMonth)
-        SectionCard {
-            Text("Total comprometido", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
-            LinearProgressIndicator(progress = { limitUsageRatio(paid, paid + remaining).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth())
-            OverviewLine("Pago", "${expenses.count { it.settled }} de ${expenses.size} contas", formatMoney(paid))
-            OverviewLine("Em aberto", "", formatMoney(remaining))
-            TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
+        val colors = MaterialTheme.colorScheme
+        val positive = incomeAccent()
+        val outstanding = colors.tertiary
+        Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainer, shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Total comprometido", style = MaterialTheme.typography.labelLarge)
+                        Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
+                    }
+                    TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
+                }
+                Row(Modifier.fillMaxWidth().height(7.dp).clip(MaterialTheme.shapes.small)
+                    .background(colors.surfaceContainerHighest),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (paid > 0L) Box(Modifier.weight(paid.toFloat()).height(7.dp).background(positive))
+                    if (remaining > 0L) Box(Modifier.weight(remaining.toFloat()).height(7.dp).background(outstanding))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Pago", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(paid), style = MaterialTheme.typography.labelLarge, color = positive)
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text("Em aberto", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(remaining), style = MaterialTheme.typography.labelLarge, color = outstanding)
+                    }
+                }
+                Text("${expenses.count { it.settled }} de ${expenses.size} contas pagas",
+                    style = MaterialTheme.typography.bodySmall)
+            }
         }
-        SectionCard {
-            val active = subscriptions.activeSubscriptions(month)
-            val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
-            OverviewLine(count, "Custo mensal equivalente", formatMoney(active.sumOf { it.monthlyCents }))
-            TextButton(onClick = onSubscriptions) { Text("Assinaturas") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FixedCenterLink("Filtrar receitas",
+                "${formatMoney(income.sumOf { it.remainingCents })} a receber", Modifier.weight(1f)) {
+                kind = FixedKind.INCOME
+            }
+            FixedCenterLink("Limites do mês", "Orçamento por categoria", Modifier.weight(1f), onLimits)
         }
-        SectionCard {
-            OverviewLine("Receitas recorrentes", "A receber", formatMoney(income.sumOf { it.remainingCents }))
-            TextButton(onClick = { kind = FixedKind.INCOME }) { Text("Filtrar receitas") }
-        }
-        TextButton(onClick = onLimits) { Text("Limites do mês") }
+        val active = subscriptions.activeSubscriptions(month)
+        val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
+        FixedCenterLink("Assinaturas", "$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
+            Modifier.fillMaxWidth(), onSubscriptions)
         SectionCard {
             Text("Recorrências", style = MaterialTheme.typography.titleMedium)
             FilterChipRow(FixedKind.entries.map { it.label }, setOf(kind.ordinal), onSelect = {
@@ -137,5 +167,17 @@ internal fun FixedCenter(
     if (adding) FixedDialog(onClose = { adding = false }) {
         adding = false
         onAdd(it)
+    }
+}
+
+@Composable
+private fun FixedCenterLink(title: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier, color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
