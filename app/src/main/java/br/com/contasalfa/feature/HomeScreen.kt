@@ -248,7 +248,7 @@ internal fun HomeScreen(
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
             QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
             QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1f))
@@ -475,7 +475,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
         shape = RoundedCornerShape(13.dp),
         color = lerp(colors.surface, tint, .10f),
     ) {
-        Column(Modifier.padding(vertical = 11.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(28.dp)) {
                 val unit = size.width / 24
                 val stroke = 1.8.dp.toPx()
@@ -514,7 +514,8 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
                 }
             }
             Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurface, textAlign = TextAlign.Center)
+                color = colors.onSurface, textAlign = TextAlign.Center, letterSpacing = 0.sp,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

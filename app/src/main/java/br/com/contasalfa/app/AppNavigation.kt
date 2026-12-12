@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.com.contasalfa.feature.PLAN_EDITOR_ROUTE
 import br.com.contasalfa.feature.PLAN_LIMITS_ROUTE
 import br.com.contasalfa.feature.PLAN_RECORDS_ROUTE
@@ -109,7 +110,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
                         .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
-                        .padding(horizontal = 3.dp, vertical = 6.dp),
+                        .padding(horizontal = 1.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -127,6 +128,8 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     }
                     if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        letterSpacing = 0.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
                 }
             }
