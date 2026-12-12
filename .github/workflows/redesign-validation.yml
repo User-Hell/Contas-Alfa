@@ -64,9 +64,9 @@ jobs:
     permissions:
       contents: write
     env:
-      PREVIEW_COMMIT: b28d62473af30e4142291708672fb8e941c783bb
-      PREVIEW_TAG: v0.19.0-preview.2
-      PREVIEW_VERSION: 0.19.0-preview.2
+      PREVIEW_COMMIT: d0241ac81cd3952ad0fe4dc1c9e526e8d3434b48
+      PREVIEW_TAG: v0.19.0-preview.3
+      PREVIEW_VERSION: 0.19.0-preview.3
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,16 +100,16 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$PREVIEW_COMMIT"
           key="$RUNNER_TEMP/arcanum-preview.p12"
-          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Arcanum Preview 2'
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Arcanum Preview 3'
           ARCANUM_KEYSTORE="$key" ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only gradle -Parcanum.ciTestSigning=true -Parcanum.preview=true "-Parcanum.versionName=$PREVIEW_VERSION" :app:assembleRelease
           mkdir -p "$RUNNER_TEMP/preview"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/preview/Arcanum-Preview-2.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/preview/Arcanum-Preview-3.apk"
           cd "$RUNNER_TEMP/preview"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Arcanum-Preview-2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Arcanum-Preview-2.apk | sed -n '1p' > package.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Arcanum-Preview-3.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Arcanum-Preview-3.apk | sed -n '1p' > package.txt
           grep -F "package: name='br.com.contasalfa.preview'" package.txt
           grep -F "versionName='$PREVIEW_VERSION'" package.txt
-          sha256sum Arcanum-Preview-2.apk > SHA256SUMS.txt
+          sha256sum Arcanum-Preview-3.apk > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Enable KVM
@@ -123,7 +123,7 @@ jobs:
           launcher="$RUNNER_TEMP/start-preview-emulator.sh"
           sed '/^# This launcher/i\printf "\\ndisk.dataPartition.size=2G\\n" >> "$ANDROID_AVD_HOME/sobra.avd/config.ini"' .github/scripts/start-offline-emulator.sh > "$launcher"
           source "$launcher"
-          adb install "$RUNNER_TEMP/preview/Arcanum-Preview-2.apk"
+          adb install "$RUNNER_TEMP/preview/Arcanum-Preview-3.apk"
           adb shell pm path br.com.contasalfa.preview | grep -F 'package:'
       - name: Upload verified files to existing draft
         env:
@@ -134,7 +134,7 @@ jobs:
           test "$actual" = "$PREVIEW_COMMIT"
           test "$(gh release view "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
           cd "$RUNNER_TEMP/preview"
-          gh release upload "$PREVIEW_TAG" Arcanum-Preview-2.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          gh release upload "$PREVIEW_TAG" Arcanum-Preview-3.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
           gh release view "$PREVIEW_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets,url |
             tee "$RUNNER_TEMP/preview-release.json" |
-            jq -e '.isDraft and ([.assets[] | select(.state == "uploaded") | .name] | (index("Arcanum-Preview-2.apk") != null and index("SHA256SUMS.txt") != null))'
+            jq -e '.isDraft and ([.assets[] | select(.state == "uploaded") | .name] | (index("Arcanum-Preview-3.apk") != null and index("SHA256SUMS.txt") != null))'
