@@ -79,7 +79,12 @@ internal fun SubscriptionsScreen(
                 TextButton(onClick = { onManage(item) }) { Text(item.name) }
             }
         }
-        Text("Seus serviços", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Seus serviços", style = MaterialTheme.typography.titleMedium)
+            Text(visible.size.toString(), style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant)
+        }
         FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
         if (visible.isEmpty()) Text("Nenhuma assinatura neste recorte.")
         if (visible.isNotEmpty()) SectionCard {

@@ -1,15 +1,17 @@
 name: Publicar APK oficial
 
 on:
+  push:
+    branches: [redesign/rebuild-ui]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão a publicar, por exemplo v0.18.0'
+        description: 'Tag da versão a publicar, v0.20.0'
         required: true
         type: string
       previous_tag:
         description: 'Tag oficial que servirá de base para testar a atualização'
-        default: 'v0.18.0'
+        default: 'v0.19.0'
         required: true
         type: string
 
@@ -17,14 +19,20 @@ permissions:
   contents: none
 
 concurrency:
-  group: arcanum-release-${{ inputs.tag }}
+  group: arcanum-release-${{ inputs.tag || 'v0.20.0' }}
   cancel-in-progress: false
 
 jobs:
   release:
     permissions:
       contents: write
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/wip/parte-3' && inputs.tag == 'v0.19.0' && inputs.previous_tag == 'v0.18.0')
+    if: >-
+      github.ref == 'refs/heads/redesign/rebuild-ui' &&
+      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.0]')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag == 'v0.20.0' && inputs.previous_tag == 'v0.19.0'))
+    env:
+      TAG: v0.20.0
+      PREVIOUS_TAG: v0.19.0
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -42,9 +50,6 @@ jobs:
         with:
           packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
       - name: Validate release inputs
-        env:
-          TAG: ${{ inputs.tag }}
-          PREVIOUS_TAG: ${{ inputs.previous_tag }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$PREVIOUS_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -67,19 +72,15 @@ jobs:
       - name: Download the previously published official APK
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIOUS_TAG: ${{ inputs.previous_tag }}
-        run: gh release download "$PREVIOUS_TAG" --pattern '*.apk' --output previous.apk
+        run: gh release download "$PREVIOUS_TAG" --pattern Arcanum.apk --output previous.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test the actual signed APK and upgrade
-        env:
-          TAG: ${{ inputs.tag }}
         run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$TAG"
       - name: Publish and verify the Release asset
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
         run: bash .github/scripts/publish-release.sh "$TAG" "$GITHUB_SHA" Arcanum.apk "docs/releases/${TAG#v}.md"

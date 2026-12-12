@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -618,7 +619,12 @@ private fun InsightMetric(
 private fun InsightLink(label: String, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer) {
-        Text(label, Modifier.padding(12.dp), style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 

@@ -11,7 +11,11 @@ if gh release view "$tag" >/dev/null 2>&1; then
     exit 1
 fi
 sha=$(sha256sum "$candidate" | cut -d ' ' -f1)
-gh release create "$tag" "$candidate" --target "$commit" --title "Arcanum ${tag#v}" --notes-file "$notes"
+sha256sum "$candidate" > SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
+gh release create "$tag" "$candidate" SHA256SUMS.txt --target "$commit" --title "Arcanum ${tag#v}" --notes-file "$notes"
 gh release view "$tag" --json assets --jq     ".assets[] | select(.name == \"Arcanum.apk\" and .state == \"uploaded\" and .digest == \"sha256:$sha\") | .url" |
     tee release-url.txt
 test -s release-url.txt
+gh release view "$tag" --json assets --jq '.assets[] | select(.name == "SHA256SUMS.txt" and .state == "uploaded") | .url' |
+    grep -q .

@@ -51,8 +51,8 @@ android {
         applicationId = if (previewBuild) "br.com.contasalfa.preview" else "br.com.contasalfa"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 31
-        versionName = providers.gradleProperty("arcanum.versionName").orNull ?: "0.19.0"
+        versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 32
+        versionName = providers.gradleProperty("arcanum.versionName").orNull ?: "0.20.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

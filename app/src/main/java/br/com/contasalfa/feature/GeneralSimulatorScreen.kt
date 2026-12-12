@@ -3,17 +3,20 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.data.ScenarioStore
@@ -124,19 +127,26 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             }
         } else {
-            SectionCard {
-                Text(active.name, style = MaterialTheme.typography.headlineSmall)
-                Text("Referência v${active.referenceVersion} · ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
-                    style = MaterialTheme.typography.labelMedium)
-                val current = currentReference
-                if (current != null && !current.matches(active.reference)) {
-                    Text("Os dados atuais diferem da referência salva.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val colors = MaterialTheme.colorScheme
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = lerp(colors.surfaceContainer, colors.primary, .09f),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(active.name, style = MaterialTheme.typography.headlineSmall)
+                    Text("Referência v${active.referenceVersion} · ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
+                        style = MaterialTheme.typography.labelMedium)
+                    val current = currentReference
+                    if (current != null && !current.matches(active.reference)) {
+                        Text("Os dados atuais diferem da referência salva.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val day = active.reference.startDay
+                    Text(if (day == null) "Referência legada. Atualize para aplicar a competência financeira atual."
+                        else "Início da competência: dia $day.", style = MaterialTheme.typography.bodySmall)
+                    Text("As hipóteses são salvas apenas neste cenário.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val day = active.reference.startDay
-                Text(if (day == null) "Referência legada. Atualize para aplicar a competência financeira atual."
-                    else "Início da competência: dia $day.", style = MaterialTheme.typography.bodySmall)
-                Text("As hipóteses são salvas apenas neste cenário.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }

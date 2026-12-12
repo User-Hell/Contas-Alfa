@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.ui.graphics.lerp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -641,15 +642,15 @@ internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.
 private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy: Boolean, review: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val income = br.com.contasalfa.app.incomeAccent()
-    Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surfaceContainerHigh) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = lerp(colors.surfaceContainer, colors.primary, .09f)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Seu carrinho", style = MaterialTheme.typography.titleSmall)
-            Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+            Text("Seu carrinho", style = MaterialTheme.typography.titleMedium)
+            Text(formatMoney(total), style = AlfaTokens.ResultAmount)
             Text(if (count == 0) "Nenhum produto no carrinho" else "$count produtos",
                 style = MaterialTheme.typography.bodySmall)
             if (count > 0 && available != null) {
                 val remaining = available - total
-                Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surfaceContainerLow) {
+                Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surfaceContainer) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f)) {

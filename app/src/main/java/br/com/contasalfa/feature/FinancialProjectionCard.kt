@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
@@ -340,9 +341,16 @@ private fun ProjectionMonthChoices(
     active: ProjectedBudgetMonth?,
     onSelect: (String) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         periods.forEach { period ->
+            val colors = MaterialTheme.colorScheme
+            val activeMonth = period.month == active?.month
             TextButton(onClick = { onSelect(period.month.toString()) },
+                colors = ButtonDefaults.textButtonColors(
+                    containerColor = if (activeMonth) colors.primaryContainer else colors.surfaceContainerHigh,
+                    contentColor = if (activeMonth) colors.onPrimaryContainer else colors.onSurface,
+                ),
                 modifier = Modifier.semantics {
                     selected = period.month == active?.month
                     contentDescription = monthLabel(period.month)

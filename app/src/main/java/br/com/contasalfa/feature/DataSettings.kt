@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -402,11 +404,17 @@ private fun BackupAction(
 ) {
     Surface(onClick = onClick, enabled = enabled, modifier = modifier,
         shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+            }
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(supporting, style = MaterialTheme.typography.bodySmall)
+            Text(supporting, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
