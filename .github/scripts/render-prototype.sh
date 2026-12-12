@@ -107,6 +107,9 @@ capture AJUSTES "Personalização"
 tap_label "Navegação"
 capture NAVEGACAO "Ativos"
 adb shell input keyevent 4
+tap_label "Kyu"
+capture KYU "Comportamento e falas"
+adb shell input keyevent 4
 tap_label "Backup"
 capture BACKUP "Último backup"
 
@@ -121,3 +124,8 @@ for preset in Bento Agenda Analítico; do
     Analítico) adb shell input swipe 220 690 220 200 260; capture HOME_ANALITICO "Agenda compacta" ;;
   esac
 done
+
+drawer "Ajustes"
+tap_label "Tela inicial"
+tap_label "Organizar Home"
+capture ORGANIZAR_HOME "Componentes ativos"

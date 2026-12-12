@@ -23,12 +23,24 @@ internal data class SampleMonth(val income: Long, val fixed: Long, val daily: Lo
     val planned get() = real - pending
 }
 internal val samples = listOf(
-    SampleMonth(100000, 28000, 9500, 14000, 9000),
-    SampleMonth(100000, 30000, 5000, 15000, 10000),
+    SampleMonth(65000, 0, 7900, 14000, 9000),
+    SampleMonth(100000, 20000, 15000, 15000, 10000),
     SampleMonth(115000, 33000, 19000, 20000, 13000)
 )
 internal val presets = listOf("Essencial", "Bento", "Agenda", "Analítico")
-internal val paletteDark = listOf(Accent, Color(0xFF83C8F1), Color(0xFFC5AEFF), Income, Color(0xFFBDC8D9), Warning)
+internal val homeSections = listOf("Visão do mês", "Resumo Bento", "Agenda do mês", "Cartão e ritmo",
+    "Limites do mês", "Próximos vencimentos", "Indicadores", "Agenda compacta", "Últimas movimentações")
+internal fun defaultHomeSections(preset: Int): List<String> = when (preset) {
+    1 -> listOf("Resumo Bento", "Limites do mês", "Próximos vencimentos")
+    2 -> listOf("Agenda do mês", "Indicadores")
+    3 -> listOf("Cartão e ritmo", "Limites do mês", "Agenda compacta", "Últimas movimentações")
+    else -> listOf("Visão do mês", "Próximos vencimentos", "Limites do mês")
+}
+internal val paletteDark = listOf(Accent, Color(0xFF5AA9D6), Color(0xFFB18CF0), Income, Color(0xFF8A8F99), Warning)
+internal val paletteBackgrounds = listOf(Night, Color(0xFF0A1218), Color(0xFF0F0B16),
+    Color(0xFF0A120E), Color(0xFF101113), Color(0xFF130F08))
+internal val kyuPortraits = listOf(R.drawable.kyu_normal, R.drawable.kyu_serio, R.drawable.kyu_decepcionado,
+    R.drawable.kyu_olhos, R.drawable.kyu_serio)
 internal val paletteNames = listOf("Original", "Oceano", "Ametista", "Floresta", "Grafite", "Âmbar")
 
 @Composable internal fun RebuildTitle(title: String, back: () -> Unit, action: @Composable RowScope.() -> Unit = {}) {
@@ -129,7 +141,7 @@ internal val paletteNames = listOf("Original", "Oceano", "Ametista", "Floresta",
     }
 }
 
-@Composable internal fun DemoHome(preset: Int, menu: () -> Unit, theme: () -> Unit, open: (String) -> Unit, phrase: String) {
+@Composable internal fun DemoHome(preset: Int, menu: () -> Unit, theme: () -> Unit, open: (String) -> Unit, phrase: String, sections: List<String>, portrait: Int) {
     var index by remember { mutableIntStateOf(1) }
     var day by remember { mutableIntStateOf(12) }
     var waterfall by remember { mutableIntStateOf(4) }
@@ -149,7 +161,7 @@ internal val paletteNames = listOf("Original", "Oceano", "Ametista", "Floresta",
                 .background(scheme.surfaceContainer).padding(horizontal = 15.dp, vertical = 9.dp),
                 style = MaterialTheme.typography.bodySmall)
             Box(Modifier.fillMaxWidth().height(213.dp), contentAlignment = Alignment.Center) {
-                Image(painterResource(R.drawable.kyu_normal), "Kyu", Modifier.size(166.dp).clip(CircleShape))
+                Image(painterResource(portrait), "Kyu", Modifier.size(166.dp).clip(CircleShape))
                 Canvas(Modifier.size(206.dp)) {
                     val stroke = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
                     drawArc(scheme.surfaceContainerHigh, 150f, 240f, false, style = stroke)
@@ -198,17 +210,18 @@ internal val paletteNames = listOf("Original", "Oceano", "Ametista", "Floresta",
                 LineItem(labels[waterfall], money(stages[waterfall].second - stages[waterfall].first))
                 TextButton(onClick = { open("Projeções") }) { Text("Quanto posso gastar?") }
             }
-            when (preset) {
-                2 -> {
-                    Plate { Text("Agenda do mês", style = MaterialTheme.typography.titleMedium)
-                        MonthGrid(month, day, { day = it }); LineItem("$day dez", if (day == 12) "Fatura Nubank" else "Sem compromissos") }
-                    HomeMetrics(record)
-                }
-                1, 3 -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            sections.forEach { section ->
+                when (section) {
+                    "Agenda do mês" -> Plate {
+                        Text(section, style = MaterialTheme.typography.titleMedium)
+                        MonthGrid(month, day, { day = it })
+                        LineItem("$day dez", if (day == 12) "Fatura Nubank" else "Sem compromissos")
+                    }
+                    "Indicadores" -> HomeMetrics(record)
+                    "Resumo Bento", "Cartão e ritmo" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) { Plate {
                             Text("Fatura")
-                            if (preset == 3) Donut(listOf(32f, 68f), listOf(Accent, Input), money(48000))
+                            if (section == "Cartão e ritmo") Donut(listOf(32f, 68f), listOf(Accent, Input), money(48000))
                             else Text(money(48000), style = MaterialTheme.typography.headlineSmall)
                         } }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,7 +229,8 @@ internal val paletteNames = listOf("Original", "Oceano", "Ametista", "Floresta",
                             Plate { Text("Fixos"); Meter(.4f, Income); Text("2 de 5 pagos") }
                         }
                     }
-                    Plate { Text("Limites do mês", style = MaterialTheme.typography.titleMedium)
+                    "Limites do mês" -> Plate {
+                        Text(section, style = MaterialTheme.typography.titleMedium)
                         if (preset == 3) {
                             LineItem("Alimentação", "R$ 240 / R$ 300"); Meter(.8f, Accent)
                             LineItem("Transporte", "R$ 135 / R$ 300"); Meter(.45f, Income)
@@ -224,21 +238,28 @@ internal val paletteNames = listOf("Original", "Oceano", "Ametista", "Floresta",
                             Donut(listOf(8f, 2f), listOf(Accent, Input), "Alimentação")
                             Donut(listOf(45f, 55f), listOf(Income, Input), "Transporte")
                         }
+                        RouteRow("Ver limites") { open("Limites") }
                     }
-                    Plate {
-                        Text(if (preset == 1) "Próximos vencimentos" else "Agenda compacta")
+                    "Próximos vencimentos", "Agenda compacta" -> Plate {
+                        Text(section, style = MaterialTheme.typography.titleMedium)
                         LineItem("05 dez · Aluguel", "R$ 800"); LineItem("12 dez · Fatura", "R$ 480")
+                        RouteRow("Ver calendário") { open("Calendário") }
                     }
-                    if (preset == 3) Plate { Text("Últimas movimentações"); LineItem("Mercado", "−R$ 86"); LineItem("Ônibus", "−R$ 12") }
-                }
-                else -> Plate {
-                    Text("Visão do mês", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Donut(listOf(140f, 90f, 100f, 20f), listOf(Accent, Income, Warning, Expense), money(record.fixed + record.daily))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            LineItem("Previsto", money(record.planned))
-                            LineItem("Em aberto", money(record.pending))
-                            LineItem("Guardado", money(record.saved))
+                    "Últimas movimentações" -> Plate {
+                        Text(section, style = MaterialTheme.typography.titleMedium)
+                        LineItem("Mercado", "−R$ 86"); LineItem("Ônibus", "−R$ 12")
+                    }
+                    else -> Plate {
+                        Text(section, style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Donut(listOf(86f, 12f, 200f, 52f), listOf(Accent, Income, Warning, Expense), money(record.fixed + record.daily))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("Previsto" to record.planned, "Em aberto" to record.pending, "Guardado" to record.saved).forEach { (label, value) ->
+                                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(scheme.surfaceContainerHigh).padding(6.dp)) {
+                                        LineItem(label, money(value))
+                                    }
+                                }
+                            }
                         }
                     }
                 }

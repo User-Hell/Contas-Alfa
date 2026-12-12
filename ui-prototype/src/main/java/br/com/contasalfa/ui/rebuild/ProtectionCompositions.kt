@@ -196,6 +196,9 @@ internal fun ReserveComposition(back: () -> Unit) {
     var amounts by remember { mutableStateOf(listOf(60000L, 35000L, 25000L)) }
     var events by remember { mutableStateOf(listOf(240000L, 255000L, 305000L, 360000L)) }
     val cost = amounts.sum()
+    var reviewCost by remember { mutableStateOf(true) }
+    val previousShield = 480000L
+    val gap = (previousShield - balance).coerceAtLeast(0L)
     val months = if (cost > 0) (balance / cost).toInt() else 0
     val coverage = if (cost > 0) ((target + cost - 1) / cost).toInt().coerceIn(1, 24) else 6
     androidx.activity.compose.BackHandler(plan || essentials) { plan = false; essentials = false }
@@ -237,6 +240,18 @@ internal fun ReserveComposition(back: () -> Unit) {
             Button(onClick = { amounts = values; essentials = false }, enabled = values.sum() > 0L,
                 modifier = Modifier.fillMaxWidth()) { Text("Salvar despesas essenciais") }
         } else {
+        if (reviewCost) Plate {
+            Text("Seu custo de vida mudou", style = MaterialTheme.typography.titleMedium)
+            Text("Custo mensal de ${money(cost)} para ${money(cost + 20000)}", color = Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) { Text("Anterior", color = Muted); Text(money(target)) }
+                Column(Modifier.weight(1f)) { Text("Sugerido", color = Muted); Text(money((cost + 20000) * coverage)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { reviewCost = false }, modifier = Modifier.weight(1f)) { Text("Agora não") }
+                Button(onClick = { reviewCost = false; essentials = true }, modifier = Modifier.weight(1f)) { Text("Revisar objetivo") }
+            }
+        }
         Column(Modifier.fillMaxWidth().clip(rounded).background(Color(0xFF1D302C)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Sua segurança financeira", style = MaterialTheme.typography.titleMedium)
@@ -261,7 +276,11 @@ internal fun ReserveComposition(back: () -> Unit) {
                         drawLine(Ink.copy(alpha = .65f), Offset(0f, level), Offset(size.width, level), 2.dp.toPx())
                     }
                     drawPath(outline, Income, style = Stroke(2.dp.toPx()))
-                    drawCircle(Night, 6.dp.toPx(), center)
+                    drawRoundRect(Night, Offset(center.x - 7.dp.toPx(), center.y - 2.dp.toPx()),
+                        androidx.compose.ui.geometry.Size(14.dp.toPx(), 11.dp.toPx()),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                    drawArc(Night, 180f, 180f, false, Offset(center.x - 5.dp.toPx(), center.y - 8.dp.toPx()),
+                        androidx.compose.ui.geometry.Size(10.dp.toPx(), 11.dp.toPx()), style = Stroke(2.dp.toPx()))
                 }
             }
             HorizontalDivider(color = Income.copy(alpha = .25f))
@@ -278,6 +297,18 @@ internal fun ReserveComposition(back: () -> Unit) {
                 Button(onClick = { moving = true }, Modifier.weight(1f)) { Text("Aportar") }
                 OutlinedButton(onClick = { moving = false }, Modifier.weight(1f)) { Text("Retirar") }
             }
+        }
+        if (gap > 0L && cost > 0L) Plate(Color(0xFF302B20)) {
+            LineItem("Recompor proteção", money(gap), Warning)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) { Text("Anterior", color = Muted); Text("${previousShield / cost} meses", color = Ink) }
+                Column(Modifier.weight(1f)) { Text("Atual", color = Muted); Text("$months meses", color = Ink) }
+            }
+            Segments(listOf(balance, gap), listOf(Income, Warning.copy(alpha = .36f)))
+            LineItem("Valor necessário", money(gap), Ink)
+            LineItem("Aporte mensal", money(monthly), Ink)
+            LineItem("Tempo de recuperação", if (monthly > 0) "${(gap + monthly - 1) / monthly} meses" else "Sem prazo", Ink)
+            RouteRow("Ajustar plano de recomposição") { plan = true }
         }
         Column(Modifier.fillMaxWidth().clip(rounded).background(Panel).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

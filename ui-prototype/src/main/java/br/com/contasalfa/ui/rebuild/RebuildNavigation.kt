@@ -36,11 +36,20 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
     var intelligence by rememberSaveable { mutableStateOf(true) }
     var tabs by rememberSaveable { mutableStateOf(ArrayList(primaryRoutes)) }
     var preset by rememberSaveable { mutableIntStateOf(0) }
+    var customSections by rememberSaveable {
+        mutableStateOf(ArrayList(presets.indices.map { defaultHomeSections(it).joinToString("|") }))
+    }
+    val sections = customSections[preset].split('|').filter(String::isNotBlank)
+    fun updateSections(values: List<String>) {
+        customSections = ArrayList(customSections).apply { set(preset, values.joinToString("|")) }
+    }
     var theme by rememberSaveable { mutableIntStateOf(1) }
     var palette by rememberSaveable { mutableIntStateOf(0) }
     var floating by rememberSaveable { mutableStateOf(false) }
     var names by rememberSaveable { mutableStateOf(true) }
-    var phrase by rememberSaveable { mutableStateOf("Você está dentro do ritmo do mês.") }
+    var activeExpression by rememberSaveable { mutableIntStateOf(0) }
+    var phrases by rememberSaveable { mutableStateOf(arrayListOf("Você está dentro do ritmo do mês.",
+        "Hora de olhar o planejamento.", "Vamos rever os gastos.", "Atenção aos compromissos.", "Vamos retomar com calma.")) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val drawerScroll = rememberScrollState()
@@ -52,9 +61,12 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
     }
     val dark = theme == 1 || theme == 2 && isSystemInDarkTheme()
     val accent = paletteDark[palette]
-    val scheme = if (dark) darkColorScheme(primary = accent, onPrimary = Night, background = Night,
-        surface = Night, onSurface = Ink, onSurfaceVariant = Muted, surfaceContainer = Panel,
-        surfaceContainerHigh = Input, outline = Muted, outlineVariant = Input, error = Expense, onError = Night)
+    val background = paletteBackgrounds[palette]
+    val scheme = if (dark) darkColorScheme(primary = accent, onPrimary = Night, background = background,
+        surface = background, onSurface = Ink, onSurfaceVariant = Muted,
+        surfaceContainer = if (palette == 0) Panel else lerp(background, accent, .12f),
+        surfaceContainerHigh = if (palette == 0) Input else lerp(background, accent, .20f),
+        outline = Muted, outlineVariant = Input, error = Expense, onError = Night)
     else lightColorScheme(primary = accent.blendForLight(), onPrimary = Color.White,
         background = Color(0xFFF6F7FB), surface = Color(0xFFF6F7FB), surfaceContainer = Color.White,
         surfaceContainerHigh = Color(0xFFE7EAF3), onSurface = Color(0xFF191C22), onSurfaceVariant = Color(0xFF4D5566))
@@ -92,7 +104,7 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
                 Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                     Box(Modifier.weight(1f)) {
                         when (current) {
-                            "Home" -> DemoHome(preset, { scope.launch { drawer.open() } }, { theme = if (dark) 0 else 1 }, ::open, phrase)
+                            "Home" -> DemoHome(preset, { scope.launch { drawer.open() } }, { theme = if (dark) 0 else 1 }, ::open, phrases[activeExpression], sections, kyuPortraits[activeExpression])
                             "Extrato" -> LedgerComposition()
                             "Cartões" -> WalletComposition(::back)
                             "Planejar" -> PlanComposition(::back, { open("Limites") }, { open(if (it) "Reserva" else "Metas") }, ::open)
@@ -108,7 +120,8 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
                             "Receita", "Gasto" -> key(current) { LedgerComposition(current) }
                             else -> DemoSettings(current, ::back, ::open,
                                 tabs, { tabs = ArrayList(it) }, floating, { floating = it }, names, { names = it },
-                                preset, { preset = it }, theme, { theme = it }, palette, { palette = it }, phrase, { phrase = it })
+                                preset, { preset = it }, theme, { theme = it }, palette, { palette = it }, phrases, { i, line -> phrases = ArrayList(phrases).apply { set(i, line) } }, activeExpression,
+                                { activeExpression = it }, sections, ::updateSections)
                         }
                     }
                     val shape = RoundedCornerShape(22.dp)
@@ -166,10 +179,12 @@ private fun Color.blendForLight() = lerp(this, Color(0xFF18243C), .55f)
     tabs: List<String>, setTabs: (List<String>) -> Unit, floating: Boolean, setFloating: (Boolean) -> Unit,
     names: Boolean, setNames: (Boolean) -> Unit, preset: Int, setPreset: (Int) -> Unit,
     theme: Int, setTheme: (Int) -> Unit, palette: Int, setPalette: (Int) -> Unit,
-    phrase: String, setPhrase: (String) -> Unit
+    phrases: List<String>, setPhrase: (Int, String) -> Unit, activeExpression: Int,
+    setActiveExpression: (Int) -> Unit, sections: List<String>, setSections: (List<String>) -> Unit
 ) {
-    var expression by rememberSaveable { mutableIntStateOf(0) }
-    var draftPhrase by rememberSaveable(phrase) { mutableStateOf(phrase) }
+    var expression by rememberSaveable { mutableIntStateOf(activeExpression) }
+    val phrase = phrases[expression]
+    var draftPhrase by rememberSaveable(expression, phrase) { mutableStateOf(phrase) }
     var reminders by rememberSaveable { mutableStateOf(true) }
     var appearance by rememberSaveable { mutableIntStateOf(0) }
     val scheme = MaterialTheme.colorScheme
@@ -195,7 +210,7 @@ private fun Color.blendForLight() = lerp(this, Color(0xFF18243C), .55f)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         group.forEach { index ->
                             val shape = RoundedCornerShape(14.dp)
-                            Column(Modifier.weight(1f).clip(shape).background(Night)
+                            Column(Modifier.weight(1f).clip(shape).background(paletteBackgrounds[index])
                                 .then(if (palette == index) Modifier.border(1.dp, paletteDark[index], shape) else Modifier)
                                 .clickable { setPalette(index) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.fillMaxWidth().height(22.dp).clip(shape).background(paletteDark[index]))
@@ -220,7 +235,31 @@ private fun Color.blendForLight() = lerp(this, Color(0xFF18243C), .55f)
                         }
                     }
                 }
+                RouteRow("Organizar Home") { open("Organizar Home") }
                 RouteRow("Ver preset") { open("Home") }
+            }
+            "Organizar Home" -> {
+                Text("Preset: ${presets[preset]}", color = Muted)
+                Plate {
+                    Text("Componentes ativos", style = MaterialTheme.typography.titleMedium)
+                    sections.forEachIndexed { i, name ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(enabled = i > 0, onClick = {
+                                val ordered = sections.toMutableList()
+                                ordered.removeAt(i)
+                                ordered.add(i - 1, name)
+                                setSections(ordered)
+                            }) { Text("↑") }
+                            TextButton(onClick = { setSections(sections - name) }) { Text("−") }
+                        }
+                    }
+                }
+                Plate {
+                    Text("Disponíveis", style = MaterialTheme.typography.titleMedium)
+                    (homeSections - sections.toSet()).forEach { name -> RouteRow(name, "+") { setSections(sections + name) } }
+                }
+                TextButton(onClick = { setSections(defaultHomeSections(preset)) }) { Text("Restaurar organização do preset") }
             }
             "Navegação" -> {
                 RebuildPills(listOf("Integrada", "Flutuante"), if (floating) 1 else 0) { setFloating(it == 1) }
@@ -256,14 +295,17 @@ private fun Color.blendForLight() = lerp(this, Color(0xFF18243C), .55f)
             "Kyu" -> {
                 Plate {
                     Text(phrase)
-                    Image(androidx.compose.ui.res.painterResource(R.drawable.kyu_normal), "Kyu",
+                    Image(androidx.compose.ui.res.painterResource(kyuPortraits[expression]), "Kyu",
                         Modifier.align(Alignment.CenterHorizontally).size(156.dp).clip(RoundedCornerShape(18.dp)))
                 }
                 RebuildPills(listOf("Confiante", "Sério", "Decepcionado", "Seis olhos", "Machucado"), expression) { expression = it }
                 Plate {
                     Text("Comportamento e falas")
                     OutlinedTextField(draftPhrase, { draftPhrase = it }, Modifier.fillMaxWidth(), label = { Text("Frase no topo") })
-                    Button(onClick = { setPhrase(draftPhrase.trim()) }, enabled = draftPhrase.isNotBlank()) { Text("Aplicar frase") }
+                    Button(onClick = {
+                        setPhrase(expression, draftPhrase.trim())
+                        setActiveExpression(expression)
+                    }, enabled = draftPhrase.isNotBlank()) { Text("Aplicar à Home") }
                 }
             }
             else -> Plate {

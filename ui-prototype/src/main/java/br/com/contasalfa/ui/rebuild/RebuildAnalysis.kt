@@ -16,9 +16,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.YearMonth
 
-private val categories = listOf("Alimentação", "Transporte", "Lazer", "Outros")
+private val categories = listOf("Alimentação", "Transporte", "Serviços", "Outros")
 private val categoryColors = listOf(Accent, Income, Expense, Warning)
-private val spending = listOf(14000L, 9000L, 10000L, 2000L)
+private val spending = listOf(8600L, 1200L, 20000L, 5200L)
 private val monthsPt = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
 
 @Composable internal fun Segments(values: List<Long>, colors: List<Color>) {
@@ -172,7 +172,7 @@ private val monthsPt = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "
             }
             1 -> {
                 Plate { Text("Despesas realizadas"); Text(money(spending.sum()), style = MaterialTheme.typography.headlineMedium)
-                    LineItem("Mês anterior", "R$ 380"); LineItem("Este mês", "R$ 350"); LineItem("Movimentações", "14 · média R$ 25") }
+                    LineItem("Mês anterior", "R$ 380"); LineItem("Este mês", "R$ 350"); LineItem("Despesas", "6 · média R$ 58,33") }
                 Plate {
                     Text("Onde você gasta", style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -194,7 +194,7 @@ private val monthsPt = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "
                         } }
                     }
                 }
-                Plate { Text("O que mudou?"); Columns(listOf(-4000L, 0, 2000, -1000), listOf("Alim.", "Transp.", "Lazer", "Outros"), category, { category = it })
+                Plate { Text("O que mudou?"); Columns(listOf(-4000L, 0, 2000, -1000), listOf("Alim.", "Transp.", "Serv.", "Outros"), category, { category = it })
                     LineItem("Nov → Dez", "−R$ 30") }
             }
             2 -> Plate {
@@ -208,7 +208,7 @@ private val monthsPt = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "
                     RouteRow("Lazer acima do limite", "125%") { open("Limites") }
                     RouteRow("Compromisso temporário", "Abril") { open("Projeções") } }
                 Plate { Text("Hábitos de consumo")
-                    Columns(spending, listOf("Alim.", "Transp.", "Lazer", "Outros"), category, { category = it }, categoryColors)
+                    Columns(spending, listOf("Alim.", "Transp.", "Serv.", "Outros"), category, { category = it }, categoryColors)
                     LineItem(categories[category], money(spending[category]))
                     RouteRow("Ver no calendário") { open("Calendário") } }
             }
