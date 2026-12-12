@@ -29,6 +29,17 @@ jobs:
       - name: Instalar e renderizar Extrato, Cartões e Planejar
         run: |
           set -euo pipefail
+          dump_ui() {
+            local target="$1"
+            adb shell rm -f "$target"
+            for attempt in 1 2 3 4 5; do
+              sleep 1
+              adb shell uiautomator dump "$target" || true
+              if adb shell test -s "$target"; then return 0; fi
+            done
+            adb logcat -b crash -d
+            return 1
+          }
           source .github/scripts/start-offline-emulator.sh
           adb shell wm size 390x844
           adb shell wm density 160
@@ -36,7 +47,7 @@ jobs:
           test "${#apks[@]}" -eq 1
           adb install "${apks[0]}"
           adb shell am start -W -n br.com.contasalfa.uiprototype/br.com.contasalfa.ui.rebuild.PrototypeActivity
-          adb shell uiautomator dump /sdcard/prototype.xml
+          dump_ui /sdcard/prototype.xml
           adb shell cat /sdcard/prototype.xml | grep -q 'Resultado das movimentações'
           adb exec-out screencap -p > "$RUNNER_TEMP/extrato.png"
           base64 -w 160 "$RUNNER_TEMP/extrato.png" | sed 's/^/PROTOTYPE_EXTRATO /'
@@ -51,12 +62,12 @@ jobs:
           PY
           )
           adb shell input tap "$x" "$y"
-          adb shell uiautomator dump /sdcard/wallet.xml
+          dump_ui /sdcard/wallet.xml
           adb shell cat /sdcard/wallet.xml | grep -q 'Parcelamentos ativos\|Gerenciar fatura'
           adb exec-out screencap -p > "$RUNNER_TEMP/cartoes.png"
           base64 -w 160 "$RUNNER_TEMP/cartoes.png" | sed 's/^/PROTOTYPE_CARTOES /'
           adb shell input keyevent 4
-          adb shell uiautomator dump /sdcard/plan-navigation.xml
+          dump_ui /sdcard/plan-navigation.xml
           adb pull /sdcard/plan-navigation.xml "$RUNNER_TEMP/plan-navigation.xml"
           read -r x y < <(python3 - "$RUNNER_TEMP/plan-navigation.xml" <<'PY'
           import re
@@ -68,12 +79,12 @@ jobs:
           PY
           )
           adb shell input tap "$x" "$y"
-          adb shell uiautomator dump /sdcard/plan.xml
+          dump_ui /sdcard/plan.xml
           adb shell cat /sdcard/plan.xml | grep -q 'Planejamento mensal'
           adb exec-out screencap -p > "$RUNNER_TEMP/planejar.png"
           base64 -w 160 "$RUNNER_TEMP/planejar.png" | sed 's/^/PROTOTYPE_PLANEJAR /'
           adb shell input swipe 210 690 210 420 300
-          adb shell uiautomator dump /sdcard/limits-navigation.xml
+          dump_ui /sdcard/limits-navigation.xml
           adb pull /sdcard/limits-navigation.xml "$RUNNER_TEMP/limits-navigation.xml"
           read -r x y < <(python3 - "$RUNNER_TEMP/limits-navigation.xml" <<'PY'
           import re
@@ -85,7 +96,7 @@ jobs:
           PY
           )
           adb shell input tap "$x" "$y"
-          adb shell uiautomator dump /sdcard/limits.xml
+          dump_ui /sdcard/limits.xml
           adb shell cat /sdcard/limits.xml | grep -q 'Orçamento de gastos'
           adb exec-out screencap -p > "$RUNNER_TEMP/limites.png"
           base64 -w 160 "$RUNNER_TEMP/limites.png" | sed 's/^/PROTOTYPE_LIMITES /'
