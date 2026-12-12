@@ -61,7 +61,12 @@ capture() {
   base64 -w 160 "$RUNNER_TEMP/$1.png" | sed "s/^/PROTOTYPE_$1 /"
 }
 drawer() {
-  tap_label "☰  Menu"
+  dump_ui
+  if grep -Fq 'Saldo real' "$RUNNER_TEMP/rebuild.xml"; then
+    tap_label "☰"
+  else
+    tap_label "☰  Menu"
+  fi
   tap_label "$1"
 }
 
@@ -96,3 +101,15 @@ drawer "Ajustes"
 capture AJUSTES "Personalização"
 tap_label "Backup"
 capture BACKUP "Último backup"
+
+for preset in Bento Agenda Analítico; do
+  drawer "Ajustes"
+  tap_label "Tela inicial"
+  tap_label "$preset"
+  tap_label "Ver preset"
+  case "$preset" in
+    Bento) adb shell input swipe 220 690 220 220 280; capture HOME_BENTO "Próximos vencimentos" ;;
+    Agenda) adb shell input swipe 220 690 220 220 280; capture HOME_AGENDA "Agenda do mês" ;;
+    Analítico) adb shell input swipe 220 690 220 200 260; capture HOME_ANALITICO "Agenda compacta" ;;
+  esac
+done

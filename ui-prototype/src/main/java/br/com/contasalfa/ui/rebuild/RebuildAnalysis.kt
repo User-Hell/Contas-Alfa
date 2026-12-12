@@ -196,7 +196,7 @@ private data class FutureMonth(val income: Long, val fixed: Long, val credit: Lo
 }
 private val forecast = List(12) { i ->
     FutureMonth(if (i == 3) 100000 else 130000, 80000,
-        if (i < 3) 28000 else if (i < 9) 20000 else 8000, if (i == 3) 0 else 15000, 0)
+        if (i < 4) 28000 else if (i < 9) 20000 else 8000, if (i == 3) 0 else 15000, 0)
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun DemoProjection(simulator: Boolean, back: () -> Unit, open: (String) -> Unit) {
@@ -303,8 +303,11 @@ private val forecast = List(12) { i ->
                 LineItem("Menor margem", money(result.min())); RouteRow("Simular compromisso") { open("Simulador") } }
             Plate { Text("Economia projetada"); RebuildPills(listOf("Metas", "Reserva"), bucket) { bucket = it }
                 val start = if (bucket == 0) 180000L else 360000L
-                Trend(listOf(List(count) { (start + it * 45000).toFloat() }), listOf(Income), dashed = true)
-                LineItem("Saldo inicial", money(start)); LineItem("Aportes planejados", "R$ 450/mês") }
+                val deposits = result.map { it.coerceIn(0, 45000L) }
+                val path = (listOf(start) + deposits.runningFold(start, Long::plus).drop(1)).map(Long::toFloat)
+                Trend(listOf(path), listOf(Income), dashed = true)
+                LineItem("Saldo inicial", money(start))
+                LineItem("Aportes na margem", money(deposits.sum())) }
             Plate {
                 Text("Comprometimento da renda")
                 Trend(listOf(data.map { if (it.income > 0) it.used * 100f / it.income else 0f }), listOf(Accent))

@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,10 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
     var phrase by rememberSaveable { mutableStateOf("Você está dentro do ritmo do mês.") }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val drawerScroll = rememberScrollState()
+    LaunchedEffect(drawer.currentValue) {
+        if (drawer.currentValue == DrawerValue.Closed) drawerScroll.scrollTo(0)
+    }
     BackHandler(drawer.isOpen || stack.size > 1) {
         if (drawer.isOpen) scope.launch { drawer.close() } else back()
     }
@@ -56,7 +61,7 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
     MaterialTheme(colorScheme = scheme) {
         ModalNavigationDrawer(drawerState = drawer, drawerContent = {
             ModalDrawerSheet(drawerContainerColor = scheme.surface, modifier = Modifier.widthIn(max = 340.dp)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+                Column(Modifier.fillMaxWidth().verticalScroll(drawerScroll).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Arcanum", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
