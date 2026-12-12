@@ -40,7 +40,7 @@ private val planDefault = YearMonth.of(2026, 12)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlanComposition(back: () -> Unit) {
+internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit) {
     var month by remember { mutableStateOf(planDefault) }
     var plans by remember { mutableStateOf(mapOf(planDefault to planFixture,
         planDefault.minusMonths(1) to planFixture.copy(extra = 0))) }
@@ -83,6 +83,7 @@ internal fun PlanComposition(back: () -> Unit) {
                     PlanBar(value, stored.income, planColors[index], 28)
                 }
             }
+            TextButton(onClick = openLimits) { Text("Limites por categoria") }
             Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Triple("Impressora 3D", 75000L, 250000L),
