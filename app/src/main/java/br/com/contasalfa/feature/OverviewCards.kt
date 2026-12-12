@@ -52,11 +52,11 @@ internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable Col
 internal fun SectionHeading(title: String, icon: ImageVector, action: String? = null, onAction: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (action != null) TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 2.dp)) {
             Text(action, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(18.dp),
+            Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.onSurface)
         }
     }
@@ -144,7 +144,7 @@ internal fun LimitRow(name: String, used: Long, limit: Long?, transactions: List
                 }
             }
             if (onConfigure != null) {
-                Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(20.dp),
+                Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(24.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (expandable) {
                 Icon(Icons.Default.KeyboardArrowDown, if (open) "Recolher" else "Expandir",
@@ -183,7 +183,7 @@ internal fun LimitGlyph(icon: LimitIcon) {
         LimitIcon.LEISURE -> Icons.Outlined.Star
         LimitIcon.HEALTH -> Icons.Outlined.FavoriteBorder
     }
-    Icon(glyph, null, Modifier.size(19.dp))
+    Icon(glyph, null, Modifier.size(24.dp))
 }
 
 @Composable

@@ -30,7 +30,7 @@ class AppNavigationTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun opensReportsUnderExtractAndKeepsShoppingAndPlanningInTheBar() {
+    fun opensReportsAndKeepsFiveDestinationsInTheBar() {
         compose.onNodeWithTag("tab-home").assertIsSelected()
         compose.onNodeWithTag("tab-home").assertIsDisplayed()
         compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
@@ -60,7 +60,8 @@ class AppNavigationTest {
         compose.onNodeWithText("Ver extrato do mês").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
-        compose.onNodeWithTag("tab-transactions").assertIsSelected().performClick()
+        compose.onNodeWithTag("tab-monthly-overview").assertIsSelected()
+        compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Opções do extrato").performClick()
         compose.onNodeWithText("Histórico e fatura").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onNodeWithTag("history-screen").isDisplayed() }

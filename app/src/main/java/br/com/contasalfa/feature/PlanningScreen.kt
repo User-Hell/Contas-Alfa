@@ -571,7 +571,7 @@ private fun PlanningTool(title: String, detail: String, icon: androidx.compose.u
     Surface(onClick = onOpen, modifier = modifier.heightIn(min = 86.dp),
         shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, null, Modifier.size(20.dp), tint = colors.primary)
+            Icon(icon, null, Modifier.size(24.dp), tint = colors.primary)
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }

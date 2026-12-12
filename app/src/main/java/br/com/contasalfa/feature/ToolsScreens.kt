@@ -99,7 +99,7 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
                             contentColor = if (active) colors.onPrimaryContainer else colors.onSurface) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(tab.icon, null, Modifier.size(19.dp))
+                                Icon(tab.icon, null, Modifier.size(24.dp))
                                 Text(tab.label, style = MaterialTheme.typography.labelMedium)
                             }
                         }

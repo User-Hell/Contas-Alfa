@@ -201,7 +201,7 @@ internal fun TransactionEditorScreen(
                     OutlinedButton(onClick = { keyboard?.hide(); pickingDate = true },
                         enabled = !saving && !scanning, modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                         shape = MaterialTheme.shapes.medium) {
-                        Icon(Icons.Outlined.DateRange, null, Modifier.size(17.dp))
+                        Icon(Icons.Outlined.DateRange, null, Modifier.size(24.dp))
                         Text(if (purchase == today) "Hoje" else date, Modifier.padding(start = 6.dp))
                     }
                 }
@@ -243,7 +243,7 @@ internal fun TransactionEditorScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
-                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp)) },
+                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(24.dp)) },
                     label = { Text(if (purchase == today) "Hoje" else date) })
                 TextButton(onClick = { details = !details }, enabled = !saving) {
                     Text(if (details) "Ocultar detalhes" else "Detalhes")
@@ -259,7 +259,7 @@ internal fun TransactionEditorScreen(
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Info, null, Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Info, null, Modifier.size(24.dp))
                         Text(message, style = MaterialTheme.typography.bodySmall)
                     }
                 }

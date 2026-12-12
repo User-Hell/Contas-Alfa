@@ -58,7 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,11 +65,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.material.icons.filled.Check
 import br.com.contasalfa.app.incomeAccent
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -170,7 +166,7 @@ internal fun HomeScreen(
                 IconButton(onClick = toggle, modifier = Modifier.semantics {
                     contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
                 }) { Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleMedium) }
-            } ?: IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(20.dp)) }
+            } ?: IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(24.dp)) }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }
@@ -249,7 +245,7 @@ internal fun HomeScreen(
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
             QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
-            QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1.35f))
+            QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1f))
             QuickAction("Limites", HomeAction.Limits, onAdjustLimits, Modifier.weight(1f))
             QuickAction("Fixos", HomeAction.Fixed, onFixedCenter, Modifier.weight(1f))
         }
@@ -431,12 +427,12 @@ private fun GojoBubble(message: String) {
     Surface(
         onClick = { expanded = !expanded },
         modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(.9f),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceContainerHigh,
+        shape = AlfaTokens.Pill,
+        color = colors.surfaceContainer,
     ) {
         Text(message, Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center, minLines = 2,
+            textAlign = TextAlign.Center, minLines = 1,
             maxLines = if (expanded) Int.MAX_VALUE else 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -480,7 +476,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
         color = lerp(colors.surface, tint, .10f),
     ) {
         Column(Modifier.padding(vertical = 11.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(23.dp)) {
+            Canvas(Modifier.size(28.dp)) {
                 val unit = size.width / 24
                 val stroke = 1.8.dp.toPx()
                 fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
@@ -518,7 +514,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
                 }
             }
             Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurface)
+                color = colors.onSurface, textAlign = TextAlign.Center)
         }
     }
 }
@@ -529,8 +525,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
     val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
-    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, colors.primary)
-    val ringEnd = if (LocalAlfaDark.current && !negative) MaterialTheme.colorScheme.secondary else accent
+    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, incomeAccent())
     val track = lerp(colors.surface, accent, if (negative) .30f else .18f)
     BoxWithConstraints(
         Modifier.fillMaxWidth().semantics {
@@ -543,30 +538,17 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         contentAlignment = Alignment.TopCenter,
     ) {
         val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
-        val avatarSize = diameter * .46f
-        Box(Modifier.size(diameter, diameter * .873f), contentAlignment = Alignment.TopCenter) {
+        val avatarSize = diameter * .78f
+        Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
-                val stroke = 12.dp.toPx()
+                val stroke = 8.dp.toPx()
                 val inset = stroke / 2
                 val area = Size(size.width - stroke, size.width - stroke)
                 val style = Stroke(width = stroke, cap = StrokeCap.Round)
-                val center = Offset(size.width / 2, size.width / 2)
-                val radius = size.width / 2
-                drawCircle(accent.copy(alpha = .12f), radius * .52f, center)
-                for (tick in 0..12) {
-                    val angle = (135f + 22.5f * tick) * (Math.PI / 180).toFloat()
-                    val direction = Offset(cos(angle), sin(angle))
-                    drawLine(accent.copy(alpha = .35f), center + direction * (radius - 23.dp.toPx()),
-                        center + direction * (radius - 19.dp.toPx()), 1.dp.toPx(), StrokeCap.Round)
-                }
-                val trackStyle = if (negative) Stroke(width = stroke, cap = StrokeCap.Butt,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) else style
-                drawArc(track, 135f, 270f, false, Offset(inset, inset), area, style = trackStyle)
+                drawArc(track, 150f, 240f, false, Offset(inset, inset), area, style = style)
                 if (!negative && progress.value > 0f) {
-                    drawArc(
-                        Brush.linearGradient(listOf(ringEnd, accent), end = Offset(size.width, 0f)),
-                        135f, 270f * progress.value, false, Offset(inset, inset), area, style = style,
-                    )
+                    drawArc(accent, 150f, 240f * progress.value, false,
+                        Offset(inset, inset), area, style = style)
                 }
             }
             Box(

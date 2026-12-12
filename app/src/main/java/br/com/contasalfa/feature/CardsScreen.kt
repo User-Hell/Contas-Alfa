@@ -311,7 +311,7 @@ private fun CardShortcut(
             verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
             Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, AlfaTokens.Card),
                 contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
             }
             Text(label, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
@@ -882,7 +882,7 @@ private fun InstallmentSummary(data: CardSnapshot, card: BankCard, purchase: Car
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(34.dp).background(colors.surfaceContainerHighest, AlfaTokens.Card),
-            contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ShoppingCart, null, Modifier.size(16.dp)) }
+            contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ShoppingCart, null, Modifier.size(24.dp)) }
         Column(Modifier.weight(1f)) {
             Text(purchase.name, style = MaterialTheme.typography.titleSmall)
             Text("${paid.size} de ${purchase.count} pagas", style = MaterialTheme.typography.bodySmall)

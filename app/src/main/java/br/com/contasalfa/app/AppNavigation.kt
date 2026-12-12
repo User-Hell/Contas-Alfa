@@ -1,6 +1,7 @@
 package br.com.contasalfa.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -62,7 +68,7 @@ internal const val CARDS_ROUTE = "cards"
 internal const val SETTINGS_ROUTE = "settings"
 
 internal data class NavigationOptions(
-    val tabs: List<AppTab> = listOf(AppTab.HOME, AppTab.EXTRACT, AppTab.SHOPPING, AppTab.PLANNING),
+    val tabs: List<AppTab> = AppTab.entries.toList(),
     val floating: Boolean = true,
     val labels: Boolean = true,
 ) {
@@ -90,7 +96,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
         shadowElevation = if (options.floating) 3.dp else 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp).selectableGroup(),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 4.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -101,13 +107,25 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
+                        .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
                         .padding(horizontal = 3.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.icon, if (options.labels) null else tab.label, Modifier.size(20.dp), tint = tint)
-                    if (options.labels) Text(tab.label, style = MaterialTheme.typography.labelSmall, color = tint,
+                    if (tab == AppTab.ANALYSIS) {
+                        Canvas(Modifier.size(26.dp)) {
+                            listOf(.38f, .64f, .49f).forEachIndexed { index, height ->
+                                val x = size.width * (.23f + .27f * index)
+                                val bottom = size.height * .78f
+                                drawLine(tint, Offset(x, bottom), Offset(x, bottom - size.height * height),
+                                    strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                            }
+                        }
+                    } else {
+                        Icon(tab.icon, null, Modifier.size(26.dp), tint = tint)
+                    }
+                    if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
                 }

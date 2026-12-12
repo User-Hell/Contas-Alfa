@@ -1,7 +1,7 @@
 name: Validação do redesign
 on:
   push:
-    branches: [redesign/arcanum]
+    branches: [redesign/arcanum, redesign/rebuild-ui]
 permissions:
   contents: read
 jobs:
@@ -58,7 +58,7 @@ jobs:
 
 
   publish-preview:
-    if: contains(github.event.head_commit.message, '[publish-preview]')
+    if: github.ref == 'refs/heads/redesign/arcanum' && contains(github.event.head_commit.message, '[publish-preview]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:

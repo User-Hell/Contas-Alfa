@@ -88,7 +88,7 @@ internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }
 internal val LocalAlfaDark = staticCompositionLocalOf { true }
 
 @Composable
-internal fun incomeAccent(): Color = roleColor(ColorRole.INCOME, if (LocalAlfaDark.current) Color(0xFF78D9B0) else Color(0xFF17694C))
+internal fun incomeAccent(): Color = roleColor(ColorRole.INCOME, if (LocalAlfaDark.current) Color(0xFF79C9AD) else Color(0xFF17694C))
 
 @Composable
 fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,

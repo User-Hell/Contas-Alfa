@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
@@ -307,10 +308,14 @@ internal fun HomeForecastChart(budget: MonthlyBudget) {
                 val end = if (total) budget.plannedBalanceCents else levels[index + 1]
                 val left = slot * (index + .2f)
                 val tint = if (delta < 0) colors.error else if (total) colors.tertiary else colors.primary
-                drawRect(
-                    tint.copy(alpha = if (index == focused) 1f else .62f),
-                    Offset(left, minOf(y(start), y(end)).coerceAtMost(size.height - 2.dp.toPx())),
-                    Size(slot * .6f, kotlin.math.abs(y(end) - y(start)).coerceAtLeast(2.dp.toPx())),
+                val barWidth = slot * .6f
+                val barHeight = kotlin.math.abs(y(end) - y(start)).coerceAtLeast(2.dp.toPx())
+                val radius = minOf(5.dp.toPx(), barWidth / 2, barHeight / 2)
+                drawRoundRect(
+                    color = tint.copy(alpha = if (index == focused) 1f else .62f),
+                    topLeft = Offset(left, minOf(y(start), y(end)).coerceAtMost(size.height - barHeight)),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(radius),
                 )
                 if (!total) drawLine(colors.outline,
                     Offset(left + slot * .6f, y(end)), Offset(left + slot, y(end)),
