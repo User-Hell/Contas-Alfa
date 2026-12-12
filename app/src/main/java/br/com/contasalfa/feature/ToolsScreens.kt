@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.List
@@ -62,9 +65,9 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
     setGroup: (Boolean, Boolean) -> Unit, openDestination: (String) -> Unit, onSettings: () -> Unit, available: Long?,
     close: () -> Unit, select: (ToolPage) -> Unit) {
     ModalDrawerSheet(
-        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+        modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(),
         drawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
-        drawerContainerColor = MaterialTheme.colorScheme.background,
+        drawerContainerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -98,7 +101,8 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
                             color = if (active) colors.primaryContainer else colors.surfaceContainer,
                             contentColor = if (active) colors.onPrimaryContainer else colors.onSurface) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(tab.icon, null, Modifier.size(24.dp))
                                 Text(tab.label, style = MaterialTheme.typography.labelMedium)
                             }
@@ -140,22 +144,40 @@ internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.
 @Composable
 private fun DrawerGroup(label: String, expanded: Boolean, toggle: () -> Unit,
     destinations: List<Pair<String, String>>, activeRoute: String?, open: (String) -> Unit) {
-    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
-        stateDescription = if (expanded) "Expandido" else "Recolhido"
-    }) {
-        Text(label, Modifier.weight(1f))
-        Text(if (expanded) "−" else "+")
-    }
-    if (expanded) destinations.forEach { (name, route) ->
-        val icon = when (route) {
-            CARDS_ROUTE, "drawer-limits" -> Icons.Outlined.List
-            FIXED_CENTER_ROUTE, br.com.contasalfa.app.CALENDAR_ROUTE -> Icons.Outlined.DateRange
-            "financial-goals", "emergency-reserve" -> Icons.Outlined.Star
-            ToolPage.PROJECTION.route -> Icons.Outlined.ShoppingCart
-            else -> Icons.Outlined.Info
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainer,
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
+                stateDescription = if (expanded) "Expandido" else "Recolhido"
+            }) {
+                Text(label, Modifier.weight(1f))
+                Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
+            }
+            if (expanded) destinations.forEach { (name, route) ->
+                val icon = when (route) {
+                    CARDS_ROUTE, "drawer-limits" -> Icons.Outlined.List
+                    FIXED_CENTER_ROUTE, br.com.contasalfa.app.CALENDAR_ROUTE -> Icons.Outlined.DateRange
+                    "financial-goals", "emergency-reserve" -> Icons.Outlined.Star
+                    ToolPage.PROJECTION.route -> Icons.Outlined.ShoppingCart
+                    else -> Icons.Outlined.Info
+                }
+                NavigationDrawerItem(
+                    label = { Text(name) },
+                    icon = {
+                        Box(
+                            Modifier.size(34.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(9.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(icon, null, tint = colors.primary) }
+                    },
+                    selected = activeRoute == route,
+                    onClick = { open(route) },
+                )
+            }
         }
-        NavigationDrawerItem(label = { Text(name) }, icon = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-            selected = activeRoute == route, onClick = { open(route) })
     }
 }
 
