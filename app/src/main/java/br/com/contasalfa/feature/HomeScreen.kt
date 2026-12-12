@@ -31,9 +31,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Settings
 import br.com.contasalfa.app.LocalAlfaDark
@@ -165,7 +162,17 @@ internal fun HomeScreen(
                 val dark = LocalAlfaDark.current
                 IconButton(onClick = toggle, modifier = Modifier.semantics {
                     contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
-                }) { Text(if (dark) "☀" else "☾", style = MaterialTheme.typography.titleMedium) }
+                }) {
+                    Canvas(Modifier.size(24.dp)) {
+                        val stroke = 2.dp.toPx()
+                        val inset = stroke / 2
+                        val bounds = Size(size.width - stroke, size.height - stroke)
+                        val tint = colors.onSurfaceVariant
+                        drawArc(tint, -90f, if (dark) 180f else -180f, true,
+                            Offset(inset, inset), bounds)
+                        drawCircle(tint, size.minDimension / 2 - inset, style = Stroke(stroke))
+                    }
+                }
             } ?: IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(24.dp)) }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
@@ -441,18 +448,12 @@ private fun GojoBubble(message: String) {
 @Composable
 private fun HomeAmount(cents: Long, alert: Boolean) {
     val amount = formatBalance(cents)
-    val whole = amount.substringBeforeLast(',').removePrefix("−")
-    val currency = if (cents < 0) "−R$\u00a0" else "R$\u00a0"
-    val fraction = amount.substringAfterLast(',')
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val digitSize = minOf(58f, maxWidth.value / (whole.length * .65f + 2.3f))
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(currency) }
-                append(whole)
-                withStyle(SpanStyle(fontSize = (digitSize * .43f).sp)) { append(",$fraction") }
-            },
-            style = AlfaTokens.Number.copy(fontSize = digitSize.sp, lineHeight = (digitSize * 1.09f).sp),
+        val size = minOf(42f, maxWidth.value / (amount.length * .62f))
+        Text(amount,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
+            ),
             color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )

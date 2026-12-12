@@ -508,28 +508,30 @@ private fun LedgerFilterSheet(
 private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: String) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
-    LedgerFilterGroup {
-        Text("Resultado das movimentações", style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant)
-        Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
-            color = if (spare < 0) colors.error else colors.onSurface)
-        Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
-            style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth().height(9.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
-            .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" },
-            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            val remaining = spare.coerceAtLeast(0L)
-            val spent = expenses.coerceAtLeast(0L)
-            if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).height(9.dp).background(positive))
-            if (spent > 0) Box(Modifier.weight(spent.toFloat()).height(9.dp).background(colors.error))
-        }
-        if (expenses > 0L && spare < 0L) {
-            Text(if (income <= 0L) "Saídas sem entradas no recorte" else "Saídas acima das entradas",
+    Surface(shape = RoundedCornerShape(20.dp), color = colors.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Resultado das movimentações", style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant)
+            Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
+                color = if (spare < 0) colors.error else colors.onSurface)
+            Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))
-            LedgerMetric("Saídas realizadas", expenses, colors.error, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().height(16.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
+                .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" },
+                horizontalArrangement = Arrangement.Start) {
+                val remaining = spare.coerceAtLeast(0L)
+                val spent = expenses.coerceAtLeast(0L)
+                if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).height(16.dp).background(positive))
+                if (spent > 0) Box(Modifier.weight(spent.toFloat()).height(16.dp).background(colors.error))
+            }
+            if (expenses > 0L && spare < 0L) {
+                Text(if (income <= 0L) "Saídas sem entradas no recorte" else "Saídas acima das entradas",
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))
+                LedgerMetric("Saídas realizadas", expenses, colors.error, Modifier.weight(1f))
+            }
         }
     }
 }

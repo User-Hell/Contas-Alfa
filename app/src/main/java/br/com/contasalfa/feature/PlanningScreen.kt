@@ -163,6 +163,8 @@ internal fun PlanningScreen(
                 "Limites de gastos" to (budget.plannedEverydayLimitCents ?: 0L),
                 "Dinheiro a guardar" to budget.plannedSavingsCents,
             )
+            val planTint = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
+                else br.com.contasalfa.app.incomeAccent()
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +180,8 @@ internal fun PlanningScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
-                        Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
+                        Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
+                            color = planTint)
                         TextButton(onClick = {
                             if (onAdjustPlan != null) onAdjustPlan()
                             else scrollScope.launch { planPosition.bringIntoView() }
@@ -187,7 +190,13 @@ internal fun PlanningScreen(
                     if (budget.plannedIncomeCents > 0) {
                         val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
                         Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize())
+                            CircularProgressIndicator(
+                                progress = { fraction.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                color = planTint,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                strokeWidth = 7.dp,
+                            )
                             Text("${(fraction * 100).toInt()}%")
                         }
                     }
