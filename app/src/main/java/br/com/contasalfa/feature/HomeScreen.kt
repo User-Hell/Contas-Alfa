@@ -71,7 +71,6 @@ import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.formatMoney
-import br.com.contasalfa.finance.formatBalance
 import br.com.contasalfa.app.ColorRole
 import br.com.contasalfa.app.roleColor
 import br.com.contasalfa.mascot.MascotAvatar
@@ -447,7 +446,7 @@ private fun GojoBubble(message: String) {
 
 @Composable
 private fun HomeAmount(cents: Long, alert: Boolean) {
-    val amount = formatBalance(cents)
+    val amount = formatMoney(cents)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val size = minOf(42f, maxWidth.value / (amount.length * .62f))
         Text(amount,
