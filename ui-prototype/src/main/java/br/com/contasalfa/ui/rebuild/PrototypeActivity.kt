@@ -33,15 +33,17 @@ class PrototypeActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             var page by rememberSaveable { mutableIntStateOf(0) }
-            BackHandler(page != 0) { page = if (page == 3) 2 else 0 }
+            BackHandler(page != 0) { page = if (page >= 3) 2 else 0 }
             PrototypeTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                         Box(Modifier.weight(1f)) {
                             when (page) {
                                 1 -> WalletComposition { page = 0 }
-                                2 -> PlanComposition({ page = 0 }, { page = 3 })
+                                2 -> PlanComposition({ page = 0 }, { page = 3 }, { page = if (it) 5 else 4 })
                                 3 -> LimitsComposition { page = 2 }
+                                4 -> GoalsComposition { page = 2 }
+                                5 -> ReserveComposition { page = 2 }
                                 else -> LedgerComposition()
                             }
                         }
@@ -49,7 +51,7 @@ class PrototypeActivity : ComponentActivity() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             listOf(0 to "Extrato", 1 to "Cartões", 2 to "Planejar").forEach { (id, title) ->
                                 TextButton(onClick = { page = id }, modifier = Modifier.weight(1f)) {
-                                    Text(title, color = if (page == id || page == 3 && id == 2) Accent else Muted)
+                                    Text(title, color = if (page == id || page >= 3 && id == 2) Accent else Muted)
                                 }
                             }
                         }

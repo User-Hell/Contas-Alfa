@@ -40,7 +40,7 @@ private val planDefault = YearMonth.of(2026, 12)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit) {
+internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit, openGoal: (Boolean) -> Unit) {
     var month by remember { mutableStateOf(planDefault) }
     var plans by remember { mutableStateOf(mapOf(planDefault to planFixture,
         planDefault.minusMonths(1) to planFixture.copy(extra = 0))) }
@@ -48,7 +48,6 @@ internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit) {
     var draft by remember { mutableStateOf<SamplePlanValues?>(null) }
     var edit by remember { mutableIntStateOf(-1) }
     var amount by remember { mutableStateOf("") }
-    var goal by remember { mutableIntStateOf(-1) }
     val displayed = draft ?: stored
     androidx.activity.compose.BackHandler(draft != null) { draft = null }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
@@ -90,7 +89,7 @@ internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit) {
                     Triple("Reserva de emergência", 120000L, 500000L),
                     Triple("Viagem", 45000L, 180000L)).forEachIndexed { index, (name, current, target) ->
                     Column(Modifier.width(204.dp).height(126.dp).clip(RoundedCornerShape(18.dp)).background(Panel)
-                        .clickable { goal = index }.padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        .clickable { openGoal(index == 1) }.padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Text(if (index == 1) "Reserva" else "Meta", color = Muted, style = MaterialTheme.typography.labelSmall)
                         Text(name, style = MaterialTheme.typography.titleSmall)
                         Text("${money(current)} / ${money(target)}", style = MaterialTheme.typography.bodySmall)
@@ -157,12 +156,6 @@ internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit) {
                 }
                 edit = -1
             }, enabled = cents != null, modifier = Modifier.fillMaxWidth()) { Text("Aplicar valor") }
-        }
-    }
-    if (goal >= 0) ModalBottomSheet(onDismissRequest = { goal = -1 }, containerColor = Panel) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(listOf("Impressora 3D", "Reserva de emergência", "Viagem")[goal], style = MaterialTheme.typography.titleLarge)
-            Text("Objetivo demonstrativo", color = Muted)
         }
     }
 }
