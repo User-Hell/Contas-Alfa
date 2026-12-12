@@ -60,7 +60,7 @@ private fun positiveCents(raw: String): Long? =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LedgerComposition() {
+internal fun LedgerComposition(quickEntry: String? = null) {
     var rows by remember { mutableStateOf(fixtures()) }
     var nextId by remember { mutableIntStateOf(10) }
     var month by remember { mutableStateOf(exampleMonth) }
@@ -70,7 +70,7 @@ internal fun LedgerComposition() {
     var range by remember { mutableStateOf(1..31) }
     var filters by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Entry?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(quickEntry != null) }
     var removing by remember { mutableStateOf<Entry?>(null) }
     val shown = rows.filter {
         YearMonth.from(it.day) == month && it.day.dayOfMonth in range &&
@@ -145,7 +145,7 @@ internal fun LedgerComposition() {
     if (creating || editing != null) EditSheet(editing, month, {
         creating = false
         editing = null
-    }, { removing = it; editing = null }) { name, category, day, cents, kind, note ->
+    }, { removing = it; editing = null }, startIncome = quickEntry == "Receita") { name, category, day, cents, kind, note ->
         val entry = Entry(editing?.id ?: nextId++, name, category, month.atDay(day), cents, kind, note)
         rows = if (editing == null) rows + entry else rows.map { if (it.id == entry.id) entry else it }
         creating = false
@@ -227,12 +227,13 @@ private fun FilterSheet(initial: Set<Kind>, initialRange: IntRange, close: () ->
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheet(entry: Entry?, month: YearMonth, close: () -> Unit, remove: (Entry) -> Unit,
+    startIncome: Boolean,
     save: (String, String, Int, Long, Kind, String) -> Unit) {
     var value by remember { mutableStateOf(entry?.let { BigDecimal.valueOf(kotlin.math.abs(it.cents), 2).toPlainString().replace('.', ',') }.orEmpty()) }
     var name by remember { mutableStateOf(entry?.name.orEmpty()) }
     var category by remember { mutableStateOf(entry?.category.orEmpty()) }
     var day by remember { mutableStateOf((entry?.day?.dayOfMonth ?: 4).toString()) }
-    var kind by remember { mutableStateOf(entry?.kind ?: Kind.Everyday) }
+    var kind by remember { mutableStateOf(entry?.kind ?: if (startIncome) Kind.Income else Kind.Everyday) }
     var note by remember { mutableStateOf(entry?.note.orEmpty()) }
     var menu by remember { mutableStateOf(false) }
     var attempted by remember { mutableStateOf(false) }
