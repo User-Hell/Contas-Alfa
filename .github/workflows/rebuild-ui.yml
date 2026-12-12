@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   render:
+    if: ${{ !contains(github.event.head_commit.message, '[publish-ui-prototype]') && !contains(github.event.head_commit.message, '[prepare-ui-prototype]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -28,3 +29,111 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Validar e capturar rotas do protótipo
         run: bash .github/scripts/render-prototype.sh
+
+  publish-prototype:
+    if: contains(github.event.head_commit.message, '[publish-ui-prototype]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    env:
+      PROTOTYPE_COMMIT: 84a4a3f72c1eb482ce59daf0308d93606b728e86
+      PROTOTYPE_TAG: v0.1.0-ui-prototype.1
+      PROTOTYPE_PACKAGE: br.com.contasalfa.uiprototype
+      PROTOTYPE_VERSION: 0.1-demonstrativo
+      PROTOTYPE_APK: Arcanum-UI-Prototype-1.apk
+    steps:
+      - name: Conferir tag e rascunho existente
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PROTOTYPE_TAG" --silent
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PROTOTYPE_TAG" --jq .sha)"
+          if [[ "$actual" != "$PROTOTYPE_COMMIT" ]]; then
+            echo "::error::A tag $PROTOTYPE_TAG aponta para $actual; esperado $PROTOTYPE_COMMIT."
+            exit 1
+          fi
+          release_id="$(
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -ser --arg tag "$PROTOTYPE_TAG" '
+                [ .[][] | select(.tag_name == $tag) ] |
+                if length == 1 and .[0].draft and .[0].prerelease
+                then .[0].id
+                else error("É necessária uma única pré-release em rascunho para a tag " + $tag)
+                end'
+          )"
+          echo "id=$release_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PROTOTYPE_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Compilar e assinar exclusivamente ui-prototype
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PROTOTYPE_COMMIT"
+          gradle -p ui-prototype assembleRelease
+          mapfile -t apks < <(find ui-prototype/build/outputs/apk/release -maxdepth 1 -type f -name '*-unsigned.apk')
+          test "${#apks[@]}" -eq 1
+          out="$RUNNER_TEMP/ui-prototype"
+          mkdir -p "$out"
+          key="$RUNNER_TEMP/arcanum-ui-prototype.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias ui-prototype -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Arcanum UI Prototype 1'
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$build_tools/zipalign" -P 16 -f 4 "${apks[0]}" "$out/aligned.apk"
+          "$build_tools/apksigner" sign --ks "$key" --ks-key-alias ui-prototype --ks-pass pass:arcanum-ci-only --out "$out/$PROTOTYPE_APK" "$out/aligned.apk"
+          fingerprint="$(keytool -exportcert -keystore "$key" -storepass arcanum-ci-only -alias ui-prototype | sha256sum | cut -d' ' -f1)"
+          cd "$out"
+          "$build_tools/apksigner" verify --verbose --print-certs "$PROTOTYPE_APK" | tee signature.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $fingerprint" signature.txt
+          "$build_tools/zipalign" -c -P 16 4 "$PROTOTYPE_APK"
+          "$build_tools/aapt" dump badging "$PROTOTYPE_APK" > badging.txt
+          grep -F "package: name='$PROTOTYPE_PACKAGE'" badging.txt
+          grep -F "versionName='$PROTOTYPE_VERSION'" badging.txt
+          sha256sum "$PROTOTYPE_APK" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instalar e abrir o protótipo no Android
+        run: |
+          set -euo pipefail
+          source .github/scripts/start-offline-emulator.sh
+          adb install "$RUNNER_TEMP/ui-prototype/$PROTOTYPE_APK"
+          adb shell pm path "$PROTOTYPE_PACKAGE" | grep -F 'package:'
+          adb shell am start -W -n "$PROTOTYPE_PACKAGE/br.com.contasalfa.ui.rebuild.PrototypeActivity" | tee "$RUNNER_TEMP/prototype-launch.txt"
+          grep -F 'Status: ok' "$RUNNER_TEMP/prototype-launch.txt"
+          adb shell pidof "$PROTOTYPE_PACKAGE"
+      - name: Enviar os dois arquivos ao rascunho verificado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ steps.draft.outputs.id }}
+        run: |
+          set -euo pipefail
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PROTOTYPE_TAG" --jq .sha)"
+          test "$actual" = "$PROTOTYPE_COMMIT"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -se --arg tag "$PROTOTYPE_TAG" --arg id "$DRAFT_ID" '
+              [ .[][] | select(.tag_name == $tag) ] |
+              length == 1 and (.[0].id | tostring) == $id and .[0].draft and .[0].prerelease'
+          cd "$RUNNER_TEMP/ui-prototype"
+          sha256sum -c SHA256SUMS.txt
+          gh release upload "$PROTOTYPE_TAG" "$PROTOTYPE_APK" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" |
+            jq -e --arg apk "$PROTOTYPE_APK" '
+              .draft and .prerelease and
+              ([.assets[] | select(.state == "uploaded") | .name] | index($apk) != null and index("SHA256SUMS.txt") != null)'
