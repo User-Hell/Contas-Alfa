@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão a publicar, v0.20.0'
+        description: 'Tag da versão a publicar, por exemplo v0.18.0'
         required: true
         type: string
       previous_tag:
         description: 'Tag oficial que servirá de base para testar a atualização'
-        default: 'v0.19.0'
+        default: 'v0.18.0'
         required: true
         type: string
 
@@ -34,7 +34,7 @@ jobs:
       TAG: v0.20.0
       PREVIOUS_TAG: v0.19.0
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,6 +79,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test the actual signed APK and upgrade
+        env:
+          ARCANUM_AVD_DATA_SIZE: 3G
         run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$TAG"
       - name: Publish and verify the Release asset
         env:

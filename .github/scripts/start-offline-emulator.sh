@@ -6,6 +6,11 @@ export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --force --name sobra --path "$ANDROID_AVD_HOME/sobra.avd" --package "system-images;android-35;google_apis;x86_64"
 printf 'avd.ini.encoding=UTF-8\npath=%s/sobra.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/sobra.ini"
+if [[ -n "${ARCANUM_AVD_DATA_SIZE:-}" ]]; then
+  config="$ANDROID_AVD_HOME/sobra.avd/config.ini"
+  sed -i '/^disk\.dataPartition\.size=/d' "$config"
+  printf '\ndisk.dataPartition.size=%s\n' "$ARCANUM_AVD_DATA_SIZE" >> "$config"
+fi
 # This launcher is shared by CI and the signed-release verification.
 gradle --stop
 while read -r daemon_pid; do
