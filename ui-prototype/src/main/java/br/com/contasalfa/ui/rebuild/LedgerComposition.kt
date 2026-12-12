@@ -49,7 +49,7 @@ private fun fixtures() = listOf(
     Entry(9, "Farmácia", "Saúde", exampleMonth.minusMonths(1).atDay(14), -7900, Kind.Everyday),
 )
 
-private fun money(cents: Long): String =
+internal fun money(cents: Long): String =
     NumberFormat.getCurrencyInstance(locale).format(BigDecimal.valueOf(cents, 2)).replace(' ', '\u00a0')
 private fun signed(cents: Long) =
     (if (cents < 0) "−" else if (cents > 0) "+" else "") + money(kotlin.math.abs(cents))
@@ -60,7 +60,7 @@ private fun positiveCents(raw: String): Long? =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LedgerComposition() {
+internal fun LedgerComposition(openWallet: () -> Unit) {
     var rows by remember { mutableStateOf(fixtures()) }
     var nextId by remember { mutableIntStateOf(10) }
     var month by remember { mutableStateOf(exampleMonth) }
@@ -86,6 +86,7 @@ internal fun LedgerComposition() {
             .padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Extrato", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = openWallet) { Text("Cartões") }
                 IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) search = "" }) {
                     Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, if (searchOpen) "Fechar busca" else "Pesquisar")
                 }
