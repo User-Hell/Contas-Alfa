@@ -3,7 +3,7 @@
 | Referência | Estado |
 |---|---|
 | Branch | [`redesign/arcanum`](https://github.com/User-Hell/Contas-Alfa/tree/redesign/arcanum), retomada de `8afbec1`. |
-| Checkpoint funcional aprovado | `8ce8187`, [CI 48896267280](https://github.com/User-Hell/Contas-Alfa/actions/runs/48896267280), compilação, unitários e 128/128 instrumentados. |
+| Checkpoint funcional aprovado | `d0241ac`. Compilação, unitários e 128/128 instrumentados aprovados no [CI 48902051056](https://github.com/User-Hell/Contas-Alfa/actions/runs/48902051056). |
 | Checkpoint da retomada | `8afbec1`, [CI 47456476762](https://github.com/User-Hell/Contas-Alfa/actions/runs/47456476762), 133 unitários e 116/116 instrumentados. |
 | Persistência | Room 29, ZIP v2 e cenários v8. [Proveniência dos schemas](ROOM-SCHEMAS.md) |
 | Workspace | A pasta inicial não tinha checkout Git nem patches recuperáveis dos módulos. Os commits foram registrados no repositório remoto. |
@@ -26,6 +26,12 @@ O checkpoint `b28d624` passou na compilação, nos unitários e nos 125/125 inst
 
 O mantenedor rejeitou a fidelidade visual do Preview 2 e determinou a reconstrução das composições pela especificação 93 e pela REV2. `0e2bc3b` recompôs os acessos de Ajustes e separou Backup de Dados e aplicativo. `51054cc` introduziu o horizonte tracejado em Projeções e `70656c7` adicionou minigráficos aos quatro indicadores de Análises. Em `3067f4d`, a captura Android escura em 320 × 640 mostrou a correção do resumo verde e das duas ações de Backup e das colunas positivas verdes em Projeções. As capturas também mostram que a densidade ainda diverge: a automação fica abaixo da primeira tela, falta o botão de voltar da referência e o cabeçalho de Projeções repete o título. Faltam os estados preenchidos de Backup, os subfluxos completos de Ajustes e os gráficos restantes de M09/M10. O [CI 48846740066](https://github.com/User-Hell/Contas-Alfa/actions/runs/48846740066) aprovou 127/127 instrumentados. O bloco não recebeu aceite visual integral.
 
+## Projeções M10
+
+`67d660f` introduziu o corredor expansível e transferiu o percentual de comprometimento para o domínio. `a60a2c2` trouxe a agenda individual de parcelas. `0134074` permitiu sobrescrever cinco fontes de uma competência em memória. `cb57f1e` adicionou a economia de Metas e Reserva a partir de saldos reais, condicionada à margem disponível após o plano mensal. `d0241ac` cobre em testes unitários o isolamento das premissas e parcelas que continuam além do recorte. [CI cumulativo 48902051056](https://github.com/User-Hell/Contas-Alfa/actions/runs/48902051056).
+
+Comparação com captura Android dos novos subfluxos e aceite visual seguem em aberto. A projeção de economia trata os aportes das contas como hipóteses adicionais ao plano mensal, sem modificar registros.
+
 ## Reconstrução estrutural com capturas REV2
 
 - **Implementação** — Base `3752f78`. Extrato, Cartões, Planejar e Limites em `75cf829`; movimentações de Metas/Reserva e carrinho/filtros de Compras em `93b03a9`; rótulo restaurado em `baa5d1e`. Seguiram Análises `ffe847e`, Projeções e Simulador `e92f246`, Calendário `230d26d`, Fixos `70fe799`, Ajustes e Backup `3dc8d47`, Home `9dbbf89` e correções de Reserva e Projeções em `02c3c4f`.
@@ -45,7 +51,7 @@ O mantenedor rejeitou a fidelidade visual do Preview 2 e determinou a reconstru�
 
 ## Próximas ações e portões
 
-1. Completar os subfluxos e estados ainda abertos na matriz visual. Em M10 seguem pendentes o Gantt individual, o corredor oficial de cenários, a economia projetada e a folha de premissas.
+1. Completar os subfluxos e estados ainda abertos na matriz visual. Em M10, confrontar Gantt, corredor, economia e premissas nas composições Android preenchidas.
 2. Manter as decisões pendentes de Fixos (transição de periodicidade com movimentos), Planejar (rateio) e Reserva (atribuição de pagamentos parciais às parcelas). Em D09, registrar a limitação de origem extraordinária e completar evidências de novos diagnósticos conforme a matriz.
 3. Exercitar Compras §16.13, invariância oficial de D10, notificações com processo ausente, navegação Compose e backup SAF sob revogação ou interrupção. No PDF, conferir descrições extensas, paginação, valores grandes e reconciliação do recorte do Extrato.
 4. Medir D09 em Room persistente, tela renderizada, carga fria e quente e consumo de memória. A medição existente usou Room em memória e excluiu renderização.

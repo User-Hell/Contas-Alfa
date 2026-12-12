@@ -2,6 +2,14 @@
 
 > Arquivo histórico integral do WORK-STATE até `f47e87d`. Checkpoints, pendências e instruções abaixo descrevem seus respectivos momentos. A retomada vigente está no [WORK-STATE](WORK-STATE.md).
 
+## Projeções M10
+
+`67d660f` introduziu o corredor expansível e transferiu o percentual de comprometimento para o domínio. `a60a2c2` trouxe a agenda individual de parcelas. `0134074` permitiu sobrescrever cinco fontes de uma competência em memória. `cb57f1e` adicionou a economia de Metas e Reserva a partir de saldos reais, condicionada à margem disponível após o plano mensal. `d0241ac` cobre em testes unitários o isolamento das premissas e parcelas que continuam além do recorte. [CI cumulativo 48902051056](https://github.com/User-Hell/Contas-Alfa/actions/runs/48902051056).
+
+Compilação, unitários e 128/128 instrumentados aprovados no [CI 48902051056](https://github.com/User-Hell/Contas-Alfa/actions/runs/48902051056).
+
+Comparação com captura Android dos novos subfluxos e aceite visual seguem em aberto. A projeção de economia trata os aportes das contas como hipóteses adicionais ao plano mensal, sem modificar registros.
+
 ## Reconstrução com as capturas renderizadas da REV2
 
 - O bloco retomou `3752f78` (133 unitários e 128/128 instrumentados confirmados pela supervisão). As capturas PNG passaram a permitir a comparação local direta com a REV2. O pacote 93 manteve precedência.
