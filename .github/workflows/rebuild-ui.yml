@@ -72,3 +72,20 @@ jobs:
           adb shell cat /sdcard/plan.xml | grep -q 'Planejamento mensal'
           adb exec-out screencap -p > "$RUNNER_TEMP/planejar.png"
           base64 -w 160 "$RUNNER_TEMP/planejar.png" | sed 's/^/PROTOTYPE_PLANEJAR /'
+          adb shell input swipe 210 690 210 420 300
+          adb shell uiautomator dump /sdcard/limits-navigation.xml
+          adb pull /sdcard/limits-navigation.xml "$RUNNER_TEMP/limits-navigation.xml"
+          read -r x y < <(python3 - "$RUNNER_TEMP/limits-navigation.xml" <<'PY'
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+          node = next(n for n in ET.parse(sys.argv[1]).iter("node") if n.get("text") == "Limites por categoria")
+          left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+          print((left + right) // 2, (top + bottom) // 2)
+          PY
+          )
+          adb shell input tap "$x" "$y"
+          adb shell uiautomator dump /sdcard/limits.xml
+          adb shell cat /sdcard/limits.xml | grep -q 'Orçamento de gastos'
+          adb exec-out screencap -p > "$RUNNER_TEMP/limites.png"
+          base64 -w 160 "$RUNNER_TEMP/limites.png" | sed 's/^/PROTOTYPE_LIMITES /'
