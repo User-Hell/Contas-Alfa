@@ -30,12 +30,15 @@ class PrototypeActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
-            var wallet by rememberSaveable { mutableStateOf(false) }
-            BackHandler(wallet) { wallet = false }
+            var page by rememberSaveable { mutableIntStateOf(0) }
+            BackHandler(page != 0) { page = 0 }
             PrototypeTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    if (wallet) WalletComposition { wallet = false }
-                    else LedgerComposition { wallet = true }
+                    when (page) {
+                        1 -> WalletComposition { page = 0 }
+                        2 -> PlanComposition { page = 0 }
+                        else -> LedgerComposition({ page = 1 }, { page = 2 })
+                    }
                 }
             }
         }

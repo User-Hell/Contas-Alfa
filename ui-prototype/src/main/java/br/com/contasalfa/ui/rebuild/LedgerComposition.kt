@@ -60,7 +60,7 @@ private fun positiveCents(raw: String): Long? =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LedgerComposition(openWallet: () -> Unit) {
+internal fun LedgerComposition(openWallet: () -> Unit, openPlan: () -> Unit) {
     var rows by remember { mutableStateOf(fixtures()) }
     var nextId by remember { mutableIntStateOf(10) }
     var month by remember { mutableStateOf(exampleMonth) }
@@ -87,6 +87,7 @@ internal fun LedgerComposition(openWallet: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Extrato", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = openWallet) { Text("Cartões") }
+                TextButton(onClick = openPlan) { Text("Planejar") }
                 IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) search = "" }) {
                     Icon(if (searchOpen) Icons.Default.Close else Icons.Default.Search, if (searchOpen) "Fechar busca" else "Pesquisar")
                 }
