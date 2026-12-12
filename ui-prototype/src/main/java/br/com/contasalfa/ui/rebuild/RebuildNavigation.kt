@@ -90,17 +90,12 @@ private val glyphs = mapOf("Home" to "⌂", "Extrato" to "≡", "Planejar" to "�
         }) {
             Surface(Modifier.fillMaxSize(), color = scheme.background) {
                 Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-                    if (current != "Home") {
-                        Box(Modifier.statusBarsPadding()) {
-                            TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰  Menu") }
-                        }
-                    }
                     Box(Modifier.weight(1f)) {
                         when (current) {
                             "Home" -> DemoHome(preset, { scope.launch { drawer.open() } }, { theme = if (dark) 0 else 1 }, ::open, phrase)
                             "Extrato" -> LedgerComposition()
                             "Cartões" -> WalletComposition(::back)
-                            "Planejar" -> PlanComposition(::back, { open("Limites") }, { open(if (it) "Reserva" else "Metas") })
+                            "Planejar" -> PlanComposition(::back, { open("Limites") }, { open(if (it) "Reserva" else "Metas") }, ::open)
                             "Limites" -> LimitsComposition(::back)
                             "Metas" -> GoalsComposition(::back)
                             "Reserva" -> ReserveComposition(::back)

@@ -40,7 +40,7 @@ private val planDefault = YearMonth.of(2026, 12)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit, openGoal: (Boolean) -> Unit) {
+internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit, openGoal: (Boolean) -> Unit, open: (String) -> Unit) {
     var month by remember { mutableStateOf(planDefault) }
     var plans by remember { mutableStateOf(mapOf(planDefault to planFixture,
         planDefault.minusMonths(1) to planFixture.copy(extra = 0))) }
@@ -97,6 +97,16 @@ internal fun PlanComposition(back: () -> Unit, openLimits: () -> Unit, openGoal:
                     }
                 }
             }
+            Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
+            listOf(listOf("Limites" to "Controle por categoria", "Metas" to "Objetivos e aportes"),
+                listOf("Simulador" to "Compare possibilidades", "Projeções" to "Horizonte financeiro")).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { (name, description) -> Box(Modifier.weight(1f).clickable { open(name) }) {
+                        Plate { Text(name, style = MaterialTheme.typography.titleSmall); Text(description, color = Muted, style = MaterialTheme.typography.labelSmall) }
+                    } }
+                }
+            }
+            Plate { RouteRow("Calendário", "Compromissos ›") { open("Calendário") } }
         } else {
             val current = checkNotNull(draft)
             Text("Entradas previstas", style = MaterialTheme.typography.titleMedium)

@@ -49,9 +49,15 @@ private val shopping = listOf(
                     Text("Seu carrinho", style = MaterialTheme.typography.titleMedium, color = Ink)
                     Text(money(cartTotal), style = MaterialTheme.typography.headlineMedium, color = Ink)
                     Text("${cart.size} produtos", color = Muted)
-                    LineItem("Disponível agora", money(available), Income)
-                    LineItem("Após a compra", money(available - cartTotal), if (cartTotal <= available) Income else Expense)
-                    Text(if (cartTotal <= available) "Cabe no orçamento" else "Acima do orçamento", color = if (cartTotal <= available) Income else Expense)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Night).padding(11.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Column(Modifier.weight(1f)) { Text("Disponível agora", color = Muted); Text(money(available), color = Ink) }
+                            Column(Modifier.weight(1f)) { Text("Após a compra", color = Muted); Text(money(available - cartTotal), color = Ink) }
+                        }
+                        Segments(listOf(cartTotal, (available - cartTotal).coerceAtLeast(0)), listOf(Income, Accent))
+                        Text(if (cartTotal <= available) "Cabe no orçamento" else "Acima do orçamento", color = if (cartTotal <= available) Income else Expense)
+                    }
                     Button(onClick = { selected = cart.filter { it.cents > 0 }.map { it.name }.toSet(); mode = "Revisar carrinho" },
                         enabled = cart.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Revisar carrinho") }
                 }

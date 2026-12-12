@@ -55,18 +55,23 @@ PY
 }
 
 capture() {
-  dump_ui
+  for attempt in 1 2 3; do
+    dump_ui
+    if grep -Fq "$2" "$RUNNER_TEMP/rebuild.xml"; then break; fi
+    adb shell input swipe 210 675 210 385 220
+  done
   grep -Fq "$2" "$RUNNER_TEMP/rebuild.xml"
   adb exec-out screencap -p > "$RUNNER_TEMP/$1.png"
   base64 -w 160 "$RUNNER_TEMP/$1.png" | sed "s/^/PROTOTYPE_$1 /"
 }
 drawer() {
-  dump_ui
-  if grep -Fq 'Saldo real' "$RUNNER_TEMP/rebuild.xml"; then
-    tap_label "☰"
-  else
-    tap_label "☰  Menu"
-  fi
+  tap_label "Home"
+  for attempt in 1 2 3; do
+    dump_ui
+    if grep -Fq 'text="☰"' "$RUNNER_TEMP/rebuild.xml"; then break; fi
+    adb shell input swipe 210 260 210 730 220
+  done
+  tap_label "☰"
   tap_label "$1"
 }
 
@@ -99,6 +104,9 @@ tap_label "Assinaturas"
 capture ASSINATURAS "Custo equivalente"
 drawer "Ajustes"
 capture AJUSTES "Personalização"
+tap_label "Navegação"
+capture NAVEGACAO "Ativos"
+adb shell input keyevent 4
 tap_label "Backup"
 capture BACKUP "Último backup"
 

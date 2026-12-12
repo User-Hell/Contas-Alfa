@@ -71,7 +71,20 @@ private val monthsPt = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "
                     LineItem("Saldo inicial de referência", "R$ 1.350") }
             }
         }
-        RebuildPills(modes, mode) { mode = it }
+        modes.chunked(2).forEachIndexed { row, labels ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                labels.forEachIndexed { col, name ->
+                    val i = row * 2 + col
+                    val shape = RoundedCornerShape(13.dp)
+                    Box(Modifier.weight(1f).heightIn(min = 43.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .then(if (mode == i) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                        .clickable { mode = i }.padding(8.dp), contentAlignment = Alignment.Center) {
+                        Text(name, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                            color = if (mode == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
         if (mode == 2) RebuildPills(listOf("Valor", "Frequência", "Pequenos gastos"), heat) { heat = it }
         Plate {
             MonthGrid(month, day, { day = it }, heat = mode == 2)
@@ -121,13 +134,26 @@ private val monthsPt = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "
         RebuildPills(pages, page) { page = it }
         when (page) {
             0 -> {
-                Plate {
-                    Text("Resultado realizado"); Text("+${money(65000)}", color = Income, style = MaterialTheme.typography.headlineMedium)
-                    LineItem("Entradas", "R$ 1.000", Income); LineItem("Saídas", "R$ 350", Expense)
-                    Text("Destino das receitas")
-                    Segments(listOf(350L, 150, 100, 400), listOf(Expense, Warning, Accent, Income))
-                    LineItem("Despesas realizadas", "R$ 350"); LineItem("Compromissos em aberto", "R$ 150")
-                    LineItem("Dinheiro reservado", "R$ 100"); LineItem("Saldo livre previsto", "R$ 400")
+                Text("Dezembro 2026", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleMedium)
+                Plate(Color(0xFF1D302C)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Resultado realizado", color = Income)
+                            Text("+${money(65000)}", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                        }
+                        Donut(listOf(65f, 35f), listOf(Income, Color(0xFF2F4A44)), "65%", Modifier.size(65.dp))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) { Text("Entradas", color = Muted); Text("R$ 1.000", color = Ink) }
+                        Column(Modifier.weight(1f)) { Text("Saídas", color = Muted); Text("R$ 350", color = Ink) }
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Night).padding(11.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Destino das receitas", color = Muted)
+                        Segments(listOf(350L, 150, 100, 400), listOf(Expense, Warning, Accent, Income))
+                        LineItem("Despesas realizadas", "R$ 350", Ink); LineItem("Compromissos em aberto", "R$ 150", Ink)
+                        LineItem("Dinheiro reservado", "R$ 100", Ink); LineItem("Saldo livre previsto", "R$ 400", Ink)
+                    }
                 }
                 Text("Seu desempenho", style = MaterialTheme.typography.titleMedium)
                 listOf(listOf("Resultado" to "R$ 650", "Despesas" to "R$ 350"), listOf("Receitas" to "R$ 1.000", "Taxa de resultado" to "65%")).forEach { pair ->
@@ -279,7 +305,19 @@ private val forecast = List(12) { i ->
                 LineItem("Meses deficitários", result.count { it < 0 }.toString(), Ink)
                 Text("Não é saldo disponível.", color = Muted)
             }
-            RebuildPills(listOf("Planejado", "Prudente", "Somente compromissos"), scenario) { scenario = it }
+            listOf("Planejado" to "Plano mensal", "Prudente" to "Margem de imprevistos configurável",
+                "Somente compromissos" to "Parcial, não é dinheiro livre").forEachIndexed { i, (title, subtitle) ->
+                val shape = RoundedCornerShape(15.dp)
+                Row(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+                    .then(if (i == scenario) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                    .clickable { scenario = i }.padding(11.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(Modifier.size(33.dp).clip(RoundedCornerShape(9.dp)).background(Input), contentAlignment = Alignment.Center) {
+                        Text(listOf("▤", "◇", "◷")[i], color = MaterialTheme.colorScheme.primary)
+                    }
+                    Column { Text(title, style = MaterialTheme.typography.titleSmall); Text(subtitle, color = Muted, style = MaterialTheme.typography.labelMedium) }
+                }
+            }
             Plate {
                 Text("Trajetória prevista")
                 RebuildPills(listOf("Resultado", "Composição"), composition) { composition = it }
