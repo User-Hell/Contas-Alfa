@@ -475,47 +475,50 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
         shape = RoundedCornerShape(13.dp),
         color = lerp(colors.surface, tint, .10f),
     ) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(28.dp)) {
-                val unit = size.width / 24
-                val stroke = 1.8.dp.toPx()
-                fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
-                    drawLine(tint, Offset(fromX * unit, fromY * unit), Offset(toX * unit, toY * unit),
-                        stroke, StrokeCap.Round)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val labelSize = if (maxWidth < 54.dp) 9.sp else MaterialTheme.typography.labelSmall.fontSize
+            Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.size(28.dp)) {
+                    val unit = size.width / 24
+                    val stroke = 1.8.dp.toPx()
+                    fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+                        drawLine(tint, Offset(fromX * unit, fromY * unit), Offset(toX * unit, toY * unit),
+                            stroke, StrokeCap.Round)
+                    }
+                    when (action) {
+                        HomeAction.Expense -> line(5f, 12f, 19f, 12f)
+                        HomeAction.Income -> {
+                            line(5f, 12f, 19f, 12f)
+                            line(12f, 5f, 12f, 19f)
+                        }
+                        HomeAction.Calendar -> {
+                            line(4f, 5f, 20f, 5f)
+                            line(4f, 5f, 4f, 20f)
+                            line(20f, 5f, 20f, 20f)
+                            line(4f, 20f, 20f, 20f)
+                            line(4f, 10f, 20f, 10f)
+                            line(8f, 3f, 8f, 7f)
+                            line(16f, 3f, 16f, 7f)
+                        }
+                        HomeAction.Fixed -> {
+                            line(4f, 8f, 20f, 8f)
+                            line(16f, 4f, 20f, 8f)
+                            line(16f, 12f, 20f, 8f)
+                            line(20f, 16f, 4f, 16f)
+                            line(8f, 12f, 4f, 16f)
+                            line(8f, 20f, 4f, 16f)
+                        }
+                        HomeAction.Limits -> {
+                            drawArc(tint, 145f, 250f, false, Offset(3 * unit, 3 * unit),
+                                Size(18 * unit, 18 * unit), style = Stroke(stroke, cap = StrokeCap.Round))
+                            line(12f, 13f, 16f, 8f)
+                        }
+                    }
                 }
-                when (action) {
-                    HomeAction.Expense -> line(5f, 12f, 19f, 12f)
-                    HomeAction.Income -> {
-                        line(5f, 12f, 19f, 12f)
-                        line(12f, 5f, 12f, 19f)
-                    }
-                    HomeAction.Calendar -> {
-                        line(4f, 5f, 20f, 5f)
-                        line(4f, 5f, 4f, 20f)
-                        line(20f, 5f, 20f, 20f)
-                        line(4f, 20f, 20f, 20f)
-                        line(4f, 10f, 20f, 10f)
-                        line(8f, 3f, 8f, 7f)
-                        line(16f, 3f, 16f, 7f)
-                    }
-                    HomeAction.Fixed -> {
-                        line(4f, 8f, 20f, 8f)
-                        line(16f, 4f, 20f, 8f)
-                        line(16f, 12f, 20f, 8f)
-                        line(20f, 16f, 4f, 16f)
-                        line(8f, 12f, 4f, 16f)
-                        line(8f, 20f, 4f, 16f)
-                    }
-                    HomeAction.Limits -> {
-                        drawArc(tint, 145f, 250f, false, Offset(3 * unit, 3 * unit),
-                            Size(18 * unit, 18 * unit), style = Stroke(stroke, cap = StrokeCap.Round))
-                        line(12f, 13f, 16f, 8f)
-                    }
-                }
+                Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurface, textAlign = TextAlign.Center, letterSpacing = 0.sp, fontSize = labelSize,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurface, textAlign = TextAlign.Center, letterSpacing = 0.sp,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
