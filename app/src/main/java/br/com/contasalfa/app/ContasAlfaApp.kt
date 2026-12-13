@@ -185,6 +185,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         openDetail(destination)
     }
 
+    fun fixedRegistration(month: YearMonth) = br.com.contasalfa.feature.FixedRegistrationAccess(
+        month, { draft, suppressReminder, done -> model.registerFixed(month, draft, suppressReminder, done) }, model::undoFixedRegistration,
+    )
+
     fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE, cardId: String? = null) {
         model.clearEditorError()
         editorType = type
@@ -384,6 +388,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onMarkFixed = markFixed,
                                 onManageStatement = { manageStatement(overviewMonth) },
                                 onCreateFixed = { model.addCommitment(overviewMonth, it) },
+                                fixedRegistration = fixedRegistration(overviewMonth),
                                 onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                                 onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
                                 cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
@@ -655,6 +660,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             data.summary, data.commitments, state.saving, state.error,
                             onBack = { nav.popBackStack() },
                             onAddIncome = { draft -> model.addCommitment(overviewMonth, draft) },
+                            fixedRegistration = fixedRegistration(overviewMonth),
                             onIncome = manageFixed,
                             onFixed = { openDetail(FIXED_CENTER_ROUTE) },
                             onCards = { openDetail(CARDS_ROUTE) },
@@ -675,6 +681,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onMonth = changeMonth,
                             onBack = { nav.popBackStack() },
                             onAdd = { model.addCommitment(overviewMonth, it) },
+                            fixedRegistration = fixedRegistration(overviewMonth),
                             onManage = manageFixed,
                             onPaid = markFixed,
                             onHistory = { openDetail(FIXED_HISTORY_ROUTE) },
@@ -699,6 +706,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             checkNotNull(services), month, state.saving, state.error,
                             onBack = { nav.popBackStack() },
                             onAdd = { model.addCommitment(month, it) },
+                            fixedRegistration = fixedRegistration(month),
                             onManage = manageFixed,
                             onEnd = { id -> model.endCommitment(month.plusMonths(1), id) {} },
                             onResume = model::resumeSubscription,
@@ -792,6 +800,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     onMarkFixed = markFixed,
                                     onManageStatement = { manageStatement(planningPeriod) },
                                     onCreateFixed = { model.addCommitment(planningPeriod, it) },
+                                    fixedRegistration = fixedRegistration(planningPeriod),
                                     onCards = { openDetail(CARDS_ROUTE) },
                                     onTools = showTools,
                                     onPlanTool = { openDetail(ToolPage.PLAN.route) },
@@ -935,6 +944,7 @@ private fun ExtractRoute(
     onTools: (() -> Unit)? = null,
 ) {
     val data = ledgerMonth(model, month)
+    val limits by remember(model, month) { model.categoryLimits(month) }.collectAsStateWithLifecycle(emptyList())
     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
     val startDay by model.financialMonthStart.collectAsStateWithLifecycle()
     key(filterRequest, startDay) {
@@ -944,6 +954,7 @@ private fun ExtractRoute(
             onMonthChange = onMonthChange, onViewOverview = onViewOverview,
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,
+            categoryIcons = limits.associate { it.name.lowercase() to it.symbol },
             onDelete = { model.deleteTransaction(it) {} },
             onTools = onTools,
         )

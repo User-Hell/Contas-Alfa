@@ -247,8 +247,8 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 if (!income) {
                     if (dueDay != null || intervalDays != null) LeadDaysField(reminder, { reminder = it }, "Dias de antecedência · opcional")
                     Text("Pagamento", style = MaterialTheme.typography.labelLarge)
-                    AlfaSegments(listOf("Sem especificar", "Débito", "Crédito"), method ?: 0) { method = it }
-                    if (method == 1 || method == 2) {
+                    AlfaSegments(listOf("Sem especificar", "Pix", "Cartão"), method ?: 0) { method = it }
+                    if (method == 2) {
                         AlfaField(card, { card = it }, { Text("Cartão · opcional") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true)
                     }
@@ -258,7 +258,7 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
         confirmButton = {
             SheetButton(
                 onClick = {
-                    val payment = if (income) null else when (method) { 1 -> "Débito"; 2 -> "Crédito"; else -> null }
+                    val payment = if (income) null else when (method) { 1 -> "Pix"; 2 -> "Crédito"; else -> null }
                     onSave(FixedDraft(name.trim(), checkNotNull(value), income, dueDay.takeIf { intervalDays == null },
                         if (payment == null) "" else card, payment,
                         firstNumber.takeIf { installment }, totalNumber.takeIf { installment },

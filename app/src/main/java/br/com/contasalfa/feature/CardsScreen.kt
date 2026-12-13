@@ -87,6 +87,9 @@ internal fun CardsScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var invoicePanel by rememberSaveable(initialCardId, month.toString()) { mutableStateOf<InvoicePanel?>(null) }
+    var createdCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    var advancedCardForm by rememberSaveable { mutableStateOf(false) }
+    var detailedPayment by rememberSaveable { mutableStateOf(false) }
     var advancingId by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -237,11 +240,56 @@ internal fun CardsScreen(
         SnackbarHost(feedback, Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp))
     }
     form?.let { id ->
-        key(id) {
-            CardForm(data.cards.firstOrNull { it.id == id }, busy, error, { if (!busy) form = null }) { name, color, close, due, limit, ideal ->
+        key(id, advancedCardForm) {
+            val closeForm = {
+                if (!busy) {
+                    form = null
+                    createdCardId = null
+                    advancedCardForm = false
+                }
+            }
+            if (id.isBlank() && !advancedCardForm) {
+                RegistrationWizard(
+                    title = "Novo cartão",
+                    steps = listOf(
+                        RegistrationStep("Nome", "Qual o nome do cartão?"),
+                        RegistrationStep("Limite total", "Qual o limite total?", RegistrationInput.Money),
+                        RegistrationStep("Cor", "Escolha uma cor", RegistrationInput.Choice,
+                            options = registrationCardColors.map { (name, color) -> RegistrationChoice(color.toString(), name, tint = Color(color.toInt())) }),
+                        RegistrationStep("Fechamento", "Fecha em que dia?", RegistrationInput.Day, range = 1..31),
+                        RegistrationStep("Vencimento", "Vence em que dia?", RegistrationInput.Day, range = 1..31),
+                    ),
+                    busy = busy,
+                    error = error,
+                    close = closeForm,
+                    save = { values, done ->
+                        write {
+                            val newId = java.util.UUID.randomUUID().toString()
+                            repository.saveCard(values[0], values[2].toLong(), values[3].toInt(), values[4].toInt(), values[1].toLong(), newId)
+                            createdCardId = newId
+                            selected = newId
+                            done()
+                        }
+                    },
+                    undo = { done ->
+                        createdCardId?.let { newId -> write { repository.undoCardRegistration(newId); createdCardId = null; selected = null; done() } }
+                    },
+                    alternative = "Opções avançadas" to { advancedCardForm = true },
+                    preview = { step, values ->
+                        if (step == 2) {
+                            val color = Color((values[2].toLongOrNull() ?: registrationCardColors.first().second).toInt())
+                            Surface(Modifier.padding(top = 26.dp).fillMaxWidth().height(150.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = color, contentColor = Color(0xFF1B1630)) {
+                                WalletCardFace(values[0], values[1].toLongOrNull(), color, Color(0xFF1B1630))
+                            }
+                        }
+                    },
+                )
+            } else CardForm(data.cards.firstOrNull { it.id == id }, busy, error, closeForm) { name, color, close, due, limit, ideal ->
                 write {
                     repository.saveCard(name, color, close, due, limit, id.ifBlank { null }, ideal)
                     form = null
+                    advancedCardForm = false
                 }
             }
         }
@@ -260,7 +308,7 @@ internal fun CardsScreen(
         key(invoice.card.id, invoice.month.toString()) {
             InvoiceManagement(
                 invoice, busy, error, close = { if (!busy) invoicePanel = null },
-                payment = { invoicePanel = InvoicePanel.PAYMENT },
+                payment = { detailedPayment = false; invoicePanel = InvoicePanel.PAYMENT },
                 correct = { invoicePanel = InvoicePanel.CORRECTION },
                 editCard = { invoicePanel = null; form = invoice.card.id },
                 togglePaid = {
@@ -274,17 +322,66 @@ internal fun CardsScreen(
     }
     if (invoicePanel == InvoicePanel.PAYMENT && invoice != null) {
         key(invoice.card.id, invoice.month.toString()) {
-            ObligationPaymentSheet(
-                "Pagamento · ${invoice.card.name}", invoice.month, invoice.paidCents, invoice.remainingCents,
-                invoice.plannedCents, invoice.paid, busy, error, { invoicePanel = InvoicePanel.MANAGE },
-                onPayment = { amount, settled, date, _ ->
-                    write { repository.recordPayment(invoice.card, invoice.month, amount, settled, date); invoicePanel = null }
-                },
-                payments = invoice.payments,
-                onReverse = { date ->
-                    write { repository.revertPayment(invoice.card, invoice.month, date); invoicePanel = null }
-                },
-            )
+            if (detailedPayment) {
+                ObligationPaymentSheet(
+                    "Pagamento · ${invoice.card.name}", invoice.month, invoice.paidCents, invoice.remainingCents,
+                    invoice.plannedCents, invoice.paid, busy, error, { invoicePanel = InvoicePanel.MANAGE },
+                    onPayment = { amount, settled, date, _ ->
+                        write { repository.recordPayment(invoice.card, invoice.month, amount, settled, date); invoicePanel = null }
+                    },
+                    payments = invoice.payments,
+                    onReverse = { date ->
+                        write { repository.revertPayment(invoice.card, invoice.month, date); invoicePanel = null }
+                    },
+                )
+            } else {
+                var savedCard by rememberSaveable { mutableStateOf<String?>(null) }
+                var savedDate by rememberSaveable { mutableStateOf<String?>(null) }
+                var savedCents by rememberSaveable { mutableLongStateOf(0) }
+                val issued = data.cards.map { data.invoice(it, invoice.month) }
+                    .filter { (!it.paid && it.remainingCents > 0L) || it.card.id == savedCard }
+                RegistrationWizard(
+                    title = "Pagar fatura",
+                    steps = listOf(
+                        RegistrationStep("Cartão", "Qual fatura você vai pagar?", RegistrationInput.Choice,
+                            options = issued.map { RegistrationChoice(it.card.id, it.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card) },
+                            hint = if (issued.isEmpty()) "Nenhuma fatura em aberto nesta competência." else null),
+                        RegistrationStep("Quanto", "Quanto vai pagar?", RegistrationInput.Choice,
+                            hint = "O valor mínimo depende da fatura emitida pelo banco. Use Outro valor para informá-lo.",
+                            options = listOf(RegistrationChoice("total", "Total"), RegistrationChoice("other", "Outro valor"))),
+                        RegistrationStep("Valor", "Qual valor?", RegistrationInput.Money, visible = { it[1] == "other" }),
+                    ),
+                    busy = busy,
+                    error = error,
+                    initial = listOf(invoice.card.id, "", ""),
+                    tint = { RegistrationGreen },
+                    close = { invoicePanel = InvoicePanel.MANAGE },
+                    alternative = "Histórico e ajustes de pagamento" to { detailedPayment = true },
+                    impact = { values ->
+                        issued.firstOrNull { it.card.id == values[0] }?.let { "Em aberto: ${formatMoney(it.remainingCents)}" }
+                    },
+                    save = { values, done ->
+                        write {
+                            val paymentDate = LocalDate.now()
+                            savedCents = repository.registerInvoicePayment(values[0], invoice.month,
+                                values[2].toLongOrNull().takeIf { values[1] == "other" }, paymentDate)
+                            savedCard = values[0]
+                            savedDate = paymentDate.toString()
+                            done()
+                        }
+                    },
+                    undo = { done ->
+                        val paymentCard = savedCard
+                        val paymentDate = savedDate?.let(LocalDate::parse)
+                        if (paymentCard != null && paymentDate != null) write {
+                            repository.undoInvoiceRegistration(paymentCard, invoice.month, paymentDate, savedCents)
+                            savedCard = null
+                            savedDate = null
+                            done()
+                        }
+                    },
+                )
+            }
         }
     }
     if (invoicePanel == InvoicePanel.CORRECTION && invoice != null) {
@@ -733,6 +830,11 @@ private fun CardTimeline(
         })
     }
 }
+
+private val registrationCardColors = listOf(
+    "Roxo" to 0xFFC5AEF7, "Pêssego" to 0xFFF5C49B, "Verde" to 0xFF9FD8C3,
+    "Azul" to 0xFF9FB8FF, "Rosa" to 0xFFF0A8C8,
+)
 
 private val cardColors = listOf("Roxo" to 0xFF8067F2, "Azul" to 0xFF287FA8, "Verde" to 0xFF359971,
     "Laranja" to 0xFFD98149, "Rosa" to 0xFFC34B76, "Turquesa" to 0xFF346F74)

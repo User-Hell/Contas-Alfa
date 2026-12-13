@@ -532,7 +532,41 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     editorId?.let { id ->
         key(id) {
             val current = accounts.firstOrNull { it.account.id == id }
-            ReserveAccountEditor(id, current, busy, error, { if (!busy) editorId = null }) { account ->
+            var registered by rememberSaveable { mutableStateOf<String?>(null) }
+            var advanced by rememberSaveable { mutableStateOf(false) }
+            val close = { if (!busy) editorId = null }
+            if (id != EMERGENCY_RESERVE_ID && (current == null) && !advanced) {
+                RegistrationWizard(
+                    title = "Nova meta",
+                    steps = listOf(
+                        RegistrationStep("Nome", "Como se chama a meta?"),
+                        RegistrationStep("Valor", "Quanto quer juntar?", RegistrationInput.Money),
+                        RegistrationStep("Prazo", "Em quanto tempo?", RegistrationInput.Choice,
+                            options = listOf(RegistrationChoice("6", "6 meses"), RegistrationChoice("12", "1 ano"),
+                                RegistrationChoice("24", "2 anos"), RegistrationChoice("none", "Sem prazo"))),
+                    ),
+                    close = close, busy = busy, error = error, tint = { RegistrationYellow },
+                    alternative = "Opções avançadas" to { advanced = true },
+                    impact = { values ->
+                        val months = values[2].toLongOrNull()
+                        val cents = values[1].toLongOrNull()
+                        if (months != null && cents != null) "Guardando ${formatMoney((cents + months - 1) / months)} por mês"
+                        else null
+                    },
+                    save = { values, done ->
+                        val newId = UUID.randomUUID().toString()
+                        val desired = values[2].toLongOrNull()?.let { month.plusMonths(it).toString() }
+                        write(done) {
+                            repository.save(ReserveAccount(newId, values[0].trim(), values[1].toLong(), 0,
+                                GoalPriority.MEDIUM.name, GoalStatus.ACTIVE.name, null, desiredMonth = desired))
+                            registered = newId
+                        }
+                    },
+                    undo = { done -> registered?.let { newId ->
+                        write(done) { repository.undoGoalRegistration(newId); registered = null }
+                    } },
+                )
+            } else ReserveAccountEditor(id, current, busy, error, close) { account ->
                 write({ editorId = null }) { repository.save(account) }
             }
         }
@@ -540,9 +574,57 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     movementId?.let { id ->
         accounts.firstOrNull { it.account.id == id }?.let { balance ->
             key(id) {
-                ReserveMovementEditor(balance, initialMovementDirection, busy, error, { if (!busy) movementId = null }) { operation, signed ->
-                    write({ movementId = null }) { repository.move(operation, LocalDate.now(), mapOf(id to signed)) }
-                }
+                val emergency = id == EMERGENCY_RESERVE_ID
+                val action = RegistrationStep("Ação", "O que você quer fazer?", RegistrationInput.Choice,
+                    options = listOf(RegistrationChoice("deposit", "Aportar", br.com.contasalfa.app.ArcanumLineIcons.Plus),
+                        RegistrationChoice("withdraw", "Retirar", br.com.contasalfa.app.ArcanumLineIcons.Minus)))
+                val value = RegistrationStep("Valor", "Quanto?", RegistrationInput.Money)
+                val selectable = goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
+                val steps = if (emergency) listOf(action, value,
+                    RegistrationStep("Origem", "De onde sai o dinheiro?", RegistrationInput.Choice,
+                        options = listOf(RegistrationChoice("source", if (initialMovementDirection == 0) "Saldo livre" else "Dinheiro guardado")),
+                        contextualOptions = { answers ->
+                            listOf(RegistrationChoice("source", if (answers[0] == "withdraw") "Dinheiro guardado" else "Saldo livre"))
+                        }))
+                else listOf(action, RegistrationStep("Meta", "Em qual meta?", RegistrationInput.Choice,
+                    options = selectable.map { RegistrationChoice(it.account.id, it.account.name, br.com.contasalfa.app.ArcanumLineIcons.Target) }), value)
+                var operation by rememberSaveable { mutableStateOf<String?>(null) }
+                var movementAccount by rememberSaveable { mutableStateOf<String?>(null) }
+                var receipt by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+                RegistrationWizard(
+                    title = if (emergency) "Movimentar reserva" else "Movimentar meta",
+                    steps = steps,
+                    initial = listOf(if (initialMovementDirection == 0) "deposit" else "withdraw", if (emergency) "" else id, ""),
+                    busy = busy, error = error,
+                    close = { if (!busy) movementId = null },
+                    tint = { if (it[0] == "withdraw") RegistrationPink else RegistrationGreen },
+                    impact = { answers ->
+                        val cents = answers[if (emergency) 1 else 2].toLongOrNull()
+                        val selected = if (emergency) balance else selectable.firstOrNull { it.account.id == answers[1] }
+                        if (cents == null || selected == null) null else "Guardado após a operação: " +
+                            formatMoney(selected.savedCents + if (answers[0] == "withdraw") -cents else cents)
+                    },
+                    save = { answers, done ->
+                        val account = if (emergency) id else answers[1]
+                        val amount = answers[if (emergency) 1 else 2].toLong() * if (answers[0] == "withdraw") -1 else 1
+                        val newOperation = UUID.randomUUID().toString()
+                        write(done) {
+                            val values = repository.registerMovement(newOperation, LocalDate.now(), account, amount)
+                            operation = newOperation
+                            movementAccount = account
+                            receipt = ArrayList(values.map { it?.toString().orEmpty() })
+                        }
+                    },
+                    undo = { done ->
+                        val savedOperation = operation
+                        val savedAccount = movementAccount
+                        if (savedOperation != null && savedAccount != null) write(done) {
+                            repository.undoMovementRegistration(savedOperation, savedAccount, receipt.map(String::toLongOrNull))
+                            operation = null
+                            movementAccount = null
+                        }
+                    },
+                )
             }
         }
     }
@@ -778,64 +860,6 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
                 temporaryMonthlyCents = temporaryCents.takeIf { recovering && temporary.isNotBlank() },
                 desiredMonth = deadline.takeIf { !emergency && it.isNotBlank() })) }) {
             Text("Salvar")
-        }
-    })
-}
-
-@Composable
-private fun ReserveMovementEditor(balance: ReserveAccountBalance, initialDirection: Int, busy: Boolean, error: String?, close: () -> Unit,
-    confirm: (String, Long) -> Unit) {
-    val operation = rememberSaveable { UUID.randomUUID().toString() }
-    var amount by rememberSaveable { mutableStateOf("") }
-    var direction by rememberSaveable { mutableIntStateOf(initialDirection) }
-    val cents = parseMoney(amount)
-    val emergency = balance.account.id == EMERGENCY_RESERVE_ID
-    val colors = MaterialTheme.colorScheme
-    val tint = if (direction == 0) br.com.contasalfa.app.incomeAccent() else colors.error
-    val after = cents?.let { if (direction == 0) balance.savedCents + it else balance.savedCents - it }
-    val fraction = limitUsageRatio(balance.savedCents, balance.account.targetCents).coerceIn(0f, 1f)
-    ArcanumSheet(onDismissRequest = close,
-        title = { Text(if (emergency) "Movimentar reserva" else "Movimentar dinheiro") }, text = {
-        AlfaSegments(listOf("Aporte", "Retirada"), direction, enabled = !busy) { direction = it }
-        SheetMoneyField(amount, { amount = it }, "Valor", !busy)
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-            color = lerp(colors.surfaceContainer, tint, 0.10f)) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(balance.account.name, style = MaterialTheme.typography.titleMedium)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Guardado", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.titleSmall)
-                    }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text("Alvo", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(balance.account.targetCents), style = MaterialTheme.typography.titleSmall)
-                    }
-                    if (emergency) ProtectionShield(fraction, Modifier.size(38.dp, 44.dp))
-                }
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(), color = tint)
-            }
-        }
-        if (after != null && after >= 0L) {
-            val projected = limitUsageRatio(after, balance.account.targetCents)
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-                color = colors.surfaceContainerLow) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (emergency) "Impacto na proteção" else "Novo progresso",
-                        style = MaterialTheme.typography.titleMedium)
-                    Text(formatMoney(after), style = MaterialTheme.typography.headlineSmall)
-                    LinearProgressIndicator(progress = { projected.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(), color = tint)
-                    Text("Prévia · ${(projected * 100).toInt()}% do alvo", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        Text("Data · hoje", style = MaterialTheme.typography.bodySmall)
-        error?.let { Text(it, color = colors.error) }
-    }, confirmButton = {
-        SheetButton(enabled = !busy && cents != null && cents > 0,
-            onClick = { confirm(operation, checkNotNull(cents) * if (direction == 0) 1 else -1) }) {
-            Text(if (direction == 0) "Confirmar aporte" else "Confirmar retirada")
         }
     })
 }

@@ -34,7 +34,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
     val scope = rememberCoroutineScope()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
-    var name by rememberSaveable { mutableStateOf("") }
+    var registeredScenario by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingHypothesis by rememberSaveable { mutableStateOf(false) }
     var amount by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var startMonth by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,33 +87,34 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     Text("Criar cenário")
                 }
             }
-            if (creating) AlertDialog(
-                onDismissRequest = { if (!busy) creating = false },
-                title = { Text("Novo cenário") },
-                text = {
-                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Nome do cenário") }, singleLine = true, enabled = !busy)
-                },
-                confirmButton = {
-                    TextButton(enabled = !busy && name.isNotBlank() && currentReference != null, onClick = {
-                        val scenario = FinancialScenario(UUID.randomUUID().toString(), name.trim(), checkNotNull(currentReference))
-                        persist {
-                            store.save(scenario)
-                            resetHypothesis()
-                            selected = scenario.id
-                            creating = false
-                            name = ""
-                        }
-                    }) { Text("Criar") }
-                },
-                dismissButton = {
-                    TextButton(enabled = !busy, onClick = { creating = false }) { Text("Cancelar") }
-                },
-            )
+            if (creating && currentReference != null) {
+                RegistrationWizard(
+                    title = "Novo cenário",
+                    steps = listOf(
+                        RegistrationStep("Nome", "Como se chama o cenário?"),
+                        RegistrationStep("Horizonte", "Quanto tempo quer simular?", RegistrationInput.Choice,
+                            options = listOf(3, 6, 12).map { RegistrationChoice(it.toString(), "$it meses") }),
+                    ),
+                    busy = busy,
+                    error = "Não foi possível salvar o cenário.".takeIf { error },
+                    close = {
+                        creating = false
+                        registeredScenario?.let { selected = it }
+                        registeredScenario = null
+                    },
+                    save = { values, done ->
+                        val scenario = FinancialScenario(UUID.randomUUID().toString(), values[0].trim(), currentReference,
+                            displayHorizon = values[1].toInt())
+                        persist { store.save(scenario); registeredScenario = scenario.id; done() }
+                    },
+                    undo = { done -> registeredScenario?.let { id -> persist { store.delete(id); registeredScenario = null; done() } } },
+                    tint = { RegistrationYellow },
+                )
+            }
             scenarios.forEach { scenario ->
                 SectionCard {
                     Text(scenario.name, style = MaterialTheme.typography.titleMedium)
-                    val pressure = remember(scenario) { scenario.months().take(12).scenarioPressure() }
+                    val pressure = remember(scenario) { scenario.months().take(scenario.displayHorizon).scenarioPressure() }
                     Text("${scenario.changes.size} hipóteses · ${pressure.deficitMonths} meses em déficit",
                         style = MaterialTheme.typography.labelMedium)
                     Text("Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
@@ -203,7 +205,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     dismissButton = { TextButton(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
                 )
             }
-            val months = remember(active) { active.months().take(12) }
+            val months = remember(active) { active.months().take(active.displayHorizon) }
             SectionCard {
                 Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
                 ScenarioImpactChart(active, months)
@@ -261,8 +263,53 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     TextButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
                 }
             }
-            if (purchaseEditing == null && advanceEditing == null && sourceEditing == null &&
-                (months.isNotEmpty() || editing != null)) {
+            if (editingIndex == null && purchaseEditing == null && advanceEditing == null && sourceEditing == null && months.isNotEmpty()) {
+                TextButton(enabled = !busy, onClick = { addingHypothesis = true }) { Text("Nova hipótese") }
+                TextButton(enabled = !busy, onClick = { editingIndex = -1 }) { Text("Hipótese recorrente ou avançada") }
+            }
+            if (addingHypothesis) {
+                var lastIndex by rememberSaveable(active.id) { mutableIntStateOf(-1) }
+                var lastDescription by rememberSaveable(active.id) { mutableStateOf("") }
+                var lastMonth by rememberSaveable(active.id) { mutableStateOf("") }
+                var lastDelta by rememberSaveable(active.id) { mutableLongStateOf(0) }
+                val monthsToChoose = months.map { RegistrationChoice(it.month.toString(), monthLabel(it.month)) }
+                RegistrationWizard(
+                    title = "Nova hipótese",
+                    steps = listOf(
+                        RegistrationStep("Nome", "Qual a hipótese?"),
+                        RegistrationStep("Tipo", "Que tipo é?", RegistrationInput.Choice,
+                            options = listOf(RegistrationChoice("purchase", "Compra"), RegistrationChoice("unexpected", "Imprevisto"),
+                                RegistrationChoice("income", "Receita"))),
+                        RegistrationStep("Valor", "Qual o valor?", RegistrationInput.Money),
+                        RegistrationStep("Quando", "Quando acontece?", RegistrationInput.Choice, options = monthsToChoose),
+                    ),
+                    busy = busy,
+                    error = "Não foi possível salvar a hipótese.".takeIf { error },
+                    close = { addingHypothesis = false },
+                    save = { values, done ->
+                        val change = ScenarioChange(YearMonth.parse(values[3]), values[0].trim(),
+                            values[2].toLong() * if (values[1] == "income") 1 else -1)
+                        persist {
+                            store.save(active.copy(changes = active.changes + change))
+                            lastIndex = active.changes.size
+                            lastDescription = change.description
+                            lastMonth = change.month.toString()
+                            lastDelta = change.deltaCents
+                            done()
+                        }
+                    },
+                    undo = { done ->
+                        persist {
+                            val saved = ScenarioChange(YearMonth.parse(lastMonth), lastDescription, lastDelta)
+                            check(active.changes.getOrNull(lastIndex) == saved)
+                            store.save(active.copy(changes = active.changes.filterIndexed { index, _ -> index != lastIndex }))
+                            done()
+                        }
+                    },
+                    tint = { RegistrationYellow },
+                )
+            }
+            if (purchaseEditing == null && advanceEditing == null && sourceEditing == null && editingIndex != null) {
                 val startInput = startMonth ?: months.firstOrNull()?.month?.toString().orEmpty()
                 val start = parseScenarioMonth(startInput)
                 val last = if (recurring && endMonth.isNotBlank()) parseScenarioMonth(endMonth) else null
@@ -312,9 +359,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                                 else active.changes.mapIndexed { i, item -> if (i == index) change else item }
                             persist { store.save(active.copy(changes = changes)); resetHypothesis() }
                         }) { Text(if (editing == null) "Adicionar hipótese" else "Salvar hipótese") }
-                        if (editing != null) {
-                            TextButton(enabled = !busy, onClick = { resetHypothesis() }) { Text("Cancelar") }
-                        }
+                        TextButton(enabled = !busy, onClick = { resetHypothesis() }) { Text("Cancelar") }
                     }
                 }
             }
@@ -342,14 +387,14 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 if (first != null) {
                     val comparison = remember(active, first) { active.compareWith(first).orEmpty() }
                     val third = eligible.getOrNull(1)
-                    val thirdMonths = remember(third) { third?.months().orEmpty().take(12) }
+                    val thirdMonths = remember(third) { third?.months().orEmpty().take(active.displayHorizon) }
                     val scenariosInCorridor = listOf(active, first) + listOfNotNull(third)
                     Text("Margens de cada cenário no mesmo horizonte.")
-                    ScenarioImpactChart(active, comparison.take(12).map {
+                    ScenarioImpactChart(active, comparison.take(active.displayHorizon).map {
                         ScenarioMonth(it.month, it.firstCents, it.secondCents)
                     }, comparedWith = first, thirdScenario = third, thirdMonths = thirdMonths)
                     scenariosInCorridor.forEach { represented ->
-                        val pressure = remember(represented) { represented.months().take(12).scenarioPressure() }
+                        val pressure = remember(represented) { represented.months().take(active.displayHorizon).scenarioPressure() }
                         OverviewLine(represented.name, "Meses em déficit", pressure.deficitMonths.toString())
                     }
                 }

@@ -127,6 +127,7 @@ internal fun HomeScreen(
     onMonth: (YearMonth) -> Unit,
     onFixedPaid: (String, Boolean) -> Unit,
     onCreateFixed: (FixedDraft) -> Unit,
+    fixedRegistration: FixedRegistrationAccess? = null,
     onCreditPaid: (Boolean) -> Unit,
     onStatement: () -> Unit,
     cardShortcut: @Composable () -> Unit = {},
@@ -418,7 +419,7 @@ internal fun HomeScreen(
             suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon,
             transactions = recent, scheduledLimits = scheduledLimits)
     }
-    if (creatingFixed) FixedDialog(onClose = { creatingFixed = false }) { draft ->
+    if (creatingFixed) FixedRegistration(fixedRegistration, busy = planningBusy, error = planningError, close = { creatingFixed = false }) { draft ->
         creatingFixed = false
         onCreateFixed(draft)
     }

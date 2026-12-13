@@ -137,6 +137,7 @@ fun TransactionsScreen(
     onBack: (() -> Unit)? = null,
     expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
     financialMonthStart: Int = 1,
+    categoryIcons: Map<String, br.com.contasalfa.data.LimitIcon> = emptyMap(),
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) LedgerFilterType.EXPENSE else LedgerFilterType.ALL)
@@ -377,6 +378,7 @@ fun TransactionsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
                 TransactionList(listOf(entry), onEdit, showDate = false, integrated = true,
                     requestDelete = onDelete?.let { { id -> deleting = id } },
+                    categoryIcon = categoryIcons[entry.category.lowercase()],
                     sourceLabel = when (expenseSources[entry.id]) {
                         LedgerExpenseSource.EVERYDAY -> "Avulso"
                         else -> LedgerFilterType.entries.firstOrNull { it.source != null && it.source == expenseSources[entry.id] }?.label
@@ -554,6 +556,7 @@ internal fun TransactionList(
     requestDelete: ((Long) -> Unit)? = null,
     integrated: Boolean = false,
     sourceLabel: String? = null,
+    categoryIcon: br.com.contasalfa.data.LimitIcon? = null,
 ) {
     if (transactions.isEmpty()) {
         Text("Nenhum lançamento encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -594,7 +597,8 @@ internal fun TransactionList(
             ) {
                 when {
                     transaction.isManagedPayment -> Icon(ArcanumLineIcons.Check, null, Modifier.size(24.dp), tint = tint)
-                    integrated && !income -> LimitGlyph(defaultLimitIcon(transaction.category))
+                    integrated && !income -> Icon(ArcanumLineIcons.category(categoryIcon ?: defaultLimitIcon(transaction.category)),
+                        null, Modifier.size(24.dp), tint = tint)
                     else -> Icon(if (income) ArcanumLineIcons.Plus else ArcanumLineIcons.Minus, null, Modifier.size(24.dp), tint = tint)
                 }
             }

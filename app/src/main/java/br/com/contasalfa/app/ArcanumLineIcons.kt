@@ -32,6 +32,20 @@ internal object ArcanumLineIcons {
     val Menu = icon("Menu", "M4 6h16M4 12h16M4 18h16")
     val Cash = icon("Cash", "M3 7h18v10H3zM9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0")
 
+    private val food = icon("Food", "M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10")
+    private val bus = icon("Bus", "M5 16V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10M5 11h14M5 16h14v3H5zM8 19v2M16 19v2")
+    private val heart = icon("Heart", "M12 20S5 15.5 5 10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z")
+    private val game = icon("Game", "M7 8h10a4 4 0 0 1 4 4v2a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-2a4 4 0 0 1 4-4zM8 10v4M6 12h4")
+
+    fun category(symbol: br.com.contasalfa.data.LimitIcon) = when (symbol) {
+        br.com.contasalfa.data.LimitIcon.GENERAL -> List
+        br.com.contasalfa.data.LimitIcon.GROCERIES -> food
+        br.com.contasalfa.data.LimitIcon.DELIVERY -> Repeat
+        br.com.contasalfa.data.LimitIcon.TRANSPORT -> bus
+        br.com.contasalfa.data.LimitIcon.LEISURE -> game
+        br.com.contasalfa.data.LimitIcon.HEALTH -> heart
+    }
+
     private fun icon(name: String, svg: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(
             pathData = PathParser().parsePathString(svg).toNodes(),

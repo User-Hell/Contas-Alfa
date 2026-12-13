@@ -102,6 +102,15 @@ internal interface ReserveLedgerDao {
     @Query("SELECT * FROM reserve_movements WHERE operationId = :id ORDER BY accountId")
     suspend fun operation(id: String): List<ReserveMovement>
 
+    @Query("SELECT operationId FROM reserve_movements WHERE accountId = :id ORDER BY rowid DESC LIMIT 1")
+    suspend fun latestOperation(id: String): String?
+
+    @Query("DELETE FROM reserve_movements WHERE operationId = :id")
+    suspend fun removeOperation(id: String): Int
+
+    @Query("DELETE FROM reserve_accounts WHERE id = :id AND NOT EXISTS (SELECT 1 FROM reserve_movements WHERE accountId = :id) AND NOT EXISTS (SELECT 1 FROM shopping_product_goals WHERE goalId = :id) AND NOT EXISTS (SELECT 1 FROM goal_photos WHERE goalId = :id)")
+    suspend fun removeUnusedGoal(id: String): Int
+
     @Query("SELECT * FROM reserve_cost_history ORDER BY dateEpochDay DESC, id DESC")
     fun costHistory(): kotlinx.coroutines.flow.Flow<List<ReserveCostConfirmation>>
 
@@ -190,6 +199,31 @@ internal class ReserveLedgerRepository(
             confirmCost(LocalDate.now(), account.essentialMonthlyCents ?: 0L, saved)
         }
     }
+
+    internal suspend fun undoGoalRegistration(id: String) {
+        require(id != EMERGENCY_RESERVE_ID)
+        check(dao.removeUnusedGoal(id) == 1)
+    }
+
+    internal suspend fun registerMovement(operationId: String, date: LocalDate, id: String, cents: Long): List<Long?> =
+        database.withTransaction {
+            val previous = checkNotNull(dao.account(id))
+            move(operationId, date, mapOf(id to cents))
+            val after = checkNotNull(dao.account(id))
+            listOf(previous.referenceCents, previous.temporaryMonthlyCents, after.referenceCents, after.temporaryMonthlyCents)
+        }
+
+    internal suspend fun undoMovementRegistration(operationId: String, id: String, state: List<Long?>) =
+        database.withTransaction {
+            require(state.size == 4 && dao.latestOperation(id) == operationId)
+            val movement = dao.operation(operationId).single()
+            val account = checkNotNull(dao.account(id))
+            require(movement.accountId == id && account.referenceCents == state[2] && account.temporaryMonthlyCents == state[3])
+            check(dao.removeOperation(operationId) == 1)
+            if (id == EMERGENCY_RESERVE_ID) {
+                dao.save(account.copy(referenceCents = state[0], temporaryMonthlyCents = state[1]))
+            }
+        }
 
     suspend fun saveContributionPlan(id: String, monthly: Long, desiredMonth: String?) = database.withTransaction {
         val account = requireNotNull(dao.account(id))

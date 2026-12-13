@@ -90,7 +90,7 @@ internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> 
 }
 
 private fun FinancialScenario.validate() {
-    require(id.isNotBlank() && name.isNotBlank())
+    require(id.isNotBlank() && name.isNotBlank() && displayHorizon in setOf(3, 6, 12))
     (previousReferences + reference).forEach { LocalDate.ofEpochDay(it.capturedEpochDay) }
     changes.forEach { it.purchase?.quote() }
     months()
@@ -106,7 +106,7 @@ private fun ScenarioReference.toJson() = JSONObject()
     .put("margins", JSONObject(margins.mapKeys { it.key.toString() }.mapValues { it.value ?: JSONObject.NULL }))
 
 private fun encode(scenario: FinancialScenario) = scenario.reference.toJson()
-        .put("id", scenario.id).put("name", scenario.name)
+        .put("id", scenario.id).put("name", scenario.name).put("displayHorizon", scenario.displayHorizon)
         .put("revisions", JSONArray(scenario.previousReferences.map { it.toJson() }))
         .put("changes", JSONArray(scenario.changes.map {
             JSONObject().put("month", it.month.toString())
@@ -149,7 +149,7 @@ private fun decodeScenarios(array: JSONArray): List<FinancialScenario> {
                     })
             }, entry.optJSONArray("revisions")?.let { revisions ->
                 List(revisions.length()) { revisions.getJSONObject(it).scenarioReference() }
-            }.orEmpty())
+            }.orEmpty(), entry.optInt("displayHorizon", 12))
     }
 }
 

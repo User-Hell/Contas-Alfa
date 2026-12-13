@@ -100,6 +100,9 @@ internal interface PlanningDao {
     @Insert
     suspend fun addFixed(item: FixedItem)
 
+    @Query("DELETE FROM fixed_items WHERE id = :id")
+    suspend fun removeFixedRegistration(id: String): Int
+
     @Query("UPDATE fixed_items SET note = :note, symbol = :symbol, colorRgb = :colorRgb WHERE id = :id")
     suspend fun updateFixedAppearance(id: String, note: String?, symbol: String?, colorRgb: Int?): Int
 

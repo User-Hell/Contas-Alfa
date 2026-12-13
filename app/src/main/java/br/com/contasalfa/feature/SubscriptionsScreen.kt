@@ -37,6 +37,7 @@ internal fun SubscriptionsScreen(
     services: List<FixedSubscription>, month: YearMonth, busy: Boolean, error: String?,
     onBack: () -> Unit, onAdd: (FixedDraft) -> Unit, onManage: (FixedCommitment) -> Unit,
     onEnd: (String) -> Unit, onResume: (String) -> Unit, onHistory: () -> Unit,
+    fixedRegistration: FixedRegistrationAccess? = null,
 ) {
     var annual by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -116,7 +117,7 @@ internal fun SubscriptionsScreen(
         TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-    if (adding) FixedDialog(onClose = { adding = false }, initialSubscription = true) {
+    if (adding) FixedRegistration(fixedRegistration, subscription = true, busy = busy, error = error, close = { adding = false }) {
         adding = false
         onAdd(it)
     }

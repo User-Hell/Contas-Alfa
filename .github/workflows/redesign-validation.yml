@@ -64,7 +64,7 @@ jobs:
           adb shell wm size
           adb shell wm density
           adb shell settings get system font_scale
-          for composition in extrato-navegacao extrato-filtros extrato-editor extrato-exclusao projecoes ajustes backup armazenamento assinaturas extrato planejar cartoes cartoes-fatura limites limites-categoria metas reserva compras-revisao compras-confirmacao calendario-agenda calendario-projecoes home-top home-essential home-bento home-agenda home-analytical; do
+          for composition in v3-tipo v3-valor v3-pagamento v3-resumo v3-salvo extrato-navegacao extrato-filtros extrato-editor extrato-exclusao projecoes ajustes backup armazenamento assinaturas extrato planejar cartoes cartoes-fatura limites limites-categoria metas reserva compras-revisao compras-confirmacao calendario-agenda calendario-projecoes home-top home-essential home-bento home-agenda home-analytical; do
             if adb shell run-as br.com.contasalfa test -s "cache/rev2-$composition.png"; then
               capture="$RUNNER_TEMP/arcanum-$composition.png"
               adb exec-out run-as br.com.contasalfa cat "cache/rev2-$composition.png" > "$capture"

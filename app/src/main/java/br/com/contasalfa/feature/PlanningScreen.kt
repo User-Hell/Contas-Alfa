@@ -72,6 +72,7 @@ internal fun PlanningScreen(
     onFixedPaid: (String, Boolean) -> Unit,
     onEndFixed: (String) -> Unit,
     onCreateFixed: (FixedDraft) -> Unit,
+    fixedRegistration: FixedRegistrationAccess? = null,
     onCards: () -> Unit = {},
     saving: Boolean,
     error: String?,
@@ -542,7 +543,7 @@ internal fun PlanningScreen(
             configureLimit = null
         }
     }
-    if (creatingFixed) FixedDialog({ creatingFixed = false }) { draft ->
+    if (creatingFixed) FixedRegistration(fixedRegistration, busy = saving, error = error, close = { creatingFixed = false }) { draft ->
         onCreateFixed(draft)
         creatingFixed = false
     }

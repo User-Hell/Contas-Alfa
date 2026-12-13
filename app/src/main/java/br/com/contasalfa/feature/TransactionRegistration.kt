@@ -51,7 +51,11 @@ internal fun TransactionRegistration(
                 RegistrationChoice(income, "Receita", ArcanumLineIcons.Cash, RegistrationGreen))),
         RegistrationStep("Valor", "Qual foi o valor?", RegistrationInput.Money),
         RegistrationStep("Categoria", "Em qual categoria?", RegistrationInput.Choice, optional = true, hint = "Opcional",
-            options = categories.filterNot { it == "Sem categoria" }.map { RegistrationChoice(it, it) }),
+            options = categories.filterNot { it == "Sem categoria" }.map { category ->
+                val icon = limits.firstOrNull { it.name.equals(category, true) }?.symbol
+                    ?: br.com.contasalfa.data.defaultLimitIcon(category)
+                RegistrationChoice(category, category, ArcanumLineIcons.category(icon))
+            }),
         RegistrationStep("Data", "Quando foi?", RegistrationInput.Choice,
             options = listOf(RegistrationChoice("today", "Hoje"), RegistrationChoice("yesterday", "Ontem"), RegistrationChoice("other", "Outra data"))),
         RegistrationStep("Outra data", "Qual foi a data?", hint = "DD/MM/AAAA", length = 10,

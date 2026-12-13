@@ -61,7 +61,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
             title = "Nova coleção",
             steps = listOf(
                 RegistrationStep("Nome", "Como se chama a coleção?"),
-                RegistrationStep("Ícone", "Qual ícone representa a coleção?", RegistrationInput.Choice,
+                RegistrationStep("Ícone", "Qual ícone representa a coleção?", RegistrationInput.Choice, iconGrid = true,
                     options = collectionIcons.mapIndexed { index, icon ->
                         RegistrationChoice(icon, labels[index], illustrations[index])
                     }),

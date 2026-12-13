@@ -67,6 +67,7 @@ internal interface CardsDao {
     @Query("SELECT * FROM card_invoices WHERE cardId = :id AND month = :month")
     suspend fun invoice(id: String, month: String): SavedCardInvoice?
     @Upsert suspend fun save(card: BankCard)
+    @Query("DELETE FROM bank_cards WHERE id = :id") suspend fun removeCard(id: String): Int
     @Query("DELETE FROM card_purchases WHERE id = :id") suspend fun removePurchase(id: String): Int
     @Upsert suspend fun save(purchase: CardPurchase)
     @Upsert suspend fun save(invoice: SavedCardInvoice)
@@ -182,10 +183,16 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         dao.save(BankCard(id ?: UUID.randomUUID().toString(), name.trim(), color, closeDay, dueDay, limit, idealUsagePercent))
     }
 
+    internal suspend fun undoCardRegistration(id: String) = database.withTransaction {
+        require(dao.purchases().none { it.cardId == id } && dao.invoices().none { it.cardId == id })
+        check(dao.removeCard(id) == 1)
+    }
+
     suspend fun purchase(cardId: String, total: Long, count: Int, date: LocalDate, description: String, category: String,
         purchaseId: String = UUID.randomUUID().toString(),
+        registration: Boolean = false,
     ) = database.withTransaction {
-            require(count in 1..60 && total in count.toLong()..MAX_AMOUNT_CENTS)
+            require(count in 1..(if (registration) 60 else 24) && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
             val first = cardFirstInvoice(date, card.closeDay)
             val snapshot = database.cardSnapshot()
@@ -245,6 +252,30 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             require(dao.card(card.id) != null && invoice.total > 0)
             rules.recordMovement(invoice.key, history, invoice.settlement, invoice.total, invoice.plannedCents,
                 cents, settled, date)
+        }
+
+    internal suspend fun registerInvoicePayment(cardId: String, month: YearMonth, requested: Long?, date: LocalDate): Long =
+        database.withTransaction {
+            val card = checkNotNull(dao.card(cardId))
+            val rules = database.planningDao()
+            val history = rules.paymentHistory()
+            val invoice = database.cardSnapshot(history).invoice(card, month)
+            require(invoice.remainingCents > 0 && !invoice.paid)
+            require(invoice.payments.none { it.date == date }) { "Já existe um pagamento nesse dia." }
+            val cents = requested ?: invoice.remainingCents
+            require(cents in 1..invoice.remainingCents)
+            rules.recordMovement(invoice.key, history, invoice.settlement, invoice.total, invoice.plannedCents,
+                cents, cents == invoice.remainingCents, date)
+            cents
+        }
+
+    internal suspend fun undoInvoiceRegistration(cardId: String, month: YearMonth, date: LocalDate, cents: Long) =
+        database.withTransaction {
+            val rules = database.planningDao()
+            val key = invoicePaymentKey(cardId, month)
+            val row = rules.paymentHistory().rows(key).singleOrNull { it.data.paidEpochDay == date.toEpochDay() }
+            check(row?.data?.cents == cents)
+            rules.revertMovement(key, date)
         }
 
     suspend fun revertPayment(card: BankCard, month: YearMonth, date: LocalDate) =

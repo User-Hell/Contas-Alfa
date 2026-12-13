@@ -42,7 +42,9 @@ internal data class RegistrationStep(
     val hint: String? = null,
     val optional: Boolean = false,
     val options: List<RegistrationChoice> = emptyList(),
+    val contextualOptions: ((List<String>) -> List<RegistrationChoice>)? = null,
     val range: IntRange = 0..100,
+    val iconGrid: Boolean = false,
     val length: Int = 80,
     val validate: (String) -> Boolean = { it.isNotBlank() },
     val visible: (List<String>) -> Boolean = { true },
@@ -83,6 +85,8 @@ internal fun RegistrationWizard(
     initial: List<String> = List(steps.size) { "" },
     tint: (List<String>) -> Color = { RegistrationBlue },
     impact: (List<String>) -> String? = { null },
+    alternative: Pair<String, () -> Unit>? = null,
+    preview: @Composable (Int, List<String>) -> Unit = { _, _ -> },
 ) {
     var values by rememberSaveable { mutableStateOf(ArrayList(initial)) }
     val visible = steps.indices.filter { steps[it].visible(values) }
@@ -92,13 +96,16 @@ internal fun RegistrationWizard(
     var pending by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val accent = tint(values)
-    val step = steps.getOrNull(current)
+    fun resolved(index: Int) = steps[index].let { candidate ->
+        candidate.contextualOptions?.let { candidate.copy(options = it(values)) } ?: candidate
+    }
+    val step = current.takeIf { it in steps.indices }?.let(::resolved)
     fun set(index: Int, value: String) {
         values = ArrayList(values).apply { this[index] = value }
     }
     fun next(from: Int) {
         val shown = steps.indices.filter { steps[it].visible(values) }
-        val missing = shown.firstOrNull { !steps[it].optional && !steps[it].answered(values[it]) }
+        val missing = shown.firstOrNull { !steps[it].optional && !resolved(it).answered(values[it]) }
         current = if (editing) missing ?: steps.size else shown.firstOrNull { it > from } ?: steps.size
         if (current == steps.size) editing = false
     }
@@ -147,7 +154,7 @@ internal fun RegistrationWizard(
                             step == null -> {
                                 Text(title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                                 visible.firstOrNull { steps[it].input == RegistrationInput.Money }?.let { i ->
-                                    Text(steps[i].display(values[i]), color = accent, fontSize = 46.sp,
+                                    Text(resolved(i).display(values[i]), color = accent, fontSize = 46.sp,
                                         lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 impact(values)?.let { Text(it, color = WizardMuted, fontSize = 14.sp) }
@@ -158,7 +165,7 @@ internal fun RegistrationWizard(
                                             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 18.dp, vertical = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Text(steps[i].label, Modifier.weight(1f), color = WizardMuted, fontSize = 14.sp)
-                                                Text(steps[i].display(values[i]).ifBlank { "—" }, Modifier.weight(1f), color = WizardText,
+                                                Text(resolved(i).display(values[i]).ifBlank { "—" }, Modifier.weight(1f), color = WizardText,
                                                     textAlign = TextAlign.End, fontSize = 16.sp)
                                                 Text("›", color = WizardMuted)
                                             }
@@ -177,7 +184,7 @@ internal fun RegistrationWizard(
                                             cursorBrush = SolidColor(accent), modifier = Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 8.dp))
                                         HorizontalDivider(thickness = 2.dp, color = accent)
                                     }
-                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, select = { value ->
+                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
                                         pending = scope.launch { delay(230); next(index) }
@@ -187,13 +194,17 @@ internal fun RegistrationWizard(
                                     })
                                     else -> RegistrationNumber(step, values[index], accent) { set(index, it) }
                                 }
+                                preview(index, values)
+                                if (index == visible.first() && !editing && alternative != null) {
+                                    TextButton(onClick = alternative.second, enabled = !busy) { Text(alternative.first, color = WizardMuted) }
+                                }
                             }
                         }
                         error?.let { Text(it, Modifier.padding(top = 12.dp), color = RegistrationPink) }
                     }
                 }
                 Column(Modifier.padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 22.dp)) {
-                    val missing = visible.firstOrNull { !steps[it].optional && !steps[it].answered(values[it]) }
+                    val missing = visible.firstOrNull { !steps[it].optional && !resolved(it).answered(values[it]) }
                     Button(
                         onClick = {
                             pending?.cancel()
@@ -235,10 +246,32 @@ internal fun RegistrationWizard(
 
 @Composable
 private fun RegistrationChoices(
-    options: List<RegistrationChoice>, current: String, accent: Color, select: (String) -> Unit, clear: () -> Unit,
+    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, select: (String) -> Unit, clear: () -> Unit,
 ) {
     Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        options.forEach { option ->
+        if (grid) {
+            options.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { option ->
+                        val active = option.value == current
+                        Surface(onClick = { select(option.value) }, modifier = Modifier.weight(1f).semantics { selected = active },
+                            shape = RoundedCornerShape(20.dp), color = WizardSurface,
+                            border = BorderStroke(1.5.dp, if (active) accent else Color.Transparent)) {
+                            Column(Modifier.heightIn(min = 84.dp).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                                val tint = option.tint ?: accent
+                                Box(Modifier.size(36.dp).background(tint.copy(alpha = .16f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    option.icon?.let { Icon(it, null, Modifier.size(24.dp), tint = tint) }
+                                }
+                                Text(option.label, color = if (active) WizardText else WizardMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        } else options.forEach { option ->
             val marked = option.value == current
             val tint = option.tint ?: accent
             Surface(onClick = { select(option.value) }, modifier = Modifier.semantics { selected = marked },

@@ -45,6 +45,7 @@ internal fun FixedCenter(
     onMonth: (YearMonth) -> Unit,
     onBack: () -> Unit,
     onAdd: (FixedDraft) -> Unit,
+    fixedRegistration: FixedRegistrationAccess? = null,
     onManage: (FixedCommitment) -> Unit,
     onPaid: (FixedCommitment, Boolean) -> Unit,
     onLimits: () -> Unit,
@@ -166,7 +167,7 @@ internal fun FixedCenter(
         }
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
     }
-    if (adding) FixedDialog(onClose = { adding = false }) {
+    if (adding) FixedRegistration(fixedRegistration, income = kind == FixedKind.INCOME, busy = busy, error = error, close = { adding = false }) {
         adding = false
         onAdd(it)
     }

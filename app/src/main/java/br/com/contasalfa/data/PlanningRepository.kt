@@ -189,6 +189,13 @@ internal class PlanningRepository(
         return id
     }
 
+    internal suspend fun undoFixedRegistration(id: String) = database.withTransaction {
+        val history = dao.paymentHistory()
+        require(history.keys().none { it.id == id || decodeDatedFixedOccurrence(it.id)?.seriesId == id })
+        require(dao.allFixedAmountRevisions().none { it.id == id })
+        check(dao.removeFixedRegistration(id) == 1)
+    }
+
     fun subscriptions(today: LocalDate) = flow {
         importOnce()
         emitAll(database.invalidationTracker.createFlow(*obligationTables).map {

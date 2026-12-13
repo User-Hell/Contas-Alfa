@@ -84,6 +84,11 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         if (setting == ToolSetting.PLAN || setting == ToolSetting.DUE) schedule()
     }
 
+    fun suppressReminder(key: String) {
+        prefs.edit().putInt("lead:$key", -1).apply()
+        settings.value = readSettings()
+    }
+
     fun setLead(key: String?, days: Int?) {
         require(days == null || days in 0..30)
         val name = key?.let { "lead:$it" } ?: "leadDays"

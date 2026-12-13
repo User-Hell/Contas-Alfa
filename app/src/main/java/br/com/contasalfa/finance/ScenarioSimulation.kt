@@ -50,6 +50,7 @@ internal data class FinancialScenario(
     val reference: ScenarioReference,
     val changes: List<ScenarioChange> = emptyList(),
     val previousReferences: List<ScenarioReference> = emptyList(),
+    val displayHorizon: Int = 12,
 ) {
     val referenceVersion: Int get() = previousReferences.size + 1
 

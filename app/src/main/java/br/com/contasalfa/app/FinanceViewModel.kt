@@ -132,6 +132,22 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    internal fun registerFixed(month: YearMonth, draft: FixedDraft, suppressReminder: Boolean, done: (String) -> Unit) {
+        var id = ""
+        write(_settingsState, "Não foi possível criar o compromisso.", { done(id) }) {
+            id = planning.addFixed(month, draft)
+            if (suppressReminder) tools.suppressReminder("fixed:$id")
+            else draft.reminderDays?.let { tools.setLead("fixed:$id", it) }
+        }
+    }
+
+    internal fun undoFixedRegistration(id: String, done: () -> Unit) {
+        write(_settingsState, "Não foi possível desfazer o compromisso.", done) {
+            planning.undoFixedRegistration(id)
+            tools.setLead("fixed:$id", null)
+        }
+    }
+
     fun setCommitmentPaid(month: YearMonth, id: String, paid: Boolean) {
         write(_settingsState, "Não foi possível atualizar o fixo.") { planning.setPaid(month, id, paid) }
     }
@@ -373,7 +389,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         val purchaseId = java.util.UUID.randomUUID().toString()
         write(_editorState, "Não foi possível salvar a compra no cartão.", { onSaved(purchaseId) }) {
             cards.purchase(cardId, transaction.amountCents, count, LocalDate.ofEpochDay(transaction.dateEpochDay),
-                transaction.description, transaction.category, purchaseId)
+                transaction.description, transaction.category, purchaseId, registration = true)
         }
     }
 

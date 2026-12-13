@@ -55,6 +55,7 @@ internal fun PlanEditor(
     onGoals: () -> Unit,
     onSave: (Long?) -> Unit,
     onOpenRecords: (() -> Unit)? = null,
+    fixedRegistration: FixedRegistrationAccess? = null,
 ) {
     var target by rememberSaveable(summary.month.toString()) {
         mutableStateOf(summary.savingsTargetCents?.let(::moneyInput).orEmpty())
@@ -156,7 +157,7 @@ internal fun PlanEditor(
             Text("Salvar planejamento")
         }
     }
-    if (adding) FixedDialog(onClose = { adding = false }, initialIncome = true) {
+    if (adding) FixedRegistration(fixedRegistration, income = true, busy = busy, error = error, close = { adding = false }) {
         adding = false
         onAddIncome(it)
     }

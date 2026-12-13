@@ -251,7 +251,8 @@ internal fun ToolDetail(
                 due.forEach { payment ->
                     PaymentLine(payment)
                     TextButton(onClick = { editing = payment.preferenceKey }) {
-                        Text("Mais detalhes · lembrar ${config.lead(payment.preferenceKey)} dias antes")
+                        val lead = config.lead(payment.preferenceKey)
+                        Text(if (lead < 0) "Mais detalhes · sem lembrete" else "Mais detalhes · lembrar $lead dias antes")
                     }
                 }
             }
