@@ -18,6 +18,8 @@ import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+internal const val MAX_CARD_REGISTRATION_INSTALLMENTS = 60
+
 @Entity(tableName = "bank_cards")
 data class BankCard(
     @PrimaryKey val id: String,
@@ -192,7 +194,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         purchaseId: String = UUID.randomUUID().toString(),
         registration: Boolean = false,
     ) = database.withTransaction {
-            require(count in 1..(if (registration) 60 else 24) && total in count.toLong()..MAX_AMOUNT_CENTS)
+            require(count in 1..(if (registration) MAX_CARD_REGISTRATION_INSTALLMENTS else 24) && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
             val first = cardFirstInvoice(date, card.closeDay)
             val snapshot = database.cardSnapshot()

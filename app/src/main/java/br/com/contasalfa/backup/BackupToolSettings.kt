@@ -36,6 +36,8 @@ internal class BackupToolSettings(private val context: Context) {
 
 internal fun isBackupToolSetting(key: String, value: Any?): Boolean = when {
     ToolSetting.entries.any { it.name == key } -> value is Boolean
-    key == "leadDays" || key.startsWith("lead:") && key.length in 6..256 -> value is Int && value in 0..30
+    key == "leadDays" -> value is Int && value in 0..30
+    key.startsWith("lead:") && key.length in 6..256 ->
+        value is Int && (value in 0..30 || value == -1 && key.startsWith("lead:fixed:"))
     else -> false
 }

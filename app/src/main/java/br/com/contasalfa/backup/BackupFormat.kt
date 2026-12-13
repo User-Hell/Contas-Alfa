@@ -369,7 +369,7 @@ private fun validateRow(table: String, row: ContentValues) {
         "card_purchases" -> {
             val count = row.getAsInteger("count")
             val total = row.getAsLong("totalCents")
-            require(count in 1..24 && total >= count.toLong())
+            require(count in 1..br.com.contasalfa.data.MAX_CARD_REGISTRATION_INSTALLMENTS && total >= count.toLong())
             row.getAsString("advancedParts")?.let { encoded ->
                 require(row.getAsString("stopMonth") == null && row.getAsString("stoppedAs") == null)
                 br.com.contasalfa.finance.decodeCardAdvances(encoded, YearMonth.parse(row.getAsString("firstInvoice")), count, total)

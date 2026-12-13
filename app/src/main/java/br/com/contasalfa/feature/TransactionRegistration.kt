@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.ArcanumLineIcons
 import br.com.contasalfa.app.FinanceViewModel
 import br.com.contasalfa.data.BankCard
+import br.com.contasalfa.data.MAX_CARD_REGISTRATION_INSTALLMENTS
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.categorySpending
@@ -49,7 +50,7 @@ internal fun TransactionRegistration(
         RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
             options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) }),
         RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions),
-        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..60,
+        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS,
             visible = { it[3] == "other" }),
     ) else listOf(
         RegistrationStep("Tipo", "O que você vai lançar?", RegistrationInput.Choice,
@@ -77,7 +78,7 @@ internal fun TransactionRegistration(
             visible = { it[0] == expense && it[5] == credit }),
         RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions,
             visible = { it[0] == expense && it[5] == credit }),
-        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..60,
+        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS,
             visible = { it[0] == expense && it[5] == credit && it[7] == "other" }),
         RegistrationStep("Nome", "Quer dar um nome?", optional = true, hint = "Opcional"),
     )

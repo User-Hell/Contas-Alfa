@@ -39,7 +39,9 @@ class RegistrationNavigationTest {
         }
         fun capture(name: String) {
             compose.waitForIdle()
-            val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.waitForIdle(350, 5_000)
+            val bitmap = checkNotNull(automation.takeScreenshot())
             File(compose.activity.cacheDir, "rev2-v3-$name.png").outputStream().use {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
@@ -58,10 +60,10 @@ class RegistrationNavigationTest {
             capture("valor")
             tap("Continuar")
             tap("Pular")
-            tap("Hoje")
+            compose.onNodeWithTag("registration-choice-today").performClick()
             visible("Como você pagou?")
             capture("pagamento")
-            tap("Pix")
+            compose.onNodeWithTag("registration-choice-pix").performClick()
             visible("Quer dar um nome?")
             compose.onNode(hasSetTextAction()).performTextReplacement(label)
             tap("Continuar")

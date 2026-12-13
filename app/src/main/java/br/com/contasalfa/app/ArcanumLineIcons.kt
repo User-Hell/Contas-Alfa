@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 internal object ArcanumLineIcons {
+    val Mark = icon("Arcanum", "M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z")
     val Home = icon("Home", "M4 11l8-7 8 7M6 10v10h12V10")
     val List = icon("List", "M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1")
     val Target = icon("Target", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 12h.1")

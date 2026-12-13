@@ -87,7 +87,7 @@ internal fun ToolsDrawer(
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(42.dp).background(colors.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Icon(icons.Target, null, Modifier.size(24.dp), tint = colors.onPrimary)
+                    Icon(icons.Mark, null, Modifier.size(24.dp), tint = colors.onPrimary)
                 }
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }

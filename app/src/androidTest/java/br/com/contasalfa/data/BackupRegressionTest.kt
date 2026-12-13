@@ -149,6 +149,22 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun directRegistrationWithSixtyInstallmentsSurvivesBackup() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val cards = CardRepository(db)
+            val first = YearMonth.of(2026, 6)
+            cards.saveCard("Cartão", 0, 20, 25, 10_000)
+            val card = cards.state.first().cards.single()
+            cards.purchase(card.id, 6_000, 60, first.atDay(1), "Compra de teste", "", "direct-60", registration = true)
+            val archive = backups.readBackup(export(backups).inputStream())
+            cards.undoPurchaseRegistration("direct-60")
+            backups.restore(archive, replace = true)
+            val restored = cards.state.first()
+            assertEquals(60, restored.purchases.single().count)
+            assertEquals(100L, restored.invoice(card, first.plusMonths(59)).total)
+        }
+    }
+
     @Test fun realCardAdvanceSurvivesBackupWithoutGeneratingPayment() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val cards = CardRepository(db)
