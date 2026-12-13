@@ -103,6 +103,11 @@ internal fun LimitSuggestions(
     )
 }
 
+internal class LimitRegistrationAccess(
+    val create: (CategoryLimitChange, () -> Unit) -> Unit,
+    val undo: (CategoryLimitChange, () -> Unit) -> Unit,
+)
+
 @Composable
 internal fun LimitEditor(
     limits: List<CategoryLimit>,
@@ -118,7 +123,59 @@ internal fun LimitEditor(
     onDiscard: (() -> Unit)? = null,
     transactions: List<TransactionEntity>,
     scheduledLimits: Flow<Map<String, ScheduledCategoryLimit>>? = null,
+    registration: LimitRegistrationAccess? = null,
 ) {
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    if (current == null && registration != null && !advanced) {
+        val used = limits.map { it.name.lowercase() }.toSet()
+        val choices = (listOf(suggestedName) + categories + limitTemplates.map { it.name })
+            .filterNot(::isUncategorized).filterNot { it.lowercase() in used }.distinctBy { it.lowercase() }
+        var savedName by rememberSaveable { mutableStateOf<String?>(null) }
+        var savedCents by rememberSaveable { mutableStateOf(0L) }
+        var recurringRegistration by rememberSaveable { mutableStateOf(false) }
+        val offered = (choices + listOfNotNull(savedName)).distinctBy { it.lowercase() }
+        RegistrationWizard(
+            title = "Novo limite",
+            steps = listOf(
+                RegistrationStep("Categoria", "Para qual categoria?", RegistrationInput.Choice,
+                    options = offered.map { name -> RegistrationChoice(name, name,
+                        br.com.contasalfa.app.ArcanumLineIcons.category(defaultLimitIcon(name))) }),
+                RegistrationStep("Valor", "Qual o limite?", RegistrationInput.Money),
+                RegistrationStep("Período", "Por quanto tempo vale?", RegistrationInput.Choice,
+                    hint = "O Arcanum controla o limite por competência mensal.",
+                    options = listOf(RegistrationChoice("one", "Só neste mês"), RegistrationChoice("monthly", "Neste mês e nos próximos"))),
+            ),
+            initial = listOf(suggestedName, suggestedCents?.toString().orEmpty(), ""),
+            busy = busy, error = error, close = onClose,
+            alternative = "Categoria e opções avançadas" to { advanced = true },
+            impact = { values ->
+                values[1].toLongOrNull()?.let { cents ->
+                    val remaining = cents - categorySpending(transactions, values[0]).cents
+                    if (remaining >= 0) "Restam ${formatMoney(remaining)} do limite"
+                    else "Gastos atuais excedem o limite em ${formatMoney(-remaining)}"
+                }
+            },
+            save = { values, done ->
+                val change = CategoryLimitChange(null, values[0], values[1].toLong(),
+                    defaultLimitIcon(values[0]), recurring = values[2] == "monthly")
+                registration.create(change) {
+                    savedName = change.name
+                    savedCents = checkNotNull(change.cents)
+                    recurringRegistration = change.recurring
+                    done()
+                }
+            },
+            undo = { done ->
+                savedName?.let { name ->
+                    registration.undo(CategoryLimitChange(null, name, savedCents, defaultLimitIcon(name), recurringRegistration)) {
+                        savedName = null
+                        done()
+                    }
+                }
+            },
+        )
+        return
+    }
     var name by rememberSaveable { mutableStateOf(current?.name ?: suggestedName) }
     var amount by rememberSaveable { mutableStateOf((current?.baseCents ?: suggestedCents)?.let(::moneyInput).orEmpty()) }
     var iconName by rememberSaveable { mutableStateOf((current?.symbol ?: suggestedIcon).name) }

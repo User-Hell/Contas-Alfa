@@ -153,6 +153,33 @@ internal class PlanningRepository(
         }
     }
 
+    internal suspend fun registerLimit(month: YearMonth, change: CategoryLimitChange) {
+        importOnce()
+        database.withTransaction {
+            val name = change.name
+            val period = month.toString()
+            require(change.previous == null && change.cents != null && !change.carry)
+            require(!dao.limitExists(period, name))
+            require(dao.limitRulesThrough(period).none { it.name.equals(name, true) }) {
+                "Esta categoria já tem uma regra. Use o editor do limite existente."
+            }
+            saveLimits(month, listOf(change))
+        }
+    }
+
+    internal suspend fun undoLimitRegistration(month: YearMonth, change: CategoryLimitChange) = database.withTransaction {
+        val period = month.toString()
+        if (change.recurring) {
+            val expected = CategoryLimitRule(period, change.name, change.cents, change.icon.name, false)
+            require(expected in dao.limitRulesAt(period))
+            dao.deleteLimitRule(period, change.name)
+        } else {
+            val expected = CategoryLimit(period, change.name, checkNotNull(change.cents), change.icon.name)
+            require(expected in dao.limitOverrides(period, period))
+            dao.deleteLimit(period, change.name)
+        }
+    }
+
     suspend fun addFixed(month: YearMonth, name: String, cents: Long, income: Boolean) {
         addFixed(month, FixedDraft(name, cents, income, null, "", null, null, null))
     }

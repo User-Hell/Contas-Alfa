@@ -128,6 +128,7 @@ internal fun HomeScreen(
     onFixedPaid: (String, Boolean) -> Unit,
     onCreateFixed: (FixedDraft) -> Unit,
     fixedRegistration: FixedRegistrationAccess? = null,
+    limitRegistration: LimitRegistrationAccess? = null,
     onCreditPaid: (Boolean) -> Unit,
     onStatement: () -> Unit,
     cardShortcut: @Composable () -> Unit = {},
@@ -417,7 +418,7 @@ internal fun HomeScreen(
     limitTemplates.firstOrNull { it.name == configuringLimit }?.let { template ->
         LimitEditor(limits, planningBusy, planningError, { configuringLimit = null }, onSaveLimit,
             suggestedName = template.name, suggestedCents = template.cents, suggestedIcon = template.icon,
-            transactions = recent, scheduledLimits = scheduledLimits)
+            transactions = recent, scheduledLimits = scheduledLimits, registration = limitRegistration)
     }
     if (creatingFixed) FixedRegistration(fixedRegistration, busy = planningBusy, error = planningError, close = { creatingFixed = false }) { draft ->
         creatingFixed = false

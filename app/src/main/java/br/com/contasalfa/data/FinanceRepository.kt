@@ -307,6 +307,24 @@ class FinanceRepository internal constructor(
         }
     }
 
+    internal suspend fun registerUnexpectedExpense(
+        entry: TransactionEntity, reserve: ReserveLedgerRepository, operationId: String?,
+    ): Pair<Long, List<Long?>> = database.withTransaction {
+        require(entry.id == 0L && entry.type == TransactionType.EXPENSE)
+        val id = saveTransaction(entry, null, 1)
+        val receipt = if (operationId == null) emptyList() else reserve.registerMovement(
+            operationId, LocalDate.ofEpochDay(entry.dateEpochDay), EMERGENCY_RESERVE_ID, -entry.amountCents,
+        )
+        id to receipt
+    }
+
+    internal suspend fun undoUnexpectedExpense(
+        id: Long, reserve: ReserveLedgerRepository, operationId: String?, receipt: List<Long?>,
+    ) = database.withTransaction {
+        if (operationId != null) reserve.undoMovementRegistration(operationId, EMERGENCY_RESERVE_ID, receipt)
+        deleteTransaction(id)
+    }
+
     suspend fun deleteTransaction(id: Long) {
         database.withTransaction {
             require(!database.checkoutDao().ownsExpense(id)) {

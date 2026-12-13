@@ -17,6 +17,9 @@ check(!testSigning || ciAllowed) { "A chave temporária serve apenas para a auto
 val previewBuild = providers.gradleProperty("arcanum.preview").orNull == "true"
 check(!previewBuild || (ciAllowed && testSigning)) { "O Preview só pode ser gerado no CI com assinatura de teste." }
 
+val registrationTest = providers.gradleProperty("arcanum.registrationTest").orNull == "true"
+check(!registrationTest || (ciAllowed && testSigning)) { "O APK de teste de cadastros exige assinatura de teste no CI." }
+
 android {
     testBuildType = providers.gradleProperty("arcanum.testBuildType").orElse("debug").get()
     signingConfigs {
@@ -48,7 +51,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = if (previewBuild) "br.com.contasalfa.preview" else "br.com.contasalfa"
+        applicationId = when {
+            registrationTest -> "br.com.contasalfa.cadastros.test"
+            previewBuild -> "br.com.contasalfa.preview"
+            else -> "br.com.contasalfa"
+        }
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 32

@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +46,7 @@ internal data class RegistrationStep(
     val contextualOptions: ((List<String>) -> List<RegistrationChoice>)? = null,
     val range: IntRange = 0..100,
     val iconGrid: Boolean = false,
+    val swatches: Boolean = false,
     val length: Int = 80,
     val validate: (String) -> Boolean = { it.isNotBlank() },
     val visible: (List<String>) -> Boolean = { true },
@@ -152,12 +154,16 @@ internal fun RegistrationWizard(
                                     fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                             }
                             step == null -> {
-                                Text(title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                                visible.firstOrNull { steps[it].input == RegistrationInput.Money }?.let { i ->
-                                    Text(resolved(i).display(values[i]), color = accent, fontSize = 46.sp,
-                                        lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
+                                Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    val amountIndex = visible.firstOrNull { steps[it].input == RegistrationInput.Money }
+                                    Text(title, fontSize = if (amountIndex == null) 30.sp else 14.sp,
+                                        color = if (amountIndex == null) WizardText else WizardMuted, fontWeight = FontWeight.SemiBold)
+                                    amountIndex?.let { i ->
+                                        Text(resolved(i).display(values[i]), color = accent, fontSize = 46.sp,
+                                            lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    impact(values)?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 14.sp) }
                                 }
-                                impact(values)?.let { Text(it, color = WizardMuted, fontSize = 14.sp) }
                                 Column(Modifier.padding(top = 18.dp).clip(RoundedCornerShape(22.dp)).background(WizardSurface)) {
                                     visible.forEachIndexed { row, i ->
                                         if (row > 0) HorizontalDivider(color = WizardField)
@@ -177,6 +183,7 @@ internal fun RegistrationWizard(
                                 val index = current
                                 Text(step.question, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
                                 step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 15.sp) }
+                                if (step.swatches) preview(index, values)
                                 when (step.input) {
                                     RegistrationInput.Text -> {
                                         BasicTextField(values[index], { set(index, it.take(step.length)) }, singleLine = true,
@@ -184,17 +191,17 @@ internal fun RegistrationWizard(
                                             cursorBrush = SolidColor(accent), modifier = Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 8.dp))
                                         HorizontalDivider(thickness = 2.dp, color = accent)
                                     }
-                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, select = { value ->
+                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
-                                        pending = scope.launch { delay(230); next(index) }
+                                        if (!step.swatches) pending = scope.launch { delay(230); next(index) }
                                     }, clear = {
                                         pending?.cancel()
                                         set(index, "")
                                     })
                                     else -> RegistrationNumber(step, values[index], accent) { set(index, it) }
                                 }
-                                preview(index, values)
+                                if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {
                                     TextButton(onClick = alternative.second, enabled = !busy) { Text(alternative.first, color = WizardMuted) }
                                 }
@@ -246,10 +253,21 @@ internal fun RegistrationWizard(
 
 @Composable
 private fun RegistrationChoices(
-    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, select: (String) -> Unit, clear: () -> Unit,
+    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, swatches: Boolean, select: (String) -> Unit, clear: () -> Unit,
 ) {
     Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (grid) {
+        if (swatches) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                options.forEach { option ->
+                    val active = option.value == current
+                    Surface(onClick = { select(option.value) },
+                        modifier = Modifier.weight(1f, fill = false).size(54.dp)
+                            .semantics { selected = active; contentDescription = option.label },
+                        shape = RoundedCornerShape(50), color = option.tint ?: accent,
+                        border = BorderStroke(3.dp, if (active) WizardText else Color.Transparent)) {}
+                }
+            }
+        } else if (grid) {
             options.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { option ->
@@ -274,7 +292,7 @@ private fun RegistrationChoices(
         } else options.forEach { option ->
             val marked = option.value == current
             val tint = option.tint ?: accent
-            Surface(onClick = { select(option.value) }, modifier = Modifier.semantics { selected = marked },
+            Surface(onClick = { select(option.value) }, modifier = Modifier.testTag("registration-choice-${option.value}").semantics { selected = marked },
                 shape = RoundedCornerShape(20.dp), color = WizardSurface,
                 border = BorderStroke(1.5.dp, if (marked) accent else Color.Transparent)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 18.dp),
@@ -304,9 +322,14 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
         RegistrationInput.Money -> {
             Column(Modifier.fillMaxWidth().padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val amount = formatMoney(value.toLongOrNull() ?: 0)
-                Text(amount, color = accent.copy(alpha = if (step.answered(value)) 1f else .4f),
-                    fontSize = if (value.length > 7) 52.sp else 58.sp, lineHeight = 64.sp,
-                    letterSpacing = (-1.5).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                val color = accent.copy(alpha = if (step.answered(value)) 1f else .4f)
+                Row(Modifier.semantics { contentDescription = amount }, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("R$", color = color.copy(alpha = color.alpha * .7f), fontSize = 22.sp)
+                    Text(amount.substringAfter("R$").trim(), color = color,
+                        fontSize = if (value.length > 7) 52.sp else 58.sp, lineHeight = 64.sp,
+                        letterSpacing = (-1.5).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                }
                 Spacer(Modifier.height(24.dp))
                 listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", "⌫")).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {

@@ -138,6 +138,7 @@ fun TransactionsScreen(
     expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
     financialMonthStart: Int = 1,
     categoryIcons: Map<String, br.com.contasalfa.data.LimitIcon> = emptyMap(),
+    categoryColors: Map<String, Int> = emptyMap(),
 ) {
     var type by rememberSaveable {
         mutableStateOf(if (initialExpensesOnly) LedgerFilterType.EXPENSE else LedgerFilterType.ALL)
@@ -379,6 +380,7 @@ fun TransactionsScreen(
                 TransactionList(listOf(entry), onEdit, showDate = false, integrated = true,
                     requestDelete = onDelete?.let { { id -> deleting = id } },
                     categoryIcon = categoryIcons[entry.category.lowercase()],
+                    categoryColor = categoryColors[entry.category.lowercase()],
                     sourceLabel = when (expenseSources[entry.id]) {
                         LedgerExpenseSource.EVERYDAY -> "Avulso"
                         else -> LedgerFilterType.entries.firstOrNull { it.source != null && it.source == expenseSources[entry.id] }?.label
@@ -557,6 +559,7 @@ internal fun TransactionList(
     integrated: Boolean = false,
     sourceLabel: String? = null,
     categoryIcon: br.com.contasalfa.data.LimitIcon? = null,
+    categoryColor: Int? = null,
 ) {
     if (transactions.isEmpty()) {
         Text("Nenhum lançamento encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -569,7 +572,7 @@ internal fun TransactionList(
         val tint = when {
             income -> incomeAccent()
             transaction.isManagedPayment -> colors.primary
-            else -> colors.error
+            else -> categoryColor?.let { Color(it or 0xff000000.toInt()) } ?: colors.error
         }
         val rowStyle = when {
             integrated -> Modifier.background(colors.background)

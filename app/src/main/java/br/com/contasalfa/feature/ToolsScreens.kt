@@ -65,6 +65,7 @@ internal fun ToolsButton(open: () -> Unit) {
 @Composable
 internal fun ToolsDrawer(
     count: Int, cardCount: Int, budget: MonthlyBudget?, activeTab: AppTab,
+    fixedSummary: String?, goalSummary: String?, reserveSummary: String?,
     onPrimary: (AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>,
     setGroup: (Boolean, Boolean) -> Unit, onSettings: () -> Unit, available: Long?,
     openDestination: (String) -> Unit, close: () -> Unit, select: (ToolPage) -> Unit,
@@ -116,10 +117,15 @@ internal fun ToolsDrawer(
             val organization = listOf(
                 DrawerEntry("Cartões", CARDS_ROUTE, icons.Card, colors.tertiary, "$cardCount cartões"),
                 DrawerEntry("Fixos e recorrências", FIXED_CENTER_ROUTE, icons.Repeat, warning,
-                    budget?.let { "${it.paymentsSettled} de ${it.paymentCount} pagos" }),
-                DrawerEntry("Limites", "drawer-limits", icons.Gauge, colors.primary, budget?.limitRemainingCents?.let(::formatMoney)),
-                DrawerEntry("Metas", "financial-goals", icons.Target, colors.error),
-                DrawerEntry("Reserva", "emergency-reserve", icons.Shield, green),
+                    fixedSummary),
+                DrawerEntry("Limites", "drawer-limits", icons.Gauge, colors.primary,
+                    budget?.let { summary ->
+                        val limit = summary.plannedEverydayLimitCents?.takeIf { it > 0 } ?: return@let null
+                        val remaining = summary.limitRemainingCents ?: return@let null
+                        "${(limitUsageRatio(limit - remaining, limit) * 100).toInt()}% usado"
+                    }),
+                DrawerEntry("Metas", "financial-goals", icons.Target, colors.error, goalSummary),
+                DrawerEntry("Reserva", "emergency-reserve", icons.Shield, green, reserveSummary),
             )
             val insights = listOf(
                 DrawerEntry("Análises", br.com.contasalfa.app.OVERVIEW_ROUTE, icons.Chart, colors.primary),

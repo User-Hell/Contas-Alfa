@@ -63,6 +63,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
     var preview by remember { mutableStateOf<ValidatedBackup?>(null) }
     var replace by remember { mutableStateOf(false) }
     var resetName by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmFinancialReset by rememberSaveable { mutableStateOf(false) }
     var usage by remember { mutableStateOf<AppStorageUsage?>(null) }
     LaunchedEffect(backups, busy) {
         if (storageScreen && !busy) usage = try { backups.storageUsage() } catch (_: java.io.IOException) { null }
@@ -234,7 +235,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
             DataPanel("Gerenciar dados") {
                 TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache") }
                 DataResetScope.entries.forEach { choice ->
-                    TextButton(enabled = !busy, onClick = { resetName = choice.name }) { Text(choice.label) }
+                    TextButton(enabled = !busy, onClick = { confirmFinancialReset = false; resetName = choice.name }) { Text(choice.label) }
                 }
             }
             DataPanel("Diagnóstico técnico") {
@@ -303,12 +304,16 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
 
     resetName?.let { name ->
         val reset = DataResetScope.valueOf(name)
+        val financial = reset != DataResetScope.PREFERENCES
+        val finalStep = !financial || confirmFinancialReset
+        val closeReset = { resetName = null; confirmFinancialReset = false }
         AlertDialog(
-            onDismissRequest = { if (!busy) resetName = null },
-            title = { Text(reset.label) },
+            onDismissRequest = { if (!busy) closeReset() },
+            title = { Text(if (financial && finalStep) "Confirmar exclusão dos dados?" else reset.label) },
             text = {
                 Column {
                     Text(reset.details)
+                    if (financial && finalStep) Text("Confirmação final. Para recuperar os dados depois, será necessário restaurar um backup.")
                     TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") }) {
                         Text("Criar backup antes")
                     }
@@ -319,14 +324,19 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
             },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
-                    run("Não foi possível concluir a redefinição.") {
+                    if (!finalStep) confirmFinancialReset = true
+                    else run("Não foi possível concluir a redefinição.") {
                         backups.resetData(reset)
-                        resetName = null
+                        closeReset()
                         message = "Redefinição concluída."
                     }
-                }) { Text("Confirmar redefinição", color = MaterialTheme.colorScheme.error) }
+                }) { Text(when {
+                    !finalStep -> "Continuar"
+                    financial -> "Apagar dados"
+                    else -> "Confirmar redefinição"
+                }, color = if (finalStep) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { resetName = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(enabled = !busy, onClick = closeReset) { Text("Cancelar") } },
         )
     }
 

@@ -94,6 +94,7 @@ import br.com.contasalfa.feature.TransactionEditorScreen
 import br.com.contasalfa.feature.TransactionsScreen
 import br.com.contasalfa.finance.CalendarEventSource
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.limitedCreditExposure
 import java.time.YearMonth
@@ -189,6 +190,11 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         month, { draft, suppressReminder, done -> model.registerFixed(month, draft, suppressReminder, done) }, model::undoFixedRegistration,
     )
 
+    fun limitRegistration(month: YearMonth) = br.com.contasalfa.feature.LimitRegistrationAccess(
+        { change, done -> model.registerLimit(month, change, done) },
+        { change, done -> model.undoLimitRegistration(month, change, done) },
+    )
+
     fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE, cardId: String? = null) {
         model.clearEditorError()
         editorType = type
@@ -254,10 +260,23 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             val drawerBudget = monthData?.let { calculateMonthlyBudget(it.summary, LocalDate.now()) }
             val groups by model.drawerGroups.collectAsStateWithLifecycle()
             val weekEnd = LocalDate.now().plusDays(7)
+            val goals = if (drawerVisible && balancesHidden == false) {
+                model.reserveLedger.state.collectAsStateWithLifecycle(initialValue = emptyList()).value
+            } else emptyList()
+            val reserve = goals.firstOrNull { it.account.id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID }
+            val activeGoals = goals.filter { it.account.id != br.com.contasalfa.data.EMERGENCY_RESERVE_ID &&
+                it.account.status == br.com.contasalfa.finance.GoalStatus.ACTIVE.name }
+            val fixed = monthData?.commitments.orEmpty().filter {
+                !it.income && it.installment == null && it.displayCompetence == overviewMonth
+            }
+            val fixedSummary = if (monthData == null) null else "${fixed.count { it.settled }} de ${fixed.size} pagos"
             ToolsDrawer(
                 count = due.count { it.due <= weekEnd },
                 cardCount = cards.cards.size,
                 budget = drawerBudget.takeIf { balancesHidden == false },
+                fixedSummary = fixedSummary,
+                goalSummary = activeGoals.takeIf { it.isNotEmpty() }?.let { "${it.size} ativas" },
+                reserveSummary = reserve?.savedCents?.let(::formatMoney),
                 activeTab = AppTab.fromRoute(route),
                 onPrimary = { tab ->
                     coroutineScope.launch { drawer.close(); openTab(tab) }
@@ -389,6 +408,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                 onManageStatement = { manageStatement(overviewMonth) },
                                 onCreateFixed = { model.addCommitment(overviewMonth, it) },
                                 fixedRegistration = fixedRegistration(overviewMonth),
+                                limitRegistration = limitRegistration(overviewMonth),
                                 onCreditPaid = { model.setStatementPaid(overviewMonth, it) },
                                 onStatement = { openReport(overviewMonth, HISTORY_ROUTE) },
                                 cardShortcut = { CardHomeTile(cards, overviewMonth) { openDetail(CARDS_ROUTE) } },
@@ -620,7 +640,13 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onFinancialMonthStart = model::setFinancialMonthStart,
                             onOpenData = { openDetail("backup-settings") },
                             onOpenStorage = { openDetail("storage-settings") },
-                            onOpenExports = { openExtract(overviewMonth, fromReport = true) })
+                            onOpenExports = { openExtract(overviewMonth, fromReport = true) },
+                            onAddCategory = { model.clearPaymentError(); openDetail("registration-category") },
+                        )
+                    }
+
+                    composable("registration-category") {
+                        br.com.contasalfa.feature.CategoryRegistration(model) { nav.popBackStack() }
                     }
 
                     composable("backup-settings") {
@@ -801,6 +827,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     onManageStatement = { manageStatement(planningPeriod) },
                                     onCreateFixed = { model.addCommitment(planningPeriod, it) },
                                     fixedRegistration = fixedRegistration(planningPeriod),
+                                    limitRegistration = limitRegistration(planningPeriod),
                                     onCards = { openDetail(CARDS_ROUTE) },
                                     onTools = showTools,
                                     onPlanTool = { openDetail(ToolPage.PLAN.route) },
@@ -945,6 +972,7 @@ private fun ExtractRoute(
 ) {
     val data = ledgerMonth(model, month)
     val limits by remember(model, month) { model.categoryLimits(month) }.collectAsStateWithLifecycle(emptyList())
+    val presentation by model.limitPresentation.collectAsStateWithLifecycle(emptyMap())
     val enabled by model.mascotEnabled.collectAsStateWithLifecycle()
     val startDay by model.financialMonthStart.collectAsStateWithLifecycle()
     key(filterRequest, startDay) {
@@ -954,7 +982,16 @@ private fun ExtractRoute(
             onMonthChange = onMonthChange, onViewOverview = onViewOverview,
             onViewHistory = onViewHistory, onViewCalendar = onViewCalendar,
             initialCategory = category, initialExpensesOnly = expensesOnly, initialDay = day,
-            categoryIcons = limits.associate { it.name.lowercase() to it.symbol },
+            categoryIcons = limits.associate { it.name.lowercase() to it.symbol } + presentation.values.mapNotNull {
+                val name = it.categoryName
+                val icon = it.categoryIcon
+                if (name != null && icon != null) name.lowercase() to icon else null
+            }.toMap(),
+            categoryColors = presentation.values.mapNotNull {
+                val name = it.categoryName
+                val color = it.color
+                if (name != null && color != null) name.lowercase() to color else null
+            }.toMap(),
             onDelete = { model.deleteTransaction(it) {} },
             onTools = onTools,
         )

@@ -73,6 +73,7 @@ internal fun PlanningScreen(
     onEndFixed: (String) -> Unit,
     onCreateFixed: (FixedDraft) -> Unit,
     fixedRegistration: FixedRegistrationAccess? = null,
+    limitRegistration: LimitRegistrationAccess? = null,
     onCards: () -> Unit = {},
     saving: Boolean,
     error: String?,
@@ -568,7 +569,7 @@ internal fun PlanningScreen(
             LimitEditor(
                 limits, saving, error, { editing = null }, onSaveLimit,
                 current = limits.firstOrNull { it.name == initial }, categories = categories,
-                transactions = transactions, scheduledLimits = scheduledLimits,
+                transactions = transactions, scheduledLimits = scheduledLimits, registration = limitRegistration,
             )
         }
     }

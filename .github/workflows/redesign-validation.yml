@@ -24,6 +24,7 @@ jobs:
         with:
           packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
       - name: Run unit tests and compile Android tests
+        id: compile
         run: |
           key="$RUNNER_TEMP/arcanum-ci.p12"
           keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
@@ -42,17 +43,18 @@ jobs:
           adb shell am instrument -w -r br.com.contasalfa.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
       - name: Build isolated registration test APK
-        if: github.ref == 'refs/heads/redesign/cadastros-v3'
+        id: registration_apk
+        if: ${{ !cancelled() && github.ref == 'refs/heads/redesign/cadastros-v3' && steps.compile.conclusion == 'success' }}
         run: |
           set -euo pipefail
           export ARCANUM_KEYSTORE="$RUNNER_TEMP/arcanum-ci.p12"
           export ARCANUM_KEYSTORE_PASSWORD=arcanum-ci-only
-          gradle -Parcanum.ciTestSigning=true -Parcanum.preview=true -Parcanum.versionName=0.20.0-cadastros-v3 :app:assembleDebug
+          gradle -Parcanum.ciTestSigning=true -Parcanum.registrationTest=true -Parcanum.versionName=0.20.0-cadastros-v3 :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Arcanum-Cadastros-Teste.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/Arcanum-Cadastros-Teste.apk" | sed -n '1p' | grep -F "name='br.com.contasalfa.preview'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/Arcanum-Cadastros-Teste.apk" | sed -n '1p' | grep -F "name='br.com.contasalfa.cadastros.test'"
           sha256sum "$RUNNER_TEMP/Arcanum-Cadastros-Teste.apk"
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/redesign/cadastros-v3'
+        if: ${{ !cancelled() && steps.registration_apk.conclusion == 'success' }}
         with:
           name: Arcanum-Cadastros-Teste
           path: ${{ runner.temp }}/Arcanum-Cadastros-Teste.apk

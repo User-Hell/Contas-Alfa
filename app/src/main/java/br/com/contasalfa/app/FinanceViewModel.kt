@@ -287,12 +287,36 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun categoryLimits(month: YearMonth) = planning.limits(month)
 
-    internal val plannedCategories = planning.categoryNames().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    internal val plannedCategories = combine(planning.categoryNames(), limitPresentation) { names, presentations ->
+        (names + presentations.values.mapNotNull { it.categoryName }).distinctBy { it.lowercase() }.sorted()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    internal fun registerCategory(name: String, icon: br.com.contasalfa.data.LimitIcon, color: Int, done: () -> Unit) {
+        write(_settingsState, "Não foi possível criar a categoria. Confira se o nome já existe.", done) {
+            preferences.registerCategory(name, icon, color)
+        }
+    }
+
+    internal fun undoCategoryRegistration(name: String, icon: br.com.contasalfa.data.LimitIcon, color: Int, done: () -> Unit) {
+        write(_settingsState, "Não foi possível desfazer a categoria.", done) {
+            preferences.undoCategoryRegistration(name, icon, color)
+        }
+    }
 
     fun saveCategoryLimits(month: YearMonth, changes: List<CategoryLimitChange>, onSaved: () -> Unit) {
         write(_settingsState, "Não foi possível salvar. Confira se os nomes das categorias são diferentes.", onSaved) {
             planning.saveLimits(month, changes)
         }
+    }
+
+    internal fun registerLimit(month: YearMonth, change: CategoryLimitChange, done: () -> Unit) {
+        write(_settingsState, "Não foi possível criar o limite. Confira se já existe uma regra para a categoria.", done) {
+            planning.registerLimit(month, change)
+        }
+    }
+
+    internal fun undoLimitRegistration(month: YearMonth, change: CategoryLimitChange, done: () -> Unit) {
+        write(_settingsState, "Não foi possível desfazer o limite.", done) { planning.undoLimitRegistration(month, change) }
     }
 
     fun copyLimitsFromPreviousMonth(month: YearMonth, names: Set<String>, onSaved: (Int) -> Unit) {
@@ -374,6 +398,21 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         description: String, category: String, done: () -> Unit) {
         write(_editorState, "Não foi possível salvar a compra no cartão", onSuccess = done) {
             cards.purchase(card, cents, count, date, description, category)
+        }
+    }
+
+    internal fun registerUnexpectedExpense(entry: TransactionEntity, operation: String?, done: (Long, List<Long?>) -> Unit) {
+        var receipt: Pair<Long, List<Long?>>? = null
+        write(_editorState, "Não foi possível salvar o imprevisto. Confira o saldo da origem selecionada.", {
+            checkNotNull(receipt).let { done(it.first, it.second) }
+        }) {
+            receipt = finance.registerUnexpectedExpense(entry, app.reserveLedger, operation)
+        }
+    }
+
+    internal fun undoUnexpectedExpense(id: Long, operation: String?, receipt: List<Long?>, done: () -> Unit) {
+        write(_editorState, "Não foi possível desfazer o imprevisto.", done) {
+            finance.undoUnexpectedExpense(id, app.reserveLedger, operation, receipt)
         }
     }
 

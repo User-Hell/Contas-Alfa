@@ -24,6 +24,7 @@ internal fun TransactionRegistration(
     close: () -> Unit,
 ) {
     val state by model.editorState.collectAsStateWithLifecycle()
+    val configured by model.limitPresentation.collectAsStateWithLifecycle(emptyMap())
     val categories by model.plannedCategories.collectAsStateWithLifecycle()
     val limits by remember(model, referenceMonth) { model.categoryLimits(referenceMonth) }.collectAsStateWithLifecycle(emptyList())
     val ledger by remember(model, referenceMonth) { model.monthLedger(referenceMonth) }.collectAsStateWithLifecycle(null)
@@ -37,6 +38,11 @@ internal fun TransactionRegistration(
     val parcelOptions = listOf(1, 2, 3, 6, 10).map { RegistrationChoice(it.toString(), "${it}x") } +
         RegistrationChoice("other", "Outro")
     val isDedicated = initialCardId != null
+    var unexpected by rememberSaveable { mutableStateOf(false) }
+    if (unexpected) {
+        UnexpectedExpenseRegistration(model, close)
+        return
+    }
     val steps = if (isDedicated) listOf(
         RegistrationStep("Nome", "Qual é a compra?"),
         RegistrationStep("Valor total", "Qual foi o valor total?", RegistrationInput.Money),
@@ -52,9 +58,11 @@ internal fun TransactionRegistration(
         RegistrationStep("Valor", "Qual foi o valor?", RegistrationInput.Money),
         RegistrationStep("Categoria", "Em qual categoria?", RegistrationInput.Choice, optional = true, hint = "Opcional",
             options = categories.filterNot { it == "Sem categoria" }.map { category ->
-                val icon = limits.firstOrNull { it.name.equals(category, true) }?.symbol
+                val style = configured[br.com.contasalfa.data.limitCategoryKey(category)]
+                val icon = style?.categoryIcon ?: limits.firstOrNull { it.name.equals(category, true) }?.symbol
                     ?: br.com.contasalfa.data.defaultLimitIcon(category)
-                RegistrationChoice(category, category, ArcanumLineIcons.category(icon))
+                RegistrationChoice(category, category, ArcanumLineIcons.category(icon),
+                    style?.color?.let { androidx.compose.ui.graphics.Color(it or 0xff000000.toInt()) })
             }),
         RegistrationStep("Data", "Quando foi?", RegistrationInput.Choice,
             options = listOf(RegistrationChoice("today", "Hoje"), RegistrationChoice("yesterday", "Ontem"), RegistrationChoice("other", "Outra data"))),
@@ -123,12 +131,66 @@ internal fun TransactionRegistration(
                 complete()
             }
         },
+        alternative = if (!isDedicated) "Lançar imprevisto" to { model.clearEditorError(); unexpected = true } else null,
         undo = { complete ->
             val transaction = transactionId
             val purchase = cardPurchaseId
             val done = { transactionId = null; cardPurchaseId = null; complete() }
             if (transaction != null) model.deleteTransaction(transaction, done)
             else if (purchase != null) model.undoCardPurchaseRegistration(purchase, done)
+        },
+    )
+}
+
+@Composable
+private fun UnexpectedExpenseRegistration(model: FinanceViewModel, close: () -> Unit) {
+    val state by model.editorState.collectAsStateWithLifecycle()
+    val accounts by model.reserveLedger.state.collectAsStateWithLifecycle(emptyList())
+    val reserve = accounts.firstOrNull { it.account.id == br.com.contasalfa.data.EMERGENCY_RESERVE_ID }
+    var createdId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var operationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var receipt by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val icons = ArcanumLineIcons
+    RegistrationWizard(
+        title = "Novo imprevisto",
+        steps = listOf(
+            RegistrationStep("Motivo", "O que aconteceu?", RegistrationInput.Choice,
+                options = listOf(RegistrationChoice("Saúde", "Saúde", icons.category(br.com.contasalfa.data.LimitIcon.HEALTH)),
+                    RegistrationChoice("Carro", "Carro", icons.category(br.com.contasalfa.data.LimitIcon.TRANSPORT)),
+                    RegistrationChoice("Casa", "Casa", icons.Home), RegistrationChoice("Outro", "Outro", icons.Diagnostic))),
+            RegistrationStep("Valor", "Quanto custou?", RegistrationInput.Money),
+            RegistrationStep("Origem", "De onde sai o dinheiro?", RegistrationInput.Choice,
+                options = listOf(RegistrationChoice("reserve", "Reserva", icons.Shield),
+                    RegistrationChoice("cash", "Saldo do mês", icons.Cash))),
+        ),
+        busy = state.saving, error = state.error,
+        close = close,
+        tint = { RegistrationPink },
+        impact = { values ->
+            val cents = values[1].toLongOrNull()
+            if (values[2] == "reserve" && cents != null && reserve != null) {
+                "Reserva após a retirada: ${formatMoney(reserve.savedCents - cents)}"
+            } else null
+        },
+        save = { values, done ->
+            val movement = if (values[2] == "reserve") java.util.UUID.randomUUID().toString() else null
+            val entry = TransactionEntity(values[1].toLong(), "Imprevisto · ${values[0]}", TransactionType.EXPENSE,
+                LocalDate.now().toEpochDay(), "Imprevistos")
+            model.registerUnexpectedExpense(entry, movement) { id, previous ->
+                createdId = id
+                operationId = movement
+                receipt = ArrayList(previous.map { it?.toString().orEmpty() })
+                done()
+            }
+        },
+        undo = { done ->
+            createdId?.let { id ->
+                model.undoUnexpectedExpense(id, operationId, receipt.map(String::toLongOrNull)) {
+                    createdId = null
+                    operationId = null
+                    done()
+                }
+            }
         },
     )
 }

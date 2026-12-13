@@ -254,7 +254,7 @@ internal fun CardsScreen(
                     steps = listOf(
                         RegistrationStep("Nome", "Qual o nome do cartão?"),
                         RegistrationStep("Limite total", "Qual o limite total?", RegistrationInput.Money),
-                        RegistrationStep("Cor", "Escolha uma cor", RegistrationInput.Choice,
+                        RegistrationStep("Cor", "Escolha uma cor", RegistrationInput.Choice, swatches = true,
                             options = registrationCardColors.map { (name, color) -> RegistrationChoice(color.toString(), name, tint = Color(color.toInt())) }),
                         RegistrationStep("Fechamento", "Fecha em que dia?", RegistrationInput.Day, range = 1..31),
                         RegistrationStep("Vencimento", "Vence em que dia?", RegistrationInput.Day, range = 1..31),

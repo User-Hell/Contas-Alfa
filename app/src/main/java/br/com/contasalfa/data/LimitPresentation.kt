@@ -2,11 +2,18 @@ package br.com.contasalfa.data
 
 import org.json.JSONObject
 
-internal data class LimitPresentation(val color: Int?, val warningPercent: Int?) {
+internal data class LimitPresentation(
+    val color: Int?,
+    val warningPercent: Int?,
+    val categoryName: String? = null,
+    val categoryIcon: LimitIcon? = null,
+) {
     init {
         require(color == null || color in 0..0xffffff)
         require(warningPercent == null || warningPercent in 1..100)
         require(color != null || warningPercent != null)
+        require((categoryName == null) == (categoryIcon == null))
+        require(categoryName == null || (color != null && categoryName.length <= 80 && !isUncategorized(categoryName)))
     }
 
     fun warns(used: Long, limit: Long): Boolean =
@@ -16,7 +23,9 @@ internal data class LimitPresentation(val color: Int?, val warningPercent: Int?)
 
 internal fun encodeLimitPresentation(values: Map<String, LimitPresentation>): String =
     JSONObject(values.mapValues { (_, value) ->
-        JSONObject().put("color", value.color ?: JSONObject.NULL).put("warning", value.warningPercent ?: JSONObject.NULL)
+        JSONObject().put("color", value.color ?: JSONObject.NULL).put("warning", value.warningPercent ?: JSONObject.NULL).apply {
+            if (value.categoryName != null) put("categoryName", value.categoryName).put("categoryIcon", value.categoryIcon?.name)
+        }
     }).toString()
 
 internal fun decodeLimitPresentation(raw: String): Map<String, LimitPresentation>? = runCatching {
@@ -25,6 +34,9 @@ internal fun decodeLimitPresentation(raw: String): Map<String, LimitPresentation
     json.keys().asSequence().associateWith { key ->
         require(key.isNotBlank() && key == limitCategoryKey(key))
         val row = json.getJSONObject(key)
-        LimitPresentation(row.optionalInt("color"), row.optionalInt("warning"))
+        val name = row.optString("categoryName").takeIf { it.isNotEmpty() }
+        require(name == null || limitCategoryKey(name) == key)
+        val icon = row.optString("categoryIcon").takeIf { it.isNotEmpty() }?.let(LimitIcon::valueOf)
+        LimitPresentation(row.optionalInt("color"), row.optionalInt("warning"), name, icon)
     }
 }.getOrNull()

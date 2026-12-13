@@ -70,6 +70,7 @@ fun SettingsScreen(
     onOpenData: (() -> Unit)? = null,
     onOpenStorage: (() -> Unit)? = null,
     onOpenExports: (() -> Unit)? = null,
+    onAddCategory: (() -> Unit)? = null,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,6 +103,10 @@ fun SettingsScreen(
         }
         SettingsGroup("Preferências financeiras") {
             SettingsDestination("Mês financeiro", "Início no dia $financialMonthStart") { sheet = "month" }
+            onAddCategory?.let { add ->
+                HorizontalDivider()
+                SettingsDestination("Categorias", "Nova categoria", add)
+            }
         }
         SettingsGroup("Dados") {
             if (onOpenData != null) SettingsDestination("Backup e restauração", "Arquivo ZIP", onOpenData)

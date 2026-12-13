@@ -190,9 +190,32 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         require(key.isNotBlank())
         preferences.edit { stored ->
             val options = stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty().toMutableMap()
-            if (value == null) options.remove(key) else options[key] = value
+            val previous = options[key]
+            if (previous?.categoryName != null) {
+                options[key] = previous.copy(color = value?.color ?: previous.color, warningPercent = value?.warningPercent)
+            } else if (value == null) options.remove(key) else options[key] = value
             if (options.isEmpty()) stored.remove(limitPresentationKey)
             else stored[limitPresentationKey] = encodeLimitPresentation(options)
+        }
+    }
+
+    internal suspend fun registerCategory(name: String, icon: LimitIcon, color: Int) {
+        val key = limitCategoryKey(name)
+        require(key.isNotBlank())
+        preferences.edit { stored ->
+            val entries = stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty()
+            require(key !in entries)
+            stored[limitPresentationKey] = encodeLimitPresentation(entries + (key to LimitPresentation(color, null, name.trim(), icon)))
+        }
+    }
+
+    internal suspend fun undoCategoryRegistration(name: String, icon: LimitIcon, color: Int) {
+        val key = limitCategoryKey(name)
+        preferences.edit { stored ->
+            val entries = stored[limitPresentationKey]?.let(::decodeLimitPresentation).orEmpty()
+            require(entries[key] == LimitPresentation(color, null, name.trim(), icon))
+            if (entries.size == 1) stored.remove(limitPresentationKey)
+            else stored[limitPresentationKey] = encodeLimitPresentation(entries - key)
         }
     }
 
