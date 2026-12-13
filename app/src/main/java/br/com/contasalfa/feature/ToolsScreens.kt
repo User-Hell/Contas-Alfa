@@ -32,7 +32,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.outlined.Settings
-import br.com.contasalfa.app.AlfaTokens
+import br.com.contasalfa.app.AppTab
+import br.com.contasalfa.app.ArcanumLineIcons
+import br.com.contasalfa.app.incomeAccent
+import androidx.compose.ui.graphics.Color
 import br.com.contasalfa.R
 import br.com.contasalfa.app.CARDS_ROUTE
 import br.com.contasalfa.app.ColorRole
@@ -55,128 +58,124 @@ internal enum class ToolPage(val route: String, val title: String, val subtitle:
 @Composable
 internal fun ToolsButton(open: () -> Unit) {
     IconButton(onClick = open, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Outlined.Menu, contentDescription = "Abrir menu Ferramentas")
+        Icon(ArcanumLineIcons.Menu, contentDescription = "Abrir menu Ferramentas")
     }
 }
 
 @Composable
-internal fun ToolsDrawer(mascot: MascotPresentation?, count: Int, activeTab: br.com.contasalfa.app.AppTab,
-    onPrimary: (br.com.contasalfa.app.AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>, avatarStyle: br.com.contasalfa.mascot.AvatarStyle,
-    setGroup: (Boolean, Boolean) -> Unit, openDestination: (String) -> Unit, onSettings: () -> Unit, available: Long?,
-    close: () -> Unit, select: (ToolPage) -> Unit) {
+internal fun ToolsDrawer(
+    count: Int, cardCount: Int, budget: MonthlyBudget?, activeTab: AppTab,
+    onPrimary: (AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>,
+    setGroup: (Boolean, Boolean) -> Unit, onSettings: () -> Unit, available: Long?,
+    openDestination: (String) -> Unit, close: () -> Unit, select: (ToolPage) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val dark = br.com.contasalfa.app.LocalAlfaDark.current
+    val surface = if (dark) Color(0xFF171A20) else colors.surfaceContainer
+    val field = if (dark) Color(0xFF22262E) else colors.surfaceContainerHigh
+    val muted = if (dark) Color(0xFF9AA1AE) else colors.onSurfaceVariant
+    val icons = ArcanumLineIcons
+    val green = incomeAccent()
+    val warning = roleColor(ColorRole.WARNING, colors.tertiary)
     ModalDrawerSheet(
-        modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(),
-        drawerShape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
-        drawerContainerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(.86f),
+        drawerShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp),
+        drawerContainerColor = if (dark) Color(0xFF101318) else colors.surface,
     ) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                mascot?.let { MascotAvatar(it, Modifier.size(48.dp), style = avatarStyle) }
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                    mascot?.let { Text(it.message, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall) }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(42.dp).background(colors.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icons.Target, null, Modifier.size(24.dp), tint = colors.onPrimary)
                 }
-                IconButton(onClick = close, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Fechar menu Ferramentas")
+                Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }
+            }
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = surface) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Text("Disponível no mês", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(available?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineMedium, color = green)
                 }
             }
-            available?.let { amount ->
-                FinanceCard {
-                    Text("Disponível agora", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatMoney(amount), style = AlfaTokens.ResultAmount)
-                }
-            }
-            listOf(br.com.contasalfa.app.AppTab.HOME, br.com.contasalfa.app.AppTab.EXTRACT,
-                br.com.contasalfa.app.AppTab.PLANNING, br.com.contasalfa.app.AppTab.SHOPPING).chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { tab ->
-                        val active = tab == activeTab
-                        val colors = MaterialTheme.colorScheme
-                        Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
-                            shape = AlfaTokens.Card,
-                            color = if (active) colors.primaryContainer else colors.surfaceContainer,
-                            contentColor = if (active) colors.onPrimaryContainer else colors.onSurface) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(tab.icon, null, Modifier.size(24.dp))
-                                Text(tab.label, style = MaterialTheme.typography.labelMedium)
+            listOf(AppTab.HOME to "Home", AppTab.EXTRACT to "Extrato", AppTab.PLANNING to "Planejar", AppTab.SHOPPING to "Compras")
+                .chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (tab, label) ->
+                            val active = activeTab == tab && activeRoute == tab.route
+                            Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
+                                shape = RoundedCornerShape(16.dp), color = if (active) field else surface) {
+                                Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                                    Icon(tab.icon, null, Modifier.size(24.dp), tint = if (active) colors.primary else muted)
+                                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
                 }
+            val organization = listOf(
+                DrawerEntry("Cartões", CARDS_ROUTE, icons.Card, colors.tertiary, "$cardCount cartões"),
+                DrawerEntry("Fixos e recorrências", FIXED_CENTER_ROUTE, icons.Repeat, warning,
+                    budget?.let { "${it.paymentsSettled} de ${it.paymentCount} pagos" }),
+                DrawerEntry("Limites", "drawer-limits", icons.Gauge, colors.primary, budget?.limitRemainingCents?.let(::formatMoney)),
+                DrawerEntry("Metas", "financial-goals", icons.Target, colors.error),
+                DrawerEntry("Reserva", "emergency-reserve", icons.Shield, green),
+            )
+            val insights = listOf(
+                DrawerEntry("Análises", br.com.contasalfa.app.OVERVIEW_ROUTE, icons.Chart, colors.primary),
+                DrawerEntry("Calendário", br.com.contasalfa.app.CALENDAR_ROUTE, icons.Calendar, green),
+                DrawerEntry("Projeções", ToolPage.PROJECTION.route, icons.Trend, colors.tertiary),
+                DrawerEntry("Simulador", br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE, icons.Swap, warning),
+                DrawerEntry("Diagnóstico", br.com.contasalfa.app.DIAGNOSTICS_ROUTE, icons.Diagnostic, colors.error),
+            )
+            DrawerSection("Organização financeira", groupStates.first, { setGroup(true, !groupStates.first) }) {
+                organization.forEach { entry -> DrawerDestination(entry, entry.route == activeRoute, surface, muted) { openDestination(entry.route) } }
             }
-            DrawerGroup("Organização financeira", groupStates.first, { setGroup(true, !groupStates.first) },
-                listOf("Cartões" to CARDS_ROUTE, "Fixos e recorrências" to FIXED_CENTER_ROUTE, "Limites" to "drawer-limits",
-                    "Metas" to "financial-goals", "Reserva" to "emergency-reserve"), activeRoute, openDestination)
-            DrawerGroup("Inteligência financeira", groupStates.second, { setGroup(false, !groupStates.second) },
-                listOf("Análises" to br.com.contasalfa.app.OVERVIEW_ROUTE, "Calendário" to br.com.contasalfa.app.CALENDAR_ROUTE,
-                    "Projeção de compras" to ToolPage.PROJECTION.route, "Simulador" to br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE),
-                activeRoute, openDestination)
-            NavigationDrawerItem(label = { Text("Ajustes") },
-                icon = { Icon(Icons.Outlined.Settings, null) },
-                selected = activeRoute == "settings", onClick = onSettings)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Text("Ferramentas", Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
+            DrawerSection("Inteligência financeira", groupStates.second, { setGroup(false, !groupStates.second) }) {
+                insights.forEach { entry -> DrawerDestination(entry, entry.route == activeRoute, surface, muted) { openDestination(entry.route) } }
+            }
+            Text("FERRAMENTAS", Modifier.padding(start = 6.dp, top = 10.dp), color = muted, style = MaterialTheme.typography.labelMedium)
             ToolPage.entries.filterNot { it == ToolPage.CARDS || it == ToolPage.PROJECTION }.forEach { page ->
-                NavigationDrawerItem(
-                    modifier = Modifier.heightIn(min = 56.dp),
-                    selected = activeRoute == page.route,
-                    onClick = { select(page) },
-                    icon = { Icon(page.icon, contentDescription = null) },
-                    badge = if (page == ToolPage.DUE && count > 0) ({ Badge { Text("$count", Modifier.padding(horizontal = 4.dp)) } }) else null,
-                    label = {
-                        Column {
-                            Text(page.title, style = MaterialTheme.typography.titleSmall)
-                            Text(page.subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                        }
-                    },
-                )
+                val icon = when (page) {
+                    ToolPage.DUE -> icons.Calendar
+                    ToolPage.PLAN -> icons.Diagnostic
+                    else -> icons.Chart
+                }
+                val summary = count.takeIf { page == ToolPage.DUE && it > 0 }?.toString()
+                DrawerDestination(DrawerEntry(page.title, page.route, icon, colors.primary, summary),
+                    activeRoute == page.route, surface, muted) { select(page) }
             }
+            DrawerDestination(DrawerEntry("Ajustes", "settings", icons.Settings, colors.primary),
+                activeRoute == "settings", surface, muted, onSettings)
         }
     }
 }
 
+private data class DrawerEntry(val title: String, val route: String, val icon: ImageVector, val tint: Color, val summary: String? = null)
+
 @Composable
-private fun DrawerGroup(label: String, expanded: Boolean, toggle: () -> Unit,
-    destinations: List<Pair<String, String>>, activeRoute: String?, open: (String) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = colors.surfaceContainer,
-    ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-            TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
-                stateDescription = if (expanded) "Expandido" else "Recolhido"
-            }) {
-                Text(label, Modifier.weight(1f))
-                Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
-            }
-            if (expanded) destinations.forEach { (name, route) ->
-                val icon = when (route) {
-                    CARDS_ROUTE, "drawer-limits" -> Icons.Outlined.List
-                    FIXED_CENTER_ROUTE, br.com.contasalfa.app.CALENDAR_ROUTE -> Icons.Outlined.DateRange
-                    "financial-goals", "emergency-reserve" -> Icons.Outlined.Star
-                    ToolPage.PROJECTION.route -> Icons.Outlined.ShoppingCart
-                    else -> Icons.Outlined.Info
-                }
-                NavigationDrawerItem(
-                    label = { Text(name) },
-                    icon = {
-                        Box(
-                            Modifier.size(34.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(9.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(icon, null, tint = colors.primary) }
-                    },
-                    selected = activeRoute == route,
-                    onClick = { open(route) },
-                )
-            }
+private fun DrawerSection(title: String, expanded: Boolean, toggle: () -> Unit, content: @Composable () -> Unit) {
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
+        stateDescription = if (expanded) "Expandido" else "Recolhido"
+    }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+        Text(title.uppercase(), Modifier.weight(1f), color = tint, style = MaterialTheme.typography.labelMedium)
+        Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null, tint = tint)
+    }
+    if (expanded) Column { content() }
+}
+
+@Composable
+private fun DrawerDestination(entry: DrawerEntry, active: Boolean, surface: Color, muted: Color, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { selected = active },
+        shape = RoundedCornerShape(16.dp), color = if (active) surface else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface) {
+        Row(Modifier.heightIn(min = 54.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(entry.tint.copy(alpha = .16f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center) { Icon(entry.icon, null, Modifier.size(24.dp), tint = entry.tint) }
+            Text(entry.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            entry.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
         }
     }
 }

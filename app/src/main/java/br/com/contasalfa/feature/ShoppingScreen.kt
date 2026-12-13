@@ -128,7 +128,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     if (managingCollections) {
         CollectionManager(collections, memberships, busy, error, { managingCollections = false },
             { id, name, icon, tint -> update { repository.saveCollection(id, name, icon, tint) } },
-            { item -> update { repository.deleteCollection(item) } })
+            { item -> update { repository.deleteCollection(item) } },
+            create = { item, complete -> update(complete) { repository.saveCollection(item.id, item.name, item.icon) } },
+            undoCreate = { item, complete -> update(complete) { repository.deleteCollection(item) } })
         return
     }
     if (showingFilters) {
@@ -408,8 +410,45 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         PurchaseSimulatorSheet(repository, entry, projection) { simulationItemId = null }
     }
 
+    var createdProductId by rememberSaveable { mutableStateOf<Long?>(null) }
+    if (editorId == 0L) {
+        RegistrationWizard(
+            title = "Nova compra",
+            steps = listOf(
+                RegistrationStep("Nome", "O que você quer comprar?"),
+                RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money),
+                RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
+                    hint = if (collections.isEmpty()) "Nenhuma coleção cadastrada." else null,
+                    optional = true,
+                    options = collections.map { RegistrationChoice(it.id, it.name, br.com.contasalfa.app.ArcanumLineIcons.Cart) }),
+                RegistrationStep("Prioridade", "Qual é a prioridade?", RegistrationInput.Choice,
+                    options = ListPriority.entries.map { RegistrationChoice(it.name, it.label) }),
+            ),
+            close = { editorId = null; createdProductId = null },
+            save = { values, complete ->
+                update(complete) {
+                    val item = ShoppingItem(values[0].trim(), ListKind.SHOPPING, values[1].toLong(),
+                        "", ListPriority.valueOf(values[3]), "", "", "")
+                    createdProductId = repository.createProduct(item, values[2].ifBlank { null })
+                }
+            },
+            undo = { complete ->
+                createdProductId?.let { id ->
+                    update({ createdProductId = null; complete() }) { repository.undoCreateProduct(id) }
+                }
+            },
+            impact = { values ->
+                val cents = values[1].toLongOrNull()
+                if (cents == null || monthlyBalance == null) null
+                else if (cents <= monthlyBalance) "Cabe no orçamento"
+                else "Passa ${formatMoney(cents - monthlyBalance)} do disponível"
+            },
+            busy = busy,
+            error = error,
+        )
+    }
     val editing = records.firstOrNull { it.id == editorId }
-    if (editorId == 0L || editing != null) {
+    if (editing != null) {
         key(editorId) {
             ShoppingEditor(editing, busy, error, onCancel = { if (!busy) editorId = null }, onSave = { entry ->
                 update(onSuccess = {

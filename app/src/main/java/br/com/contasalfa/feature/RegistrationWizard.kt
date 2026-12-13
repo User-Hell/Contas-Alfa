@@ -1,0 +1,321 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import br.com.contasalfa.app.ArcanumLineIcons
+import br.com.contasalfa.finance.formatMoney
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+internal enum class RegistrationInput { Text, Choice, Money, Day, Quantity }
+
+internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null)
+
+internal data class RegistrationStep(
+    val label: String,
+    val question: String,
+    val input: RegistrationInput = RegistrationInput.Text,
+    val hint: String? = null,
+    val optional: Boolean = false,
+    val options: List<RegistrationChoice> = emptyList(),
+    val range: IntRange = 0..100,
+    val length: Int = 80,
+    val validate: (String) -> Boolean = { it.isNotBlank() },
+    val visible: (List<String>) -> Boolean = { true },
+) {
+    fun answered(value: String) = when (input) {
+        RegistrationInput.Money -> (value.toLongOrNull() ?: 0L) > 0
+        RegistrationInput.Day, RegistrationInput.Quantity -> value.toIntOrNull()?.let { it in range } == true
+        RegistrationInput.Choice -> options.any { it.value == value }
+        RegistrationInput.Text -> validate(value)
+    }
+
+    fun display(value: String): String = when (input) {
+        RegistrationInput.Money -> value.toLongOrNull()?.let(::formatMoney).orEmpty()
+        RegistrationInput.Choice -> options.firstOrNull { it.value == value }?.label.orEmpty()
+        else -> value.trim()
+    }
+}
+
+private val WizardBackground = Color(0xFF0B0D10)
+private val WizardSurface = Color(0xFF171A20)
+private val WizardField = Color(0xFF22262E)
+private val WizardText = Color(0xFFF5F6F8)
+private val WizardMuted = Color(0xFF9AA1AE)
+internal val RegistrationBlue = Color(0xFFAABEFF)
+internal val RegistrationGreen = Color(0xFF79C9AD)
+internal val RegistrationPink = Color(0xFFE7B0D5)
+internal val RegistrationYellow = Color(0xFFE9C77D)
+
+@Composable
+internal fun RegistrationWizard(
+    title: String,
+    steps: List<RegistrationStep>,
+    busy: Boolean,
+    error: String?,
+    close: () -> Unit,
+    save: (List<String>, () -> Unit) -> Unit,
+    undo: ((() -> Unit) -> Unit)? = null,
+    initial: List<String> = List(steps.size) { "" },
+    tint: (List<String>) -> Color = { RegistrationBlue },
+    impact: (List<String>) -> String? = { null },
+) {
+    var values by rememberSaveable { mutableStateOf(ArrayList(initial)) }
+    val visible = steps.indices.filter { steps[it].visible(values) }
+    var current by rememberSaveable { mutableIntStateOf(visible.first()) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var saved by rememberSaveable { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val accent = tint(values)
+    val step = steps.getOrNull(current)
+    fun set(index: Int, value: String) {
+        values = ArrayList(values).apply { this[index] = value }
+    }
+    fun next(from: Int) {
+        val shown = steps.indices.filter { steps[it].visible(values) }
+        val missing = shown.firstOrNull { !steps[it].optional && !steps[it].answered(values[it]) }
+        current = if (editing) missing ?: steps.size else shown.firstOrNull { it > from } ?: steps.size
+        if (current == steps.size) editing = false
+    }
+    fun back() {
+        if (busy) return
+        pending?.cancel()
+        val previous = visible.lastOrNull { it < current }
+        when {
+            saved -> close()
+            editing -> { current = steps.size; editing = false }
+            previous == null -> close()
+            else -> current = previous
+        }
+    }
+    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        Surface(Modifier.fillMaxSize(), color = WizardBackground, contentColor = WizardText) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    val first = current == visible.first() && !editing || saved
+                    IconButton(onClick = ::back, enabled = !busy) {
+                        Icon(if (first) ArcanumLineIcons.Close else ArcanumLineIcons.Back, if (first) "Fechar" else "Voltar")
+                    }
+                    val position = (visible.indexOf(current) + 1).takeIf { it > 0 } ?: visible.size
+                    Text(if (saved) title else "$position de ${visible.size}", color = WizardMuted, fontSize = 13.sp)
+                    Spacer(Modifier.width(48.dp))
+                }
+                LinearProgressIndicator(
+                    progress = { ((visible.indexOf(current) + 1).takeIf { it > 0 } ?: visible.size).toFloat() / visible.size },
+                    modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = accent, trackColor = WizardField,
+                )
+                key(current, saved) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 10.dp)) {
+                        when {
+                            saved -> {
+                                Spacer(Modifier.height(90.dp))
+                                Box(Modifier.align(Alignment.CenterHorizontally).size(96.dp)
+                                    .background(accent, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                                    Icon(ArcanumLineIcons.Check, null, Modifier.size(48.dp), tint = WizardBackground)
+                                }
+                                Text("Salvo!", Modifier.align(Alignment.CenterHorizontally).padding(top = 22.dp),
+                                    fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            step == null -> {
+                                Text(title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                                visible.firstOrNull { steps[it].input == RegistrationInput.Money }?.let { i ->
+                                    Text(steps[i].display(values[i]), color = accent, fontSize = 46.sp,
+                                        lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                impact(values)?.let { Text(it, color = WizardMuted, fontSize = 14.sp) }
+                                Column(Modifier.padding(top = 18.dp).clip(RoundedCornerShape(22.dp)).background(WizardSurface)) {
+                                    visible.forEachIndexed { row, i ->
+                                        if (row > 0) HorizontalDivider(color = WizardField)
+                                        Surface(onClick = { current = i; editing = true }, enabled = !busy, color = Color.Transparent) {
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text(steps[i].label, Modifier.weight(1f), color = WizardMuted, fontSize = 14.sp)
+                                                Text(steps[i].display(values[i]).ifBlank { "—" }, Modifier.weight(1f), color = WizardText,
+                                                    textAlign = TextAlign.End, fontSize = 16.sp)
+                                                Text("›", color = WizardMuted)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                val index = current
+                                Text(step.question, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+                                step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 15.sp) }
+                                when (step.input) {
+                                    RegistrationInput.Text -> {
+                                        BasicTextField(values[index], { set(index, it.take(step.length)) }, singleLine = true,
+                                            textStyle = MaterialTheme.typography.headlineMedium.copy(color = WizardText, fontSize = 30.sp),
+                                            cursorBrush = SolidColor(accent), modifier = Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 8.dp))
+                                        HorizontalDivider(thickness = 2.dp, color = accent)
+                                    }
+                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, select = { value ->
+                                        pending?.cancel()
+                                        set(index, value)
+                                        pending = scope.launch { delay(230); next(index) }
+                                    }, clear = {
+                                        pending?.cancel()
+                                        set(index, "")
+                                    })
+                                    else -> RegistrationNumber(step, values[index], accent) { set(index, it) }
+                                }
+                            }
+                        }
+                        error?.let { Text(it, Modifier.padding(top = 12.dp), color = RegistrationPink) }
+                    }
+                }
+                Column(Modifier.padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 22.dp)) {
+                    val missing = visible.firstOrNull { !steps[it].optional && !steps[it].answered(values[it]) }
+                    Button(
+                        onClick = {
+                            pending?.cancel()
+                            when {
+                                saved -> {
+                                    values = ArrayList(initial)
+                                    current = steps.indices.first { steps[it].visible(values) }
+                                    saved = false
+                                }
+                                step != null -> next(current)
+                                missing != null -> { current = missing; editing = true }
+                                else -> save(values.toList()) { saved = true }
+                            }
+                        },
+                        enabled = !busy && (saved || step == null || step.optional || step.answered(values[current])),
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = WizardBackground,
+                            disabledContainerColor = accent.copy(alpha = .3f), disabledContentColor = WizardBackground),
+                    ) {
+                        Text(when {
+                            saved -> "Cadastrar outro"
+                            step == null -> "Salvar"
+                            step.optional && !step.answered(values[current]) -> "Pular"
+                            else -> "Continuar"
+                        }, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    }
+                    if (saved) {
+                        if (undo != null) TextButton(enabled = !busy, onClick = { undo { saved = false } }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Desfazer", color = WizardMuted)
+                        }
+                        TextButton(enabled = !busy, onClick = close, modifier = Modifier.fillMaxWidth()) { Text("Concluir", color = WizardMuted) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegistrationChoices(
+    options: List<RegistrationChoice>, current: String, accent: Color, select: (String) -> Unit, clear: () -> Unit,
+) {
+    Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEach { option ->
+            val marked = option.value == current
+            val tint = option.tint ?: accent
+            Surface(onClick = { select(option.value) }, modifier = Modifier.semantics { selected = marked },
+                shape = RoundedCornerShape(20.dp), color = WizardSurface,
+                border = BorderStroke(1.5.dp, if (marked) accent else Color.Transparent)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (option.icon != null || option.tint != null) {
+                        Box(Modifier.size(40.dp).background(tint.copy(alpha = if (option.icon == null) 1f else .16f), RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center) {
+                            option.icon?.let { Icon(it, null, Modifier.size(24.dp), tint = tint) }
+                        }
+                    }
+                    Text(option.label, Modifier.weight(1f), color = WizardText, fontSize = 18.sp)
+                    val mark = RoundedCornerShape(50)
+                    Surface(Modifier.size(24.dp), color = if (marked) accent else Color.Transparent, shape = mark,
+                        border = BorderStroke(2.dp, if (marked) accent else Color(0xFF3A3F4A))) {
+                        if (marked) Icon(ArcanumLineIcons.Check, null, Modifier.padding(3.dp), tint = WizardBackground)
+                    }
+                }
+            }
+        }
+        if (current.isNotBlank()) TextButton(onClick = clear) { Text("Remover escolha", color = WizardMuted) }
+    }
+}
+
+@Composable
+private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Color, change: (String) -> Unit) {
+    when (step.input) {
+        RegistrationInput.Money -> {
+            Column(Modifier.fillMaxWidth().padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val amount = formatMoney(value.toLongOrNull() ?: 0)
+                Text(amount, color = accent.copy(alpha = if (step.answered(value)) 1f else .4f),
+                    fontSize = if (value.length > 7) 52.sp else 58.sp, lineHeight = 64.sp,
+                    letterSpacing = (-1.5).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(24.dp))
+                listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", "⌫")).forEach { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEach { digit ->
+                            TextButton(modifier = Modifier.weight(1f).height(50.dp)
+                                .then(if (digit == "⌫") Modifier.semantics { contentDescription = "Apagar dígito" } else Modifier),
+                                onClick = {
+                                    val next = if (digit == "⌫") value.dropLast(1) else (value + digit).trimStart('0')
+                                    if (next.length <= 9) change(next)
+                                }) { Text(digit, color = WizardText, fontSize = 26.sp) }
+                        }
+                    }
+                }
+            }
+        }
+        RegistrationInput.Day -> Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            step.range.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    week.forEach { day ->
+                        val active = value == day.toString()
+                        Surface(onClick = { change(day.toString()) }, modifier = Modifier.weight(1f).aspectRatio(1f).semantics { selected = active },
+                            color = if (active) accent else WizardSurface, shape = RoundedCornerShape(50)) {
+                            Box(contentAlignment = Alignment.Center) { Text(day.toString(), color = if (active) WizardBackground else WizardText) }
+                        }
+                    }
+                    repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        RegistrationInput.Quantity -> {
+            val quantity = value.toIntOrNull()
+            Row(Modifier.fillMaxWidth().padding(top = 50.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically) {
+                listOf(-1, 1).forEach { delta ->
+                    if (delta == 1) Text(quantity?.toString() ?: "—", color = accent, fontSize = 84.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(onClick = { change((quantity?.plus(delta) ?: step.range.first).coerceIn(step.range).toString()) },
+                        shape = RoundedCornerShape(50), color = WizardField, modifier = Modifier.size(64.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Text(if (delta < 0) "−" else "+", color = WizardText, fontSize = 30.sp) }
+                    }
+                }
+            }
+        }
+        else -> Unit
+    }
+}

@@ -361,6 +361,28 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    internal fun registerTransaction(transaction: TransactionEntity, onSaved: (Long) -> Unit) {
+        var inserted = 0L
+        write(_editorState, "Não foi possível salvar o lançamento.", { onSaved(inserted) }) {
+            inserted = finance.saveTransaction(transaction, null, 1)
+        }
+    }
+
+    internal fun registerCardPurchase(cardId: String, transaction: TransactionEntity, count: Int,
+        onSaved: (String) -> Unit) {
+        val purchaseId = java.util.UUID.randomUUID().toString()
+        write(_editorState, "Não foi possível salvar a compra no cartão.", { onSaved(purchaseId) }) {
+            cards.purchase(cardId, transaction.amountCents, count, LocalDate.ofEpochDay(transaction.dateEpochDay),
+                transaction.description, transaction.category, purchaseId)
+        }
+    }
+
+    internal fun undoCardPurchaseRegistration(id: String, onDeleted: () -> Unit) {
+        write(_editorState, "Não foi possível desfazer a compra no cartão.", onDeleted) {
+            cards.undoPurchaseRegistration(id)
+        }
+    }
+
     fun saveTransaction(transaction: TransactionEntity, firstDue: LocalDate?, installments: Int, onSaved: () -> Unit) {
         write(_editorState, "Não foi possível salvar o lançamento.", onSaved) {
             finance.saveTransaction(transaction, firstDue, installments)

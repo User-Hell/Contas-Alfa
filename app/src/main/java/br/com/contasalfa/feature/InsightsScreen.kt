@@ -97,6 +97,7 @@ internal fun InsightsScreen(
     onOpenCommitments: (() -> Unit)? = null,
     fullTrend: kotlinx.coroutines.flow.Flow<List<br.com.contasalfa.finance.RealizedMonth>>? = null,
     onOpenProjections: (() -> Unit)? = null,
+    startsInDiagnostics: Boolean = false,
 ) {
     val month = summary.month
     val today = LocalDate.now()
@@ -134,7 +135,7 @@ internal fun InsightsScreen(
     var view by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
-    var section by rememberSaveable { mutableIntStateOf(0) }
+    var section by rememberSaveable(startsInDiagnostics) { mutableIntStateOf(if (startsInDiagnostics) 3 else 0) }
     val isOverview = section == 0
     BackHandler(enabled = !isOverview) { section = 0 }
     FinanceScreen(

@@ -55,7 +55,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.SwipeToDismissBox
@@ -593,9 +593,9 @@ internal fun TransactionList(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    transaction.isManagedPayment -> Icon(Icons.Default.Check, null, Modifier.size(17.dp), tint = tint)
+                    transaction.isManagedPayment -> Icon(ArcanumLineIcons.Check, null, Modifier.size(24.dp), tint = tint)
                     integrated && !income -> LimitGlyph(defaultLimitIcon(transaction.category))
-                    else -> Text(sign, style = MaterialTheme.typography.titleMedium, color = tint)
+                    else -> Icon(if (income) ArcanumLineIcons.Plus else ArcanumLineIcons.Minus, null, Modifier.size(24.dp), tint = tint)
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (integrated) 2.dp else 5.dp)) {
@@ -696,7 +696,7 @@ internal fun LedgerDeleteDialog(
         icon = {
             Box(Modifier.size(44.dp).background(colors.errorContainer, AlfaTokens.Pill),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Delete, contentDescription = null, tint = colors.onErrorContainer)
+                Icon(ArcanumLineIcons.Trash, contentDescription = null, tint = colors.onErrorContainer)
             }
         },
         title = { Text("Excluir lançamento?") },

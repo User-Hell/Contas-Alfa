@@ -1,0 +1,135 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.contasalfa.app.ArcanumLineIcons
+import br.com.contasalfa.app.FinanceViewModel
+import br.com.contasalfa.data.BankCard
+import br.com.contasalfa.data.TransactionEntity
+import br.com.contasalfa.data.TransactionType
+import br.com.contasalfa.finance.categorySpending
+import br.com.contasalfa.finance.financialCompetence
+import br.com.contasalfa.finance.formatMoney
+import java.time.LocalDate
+import java.time.YearMonth
+
+@Composable
+internal fun TransactionRegistration(
+    model: FinanceViewModel,
+    initialType: TransactionType,
+    cards: List<BankCard>,
+    initialCardId: String?,
+    referenceMonth: YearMonth,
+    close: () -> Unit,
+) {
+    val state by model.editorState.collectAsStateWithLifecycle()
+    val categories by model.plannedCategories.collectAsStateWithLifecycle()
+    val limits by remember(model, referenceMonth) { model.categoryLimits(referenceMonth) }.collectAsStateWithLifecycle(emptyList())
+    val ledger by remember(model, referenceMonth) { model.monthLedger(referenceMonth) }.collectAsStateWithLifecycle(null)
+    val today = LocalDate.now()
+    var transactionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var cardPurchaseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var validationError by rememberSaveable { mutableStateOf<String?>(null) }
+    val expense = TransactionType.EXPENSE.name
+    val income = TransactionType.INCOME.name
+    val credit = "credit"
+    val parcelOptions = listOf(1, 2, 3, 6, 10).map { RegistrationChoice(it.toString(), "${it}x") } +
+        RegistrationChoice("other", "Outro")
+    val isDedicated = initialCardId != null
+    val steps = if (isDedicated) listOf(
+        RegistrationStep("Nome", "Qual é a compra?"),
+        RegistrationStep("Valor total", "Qual foi o valor total?", RegistrationInput.Money),
+        RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
+            options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) }),
+        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions),
+        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..60,
+            visible = { it[3] == "other" }),
+    ) else listOf(
+        RegistrationStep("Tipo", "O que você vai lançar?", RegistrationInput.Choice,
+            options = listOf(RegistrationChoice(expense, "Gasto", ArcanumLineIcons.Cart, RegistrationPink),
+                RegistrationChoice(income, "Receita", ArcanumLineIcons.Cash, RegistrationGreen))),
+        RegistrationStep("Valor", "Qual foi o valor?", RegistrationInput.Money),
+        RegistrationStep("Categoria", "Em qual categoria?", RegistrationInput.Choice, optional = true, hint = "Opcional",
+            options = categories.filterNot { it == "Sem categoria" }.map { RegistrationChoice(it, it) }),
+        RegistrationStep("Data", "Quando foi?", RegistrationInput.Choice,
+            options = listOf(RegistrationChoice("today", "Hoje"), RegistrationChoice("yesterday", "Ontem"), RegistrationChoice("other", "Outra data"))),
+        RegistrationStep("Outra data", "Qual foi a data?", hint = "DD/MM/AAAA", length = 10,
+            validate = { parseRegistrationDate(it) != null }, visible = { it[3] == "other" }),
+        RegistrationStep("Pagamento", "Como você pagou?", RegistrationInput.Choice,
+            options = listOf(RegistrationChoice("pix", "Pix", ArcanumLineIcons.Swap), RegistrationChoice(credit, "Cartão", ArcanumLineIcons.Card)),
+            visible = { it[0] == expense }),
+        RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
+            hint = if (cards.isEmpty()) "Cadastre um cartão para usar esta forma de pagamento." else null,
+            options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) },
+            visible = { it[0] == expense && it[5] == credit }),
+        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions,
+            visible = { it[0] == expense && it[5] == credit }),
+        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..60,
+            visible = { it[0] == expense && it[5] == credit && it[7] == "other" }),
+        RegistrationStep("Nome", "Quer dar um nome?", optional = true, hint = "Opcional"),
+    )
+    fun date(values: List<String>) = if (isDedicated) today else when (values[3]) {
+        "today" -> today
+        "yesterday" -> today.minusDays(1)
+        else -> parseRegistrationDate(values[4])
+    }
+    RegistrationWizard(
+        title = if (isDedicated) "Compra no cartão" else "Novo lançamento",
+        steps = steps,
+        initial = if (isDedicated) listOf("", "", initialCardId.orEmpty(), "", "")
+            else List(steps.size) { if (it == 0) initialType.name else "" },
+        busy = state.saving,
+        error = state.error ?: validationError,
+        close = close,
+        tint = { if (isDedicated) RegistrationBlue else if (it[0] == income) RegistrationGreen else RegistrationPink },
+        impact = { values ->
+            val category = values.getOrNull(2).orEmpty()
+            val amount = values[1].toLongOrNull()
+            val verified = ledger
+            val day = date(values)
+            val limit = limits.firstOrNull { it.name.equals(category, true) }
+            if (isDedicated || values[0] != expense || values[5] == credit || amount == null || day == null || limit == null || verified == null ||
+                financialCompetence(day, verified.summary.financialMonthStartDay) != referenceMonth) null
+            else {
+                val remaining = limit.cents - categorySpending(verified.transactions, category).cents - amount
+                if (remaining >= 0) "$category: restam ${formatMoney(remaining)} do limite"
+                else "$category: passa ${formatMoney(-remaining)} do limite"
+            }
+        },
+        save = { values, complete ->
+            validationError = null
+            val type = if (isDedicated || values[0] == expense) TransactionType.EXPENSE else TransactionType.INCOME
+            val category = if (isDedicated) "" else values[2].takeIf { it in categories }.orEmpty()
+            val name = if (isDedicated) values[0] else values[9]
+            val date = checkNotNull(date(values))
+            val entry = TransactionEntity(values[1].toLong(), name.trim(), type, date.toEpochDay(), category)
+            if (isDedicated || type == TransactionType.EXPENSE && values[5] == credit) {
+                val index = if (isDedicated) 3 else 7
+                val count = if (values[index] == "other") values[index + 1].toInt() else values[index].toInt()
+                if (entry.amountCents < count) validationError = "O valor total precisa cobrir pelo menos um centavo por parcela."
+                else model.registerCardPurchase(values[index - 1], entry, count) { id ->
+                    transactionId = null
+                    cardPurchaseId = id
+                    complete()
+                }
+            } else model.registerTransaction(entry) { id ->
+                cardPurchaseId = null
+                transactionId = id
+                complete()
+            }
+        },
+        undo = { complete ->
+            val transaction = transactionId
+            val purchase = cardPurchaseId
+            val done = { transactionId = null; cardPurchaseId = null; complete() }
+            if (transaction != null) model.deleteTransaction(transaction, done)
+            else if (purchase != null) model.undoCardPurchaseRegistration(purchase, done)
+        },
+    )
+}
+
+private fun parseRegistrationDate(input: String): LocalDate? = runCatching {
+    LocalDate.parse(input, java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+        .withResolverStyle(java.time.format.ResolverStyle.STRICT))
+}.getOrNull()?.takeIf { it.year in 1..9989 }

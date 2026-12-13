@@ -46,15 +46,15 @@ import br.com.contasalfa.feature.PLAN_LIMITS_ROUTE
 import br.com.contasalfa.feature.PLAN_RECORDS_ROUTE
 
 internal enum class AppTab(val route: String, val label: String, val icon: ImageVector) {
-    HOME("home", "Início", Icons.Outlined.Home),
-    EXTRACT("transactions", "Extrato", Icons.Outlined.List),
-    SHOPPING("lists", "Listas", Icons.Outlined.ShoppingCart),
-    PLANNING("planning", "Planejar", Icons.Outlined.DateRange),
-    ANALYSIS(OVERVIEW_ROUTE, "Análises", Icons.Outlined.List);
+    HOME("home", "Início", ArcanumLineIcons.Home),
+    EXTRACT("transactions", "Extrato", ArcanumLineIcons.List),
+    SHOPPING("lists", "Listas", ArcanumLineIcons.Cart),
+    PLANNING("planning", "Planejar", ArcanumLineIcons.Target),
+    ANALYSIS(OVERVIEW_ROUTE, "Análises", ArcanumLineIcons.Chart);
 
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
+            OVERVIEW_ROUTE, DIAGNOSTICS_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
             PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, PLAN_RECORDS_ROUTE, "financial-goals", "emergency-reserve", "goal-details/{id}", "fixed-center" -> PLANNING
             else -> entries.firstOrNull { it.route == route } ?: HOME
         }
@@ -62,6 +62,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
 }
 
 internal const val OVERVIEW_ROUTE = "monthly-overview"
+internal const val DIAGNOSTICS_ROUTE = "monthly-diagnostics"
 internal const val EXTRACT_DETAIL_ROUTE = "transaction-detail-list"
 internal const val HISTORY_ROUTE = "history"
 internal const val CALENDAR_ROUTE = "calendar"
@@ -114,18 +115,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (tab == AppTab.ANALYSIS) {
-                        Canvas(Modifier.size(26.dp)) {
-                            listOf(.38f, .64f, .49f).forEachIndexed { index, height ->
-                                val x = size.width * (.23f + .27f * index)
-                                val bottom = size.height * .78f
-                                drawLine(tint, Offset(x, bottom), Offset(x, bottom - size.height * height),
-                                    strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                            }
-                        }
-                    } else {
-                        Icon(tab.icon, null, Modifier.size(26.dp), tint = tint)
-                    }
+                    Icon(tab.icon, null, Modifier.size(24.dp), tint = tint)
                     if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         letterSpacing = 0.sp, maxLines = 1,

@@ -70,7 +70,7 @@ internal interface ShoppingDao {
     suspend fun unlinkExpense(id: Long, groupId: String?)
 
     @Insert
-    suspend fun insert(item: ShoppingItem)
+    suspend fun insert(item: ShoppingItem): Long
 
     @Update
     suspend fun update(item: ShoppingItem)
@@ -351,7 +351,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         PurchaseConversionResult(cashId, ids)
     }
 
-    suspend fun save(item: ShoppingItem, updateStatus: Boolean = false) = database.withTransaction {
+    suspend fun save(item: ShoppingItem, updateStatus: Boolean = false): Unit = database.withTransaction {
         require(item.name.isNotBlank())
         if (item.id == 0L) dao.insert(item)
         else {
@@ -360,6 +360,21 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
                 "Este produto pertence a uma aquisição confirmada."
             }
             dao.update(item.copy(status = if (updateStatus) item.status else stored.status, expenseId = stored.expenseId))
+        }
+    }
+
+    internal suspend fun createProduct(item: ShoppingItem, collectionId: String?): Long =
+        database.withTransaction {
+            require(item.id == 0L && item.name.isNotBlank() && item.status == ListStatus.OPEN && item.expenseId == null)
+            val id = dao.insert(item)
+            if (collectionId != null) database.shoppingCollectionDao().link(CollectionProduct(collectionId, id))
+            id
+        }
+
+    internal suspend fun undoCreateProduct(id: Long) = database.withTransaction {
+        dao.find(id)?.let { item ->
+            require(item.status == ListStatus.OPEN && item.expenseId == null)
+            delete(item)
         }
     }
 

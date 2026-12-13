@@ -216,7 +216,7 @@ class AppNavigationTest {
     fun toolsOpenAboveTheCurrentTabAndReturnToIt() {
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Vencimentos e lembretes").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Vencimentos e lembretes").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Antecedência padrão · 3 dias").assertIsDisplayed()
         compose.onNodeWithTag("tab-lists").assertIsSelected()
         compose.onNodeWithContentDescription("Voltar").performClick()

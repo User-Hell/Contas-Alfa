@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import br.com.contasalfa.app.ArcanumLineIcons
 import br.com.contasalfa.data.collectionIcons
 import br.com.contasalfa.data.collectionTints
 import androidx.compose.ui.unit.dp
@@ -40,16 +41,56 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
 
 @Composable
 internal fun CollectionManager(collections: List<ShoppingCollection>, links: List<CollectionProduct>,
-    busy: Boolean, error: String?, close: () -> Unit, save: (String?, String, String?, Int?) -> Unit, delete: (ShoppingCollection) -> Unit) {
+    busy: Boolean, error: String?, close: () -> Unit, save: (String?, String, String?, Int?) -> Unit, delete: (ShoppingCollection) -> Unit,
+    create: (ShoppingCollection, () -> Unit) -> Unit, undoCreate: (ShoppingCollection, () -> Unit) -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var icon by rememberSaveable { mutableStateOf<String?>(null) }
     var tint by rememberSaveable { mutableStateOf<Int?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var createdId by rememberSaveable { mutableStateOf<String?>(null) }
+    var createdName by rememberSaveable { mutableStateOf("") }
+    var createdIcon by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = !busy, onBack = close)
+    if (creating) {
+        val icons = ArcanumLineIcons
+        val illustrations = listOf(icons.Target, icons.Gauge, icons.Home, icons.Shield, icons.Check)
+        val labels = listOf("Favoritos", "Organização", "Casa", "Preferidos", "Concluídos")
+        RegistrationWizard(
+            title = "Nova coleção",
+            steps = listOf(
+                RegistrationStep("Nome", "Como se chama a coleção?"),
+                RegistrationStep("Ícone", "Qual ícone representa a coleção?", RegistrationInput.Choice,
+                    options = collectionIcons.mapIndexed { index, icon ->
+                        RegistrationChoice(icon, labels[index], illustrations[index])
+                    }),
+            ),
+            close = { creating = false; createdId = null },
+            save = { answers, complete ->
+                val item = ShoppingCollection(java.util.UUID.randomUUID().toString(), answers[0].trim(), answers[1])
+                create(item) {
+                    createdId = item.id
+                    createdName = item.name
+                    createdIcon = item.icon
+                    complete()
+                }
+            },
+            undo = { complete ->
+                createdId?.let { id ->
+                    undoCreate(ShoppingCollection(id, createdName, createdIcon)) {
+                        createdId = null
+                        complete()
+                    }
+                }
+            },
+            busy = busy,
+            error = error,
+        )
+    }
     FinanceScreen(title = "Gerenciar coleções") {
         TextButton(onClick = close, enabled = !busy) { Text("‹ Voltar") }
-        Button(onClick = { editing = ""; name = ""; icon = null; tint = null }, enabled = !busy) { Text("Nova coleção") }
+        Button(onClick = { creating = true }, enabled = !busy) { Text("Nova coleção") }
         if (collections.isEmpty()) Text("Nenhuma coleção criada.")
         collections.forEach { group ->
             key(group.id) {

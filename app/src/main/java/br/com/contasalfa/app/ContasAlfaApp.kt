@@ -242,7 +242,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     BackHandler(drawer.isOpen) { coroutineScope.launch { drawer.close() } }
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = false,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = .67f),
+        gesturesEnabled = true,
         drawerContent = {
             val drawerVisible = drawer.isOpen || drawer.targetValue == DrawerValue.Open
             val monthData = if (drawerVisible) planningMonth(model, overviewMonth) else null
@@ -250,10 +251,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             val groups by model.drawerGroups.collectAsStateWithLifecycle()
             val weekEnd = LocalDate.now().plusDays(7)
             ToolsDrawer(
-                drawerBudget?.mascot?.takeIf { mascotVisible }?.let {
-                    if (balancesHidden == true) it.copy(message = "Valores ocultos") else it
-                },
-                due.count { it.due <= weekEnd },
+                count = due.count { it.due <= weekEnd },
+                cardCount = cards.cards.size,
+                budget = drawerBudget.takeIf { balancesHidden == false },
                 activeTab = AppTab.fromRoute(route),
                 onPrimary = { tab ->
                     coroutineScope.launch { drawer.close(); openTab(tab) }
@@ -266,14 +266,12 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     else -> route
                 },
                 groupStates = groups, setGroup = model::setDrawerGroup,
-                avatarStyle = drawerBudget?.mascot?.expression?.takeIf { mascotVisible }?.let(avatarFor)
-                    ?: br.com.contasalfa.mascot.AvatarStyle(reducedMotion = motion),
                 openDestination = { destination ->
                     coroutineScope.launch {
                         drawer.close()
                         when (destination) {
                             "drawer-limits" -> openPlanning(true)
-                            OVERVIEW_ROUTE, CALENDAR_ROUTE -> openReport(overviewMonth, destination)
+                            OVERVIEW_ROUTE, CALENDAR_ROUTE, DIAGNOSTICS_ROUTE -> openReport(overviewMonth, destination)
                             else -> openDetail(destination)
                         }
                     }
@@ -468,50 +466,54 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         )
                     }
 
-                    composable(OVERVIEW_ROUTE) {
-                        val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
-                        val data = remember(model, month) { model.analysisLedger(month, includeDiagnostics = true) }
-                            .collectAsStateWithLifecycle(initialValue = null).value
-                        if (data == null || data.summary.month != month) {
-                            FinanceScreen(title = "Análises", modifier = Modifier.testTag("analysis-screen")) {
-                                Loading()
+                    listOf(OVERVIEW_ROUTE, DIAGNOSTICS_ROUTE).forEach { analysisRoute ->
+                        composable(analysisRoute) {
+                            val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
+                            val data = remember(model, month) { model.analysisLedger(month, includeDiagnostics = true) }
+                                .collectAsStateWithLifecycle(initialValue = null).value
+                            if (data == null || data.summary.month != month) {
+                                FinanceScreen(title = "Análises", modifier = Modifier.testTag("analysis-screen")) {
+                                    Loading()
+                                }
+                            } else {
+                                val previous = key(month) {
+                                    remember(model, month) { model.analysisLedger(month.minusMonths(1)) }
+                                        .collectAsStateWithLifecycle(initialValue = null).value
+                                }
+                                val trend = key(month) {
+                                    remember(model, month) { model.realizedTrend(month) }
+                                        .collectAsStateWithLifecycle(initialValue = emptyList()).value
+                                }
+                                val sensitivity by model.insightSensitivity.collectAsStateWithLifecycle(
+                                    initialValue = br.com.contasalfa.finance.InsightSensitivity(),
+                                )
+                                InsightsScreen(
+                                    sensitivity = sensitivity,
+                                    startsInDiagnostics = analysisRoute == DIAGNOSTICS_ROUTE,
+                                    onSaveSensitivity = model::setInsightSensitivity,
+                                    recordedInsights = model.insightHistory.collectAsStateWithLifecycle(initialValue = emptyList()).value,
+                                    onRecordInsights = model::recordInsightHistory,
+                                    modifier = Modifier.testTag("analysis-screen"),
+                                    trend = trend,
+                                    fullTrend = remember(model, month) { model.fullRealizedTrend(month) },
+                                    summary = data.summary, transactions = data.transactions,
+                                    diagnosticDetails = data.diagnostics,
+                                    onOpenProtection = { openDetail("emergency-reserve") },
+                                    onOpenCommitments = { openReport(month, CALENDAR_ROUTE) },
+                                    previous = previous?.summary?.takeIf { it.month == month.minusMonths(1) },
+                                    previousTransactions = previous?.takeIf { it.summary.month == month.minusMonths(1) }?.transactions,
+                                    onOpenSpendingDay = { day, category -> openExtract(month, category, fromReport = true, day = day) },
+                                    onMonthChange = { reportMonth = it.toString() },
+                                    maxMonth = maxOf(currentMonth, month),
+                                    onOpenHistory = { openReport(month, HISTORY_ROUTE) },
+                                    onOpenSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
+                                    onOpenProjections = { openDetail(ToolPage.PROJECTION.route) },
+                                    onOpenCalendarHabits = { openReport(month, CALENDAR_ROUTE, calendarHabits = true) },
+                                    onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
+                                )
                             }
-                        } else {
-                            val previous = key(month) {
-                                remember(model, month) { model.analysisLedger(month.minusMonths(1)) }
-                                    .collectAsStateWithLifecycle(initialValue = null).value
-                            }
-                            val trend = key(month) {
-                                remember(model, month) { model.realizedTrend(month) }
-                                    .collectAsStateWithLifecycle(initialValue = emptyList()).value
-                            }
-                            val sensitivity by model.insightSensitivity.collectAsStateWithLifecycle(
-                                initialValue = br.com.contasalfa.finance.InsightSensitivity(),
-                            )
-                            InsightsScreen(
-                                sensitivity = sensitivity,
-                                onSaveSensitivity = model::setInsightSensitivity,
-                                recordedInsights = model.insightHistory.collectAsStateWithLifecycle(initialValue = emptyList()).value,
-                                onRecordInsights = model::recordInsightHistory,
-                                modifier = Modifier.testTag("analysis-screen"),
-                                trend = trend,
-                                fullTrend = remember(model, month) { model.fullRealizedTrend(month) },
-                                summary = data.summary, transactions = data.transactions,
-                                diagnosticDetails = data.diagnostics,
-                                onOpenProtection = { openDetail("emergency-reserve") },
-                                onOpenCommitments = { openReport(month, CALENDAR_ROUTE) },
-                                previous = previous?.summary?.takeIf { it.month == month.minusMonths(1) },
-                                previousTransactions = previous?.takeIf { it.summary.month == month.minusMonths(1) }?.transactions,
-                                onOpenSpendingDay = { day, category -> openExtract(month, category, fromReport = true, day = day) },
-                                onMonthChange = { reportMonth = it.toString() },
-                                maxMonth = maxOf(currentMonth, month),
-                                onOpenHistory = { openReport(month, HISTORY_ROUTE) },
-                                onOpenSimulator = { openDetail(GENERAL_SIMULATOR_ROUTE) },
-                                onOpenProjections = { openDetail(ToolPage.PROJECTION.route) },
-                                onOpenCalendarHabits = { openReport(month, CALENDAR_ROUTE, calendarHabits = true) },
-                                onOpenTransactions = { category -> openExtract(month, category, fromReport = true) },
-                            )
                         }
+
                     }
 
                     composable(GENERAL_SIMULATOR_ROUTE) {
@@ -897,7 +899,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     editorId?.let { id ->
         val state by model.editorState.collectAsStateWithLifecycle()
         val close = { editorId = null }
-        ArcanumSheet(
+        if (id == 0L) {
+            br.com.contasalfa.feature.TransactionRegistration(model, editorType, cards.cards, editorCardId, overviewMonth, close)
+        } else ArcanumSheet(
             onDismissRequest = { if (!state.saving) close() },
             text = {
                 EditorRoute(model, id, editorType, close, ToolSetting.FREQUENT in config.enabled, editorCardId) { inserted ->

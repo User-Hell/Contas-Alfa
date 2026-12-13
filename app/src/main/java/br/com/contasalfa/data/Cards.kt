@@ -185,7 +185,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
     suspend fun purchase(cardId: String, total: Long, count: Int, date: LocalDate, description: String, category: String,
         purchaseId: String = UUID.randomUUID().toString(),
     ) = database.withTransaction {
-            require(count in 1..24 && total in count.toLong()..MAX_AMOUNT_CENTS)
+            require(count in 1..60 && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
             val first = cardFirstInvoice(date, card.closeDay)
             val snapshot = database.cardSnapshot()
@@ -196,6 +196,16 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             dao.save(CardPurchase(purchaseId, cardId, total, count, date.toEpochDay(),
                 first.toString(), description.trim(), category.trim()))
         }
+
+    internal suspend fun undoPurchaseRegistration(id: String) = database.withTransaction {
+        val purchase = checkNotNull(dao.purchase(id))
+        require(purchase.stopMonth == null && purchase.advances().isEmpty())
+        require(database.checkoutDao().records().none { id in it.cardPurchaseIds() })
+        val card = checkNotNull(dao.card(purchase.cardId))
+        val months = List(purchase.count) { purchase.start.plusMonths(it.toLong()) }
+        database.cardSnapshot().requireInvoicesEditable(card, months)
+        check(dao.removePurchase(id) == 1)
+    }
 
     suspend fun correct(card: BankCard, month: YearMonth, expected: Long?, actual: Long?) = database.withTransaction {
         require(expected == null || expected in 0..MAX_AMOUNT_CENTS)
