@@ -115,7 +115,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArcanumGlassIcon(tab.icon, 30.dp, accent = if (selected) tint else Color.Unspecified)
+                    ArcanumGlassIcon(tab.icon, 30.dp, accent = if (selected) tint else androidx.compose.ui.graphics.Color.Unspecified)
                     if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         letterSpacing = 0.sp, maxLines = 1,
