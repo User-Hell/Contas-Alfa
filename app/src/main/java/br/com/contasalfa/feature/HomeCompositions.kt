@@ -54,6 +54,8 @@ import java.time.LocalDate
 @Composable
 internal fun HomeInvoiceAndMetrics(
     budget: MonthlyBudget,
+    invoiceTotal: Long,
+    invoiceOutstanding: Long,
     exposure: CardCreditExposure?,
     onCards: () -> Unit,
     onFixed: () -> Unit,
@@ -86,9 +88,9 @@ internal fun HomeInvoiceAndMetrics(
                         Text(if (utilization == null) "—" else "${(utilization * 100).toInt()}%",
                             style = MaterialTheme.typography.labelLarge)
                     }
-                    Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.titleMedium)
+                    Text(formatMoney(invoiceTotal), style = MaterialTheme.typography.titleMedium)
                 } else {
-                    Text(formatMoney(budget.statementCents), style = MaterialTheme.typography.titleMedium)
+                    Text(formatMoney(invoiceTotal), style = MaterialTheme.typography.titleMedium)
                     if (utilization != null) CircularProgressIndicator(
                         progress = { utilization.coerceIn(0f, 1f) },
                         modifier = Modifier.size(44.dp),
@@ -98,7 +100,7 @@ internal fun HomeInvoiceAndMetrics(
                     "${(utilization * 100).toInt()}% de ${formatMoney(requireNotNull(exposure?.limitCents))}",
                     style = MaterialTheme.typography.labelSmall,
                 )
-                if (!compact) Text("Em aberto: ${formatMoney(budget.statementOutstandingCents)}",
+                if (!compact) Text("Em aberto: ${formatMoney(invoiceOutstanding)}",
                     style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -128,13 +130,14 @@ internal fun HomeInvoiceAndMetrics(
 @Composable
 internal fun HomeAgendaMetrics(
     budget: MonthlyBudget,
+    invoiceTotal: Long,
     onCards: () -> Unit,
     onLimits: () -> Unit,
     onFixed: () -> Unit,
     onSpending: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeMetric("Cartões", formatMoney(budget.statementCents), onCards, Modifier.weight(1f))
+        HomeMetric("Cartões", formatMoney(invoiceTotal), onCards, Modifier.weight(1f))
         HomeMetric("Limite restante", budget.limitRemainingCents?.let(::formatMoney) ?: "Sem limite",
             onLimits, Modifier.weight(1f))
     }

@@ -398,6 +398,9 @@ fun ContasAlfaApp(
                                 onSettings = { openDetail(SETTINGS_ROUTE) },
                                 recent = data.transactions,
                                 statementDetails = data.statementDetails,
+                                cardInvoicesOutstandingCents = remember(cards, overviewMonth) {
+                                    cards.allInvoices().filter { it.month == overviewMonth }.sumOf { it.remainingCents }
+                                },
                                 onViewTransactions = { openExtract(overviewMonth) },
                                 onViewOverview = { openReport(overviewMonth, OVERVIEW_ROUTE) },
                                 onEditTransaction = { openEditor(it) },

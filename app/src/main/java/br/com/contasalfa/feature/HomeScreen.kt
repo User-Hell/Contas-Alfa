@@ -140,10 +140,14 @@ internal fun HomeScreen(
     onManageFixed: ((FixedCommitment) -> Unit)? = null,
     onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
     onManageStatement: (() -> Unit)? = null,
+    cardInvoicesOutstandingCents: Long = 0,
     statementDetails: List<TransactionEntity> = recent.filter { it.creditGroup != null },
 ) {
     val today = br.com.contasalfa.DemoEnvironment.today()
     val status = calculateMonthlyBudget(summary, today)
+    // The old manual statement and the card wallet are separate ledger sources.
+    val displayedInvoiceTotal = status.statementCents + (summary.cardInvoiceCents ?: summary.cardBookedCents)
+    val displayedInvoiceOutstanding = status.statementOutstandingCents + cardInvoicesOutstandingCents
     val mascot = status.mascot.takeIf { showMascot }
     val allowance = status.plannedEverydayLimitCents
     val projectedBalance = status.plannedBalanceCents
@@ -334,14 +338,14 @@ internal fun HomeScreen(
             key(layout, module) {
                 when (module) {
                     HomeModule.OVERVIEW -> EssentialOverview(summary, status, recent, onViewOverview)
-                    HomeModule.INVOICE -> HomeInvoiceAndMetrics(status, creditExposure, onCards ?: onStatement,
+                    HomeModule.INVOICE -> HomeInvoiceAndMetrics(status, displayedInvoiceTotal, displayedInvoiceOutstanding, creditExposure, onCards ?: onStatement,
                         if (layout == HomeLayout.ANALYTICAL) onBudget else onFixedCenter,
                         compact = layout == HomeLayout.ANALYTICAL) { showSpending = true }
                     HomeModule.LIMITS -> HomeCategoryLimits(recent, limits, display.limits, onAdjustLimits)
                     HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
                     HomeModule.AGENDA -> HomeAgenda(calendar, layout == HomeLayout.ANALYTICAL,
                         onCalendar, onCalendarDay, agendaList, onAgendaList)
-                    HomeModule.METRICS -> HomeAgendaMetrics(status, onCards ?: onStatement, onAdjustLimits, onFixedCenter) {
+                    HomeModule.METRICS -> HomeAgendaMetrics(status, displayedInvoiceTotal, onCards ?: onStatement, onAdjustLimits, onFixedCenter) {
                         showSpending = true
                     }
                     HomeModule.RECENT -> SectionCard {
