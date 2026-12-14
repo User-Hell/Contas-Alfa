@@ -92,7 +92,7 @@ class AppNavigationTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
-        compose.onNodeWithText("Quanto você prevê receber?").assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onNodeWithText("Quanto você prevê receber?").isDisplayed() }
         captureRegistration("c95-plano")
         compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
