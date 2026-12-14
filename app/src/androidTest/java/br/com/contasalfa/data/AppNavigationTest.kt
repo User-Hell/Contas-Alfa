@@ -29,6 +29,16 @@ class AppNavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun captureRegistration(name: String) {
+        compose.waitForIdle()
+        val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(350, 5_000)
+        val shot = checkNotNull(automation.takeScreenshot())
+        java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+            check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
     @Test
     fun opensReportsAndKeepsFiveDestinationsInTheBar() {
         compose.onNodeWithTag("tab-home").assertIsSelected()
@@ -82,6 +92,8 @@ class AppNavigationTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+        compose.onNodeWithText("Quanto você prevê receber?").assertIsDisplayed()
+        captureRegistration("c95-plano")
         compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithTag("plan-open-records").performScrollTo().assertIsDisplayed().performClick()
@@ -218,6 +230,7 @@ class AppNavigationTest {
     fun toolsOpenAboveTheCurrentTabAndReturnToIt() {
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()
+        captureRegistration("c95-gaveta")
         compose.onNodeWithText("Vencimentos e lembretes").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Antecedência padrão · 3 dias").assertIsDisplayed()
         compose.onNodeWithTag("tab-lists").assertIsSelected()

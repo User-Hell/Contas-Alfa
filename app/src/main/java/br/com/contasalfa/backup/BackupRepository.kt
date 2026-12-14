@@ -272,7 +272,7 @@ internal class BackupRepository(
             val calendar = (previous[calendarKey] as? String)?.let(::decodeCalendarPreferences)
             val retained = when (scope) {
                 DataResetScope.PREFERENCES -> previous.filterKeys { key ->
-                    key == INSIGHT_HISTORY_KEY || MascotExpression.entries.any { it.mediaKey == key }
+                    key == INSIGHT_HISTORY_KEY || key == br.com.contasalfa.data.REGISTRATION_RULES_KEY || MascotExpression.entries.any { it.mediaKey == key }
                 } + (calendar?.openings?.takeIf { it.isNotEmpty() }
                     ?.let { mapOf(calendarKey to CalendarPreferences(openings = it).encode()) }.orEmpty())
                 DataResetScope.FINANCE -> previous - INSIGHT_HISTORY_KEY - calendarKey - br.com.contasalfa.data.REGISTRATION_RULES_KEY +

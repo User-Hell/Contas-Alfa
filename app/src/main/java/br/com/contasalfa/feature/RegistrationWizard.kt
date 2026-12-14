@@ -402,7 +402,15 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
             Row(Modifier.fillMaxWidth().padding(top = 50.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
                 listOf(-1, 1).forEach { delta ->
-                    if (delta == 1) Text(quantity?.toString() ?: "—", color = accent, fontSize = 84.sp, fontWeight = FontWeight.SemiBold)
+                    if (delta == 1) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(quantity?.toString() ?: "—", color = accent, fontSize = 84.sp,
+                                letterSpacing = (-3).sp, fontWeight = FontWeight.SemiBold)
+                            if (quantity != null && step.suffix.isNotEmpty()) {
+                                Text(step.suffix, color = accent, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                     Surface(onClick = { change((quantity?.plus(delta) ?: step.range.first).coerceIn(step.range).toString()) },
                         shape = RoundedCornerShape(50), color = WizardField, modifier = Modifier.size(64.dp)) {
                         Box(contentAlignment = Alignment.Center) {
