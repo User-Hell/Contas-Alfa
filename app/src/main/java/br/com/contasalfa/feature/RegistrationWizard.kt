@@ -355,32 +355,15 @@ private fun RegistrationChoices(
 private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Color, change: (String) -> Unit) {
     when (step.input) {
         RegistrationInput.Money -> {
-            Column(Modifier.fillMaxWidth().padding(top = 34.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val amount = formatMoney(value.toLongOrNull() ?: 0)
-                val color = accent.copy(alpha = if (step.answered(value)) 1f else .4f)
-                Row(Modifier.semantics { contentDescription = amount }, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("R$", color = color.copy(alpha = color.alpha * .7f), fontSize = 22.sp)
-                    Text(amount.substringAfter("R$").trim(), color = color,
-                        fontSize = if (value.length > 7) 52.sp else 58.sp, lineHeight = 64.sp,
-                        letterSpacing = (-1.5).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                }
-                Spacer(Modifier.height(24.dp))
-                listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("00", "0", "⌫")).forEach { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEach { digit ->
-                            TextButton(modifier = Modifier.weight(1f).height(50.dp)
-                                .then(if (digit == "⌫") Modifier.semantics { contentDescription = "Apagar dígito" } else Modifier),
-                                onClick = {
-                                    val next = if (digit == "⌫") value.dropLast(1) else (value + digit).trimStart('0')
-                                    if (next.length <= 9) change(next)
-                                }) {
-                                    if (digit == "⌫") Icon(ArcanumLineIcons.Erase, null, Modifier.size(24.dp), tint = WizardText)
-                                    else Text(digit, color = WizardText, fontSize = 26.sp)
-                                }
-                        }
-                    }
-                }
+            var input by rememberSaveable(step) {
+                mutableStateOf(value.toLongOrNull()?.let(::moneyInput).orEmpty())
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 34.dp)) {
+                SheetMoneyField(input, { entered ->
+                    input = entered
+                    change(br.com.contasalfa.finance.parseMoney(entered.trimEnd(','))
+                        ?.takeIf { it <= 999_999_999L }?.toString().orEmpty())
+                }, "Valor")
             }
         }
         RegistrationInput.Day -> BoxWithConstraints(

@@ -227,6 +227,17 @@ class AppNavigationTest {
     }
 
     @Test
+    fun switchingTabsDiscardsTheStackOfSettingsDetails() {
+        compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("Abrir menu Ferramentas").performClick()
+        compose.onNodeWithText("Ajustes").performScrollTo().performClick()
+        compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
+        compose.onNodeWithTag("tab-home").performClick().assertIsSelected()
+        compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
+        compose.onNodeWithText("+ Novo item").assertIsDisplayed()
+    }
+
+    @Test
     fun toolsOpenAboveTheCurrentTabAndReturnToIt() {
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()

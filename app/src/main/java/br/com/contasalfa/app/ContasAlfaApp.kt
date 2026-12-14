@@ -145,16 +145,16 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         selectedStatement = month.toString()
     }
 
-    fun openTab(tab: AppTab) {
-        when (nav.currentDestination?.route) {
-            in ToolPage.entries.map { it.route } -> nav.popBackStack()
-            OVERVIEW_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE, FIXED_CENTER_ROUTE, PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, PLAN_RECORDS_ROUTE, SUBSCRIPTIONS_ROUTE -> {
-                // Save primary tab state only, so switching tabs cannot restore an open report.
-                if (!nav.popBackStack(AppTab.EXTRACT.route, inclusive = false)) {
-                    nav.popBackStack(AppTab.HOME.route, inclusive = false)
-                }
-            }
+    fun closeTabDetails() {
+        val tabRoutes = AppTab.entries.filterNot { it == AppTab.ANALYSIS }.mapTo(mutableSetOf()) { it.route }
+        while (nav.currentDestination?.route !in tabRoutes) {
+            // Detail destinations belong to the current visit, never to a saved tab.
+            if (!nav.popBackStack()) break
         }
+    }
+
+    fun openTab(tab: AppTab) {
+        closeTabDetails()
         if (nav.currentDestination?.route == tab.route) return
         nav.navigate(tab.route) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -320,7 +320,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     val active = if (route == OVERVIEW_ROUTE && AppTab.ANALYSIS in navigation.tabs) AppTab.ANALYSIS else AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route)
                     AppBottomBar(active, navigation, onSelect = { tab ->
                         if (tab == AppTab.ANALYSIS) {
-                            if (route != OVERVIEW_ROUTE) openReport(overviewMonth, OVERVIEW_ROUTE)
+                            if (route != OVERVIEW_ROUTE) {
+                                closeTabDetails()
+                                openReport(overviewMonth, OVERVIEW_ROUTE)
+                            }
                             return@AppBottomBar
                         }
                         if (tab == AppTab.EXTRACT &&
@@ -657,7 +660,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                     composable("backup-settings") {
                         FinanceScreen(title = "Backup e restauração") {
-                            DataSettings(model.backups)
+                            DataSettings(model.backups, onLoadExample = model::loadExampleMonth)
                         }
                     }
 

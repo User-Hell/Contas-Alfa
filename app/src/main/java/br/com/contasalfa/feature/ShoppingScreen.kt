@@ -47,6 +47,8 @@ import br.com.contasalfa.finance.parseMoney
 import br.com.contasalfa.finance.ShoppingSort
 import br.com.contasalfa.finance.filterShoppingItems
 import br.com.contasalfa.finance.shoppingShareText
+import br.com.contasalfa.finance.shoppingStoreKey
+import br.com.contasalfa.finance.shoppingStoreLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -87,12 +89,16 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val list = remember(records, scopedIds) { if (scopedIds == null) records else records.filter { it.id in scopedIds } }
     val categories = remember(list) { list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     val activeCategory = category?.takeIf { it in categories }
-    val platforms = remember(list) { list.map { it.platform }.distinct().sorted() }
-    val activePlatform = platform?.takeIf { it in platforms }
+    val platforms = remember(list) {
+        list.map { shoppingStoreLabel(it.platform) }
+            .distinctBy(::shoppingStoreKey).sortedBy(::shoppingStoreKey)
+    }
+    val activePlatform = platform?.let(::shoppingStoreKey)
+        ?.takeIf { key -> platforms.any { shoppingStoreKey(it) == key } }
     val visible = remember(list, filter, priorityFilter, activeCategory, activePlatform, query, sort) {
         filterShoppingItems(list, filter, activeCategory, query, sort)
             .filter { (priorityFilter == null || it.priority == priorityFilter) &&
-                (activePlatform == null || it.platform == activePlatform) }
+                (activePlatform == null || shoppingStoreKey(it.platform) == activePlatform) }
     }
     val cart = remember(records) { records.filter { it.status == ListStatus.CART } }
     val total = remember(cart) { cart.sumOf { it.price ?: 0L } }
@@ -376,7 +382,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(activePlatform == null, { platform = null }, { Text("Todas as lojas") })
                 platforms.forEach { store ->
-                    FilterChip(activePlatform == store, { platform = store.takeUnless { it == activePlatform } },
+                    val key = shoppingStoreKey(store)
+                    FilterChip(activePlatform == key, { platform = key.takeUnless { it == activePlatform } },
                         { Text(store.ifBlank { "Sem loja" }) }, modifier = Modifier.testTag("shopping-store-$store"))
                 }
             }

@@ -853,7 +853,8 @@ private val registrationCardColors = listOf(
 )
 
 private val cardColors = listOf("Roxo" to 0xFF8067F2, "Azul" to 0xFF287FA8, "Verde" to 0xFF359971,
-    "Laranja" to 0xFFD98149, "Rosa" to 0xFFC34B76, "Turquesa" to 0xFF346F74)
+    "Laranja" to 0xFFD98149, "Rosa" to 0xFFC34B76, "Turquesa" to 0xFF346F74,
+    "Preto" to 0xFF000000, "Branco" to 0xFFFFFFFF, "Cinza" to 0xFF808080, "Amarelo" to 0xFFFFD600)
 
 @Composable
 private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -> Unit,
@@ -871,8 +872,8 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
     val idealValid = ideal.isBlank() || idealPercent?.let { it in 1..100 } == true
     val background = lerp(Color(color.toInt()), MaterialTheme.colorScheme.surface, .2f)
     val foreground = if (background.luminance() > .4f) Color.Black else Color.White
-    val hue = remember(color) {
-        FloatArray(3).also { android.graphics.Color.colorToHSV(color.toInt(), it) }[0]
+    var hsv by rememberSaveable {
+        mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(color.toInt(), it) })
     }
     ArcanumSheet(onDismissRequest = close, title = { Text(if (card == null) "Novo cartão" else "Editar cartão") }, text = {
         Surface(Modifier.fillMaxWidth().heightIn(min = 112.dp), shape = AlfaTokens.Card,
@@ -904,17 +905,29 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             cardColors.forEach { (name, choice) ->
-                FilterChip(color == choice, { color = choice }, label = {
+                FilterChip(color == choice, {
+                    color = choice
+                    hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(choice.toInt(), it) }
+                }, label = {
                     Box(Modifier.size(18.dp).clip(AlfaTokens.Pill).background(Color(choice.toInt())))
                 }, modifier = Modifier.semantics { contentDescription = name })
             }
         }
-        Text("Matiz", style = MaterialTheme.typography.labelMedium)
-        Slider(
-            hue, { color = Color.hsv(it.coerceAtMost(359f), .45f, .7f).toArgb().toLong() and 0xffffffffL },
-            modifier = Modifier.semantics { contentDescription = "Matiz do cartão" },
-            enabled = !busy, valueRange = 0f..359f,
-        )
+        listOf("Matiz", "Saturação", "Brilho").forEachIndexed { index, label ->
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Slider(
+                value = hsv[index],
+                onValueChange = { value ->
+                    val updated = hsv.copyOf()
+                    updated[index] = value
+                    hsv = updated
+                    color = android.graphics.Color.HSVToColor(updated).toLong() and 0xffffffffL
+                },
+                modifier = Modifier.semantics { contentDescription = "$label do cartão" },
+                enabled = !busy,
+                valueRange = if (index == 0) 0f..359f else 0f..1f,
+            )
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && name.isNotBlank() && c != null && c in 1..31 && d != null && d in 1..31 &&

@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.MainActivity
 import br.com.contasalfa.finance.financialCompetence
-import br.com.contasalfa.finance.formatMoney
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -53,10 +51,7 @@ class RegistrationNavigationTest {
             capture("tipo")
             compose.onNodeWithTag("registration-choice-EXPENSE").performClick()
             visible("Qual foi o valor?")
-            tap("5")
-            tap("0")
-            tap("00")
-            compose.onNodeWithContentDescription(formatMoney(5_000L)).assertIsDisplayed()
+            compose.onNode(hasSetTextAction()).performTextReplacement("50,00")
             capture("valor")
             tap("Continuar")
             tap("Pular")
