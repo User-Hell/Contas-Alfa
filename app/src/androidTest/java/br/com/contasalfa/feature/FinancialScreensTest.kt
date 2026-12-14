@@ -166,7 +166,7 @@ class FinancialScreensTest {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        compose.onNodeWithText("Personalização").assertIsDisplayed()
+        compose.onNodeWithText("PERSONALIZAÇÃO").performScrollTo().assertIsDisplayed()
         capture("ajustes")
         compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
         compose.onNodeWithText("Criar backup").assertIsDisplayed()

@@ -1,7 +1,11 @@
 package br.com.contasalfa.data
 
 import android.content.Intent
+import android.graphics.Rect
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.app.UiAutomation
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,7 +45,8 @@ class DemonstrationIsolationTest {
         val lists = waitForNode("Listas") { automation.rootInActiveWindow }
         assertTrue("A demonstração deve manter a navegação utilizável", click(lists))
         val exit = waitForNode("Sair e apagar") { automation.rootInActiveWindow }
-        assertTrue("O botão deve encerrar a sessão isolada", click(exit))
+        assertNotNull("A faixa da demonstração deve manter o botão de saída", exit)
+        tap(automation, requireNotNull(exit))
 
         val deadline = SystemClock.uptimeMillis() + 10_000
         while (SystemClock.uptimeMillis() < deadline && find(automation.rootInActiveWindow, "Sair e apagar") != null) {
@@ -64,6 +69,22 @@ class DemonstrationIsolationTest {
         if (node == null) return null
         if (node.text?.toString() == label || node.contentDescription?.toString() == label) return node
         return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it), label) }
+    }
+
+    private fun tap(automation: UiAutomation, node: AccessibilityNodeInfo) {
+        val bounds = Rect().also(node::getBoundsInScreen)
+        assertTrue("O botão de saída precisa estar visível", !bounds.isEmpty)
+        val downTime = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0)
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue(automation.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+        }
     }
 
     private fun click(node: AccessibilityNodeInfo?): Boolean {
