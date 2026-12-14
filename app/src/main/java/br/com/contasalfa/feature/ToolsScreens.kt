@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.outlined.Settings
@@ -66,7 +67,7 @@ internal fun ToolsButton(open: () -> Unit) {
 
 @Composable
 internal fun ToolsDrawer(
-    count: Int, cardCount: Int, budget: MonthlyBudget?, activeTab: AppTab,
+    count: Int, cardCount: Int, budget: MonthlyBudget?, activeTab: AppTab, exposed: Boolean,
     fixedSummary: String?, goalSummary: String?, reserveSummary: String?,
     onPrimary: (AppTab) -> Unit, activeRoute: String?, groupStates: Pair<Boolean, Boolean>,
     setGroup: (Boolean, Boolean) -> Unit, onSettings: () -> Unit, available: Long?,
@@ -86,7 +87,8 @@ internal fun ToolsDrawer(
         drawerContainerColor = if (dark) Color(0xFF101318) else colors.surface,
         drawerContentColor = colors.onSurface,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+        val drawerSemantics = if (exposed) Modifier else Modifier.clearAndSetSemantics {}
+        Column(drawerSemantics.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(42.dp).background(colors.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {

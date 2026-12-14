@@ -274,6 +274,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
             }
             val fixedSummary = if (monthData == null) null else "${fixed.count { it.settled }} de ${fixed.size} pagos"
             ToolsDrawer(
+                exposed = drawerVisible,
                 count = due.count { it.due <= weekEnd },
                 cardCount = cards.cards.size,
                 budget = drawerBudget.takeIf { balancesHidden == false },
