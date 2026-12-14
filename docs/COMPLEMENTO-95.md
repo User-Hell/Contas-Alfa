@@ -34,3 +34,11 @@ A auditoria acima é do código; o CI anterior capturou cinco estados do cadastr
 - C-06, C-08, C-09 e C-10 receberam confirmação pelo teclado, limpeza na grade, destaque do nome e animação do sucesso.
 - A seção Ferramentas continua após Organização e Inteligência, conforme a decisão do proprietário.
 - Plano, mínimo e limite semanal usam preferências incluídas nos backups desta versão. O schema Room permanece no 29.
+
+### Diferenças visuais deliberadas
+
+- C-04 usa até sete colunas. Em visores estreitos, reduz a quantidade de colunas para manter os alvos de 48 dp, conforme a decisão do proprietário.
+- F-08 usa o mínimo preenchido para cada cartão e competência. Quando não foi informado, mostra Total e Outro valor.
+- F-09 preserva as modalidades mensais já disponíveis e acrescenta o período semanal.
+- M-05 mantém Ferramentas antes de Ajustes. A marca, tipografia e ícones da gaveta seguem a referência.
+- As opções avançadas continuam acessíveis para operações com campos adicionais. As imagens automatizadas desta revisão cobrem gasto, abertura do plano e gaveta.

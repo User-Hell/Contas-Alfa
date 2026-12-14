@@ -383,17 +383,26 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                 }
             }
         }
-        RegistrationInput.Day -> Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            step.range.chunked(7).forEach { week ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    week.forEach { day ->
-                        val active = value == day.toString()
-                        Surface(onClick = { change(day.toString()) }, modifier = Modifier.weight(1f).aspectRatio(1f).semantics { selected = active },
-                            color = if (active) accent else WizardSurface, shape = RoundedCornerShape(50)) {
-                            Box(contentAlignment = Alignment.Center) { Text(day.toString(), color = if (active) WizardBackground else WizardText) }
+        RegistrationInput.Day -> BoxWithConstraints(
+            Modifier.padding(top = 26.dp).widthIn(max = 430.dp).fillMaxWidth(),
+        ) {
+            val gap = 6.dp
+            val columns = ((maxWidth + gap) / (48.dp + gap)).toInt().coerceIn(1, 7)
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                step.range.chunked(columns).forEach { week ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        week.forEach { day ->
+                            val active = value == day.toString()
+                            Surface(onClick = { change(day.toString()) },
+                                modifier = Modifier.weight(1f).aspectRatio(1f).semantics { selected = active },
+                                color = if (active) accent else WizardSurface, shape = RoundedCornerShape(50)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(day.toString(), color = if (active) WizardBackground else WizardText)
+                                }
+                            }
                         }
+                        repeat(columns - week.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
