@@ -95,6 +95,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             preferences.setHomeModules(layout, modules, display)
         }
 
+    internal val glassIcons = preferences.glassIcons.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    internal fun setGlassIcons(enabled: Boolean) {
+        write(_settingsState, "Não foi possível salvar o estilo dos ícones.") {
+            preferences.setGlassIcons(enabled)
+        }
+    }
+
     internal val homeLayout = preferences.homeLayout.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     internal fun setHomeLayout(layout: br.com.contasalfa.data.HomeLayout) =

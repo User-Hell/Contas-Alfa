@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
 
+internal val LocalGlassIcons = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 internal fun ArcanumGlassIcon(
     icon: ImageVector,
@@ -28,6 +30,12 @@ internal fun ArcanumGlassIcon(
     label: String? = null,
     accent: Color = Color.Unspecified,
 ) {
+    if (!LocalGlassIcons.current) {
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            Icon(icon, label, Modifier.size(size * .68f), tint = accent)
+        }
+        return
+    }
     Box(Modifier.size(size).clip(RoundedCornerShape(size * .31f)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val angle = 20.0 * Math.PI / 180.0

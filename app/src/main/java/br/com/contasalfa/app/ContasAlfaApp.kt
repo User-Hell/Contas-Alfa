@@ -636,11 +636,8 @@ fun ContasAlfaApp(
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
-                            navigationSettings = {
-                                br.com.contasalfa.feature.SettingsDestination("Personalizar navegação", "Barra inferior") {
-                                    openDetail("navigation-settings")
-                                }
-                            },
+                            onOpenNavigation = { openDetail("navigation-settings") },
+                            onGlassIconsChange = model::setGlassIcons,
                             expressionEditor = if (br.com.contasalfa.DemoEnvironment.active) null else { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },

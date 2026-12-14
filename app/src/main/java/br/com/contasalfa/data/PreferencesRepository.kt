@@ -288,6 +288,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         }
     }
 
+    private val glassIconsKey = booleanPreferencesKey("glass_icons")
+    internal val glassIcons = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[glassIconsKey] ?: false }
+
+    internal suspend fun setGlassIcons(enabled: Boolean) {
+        preferences.edit { it[glassIconsKey] = enabled }
+    }
+
     private val homeLayoutKey = stringPreferencesKey("home_layout")
     internal val homeLayout = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }

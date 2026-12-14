@@ -1,6 +1,19 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import br.com.contasalfa.app.ArcanumLineIcons
+import br.com.contasalfa.app.ArcanumGlassIcon
+import br.com.contasalfa.app.LocalGlassIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -71,56 +84,95 @@ fun SettingsScreen(
     onOpenStorage: (() -> Unit)? = null,
     onOpenExports: (() -> Unit)? = null,
     onAddCategory: (() -> Unit)? = null,
+    onOpenNavigation: (() -> Unit)? = null,
+    onGlassIconsChange: (Boolean) -> Unit = {},
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
-    FinanceScreen(title = "Ajustes") {
-        val colors = MaterialTheme.colorScheme
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-            color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary,
-                    modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        br.com.contasalfa.app.ArcanumGlassIcon(br.com.contasalfa.app.ArcanumLineIcons.Settings, 36.dp)
+    var query by rememberSaveable { mutableStateOf("") }
+    val dark = br.com.contasalfa.app.LocalAlfaDark.current
+    val glass = LocalGlassIcons.current
+    val theme = if (followsSystem) "Sistema" else if (lightTheme) "Claro" else "Escuro"
+    val violet = Color(0xFFA78BFA)
+    val blue = Color(0xFF60A5FA)
+    val pink = Color(0xFFF472B6)
+    val cyan = Color(0xFF22D3EE)
+    val green = Color(0xFF34D399)
+    val amber = Color(0xFFFBBF24)
+    val groups = listOf(
+        "Personalização" to listOfNotNull(
+            SettingItem("Editar aparência", theme, ArcanumLineIcons.Settings, violet) { editing = true },
+            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal",
+                ArcanumLineIcons.Calendar, blue) { sheet = "home" },
+            SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink) { sheet = "kyu" },
+            onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, it) },
+            SettingItem("Estilo dos ícones", if (glass) "Vidro grafite" else "Linha",
+                ArcanumLineIcons.Settings, violet) { sheet = "icons" },
+        ),
+        "Preferências financeiras" to listOfNotNull(
+            SettingItem("Mês financeiro", "Início no dia $financialMonthStart", ArcanumLineIcons.Repeat, green) { sheet = "month" },
+            onAddCategory?.let { SettingItem("Categorias", "Despesas e receitas", ArcanumLineIcons.List, amber, it) },
+        ),
+        "Dados" to listOfNotNull(
+            onOpenData?.let { SettingItem("Backup e restauração", "Arquivo ZIP", ArcanumLineIcons.Shield, violet, it) },
+            onOpenStorage?.let { SettingItem("Dados e aplicativo", "Armazenamento e diagnóstico", ArcanumLineIcons.Card, blue, it) },
+            onOpenExports?.let { SettingItem("Exportar relatórios", "CSV e PDF no Extrato", ArcanumLineIcons.Chart, green, it) },
+        ),
+    )
+    val colors = MaterialTheme.colorScheme
+    val background = if (dark) Color(0xFF121015) else colors.background
+    val surface = if (dark) Color(0xFF1B1820) else colors.surface
+    val muted = if (dark) Color(0xFF9C95A6) else colors.onSurfaceVariant
+    val foreground = if (dark) Color(0xFFF5F3F7) else colors.onSurface
+    val border = if (dark) Color.White.copy(alpha = .06f) else colors.outlineVariant
+    val search = query.trim()
+    FinanceScreen(title = null, modifier = Modifier.background(background)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Ajustes", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = foreground)
+            Surface(shape = CircleShape, color = violet.copy(alpha = .16f), border = BorderStroke(1.dp, violet.copy(alpha = .25f))) {
+                Text("Offline", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    fontSize = 11.sp, color = if (dark) violet else Color(0xFF5B21B6))
+            }
+        }
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            placeholder = { Text("Buscar em ajustes…") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = surface,
+                unfocusedContainerColor = if (dark) Color(0xFF1F1B24) else surface,
+                unfocusedBorderColor = border,
+            ))
+        if (search.isEmpty()) SettingsIdentity(financialMonthStart, theme)
+        var hasMatches = false
+        groups.forEach { (name, items) ->
+            val visible = items.filter {
+                search.isEmpty() || "$name ${it.title} ${it.detail}".contains(search, ignoreCase = true)
+            }
+            if (visible.isNotEmpty()) {
+                hasMatches = true
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(name.uppercase(), Modifier.padding(start = 6.dp), color = muted, fontSize = 13.sp,
+                        letterSpacing = .78.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            visible.forEachIndexed { index, item ->
+                                if (index > 0) HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp), color = border)
+                                SettingsItemRow(item, foreground, muted, dark)
+                            }
+                        }
                     }
                 }
-                Column {
-                    Text("Arcanum", style = MaterialTheme.typography.headlineSmall)
-                    Text("Organização financeira", style = MaterialTheme.typography.bodySmall)
-                }
             }
         }
-        SettingsGroup("Personalização") {
-            val theme = if (followsSystem) "Sistema" else if (lightTheme) "Claro" else "Escuro"
-            SettingsDestination("Editar aparência", theme) { editing = true }
-            HorizontalDivider()
-            SettingsDestination("Agenda da Home", if (agendaList) "Compromissos" else "Mensal") { sheet = "home" }
-            HorizontalDivider()
-            SettingsDestination("Kyu", if (mascotEnabled) "Ativo" else "Oculto") { sheet = "kyu" }
-            navigationSettings()
-        }
-        SettingsGroup("Preferências financeiras") {
-            SettingsDestination("Mês financeiro", "Início no dia $financialMonthStart") { sheet = "month" }
-            onAddCategory?.let { add ->
-                HorizontalDivider()
-                SettingsDestination("Categorias", "Despesas e receitas", add)
-            }
-        }
-        SettingsGroup("Dados") {
-            if (onOpenData != null) SettingsDestination("Backup e restauração", "Arquivo ZIP", onOpenData)
-            else dataSettings()
-            if (onOpenStorage != null) {
-                if (onOpenData != null) HorizontalDivider()
-                SettingsDestination("Dados e aplicativo", "Armazenamento e diagnóstico", onOpenStorage)
-            }
-            if (onOpenExports != null) {
-                HorizontalDivider()
-                SettingsDestination("Exportar relatórios", "CSV e PDF no Extrato", onOpenExports)
-            }
-        }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (search.isEmpty()) {
+            if (onOpenNavigation == null) navigationSettings()
+            if (onOpenData == null) dataSettings()
+            Text("Arcanum • Armazenamento local", Modifier.align(Alignment.CenterHorizontally),
+                color = muted, fontSize = 12.sp)
+        } else if (!hasMatches) Text("Nenhum ajuste encontrado", color = muted)
+        error?.let { Text(it, color = colors.error) }
     }
     if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
         applyAppearance(system, light, day, night, semantic)
@@ -130,12 +182,31 @@ fun SettingsScreen(
         val title = when (sheet) {
             "home" -> "Agenda da Home"
             "kyu" -> "Kyu"
+            "icons" -> "Estilo dos ícones"
             else -> "Mês financeiro"
         }
         ArcanumSheet(onDismissRequest = { sheet = null }, title = { Text(title) }, text = {
             when (sheet) {
                 "home" -> AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) {
                     onAgendaList(it == 1)
+                }
+                "icons" -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf(false to "Linha", true to "Vidro grafite").forEach { (option, label) ->
+                            Column(
+                                Modifier.selectable(glass == option, role = Role.RadioButton) { onGlassIconsChange(option) }
+                                    .padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CompositionLocalProvider(LocalGlassIcons provides option) {
+                                    ArcanumGlassIcon(ArcanumLineIcons.Settings, 42.dp)
+                                }
+                                Text(label)
+                                if (glass == option) Icon(Icons.Default.Check, contentDescription = "Selecionado")
+                            }
+                        }
+                    }
                 }
                 "kyu" -> {
                     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
@@ -177,12 +248,61 @@ fun SettingsScreen(
     }
 }
 
+private data class SettingItem(
+    val title: String,
+    val detail: String,
+    val icon: ImageVector,
+    val accent: Color,
+    val open: () -> Unit,
+)
+
 @Composable
-private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(horizontal = 12.dp)) { content() }
+private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, dark: Boolean) {
+    val tint = if (dark) item.accent else androidx.compose.ui.graphics.lerp(item.accent, Color.Black, .56f)
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = item.open)
+        .heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).background(item.accent.copy(alpha = .15f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center) {
+            Icon(item.icon, null, Modifier.size(20.dp), tint = tint)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(item.title, color = foreground, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(item.detail, color = muted, fontSize = 12.5.sp)
+        }
+        Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(20.dp), tint = muted)
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsIdentity(startDay: Int, theme: String) {
+    val shape = RoundedCornerShape(22.dp)
+    Surface(shape = shape, border = BorderStroke(1.dp, Color(0x2EC4B5FD))) {
+        Column(Modifier.fillMaxWidth().background(
+            Brush.linearGradient(listOf(Color(0xFF4C2A6B), Color(0xFF361D4E), Color(0xFF27153A)))
+        ).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).background(Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(ArcanumLineIcons.Settings, null, Modifier.size(26.dp), tint = Color(0xFFF3E8FF))
+                }
+                Column {
+                    Text("Arcanum", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Organização financeira", color = Color(0xFFDDD6FE), fontSize = 13.sp)
+                }
+            }
+            HorizontalDivider(color = Color.White.copy(alpha = .1f))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Dados locais", "Ciclo: Dia $startDay", "Tema: $theme").forEachIndexed { index, label ->
+                    Row(Modifier.background(Color(0x59121015), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (index == 0) Box(Modifier.size(6.dp).background(Color(0xFF34D399), CircleShape))
+                        Text(label, color = Color(0xFFEDE9FE), fontSize = 11.5.sp)
+                    }
+                }
+            }
+        }
     }
 }
 

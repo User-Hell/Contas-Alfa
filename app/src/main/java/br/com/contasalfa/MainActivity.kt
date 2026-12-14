@@ -36,6 +36,7 @@ open class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val model: FinanceViewModel = viewModel()
+            val glassIcons by model.glassIcons.collectAsStateWithLifecycle()
             val semantic by model.semanticColors.collectAsStateWithLifecycle()
             val seeds by model.themeSeeds.collectAsStateWithLifecycle()
             val followsSystem by model.systemTheme.collectAsStateWithLifecycle()
@@ -49,6 +50,7 @@ open class MainActivity : ComponentActivity() {
             }
             ContasAlfaTheme(dark = !light, seed = seed, overrides = if (light) semantic.light else semantic.dark) {
                 androidx.compose.runtime.CompositionLocalProvider(
+                    br.com.contasalfa.app.LocalGlassIcons provides glassIcons,
                     br.com.contasalfa.feature.LocalDemoExit provides if (DemoEnvironment.active) ::finishDemo else null,
                 ) {
                 ContasAlfaApp(model, onStartDemo = {
