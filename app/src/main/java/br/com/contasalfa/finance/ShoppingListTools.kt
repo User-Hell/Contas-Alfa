@@ -9,12 +9,12 @@ import java.util.Locale
 internal enum class ShoppingSort(val label: String) {
     RECENT("Recentes"),
     PRIORITY("Prioridade"),
-    PRICE_ASC("Menor preço"),
-    PRICE_DESC("Maior preço"),
+    PRICE_ASC("Menor pre�o"),
+    PRICE_DESC("Maior pre�o"),
 }
 
 private val searchSpaces = Regex("\\s+")
-private val storeSpaces = Regex("(?U)[\\s\\u200B\\uFEFF]+")
+private val storeSpaces = Regex("[\\s\\p{Z}\\u200B\\uFEFF]+")
 
 internal fun shoppingStoreLabel(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFC).replace(storeSpaces, " ").trim()
@@ -57,8 +57,8 @@ internal fun shoppingShareText(kind: ListKind, items: List<ShoppingItem>): Strin
     appendLine(if (kind == ListKind.SHOPPING) "Lista de compras" else "Lista de desejos")
     appendLine()
     items.forEach { item ->
-        append("• ").append(item.name).append(" · ").append(item.status.label)
-        item.price?.let { append(" · ").append(formatMoney(it)) }
+        append(" ").append(item.name).append(" � ").append(item.status.label)
+        item.price?.let { append(" � ").append(formatMoney(it)) }
         appendLine()
     }
 }.trimEnd()
