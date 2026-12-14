@@ -212,7 +212,7 @@ internal fun CalendarScreen(
             )
         } else if (agenda) {
             val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
-            if (eventDays.isEmpty()) Text("Nenhum evento financeiro neste mês.")
+            if (eventDays.isEmpty()) ArcanumEmptyMessage("Nenhum evento financeiro neste mês.")
             eventDays.forEach { eventDay ->
                 SectionCard {
                     Text(eventDay.date.format(transactionDateFormat), style = MaterialTheme.typography.titleMedium)
@@ -299,7 +299,7 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
                 }
             }
             if (obligations.isEmpty()) {
-                Text("Sem compromissos cadastrados", style = MaterialTheme.typography.bodySmall)
+                ArcanumEmptyMessage("Sem compromissos cadastrados")
             } else {
                 Surface(Modifier.fillMaxWidth().height(6.dp), color = colors.surface,
                     shape = CircleShape) {

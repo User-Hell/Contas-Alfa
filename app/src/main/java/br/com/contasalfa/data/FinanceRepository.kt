@@ -45,29 +45,6 @@ class FinanceRepository internal constructor(
 ) {
     private val dao = database.financeDao()
 
-    internal suspend fun loadExampleMonth(today: LocalDate, startDay: Int): Boolean = database.withTransaction {
-        val competence = br.com.contasalfa.finance.financialCompetence(today, startDay)
-        val period = br.com.contasalfa.finance.FinancialMonth(competence, startDay)
-        val start = period.start.toEpochDay()
-        val end = period.endExclusive.toEpochDay()
-        if (dao.cashTransactions(start, end).isNotEmpty() ||
-            dao.allCreditTransactions().any { it.dateEpochDay in start until end }) return@withTransaction false
-
-        fun example(day: Long, amount: Long, name: String, type: TransactionType, category: String) =
-            TransactionEntity(amount, "Exemplo · $name", type,
-                minOf(period.start.plusDays(day), today).toEpochDay(), category)
-
-        dao.insertTransactions(listOf(
-            example(0, 425_000, "Salário", TransactionType.INCOME, "Salário"),
-            example(1, 125_000, "Aluguel", TransactionType.EXPENSE, "Moradia"),
-            example(3, 24_590, "Supermercado", TransactionType.EXPENSE, "Alimentação"),
-            example(5, 9_990, "Internet", TransactionType.EXPENSE, "Moradia"),
-            example(8, 12_000, "Combustível", TransactionType.EXPENSE, "Transporte"),
-            example(11, 7_450, "Restaurante", TransactionType.EXPENSE, "Alimentação"),
-        ))
-        true
-    }
-
     fun observeTransactions(month: YearMonth): Flow<List<TransactionEntity>> =
         observeLedger(month).map { it.transactions }
 

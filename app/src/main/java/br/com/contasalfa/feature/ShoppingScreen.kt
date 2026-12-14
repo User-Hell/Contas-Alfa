@@ -241,7 +241,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     .collectAsStateWithLifecycle(null)
                 val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
                 Text("Meta vinculada")
-                if (goals.isEmpty() && linkedGoal == null) Text("Nenhuma meta disponível.")
+                if (goals.isEmpty() && linkedGoal == null) ArcanumEmptyMessage("Crie uma meta para vincular este item.", br.com.contasalfa.app.ArcanumLineIcons.Target)
                 goals.forEach { goal ->
                     val id = goal.account.id
                     val selected = linkedGoal?.goalId == id
@@ -290,11 +290,23 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 val titleModifier = Modifier.weight(1f)
                 Text("Listas", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
                     style = AlfaTokens.Title)
-                Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
+                if (records.isNotEmpty()) Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
             }
         }
+        if (loadedRecords == null) {
+            item { CircularProgressIndicator() }
+            return@LazyColumn
+        }
+        if (records.isEmpty()) {
+            item {
+                ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Sua lista está vazia",
+                    "Anote o que quer comprar e veja se cabe no orçamento.", Modifier.fillParentMaxHeight(.80f),
+                    primaryLabel = "Novo item", onPrimary = { editorId = 0 })
+            }
+            return@LazyColumn
+        }
         item {
-            ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
+            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
             val scopedCart = visible.filter { it.status == ListStatus.CART }
             if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
                 TextButton(enabled = !busy, onClick = {
@@ -389,15 +401,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         if (visible.isEmpty()) item {
-            FinanceCard {
-                Text(if (list.isEmpty()) "Sua lista está vazia" else "Nenhum item com esses filtros",
-                    fontWeight = FontWeight.SemiBold)
-                if (list.isEmpty()) Text("Use + Novo item para adicionar o primeiro.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else TextButton(onClick = { query = ""; filter = null; priorityFilter = null; category = null; platform = null }) {
-                    Text("Limpar busca e filtros")
-                }
-            }
+            ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Nenhum item com esses filtros",
+                "Amplie a busca para ver mais itens da lista.", secondaryLabel = "Limpar busca e filtros",
+                onSecondary = { query = ""; filter = null; priorityFilter = null; category = null; platform = null; collectionId = null })
         }
         items(visible, key = { it.id }) { entry ->
             ShoppingRow(repository, entry, enabled = !busy, projection = projection, onOpen = { onProductDetailChanged(entry.id) },

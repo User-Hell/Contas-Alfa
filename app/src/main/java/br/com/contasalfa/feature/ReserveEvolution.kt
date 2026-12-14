@@ -73,7 +73,7 @@ internal fun ReserveEvolution(title: String, history: List<ReserveMovement>, acc
         Text(title, style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("3 meses", "6 meses", "Tudo"), period) { period = it }
         if (series.isEmpty()) {
-            Text("Nenhum movimento até esta competência.")
+            ArcanumEmptyMessage("Nenhum movimento até esta competência.")
         } else {
             OverviewLine("Guardado neste mês", "Líquido de retiradas", formatMoney(series.last().net))
             val color = roleColor(ColorRole.GOAL, MaterialTheme.colorScheme.tertiary)

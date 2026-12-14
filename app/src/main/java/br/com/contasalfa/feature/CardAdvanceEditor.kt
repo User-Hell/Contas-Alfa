@@ -45,7 +45,7 @@ internal fun CardAdvanceEditor(
             OverviewLine("Retorno à fatura", "", monthLabel(purchase.start.plusMonths(undo.index.toLong() - 1)))
             undoAllowed?.exceptionOrNull()?.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } else {
-            if (candidates.isEmpty()) Text("Sem parcelas futuras neste recorte.")
+            if (candidates.isEmpty()) ArcanumEmptyMessage("Sem parcelas futuras neste recorte.")
             candidates.forEach { part ->
                 TextButton(enabled = !busy, onClick = { index = part.index; target = earliest.toString() }) {
                     Text("${if (index == part.index) "Selecionada · " else ""}Parcela ${part.index} · ${monthLabel(part.month)} · ${formatMoney(part.cents)}")

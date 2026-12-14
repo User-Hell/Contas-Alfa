@@ -3,6 +3,8 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
@@ -255,11 +257,23 @@ internal fun InsightsScreen(
             },
             insights.categories,
         )
-        if (section == 3) FinanceCard {
+        val hasDiagnostics = diagnosticDetails?.income != null || diagnosticDetails?.commitments != null ||
+            diagnosticDetails?.protection != null || diagnostics.realizedDeficit != null ||
+            diagnostics.increaseInPaidSpending != null || diagnostics.largestCategory != null ||
+            trendEvidence.isNotEmpty() || evidenceHistory.isNotEmpty() || archived.isNotEmpty()
+        if (section == 3 && !hasDiagnostics) {
+            ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Diagnostic, "Ainda sem diagnósticos",
+                "Eles aparecem quando houver meses encerrados com movimentações.",
+                primaryLabel = "Ver movimentações", onPrimary = { onOpenTransactions(null) },
+                secondaryLabel = "Sensibilidade dos diagnósticos", onSecondary = { configuringSensitivity = true })
+        }
+        if (section == 3 && hasDiagnostics) FinanceCard {
             InsightHeading("Diagnóstico do mês")
             TextButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade dos diagnósticos") }
-            AlfaSegments(listOf("Todos", "Atenção", "Oportunidades", "Positivos"), diagnosticFilter) {
-                diagnosticFilter = it
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Todos", "Atenção", "Oportunidades", "Positivos").forEachIndexed { index, label ->
+                    FilterChip(diagnosticFilter == index, { diagnosticFilter = index }, { Text(label, maxLines = 1) })
+                }
             }
             var visible = false
             fun toggleEvidence(name: String) { expandedSignal = name.takeUnless { it == expandedSignal } }

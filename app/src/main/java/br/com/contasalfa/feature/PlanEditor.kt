@@ -105,7 +105,9 @@ internal fun PlanEditor(
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.padding(horizontal = 12.dp)) {
-                if (receipts.isEmpty()) Text("Nenhuma receita recorrente nesta competência.", Modifier.padding(vertical = 12.dp))
+                if (receipts.isEmpty()) ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cash, "Sem receitas recorrentes",
+                    "Cadastre salário e outras entradas fixas.", primaryLabel = "Nova receita recorrente",
+                    onPrimary = if (!busy) ({ adding = true }) else null)
                 receipts.forEachIndexed { index, item ->
                     if (index != 0) HorizontalDivider()
                     Surface(onClick = { onIncome(item) }, enabled = !busy,

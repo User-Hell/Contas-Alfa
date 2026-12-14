@@ -147,7 +147,11 @@ internal fun TransactionEditorScreen(
         keyboard?.hide()
         if (isCredit && selectedCard != null && onSaveCard != null) {
             onSaveCard(selectedCard.id, parsedAmount, count, purchase, description, category)
-        } else onSave(parsedAmount, description, type, purchase, category, firstDue, count)
+        } else {
+            val savedCategory = if (type == TransactionType.EXPENSE) category
+                else transaction?.takeIf { it.type == TransactionType.INCOME }?.category.orEmpty()
+            onSave(parsedAmount, description, type, purchase, savedCategory, firstDue, count)
+        }
     }
 
     LaunchedEffect(id) {
@@ -186,7 +190,7 @@ internal fun TransactionEditorScreen(
                 val suggested = if (id == null) suggestions?.matching(description, type) else null
                 if (suggested != null) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (suggested.category.isNotBlank() && suggested.category != category) AssistChip(
+                        if (type == TransactionType.EXPENSE && suggested.category.isNotBlank() && suggested.category != category) AssistChip(
                             onClick = { category = suggested.category }, enabled = !saving,
                             label = { Text("Categoria · ${suggested.category}") }, modifier = Modifier.heightIn(min = 48.dp))
                         if (suggested.amountCents != total) AssistChip(
@@ -196,7 +200,7 @@ internal fun TransactionEditorScreen(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    AlfaField(category, { category = it }, label = { Text("Categoria") },
+                    if (type == TransactionType.EXPENSE) AlfaField(category, { category = it }, label = { Text("Categoria") },
                         modifier = Modifier.weight(1f), singleLine = true, enabled = !saving)
                     OutlinedButton(onClick = { keyboard?.hide(); pickingDate = true },
                         enabled = !saving && !scanning, modifier = Modifier.weight(1f).heightIn(min = 54.dp),

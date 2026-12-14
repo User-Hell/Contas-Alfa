@@ -184,8 +184,7 @@ private fun DrawerDestination(entry: DrawerEntry, active: Boolean, surface: Colo
         contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(Modifier.heightIn(min = 54.dp).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(entry.tint.copy(alpha = .16f), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center) { Icon(entry.icon, null, Modifier.size(24.dp), tint = entry.tint) }
+            br.com.contasalfa.app.ArcanumGlassIcon(entry.icon, 40.dp, accent = if (active) entry.tint else Color.Unspecified)
             Text(entry.title, Modifier.weight(1f), fontSize = 16.sp)
             entry.summary?.let { Text(it, fontSize = 12.sp, color = muted) }
         }
@@ -216,7 +215,7 @@ internal fun PlanNotice(
 internal fun UpcomingPaymentsCard(payments: List<UpcomingPayment>, open: () -> Unit) {
     SectionCard {
         SectionHeading("Próximos vencimentos", Icons.Outlined.DateRange, "Ver todos", open)
-        if (payments.isEmpty()) Text("Nenhum vencimento próximo.", style = MaterialTheme.typography.bodySmall)
+        if (payments.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
         payments.take(3).forEach { PaymentLine(it) }
     }
 }
@@ -259,7 +258,7 @@ internal fun ToolDetail(
         }
         when (page) {
             ToolPage.DUE -> SectionCard {
-                if (due.isEmpty()) Text("Nenhum vencimento próximo.")
+                if (due.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
                 due.forEach { payment ->
                     PaymentLine(payment)
                     TextButton(onClick = { editing = payment.preferenceKey }) {

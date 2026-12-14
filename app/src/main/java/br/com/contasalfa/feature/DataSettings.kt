@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = false, onLoadExample: (suspend () -> Boolean)? = null, onOpenExports: (() -> Unit)? = null) {
+internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = false, onOpenExports: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lastBackup by backups.lastBackup.collectAsStateWithLifecycle()
@@ -182,16 +182,6 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         Text("Retenção · ${automatic.retention} cópias gerenciadas")
                     }
                 }
-            }
-            if (onLoadExample != null) DataPanel("Mês de exemplo") {
-                Text("Adiciona seis lançamentos fictícios à competência atual se o extrato estiver vazio.")
-                TextButton(enabled = !busy, onClick = {
-                    run("Não foi possível carregar o mês de exemplo.") {
-                        val loaded = onLoadExample()
-                        failed = !loaded
-                        message = if (loaded) "Mês de exemplo carregado." else "O extrato da competência já tem lançamentos."
-                    }
-                }) { Text("Carregar mês de exemplo") }
             }
             DataPanel("O que entra no backup") {
                 val sections = listOf("Finanças e lançamentos", "Compras e coleções", "Metas e reserva",

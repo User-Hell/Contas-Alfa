@@ -83,7 +83,7 @@ fun SettingsScreen(
                 Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary,
                     modifier = Modifier.size(44.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("A", style = MaterialTheme.typography.titleLarge)
+                        br.com.contasalfa.app.ArcanumGlassIcon(br.com.contasalfa.app.ArcanumLineIcons.Settings, 36.dp)
                     }
                 }
                 Column {
@@ -105,7 +105,7 @@ fun SettingsScreen(
             SettingsDestination("Mês financeiro", "Início no dia $financialMonthStart") { sheet = "month" }
             onAddCategory?.let { add ->
                 HorizontalDivider()
-                SettingsDestination("Categorias", "Nova categoria", add)
+                SettingsDestination("Categorias", "Despesas e receitas", add)
             }
         }
         SettingsGroup("Dados") {

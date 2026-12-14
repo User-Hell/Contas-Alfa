@@ -387,21 +387,15 @@ fun TransactionsScreen(
                     })
             }
         }
-        if (groups.isEmpty()) item {
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (showMascot) {
-                    MascotAvatar(MascotPresentation(MascotExpression.CONFIDENT, ""), Modifier.size(72.dp))
-                }
-                Text(if (transactions.isEmpty() && !filtering) "Nenhum lançamento neste mês" else "Nada com esses filtros",
-                    style = MaterialTheme.typography.titleMedium)
-                if (transactions.isEmpty()) Text(
-                    if (showMascot) "Gojo: quando gastar, lança no +. Eu tô de olho." else "Use o + para começar.",
-                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        if (!loading && groups.isEmpty()) item {
+            if (transactions.isEmpty()) {
+                ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cash, "Nada lançado em ${monthLabel(month).lowercase()}",
+                    "Registre um gasto ou receita para ver o mês aqui.",
+                    primaryLabel = "Novo lançamento", onPrimary = { onEdit(0L) })
+            } else {
+                ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cash, "Nada com esses filtros",
+                    "Amplie o recorte para encontrar seus lançamentos.",
+                    secondaryLabel = "Limpar filtros", onSecondary = clearFilters)
             }
         }
     }

@@ -328,7 +328,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         })
     }
-    if (detailId == null && !emergencyOnly) {
+    if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
         FilterChipRow(listOf("Ativas", "Todas", "Concluídas"), setOf(goalFilter)) { goalFilter = it }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -349,7 +349,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         OutlinedButton(onClick = { error = null; editorId = UUID.randomUUID().toString() },
             modifier = Modifier.fillMaxWidth()) { Text("Nova meta") }
     }
-    if (detailId == null && !emergencyOnly) {
+    if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
         orderedGoals.forEach { balance ->
             key(balance.account.id) {
                 val account = balance.account
@@ -365,7 +365,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         SectionCard {
             Text("Atividade recente", style = MaterialTheme.typography.titleMedium)
-            if (goalMoves.isEmpty()) Text("Nenhum movimento registrado.")
+            if (goalMoves.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             goalMoves.take(3).forEach { movement ->
                 val goal = goals.firstOrNull { it.account.id == movement.accountId }
                 OverviewLine(goal?.account?.name.orEmpty(), LocalDate.ofEpochDay(movement.epochDay).toString(),
@@ -375,11 +375,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
-    if (emergencyOnly) SectionCard {
-        if (reserve == null) {
-            Text("Reserva de emergência", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { error = null; editorId = EMERGENCY_RESERVE_ID }) { Text("Configurar reserva") }
-        } else {
+    if (detailId == null && !emergencyOnly && goals.isEmpty()) {
+        ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Target, "Nenhuma meta ainda",
+            "Defina um objetivo e acompanhe quanto falta para chegar lá.",
+            primaryLabel = "Criar primeira meta", onPrimary = { error = null; editorId = UUID.randomUUID().toString() },
+            suggestions = listOf("Viagem", "Casa nova", "Carro", "Estudos"))
+    }
+    if (emergencyOnly && reserve == null) {
+        ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Shield, "Reserva ainda não configurada",
+            "Guarde o equivalente a alguns meses do seu custo de vida.",
+            primaryLabel = "Configurar reserva", onPrimary = { error = null; editorId = EMERGENCY_RESERVE_ID })
+    }
+    if (emergencyOnly && reserve != null) SectionCard {
             val colors = MaterialTheme.colorScheme
             val protectionColor = br.com.contasalfa.app.incomeAccent()
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
@@ -401,7 +408,6 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
             }
             AccountProgress(reserve)
-        }
         TextButton(onClick = { showHistory = true }) { Text("Histórico da reserva") }
     }
     if (emergencyOnly && reserve != null) {
@@ -457,7 +463,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         SectionCard {
             Text("Movimentações recentes", style = MaterialTheme.typography.titleMedium)
             val recent = history.filter { it.accountId == reserve.account.id }.take(3)
-            if (recent.isEmpty()) Text("Nenhum movimento registrado.")
+            if (recent.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             recent.forEach { movement ->
                 OverviewLine(if (movement.cents > 0) "Aporte" else "Retirada",
                     LocalDate.ofEpochDay(movement.epochDay).toString(), formatMoney(movement.cents))
@@ -505,7 +511,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             SectionCard {
                 Text("Movimentações", style = MaterialTheme.typography.titleMedium)
                 val recent = history.filter { it.accountId == detailId }.take(3)
-                if (recent.isEmpty()) Text("Nenhum movimento registrado.")
+                if (recent.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
                 recent.forEach {
                     OverviewLine(if (it.cents < 0) "Retirada" else "Aporte",
                         LocalDate.ofEpochDay(it.epochDay).toString(), formatMoney(it.cents))
@@ -663,7 +669,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
                 OverviewLine(name, "", label)
             }
-            if (movements.isEmpty()) Text("Nenhum movimento registrado.")
+            if (movements.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             movements.forEach { movement ->
                 val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()
                 OverviewLine(name, "${LocalDate.ofEpochDay(movement.epochDay)} · ${if (movement.cents > 0) "Aporte" else "Retirada"}",

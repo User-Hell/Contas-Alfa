@@ -79,9 +79,14 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
     }
     FinanceScreen(title = if (active == null) "Meus cenários" else "Simulador financeiro") {
         if (active == null) {
+            if (scenarios.isEmpty()) {
+                ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Chart, "Nenhum cenário",
+                    "Simule uma compra ou imprevisto sem mexer nos seus registros.",
+                    primaryLabel = "Novo cenário", onPrimary = if (!busy && currentReference != null) ({ creating = true }) else null)
+            } else
             SectionCard {
                 Text("Cenários salvos neste aparelho", style = MaterialTheme.typography.titleMedium)
-                if (scenarios.isEmpty()) Text("Nenhum cenário salvo.")
+
                 if (currentReference == null) Text("A referência financeira está indisponível no momento.")
                 Button(enabled = !busy && currentReference != null, onClick = { creating = true }) {
                     Text("Criar cenário")

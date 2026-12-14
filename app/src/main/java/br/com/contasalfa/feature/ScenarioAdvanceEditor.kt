@@ -39,7 +39,7 @@ internal fun ScenarioAdvanceEditor(
         .takeIf { it.applies(reference) && taken.none(it::conflictsWith) } else null
     SectionCard {
         Text("Antecipação simulada de fatura", style = MaterialTheme.typography.titleMedium)
-        if (eligible.isEmpty()) Text("Sem faturas elegíveis na referência salva.")
+        if (eligible.isEmpty()) ArcanumEmptyMessage("Sem faturas elegíveis na referência salva.")
         eligible.forEach { item ->
             FilterChip(item.id == selected, { selected = item.id; partId = null },
                 label = { Text("${item.title} · ${item.due.format(transactionDateFormat)} · ${formatMoney(item.cents)}") },

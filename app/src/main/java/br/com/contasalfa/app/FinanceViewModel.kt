@@ -32,9 +32,6 @@ data class SaveState(val saving: Boolean = false, val error: String? = null)
 @OptIn(ExperimentalCoroutinesApi::class)
 class FinanceViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ContasAlfaApplication
-    internal suspend fun loadExampleMonth(): Boolean =
-        finance.loadExampleMonth(java.time.LocalDate.now(), financialMonthStart.value)
-
     private val finance = app.financeRepository
     internal val cards = app.cardRepository
     internal val backups get() = app.backups

@@ -351,6 +351,13 @@ internal fun PlanningScreen(
             val budgetLimit = selectedLimit?.cents ?: summary.limitCents
             val budgetUsed = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
             val beyondBudget = budgetLimit != null && budgetUsed > budgetLimit
+            if (limits.isEmpty() && budgetLimit == null) {
+                ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Gauge, "Sem limites definidos",
+                    "Escolha quanto pode gastar em cada categoria e veja o que ainda resta.",
+                    Modifier.bringIntoViewRequester(limitsPosition),
+                    primaryLabel = "Adicionar limite", onPrimary = { editing = "" },
+                    secondaryLabel = "Sugerir categorias", onSecondary = { suggesting = true })
+            } else
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                 color = if (beyondBudget) colors.errorContainer else colors.surfaceContainerLow) {
               Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -543,7 +550,7 @@ internal fun PlanningScreen(
                     TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
                 }
             }
-            if (limitsOnly) OutlinedButton(
+            if (limitsOnly && (limits.isNotEmpty() || budgetLimit != null)) OutlinedButton(
                 onClick = { editing = "" }, enabled = !saving, modifier = Modifier.fillMaxWidth(),
             ) { Text("Adicionar limite") }
         }

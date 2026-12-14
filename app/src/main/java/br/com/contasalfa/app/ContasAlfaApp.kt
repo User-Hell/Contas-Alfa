@@ -660,7 +660,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                     composable("backup-settings") {
                         FinanceScreen(title = "Backup e restauração") {
-                            DataSettings(model.backups, onLoadExample = model::loadExampleMonth)
+                            DataSettings(model.backups)
                         }
                     }
 
@@ -771,10 +771,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             val financialMonthStart by model.financialMonthStart.collectAsStateWithLifecycle()
                             if (data == null) Loading() else {
                                 val emergency = destination == "emergency-reserve"
-                                FinanceScreen(title = if (emergency) "Reserva de emergência" else "Metas") {
-                                    androidx.compose.material3.TextButton(onClick = { nav.popBackStack() }) {
-                                        androidx.compose.material3.Text("‹ Voltar")
-                                    }
+                                FinanceScreen(title = null) {
+                                    br.com.contasalfa.feature.ArcanumInternalHeader(
+                                        if (emergency) "Reserva de emergência" else "Metas", { nav.popBackStack() },
+                                    )
                                     br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
                                     val essentialSources = if (emergency) {
                                         key(overviewMonth) {

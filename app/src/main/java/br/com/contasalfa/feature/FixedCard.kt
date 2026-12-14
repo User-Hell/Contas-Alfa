@@ -44,6 +44,12 @@ internal fun FixedCard(
     onManageStatement: (() -> Unit)? = null,
     competence: YearMonth? = null,
 ) {
+    if (items.isEmpty() && statementCents == 0L) {
+        ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",
+            "Cadastre aluguel, internet e outras contas que se repetem.",
+            primaryLabel = "Nova conta fixa", onPrimary = onAdd.takeUnless { busy })
+        return
+    }
     SectionCard {
         SectionHeading(if (planning) "Fixos e salário" else "Fixos por mês", Icons.Default.Refresh,
             if (planning) "Novo" else "Gerenciar", if (planning) onAdd else onManage)
@@ -60,22 +66,6 @@ internal fun FixedCard(
                     }
                 }
             }
-        }
-        if (items.isEmpty() && statementCents == 0L) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Refresh, null, Modifier.size(22.dp))
-                    }
-                }
-                Text("Nenhum fixo cadastrado", fontWeight = FontWeight.Bold)
-                Text("Comece pelo salário, aluguel ou assinaturas.", textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface)) { Text("+ Novo fixo") }
         }
         if (statementCents > 0) {
             FixedPaymentRow("Fatura do cartão", formatMoney(statementCents), statementPaid, !busy, onStatementPaid,

@@ -48,7 +48,7 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
     })
     ArcanumSheet(onDismissRequest = close, title = { Text("Organizar ${layout.label}") }, text = {
         Text("Componentes ativos", style = MaterialTheme.typography.titleMedium)
-        if (order.isEmpty()) Text("Nenhum componente selecionado.")
+        if (order.isEmpty()) ArcanumEmptyMessage("Nenhum componente selecionado.")
         order.forEachIndexed { index, module ->
             key(module) {
               Column {

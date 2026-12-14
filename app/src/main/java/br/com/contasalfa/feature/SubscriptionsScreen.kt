@@ -51,10 +51,13 @@ internal fun SubscriptionsScreen(
         else -> services
     }
     val next = active.mapNotNull { it.next }.filter { it.due != null }.minByOrNull { checkNotNull(it.due) }
-    FinanceScreen(title = "Assinaturas") {
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack) { Text("‹ Voltar") }
-            TextButton(enabled = !busy, onClick = { adding = true }) { Text("+ Assinatura") }
+    FinanceScreen(title = null) {
+        ArcanumInternalHeader("Assinaturas", onBack, if (services.isNotEmpty() && !busy) ({ adding = true }) else null)
+        if (services.isEmpty()) {
+            ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Nenhuma assinatura",
+                "Cadastre streaming, apps e planos para ver quanto custam por mês.",
+                primaryLabel = "Nova assinatura", onPrimary = if (!busy) ({ adding = true }) else null)
+            return@FinanceScreen
         }
         val colors = MaterialTheme.colorScheme
         Surface(
@@ -87,7 +90,7 @@ internal fun SubscriptionsScreen(
                 color = colors.onSurfaceVariant)
         }
         FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
-        if (visible.isEmpty()) Text("Nenhuma assinatura neste recorte.")
+        if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma assinatura neste recorte.")
         if (visible.isNotEmpty()) SectionCard {
             visible.forEachIndexed { index, item ->
                 if (index != 0) HorizontalDivider()

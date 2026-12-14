@@ -83,7 +83,7 @@ class AppNavigationTest {
 
         compose.waitForIdle()
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
-        compose.onNodeWithText("+ Novo item").assertIsDisplayed()
+        compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
         compose.onNodeWithText("Desejos").assertDoesNotExist()
         compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar plano").fetchSemanticsNodes().size == 1 }
@@ -234,7 +234,7 @@ class AppNavigationTest {
         compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
         compose.onNodeWithTag("tab-home").performClick().assertIsSelected()
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
-        compose.onNodeWithText("+ Novo item").assertIsDisplayed()
+        compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
     }
 
     @Test
@@ -246,6 +246,6 @@ class AppNavigationTest {
         compose.onNodeWithText("Antecedência padrão · 3 dias").assertIsDisplayed()
         compose.onNodeWithTag("tab-lists").assertIsSelected()
         compose.onNodeWithContentDescription("Voltar").performClick()
-        compose.onNodeWithText("+ Novo item").assertIsDisplayed()
+        compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
     }
 }

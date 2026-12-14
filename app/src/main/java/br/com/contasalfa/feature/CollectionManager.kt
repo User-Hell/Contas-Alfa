@@ -88,10 +88,11 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
             error = error,
         )
     }
-    FinanceScreen(title = "Gerenciar coleções") {
-        TextButton(onClick = close, enabled = !busy) { Text("‹ Voltar") }
-        Button(onClick = { creating = true }, enabled = !busy) { Text("Nova coleção") }
-        if (collections.isEmpty()) Text("Nenhuma coleção criada.")
+    FinanceScreen(title = null) {
+        ArcanumInternalHeader("Gerenciar coleções", close, if (collections.isNotEmpty() && !busy) ({ creating = true }) else null)
+        if (collections.isEmpty()) ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Nenhuma coleção",
+            "Agrupe itens, como Casa nova ou Tech.", primaryLabel = "Nova coleção",
+            onPrimary = if (!busy) ({ creating = true }) else null)
         collections.forEach { group ->
             key(group.id) {
                 FinanceCard {

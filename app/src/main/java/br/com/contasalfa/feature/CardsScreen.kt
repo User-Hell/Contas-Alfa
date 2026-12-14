@@ -143,7 +143,7 @@ internal fun CardsScreen(
                     when (tab) { 1 -> "Parcelamentos"; 2 -> "Linha do tempo"; 3 -> "Histórico"; else -> "Cartões" },
                     Modifier.weight(1f), style = AlfaTokens.Title,
                 )
-                IconButton(onClick = { form = "" }) { Icon(Icons.Outlined.Add, "Novo cartão") }
+                if (card != null) IconButton(onClick = { form = "" }) { Icon(Icons.Outlined.Add, "Novo cartão") }
             }
             if (tab != 3) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, changeMonth) }
             if (tab == 0 && overdue.isNotEmpty()) {
@@ -159,10 +159,9 @@ internal fun CardsScreen(
                 }
             }
             if (card == null || invoice == null || exposure == null) {
-                FinanceCard {
-                    Text("Cadastre um cartão para acompanhar as faturas.")
-                    Button(onClick = { form = "" }) { Text("Adicionar cartão") }
-                }
+                ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Card, "Nenhum cartão",
+                    "Cadastre um cartão para acompanhar fatura, limite e parcelas.",
+                    primaryLabel = "Novo cartão", onPrimary = { form = "" })
             } else {
                 if (tab == 0) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

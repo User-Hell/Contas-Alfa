@@ -79,7 +79,7 @@ internal fun ScenarioSourceEditor(
                 }
             }
         }
-        if (choices.isEmpty()) Text("Nenhuma previsão disponível nesta referência.")
+        if (choices.isEmpty()) ArcanumEmptyMessage("Nenhuma previsão disponível nesta referência.")
         selected?.let {
             Text("Valor na referência · ${formatMoney(it.cents)}")
             if (it.minimumCents > 0) Text("Mínimo nesta ocorrência · ${formatMoney(it.minimumCents)}")
