@@ -30,6 +30,8 @@ internal fun TransactionRegistration(
     val limits by remember(model, referenceMonth) { model.categoryLimits(referenceMonth) }.collectAsStateWithLifecycle(emptyList())
     val ledger by remember(model, referenceMonth) { model.monthLedger(referenceMonth) }.collectAsStateWithLifecycle(null)
     val today = LocalDate.now()
+    val rules by model.registrationRules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
+    val weekTransactions by remember(model, today) { model.registrationWeek(today) }.collectAsStateWithLifecycle(emptyList())
     var transactionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var cardPurchaseId by rememberSaveable { mutableStateOf<String?>(null) }
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -50,7 +52,7 @@ internal fun TransactionRegistration(
         RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
             options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) }),
         RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions),
-        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS,
+        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[3] == "other" }),
     ) else listOf(
         RegistrationStep("Tipo", "O que você vai lançar?", RegistrationInput.Choice,
@@ -78,7 +80,7 @@ internal fun TransactionRegistration(
             visible = { it[0] == expense && it[5] == credit }),
         RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions,
             visible = { it[0] == expense && it[5] == credit }),
-        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS,
+        RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[0] == expense && it[5] == credit && it[7] == "other" }),
         RegistrationStep("Nome", "Quer dar um nome?", optional = true, hint = "Opcional"),
     )
@@ -102,7 +104,16 @@ internal fun TransactionRegistration(
             val verified = ledger
             val day = date(values)
             val limit = limits.firstOrNull { it.name.equals(category, true) }
-            if (isDedicated || values[0] != expense || values[5] == credit || amount == null || day == null || limit == null || verified == null ||
+            if (isDedicated || values[0] != expense || values[5] == credit || amount == null || day == null) null
+            else if (rules.weeklyLimits[br.com.contasalfa.data.limitCategoryKey(category)] != null &&
+                day.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)) ==
+                today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))) {
+                val weekly = rules.weeklyLimits.getValue(br.com.contasalfa.data.limitCategoryKey(category))
+                val remaining = weekly.cents - categorySpending(weekTransactions, category).cents - amount
+                if (remaining >= 0) "$category: restam ${formatMoney(remaining)} nesta semana"
+                else "$category: passa ${formatMoney(-remaining)} do limite semanal"
+            }
+            else if (limit == null || verified == null ||
                 financialCompetence(day, verified.summary.financialMonthStartDay) != referenceMonth) null
             else {
                 val remaining = limit.cents - categorySpending(verified.transactions, category).cents - amount

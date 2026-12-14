@@ -22,6 +22,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
@@ -39,6 +41,7 @@ internal data class MonthlyLedger(
 class FinanceRepository internal constructor(
     private val database: ContasAlfaDatabase,
     private val preparePlanning: suspend () -> Unit = {},
+    private val registrationRules: Flow<RegistrationRules> = kotlinx.coroutines.flow.flowOf(RegistrationRules()),
 ) {
     private val dao = database.financeDao()
 
@@ -65,10 +68,11 @@ class FinanceRepository internal constructor(
 
     internal suspend fun captureOriginalPlan(month: YearMonth): Boolean {
         preparePlanning()
+        val plans = registrationRules.first().plans
         return database.withTransaction {
             val obligations = database.obligations()
             val state = FinanceRead(dao, database.planningDao(), obligations,
-                database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao())
+                database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao(), plans)
             val period = month.toString()
             val plan = state.budget(state.ledger(dao.monthTotals(period)).summary).planForClosing()
             database.monthlyClosingPlanDao().capture(
@@ -121,11 +125,11 @@ class FinanceRepository internal constructor(
         observeFinancialState { state -> state.calendar(dao.monthTotals(month.toString()), startDay, opening) }
 
     private fun <T> observeFinancialState(read: suspend (FinanceRead) -> T): Flow<T> =
-        database.invalidationTracker.createFlow(*overviewTables).map {
+        database.invalidationTracker.createFlow(*overviewTables).combine(registrationRules) { _, rules ->
             database.withTransaction {
                 val obligations = database.obligations()
                 read(FinanceRead(dao, database.planningDao(), obligations,
-                    database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao()))
+                    database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao(), rules.plans))
             }
         }.onStart { preparePlanning() }
 
@@ -133,6 +137,13 @@ class FinanceRepository internal constructor(
         observeFinancialState { it.obligations.statement(month).display() }
 
     internal fun observeSuggestionHistory() = dao.observeSuggestionHistory()
+
+    internal fun observeRegistrationWeek(date: LocalDate): Flow<List<TransactionEntity>> {
+        val monday = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        return database.invalidationTracker.createFlow("transactions").map {
+            dao.cashTransactions(monday.toEpochDay(), monday.plusDays(7).toEpochDay())
+        }
+    }
 
     fun observeCategories(): Flow<List<String>> = dao.observeCategories()
 
@@ -383,6 +394,7 @@ private class FinanceRead(
     private val cards: CardSnapshot,
     private val today: LocalDate,
     private val reserves: ReserveLedgerDao,
+    private val planOverrides: Map<String, br.com.contasalfa.finance.PlanDistributionOverride> = emptyMap(),
 ) {
     private val allInvoices = cards.allInvoices()
     private val invoicesByMonth = allInvoices.groupBy(CardInvoice::month)
@@ -498,6 +510,7 @@ private class FinanceRead(
         val reserveProgress = if (plannedReserve > 0L) reserves.netAccountMovement(EMERGENCY_RESERVE_ID, first, last) else 0L
         val summary = MonthlySummary(
             month = month,
+            planOverride = planOverrides[month.toString()],
             spentCents = expenseCents,
             incomeCents = entries.filter { it.type == TransactionType.INCOME }.sumOf(TransactionEntity::amountCents),
             limitCents = limits.takeIf { it.isNotEmpty() }?.sumOf { it.cents } ?: totals.limitCents,

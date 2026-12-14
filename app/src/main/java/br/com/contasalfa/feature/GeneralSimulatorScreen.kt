@@ -93,7 +93,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     steps = listOf(
                         RegistrationStep("Nome", "Como se chama o cenário?"),
                         RegistrationStep("Horizonte", "Quanto tempo quer simular?", RegistrationInput.Choice,
-                            options = listOf(3, 6, 12).map { RegistrationChoice(it.toString(), "$it meses") }),
+                            options = listOf(6, 12, 24).map { RegistrationChoice(it.toString(), "$it meses") }),
                     ),
                     busy = busy,
                     error = "Não foi possível salvar o cenário.".takeIf { error },

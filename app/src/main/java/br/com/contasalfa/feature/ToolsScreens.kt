@@ -27,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,13 +91,13 @@ internal fun ToolsDrawer(
                 Box(Modifier.size(42.dp).background(colors.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Icon(icons.Mark, null, Modifier.size(24.dp), tint = colors.onPrimary)
                 }
-                Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }
             }
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = surface) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Text("Disponível no mês", style = MaterialTheme.typography.labelMedium, color = muted)
-                    Text(available?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineMedium, color = green)
+                    Text(available?.let(::formatMoney) ?: "—", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = green)
                 }
             }
             listOf(AppTab.HOME to "Home", AppTab.EXTRACT to "Extrato", AppTab.PLANNING to "Planejar", AppTab.SHOPPING to "Compras")
@@ -108,7 +110,7 @@ internal fun ToolsDrawer(
                                 Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                                     Icon(tab.icon, null, Modifier.size(24.dp), tint = if (active) colors.primary else muted)
-                                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -131,7 +133,7 @@ internal fun ToolsDrawer(
                 DrawerEntry("Análises", br.com.contasalfa.app.OVERVIEW_ROUTE, icons.Chart, colors.primary),
                 DrawerEntry("Calendário", br.com.contasalfa.app.CALENDAR_ROUTE, icons.Calendar, green),
                 DrawerEntry("Projeções", ToolPage.PROJECTION.route, icons.Trend, colors.tertiary),
-                DrawerEntry("Simulador", br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE, icons.Swap, warning),
+                DrawerEntry("Simulador", br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE, icons.Sliders, warning),
                 DrawerEntry("Diagnóstico", br.com.contasalfa.app.DIAGNOSTICS_ROUTE, icons.Diagnostic, colors.error),
             )
             DrawerSection("Organização financeira", groupStates.first, { setGroup(true, !groupStates.first) }) {
@@ -180,8 +182,8 @@ private fun DrawerDestination(entry: DrawerEntry, active: Boolean, surface: Colo
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).background(entry.tint.copy(alpha = .16f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center) { Icon(entry.icon, null, Modifier.size(24.dp), tint = entry.tint) }
-            Text(entry.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            entry.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+            Text(entry.title, Modifier.weight(1f), fontSize = 16.sp)
+            entry.summary?.let { Text(it, fontSize = 12.sp, color = muted) }
         }
     }
 }

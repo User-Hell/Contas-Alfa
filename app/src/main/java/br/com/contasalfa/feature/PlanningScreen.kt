@@ -310,6 +310,21 @@ internal fun PlanningScreen(
             var showBreakdown by rememberSaveable(month.toString()) { mutableStateOf(false) }
             var sorting by rememberSaveable { mutableStateOf(false) }
             val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
+            if (limitsOnly && limitRegistration != null) {
+                val rules by limitRegistration.rules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
+                val week by limitRegistration.week.collectAsStateWithLifecycle(emptyList())
+                if (rules.weeklyLimits.isNotEmpty()) {
+                    SectionCard {
+                        Text("Limites semanais", style = MaterialTheme.typography.titleMedium)
+                        Text("Segunda a domingo", style = MaterialTheme.typography.bodyMedium)
+                        rules.weeklyLimits.values.sortedBy { it.name }.forEach { limit ->
+                            val used = categorySpending(week, limit.name).cents
+                            OverviewLine(limit.name, "${formatMoney(used)} de ${formatMoney(limit.cents)}",
+                                formatMoney(limit.cents - used))
+                        }
+                    }
+                }
+            }
             fun categoryColor(name: String) = limitPresentation[limitCategoryKey(name)]?.color?.let {
                 androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
             } ?: palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]

@@ -275,7 +275,7 @@ internal class BackupRepository(
                     key == INSIGHT_HISTORY_KEY || MascotExpression.entries.any { it.mediaKey == key }
                 } + (calendar?.openings?.takeIf { it.isNotEmpty() }
                     ?.let { mapOf(calendarKey to CalendarPreferences(openings = it).encode()) }.orEmpty())
-                DataResetScope.FINANCE -> previous - INSIGHT_HISTORY_KEY - calendarKey +
+                DataResetScope.FINANCE -> previous - INSIGHT_HISTORY_KEY - calendarKey - br.com.contasalfa.data.REGISTRATION_RULES_KEY +
                     (calendar?.copy(openings = emptyMap())?.takeUnless { it == CalendarPreferences() }
                         ?.let { mapOf(calendarKey to it.encode()) }.orEmpty())
                 DataResetScope.ALL_LOCAL -> emptyMap()

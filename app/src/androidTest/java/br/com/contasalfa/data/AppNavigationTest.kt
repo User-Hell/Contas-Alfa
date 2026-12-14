@@ -82,6 +82,7 @@ class AppNavigationTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+        compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithTag("plan-open-records").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
@@ -94,6 +95,7 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-planning").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar plano").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+        compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("123,45")
         compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()

@@ -188,6 +188,8 @@ internal fun validateManifest(
             "calendar_habit_category" -> value is String && value.isNotBlank() && value.length <= 240
             "calendar_projection_filter" -> value is String &&
                 br.com.contasalfa.finance.CalendarProjectionFilter.entries.any { it.name == value }
+            br.com.contasalfa.data.REGISTRATION_RULES_KEY -> value is String &&
+                br.com.contasalfa.data.decodeRegistrationRules(value) != null
             "limit_presentation" -> value is String && br.com.contasalfa.data.decodeLimitPresentation(value) != null
             br.com.contasalfa.data.INSIGHT_HISTORY_KEY -> value is String && br.com.contasalfa.data.decodeInsightHistory(value) != null
             br.com.contasalfa.finance.INSIGHT_SENSITIVITY_KEY -> value is String &&

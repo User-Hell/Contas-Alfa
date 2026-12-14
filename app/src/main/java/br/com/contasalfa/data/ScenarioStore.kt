@@ -90,7 +90,7 @@ internal fun decodeScenarioBackup(payload: JSONObject): List<FinancialScenario> 
 }
 
 private fun FinancialScenario.validate() {
-    require(id.isNotBlank() && name.isNotBlank() && displayHorizon in setOf(3, 6, 12))
+    require(id.isNotBlank() && name.isNotBlank() && displayHorizon in setOf(3, 6, 12, 24))
     (previousReferences + reference).forEach { LocalDate.ofEpochDay(it.capturedEpochDay) }
     changes.forEach { it.purchase?.quote() }
     months()

@@ -193,6 +193,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     fun limitRegistration(month: YearMonth) = br.com.contasalfa.feature.LimitRegistrationAccess(
         { change, done -> model.registerLimit(month, change, done) },
         { change, done -> model.undoLimitRegistration(month, change, done) },
+        model.registrationRules,
+        model.registrationWeek(LocalDate.now()),
+        model::changeWeeklyLimit,
     )
 
     fun openEditor(id: Long = 0L, type: TransactionType = TransactionType.EXPENSE, cardId: String? = null) {
@@ -596,6 +599,8 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         CardsScreen(model.cards, cards, cardMonth, changeCardMonth, model::commitments,
                             model::monthSummary, config.overrides,
                             { key, days -> tools.setLead(key, days) }, initialCardId = calendarCardId,
+                            invoiceMinimums = model.registrationRules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules()).value.invoiceMinimums,
+                            setInvoiceMinimum = model::setInvoiceMinimum,
                             newPurchase = { openEditor(cardId = it) },
                         ) { nav.popBackStack() }
                     }
@@ -682,7 +687,15 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     composable(PLAN_EDITOR_ROUTE) {
                         val data = planningMonth(model, overviewMonth)
                         val state by model.settingsState.collectAsStateWithLifecycle()
-                        if (data == null) Loading() else PlanEditor(
+                        var advancedPlan by rememberSaveable(overviewMonth.toString()) { mutableStateOf(false) }
+                        if (data == null) Loading()
+                        else if (!advancedPlan) br.com.contasalfa.feature.PlanRegistration(
+                            data.summary, state.saving, state.error,
+                            close = { nav.popBackStack() },
+                            advanced = { advancedPlan = true },
+                            save = { expected, next, done -> model.changeRegisteredPlan(overviewMonth, expected, next, done) },
+                        )
+                        else PlanEditor(
                             data.summary, data.commitments, state.saving, state.error,
                             onBack = { nav.popBackStack() },
                             onAddIncome = { draft -> model.addCommitment(overviewMonth, draft) },

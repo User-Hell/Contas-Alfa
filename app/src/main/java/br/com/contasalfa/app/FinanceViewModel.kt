@@ -287,8 +287,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun categoryLimits(month: YearMonth) = planning.limits(month)
 
-    internal val plannedCategories = combine(planning.categoryNames(), limitPresentation) { names, presentations ->
-        (names + presentations.values.mapNotNull { it.categoryName }).distinctBy { it.lowercase() }.sorted()
+    internal val plannedCategories = combine(planning.categoryNames(), limitPresentation, preferences.registrationRules) { names, presentations, rules ->
+        (names + presentations.values.mapNotNull { it.categoryName } + rules.weeklyLimits.values.map { it.name }).distinctBy { it.lowercase() }.sorted()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     internal fun registerCategory(name: String, icon: br.com.contasalfa.data.LimitIcon, color: Int, done: () -> Unit) {
@@ -463,6 +463,38 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     internal val reserveLedger get() = getApplication<ContasAlfaApplication>().reserveLedger
+
+    internal val registrationRules = preferences.registrationRules
+    internal fun registrationWeek(date: LocalDate) = finance.observeRegistrationWeek(date)
+
+    internal fun changeWeeklyLimit(name: String, expected: Long?, next: Long?, done: () -> Unit) {
+        write(_settingsState, "O limite semanal mudou. Confira o valor e tente novamente.", done) {
+            val key = br.com.contasalfa.data.limitCategoryKey(name)
+            preferences.changeRegistrationRules { rules ->
+                check(rules.weeklyLimits[key]?.cents == expected)
+                rules.copy(weeklyLimits = if (next == null) rules.weeklyLimits - key
+                    else rules.weeklyLimits + (key to br.com.contasalfa.data.WeeklyLimit(name, next)))
+            }
+        }
+    }
+
+    internal fun changeRegisteredPlan(month: YearMonth, expected: br.com.contasalfa.finance.PlanDistributionOverride?,
+        next: br.com.contasalfa.finance.PlanDistributionOverride?, done: () -> Unit) {
+        write(_settingsState, "O planejamento mudou. Confira os valores e tente novamente.", done) {
+            val key = month.toString()
+            preferences.changeRegistrationRules { rules ->
+                check(rules.plans[key] == expected)
+                rules.copy(plans = if (next == null) rules.plans - key else rules.plans + (key to next))
+            }
+        }
+    }
+
+    internal suspend fun setInvoiceMinimum(key: String, cents: Long?) {
+        require(cents == null || cents in 1..br.com.contasalfa.finance.MAX_AMOUNT_CENTS)
+        preferences.changeRegistrationRules { rules ->
+            rules.copy(invoiceMinimums = if (cents == null) rules.invoiceMinimums - key else rules.invoiceMinimums + (key to cents))
+        }
+    }
 
     internal fun saveSavingsTarget(month: YearMonth, target: Long?, done: () -> Unit) =
         write(_settingsState, "Não foi possível salvar o planejamento.", done) { finance.setSavingsTarget(month, target) }

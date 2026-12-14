@@ -77,6 +77,8 @@ internal fun CardsScreen(
     summary: (YearMonth) -> Flow<MonthlySummary>,
     reminders: Map<String, Int> = emptyMap(),
     setReminder: (String, Int?) -> Unit = { _, _ -> },
+    invoiceMinimums: Map<String, Long> = emptyMap(),
+    setInvoiceMinimum: suspend (String, Long?) -> Unit = { _, _ -> },
     initialCardId: String? = null,
     newPurchase: ((String) -> Unit)? = null,
     back: () -> Unit,
@@ -108,6 +110,9 @@ internal fun CardsScreen(
     val card = active?.card
     val invoice = active?.invoice
     val exposure = active?.exposure
+    fun minimumFor(invoice: CardInvoice): Long? =
+        invoiceMinimums[br.com.contasalfa.finance.invoiceReminderKey(invoice.card.id, invoice.month)]
+            ?.minus(invoice.paidCents)?.coerceAtMost(invoice.remainingCents)?.takeIf { it > 0L }
     val today = LocalDate.now()
     val overdue = remember(data, today) { data.overdueInvoices(today) }
 
@@ -347,8 +352,14 @@ internal fun CardsScreen(
                             options = issued.map { RegistrationChoice(it.card.id, it.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card) },
                             hint = if (issued.isEmpty()) "Nenhuma fatura em aberto nesta competência." else null),
                         RegistrationStep("Quanto", "Quanto vai pagar?", RegistrationInput.Choice,
-                            hint = "O valor mínimo depende da fatura emitida pelo banco. Use Outro valor para informá-lo.",
-                            options = listOf(RegistrationChoice("total", "Total"), RegistrationChoice("other", "Outro valor"))),
+                            contextualOptions = { values ->
+                                val selected = issued.firstOrNull { it.card.id == values[0] }
+                                buildList {
+                                    add(RegistrationChoice("total", selected?.let { "Total · ${formatMoney(it.remainingCents)}" } ?: "Total"))
+                                    selected?.let(::minimumFor)?.let { add(RegistrationChoice("minimum", "Mínimo · ${formatMoney(it)}")) }
+                                    add(RegistrationChoice("other", "Outro valor"))
+                                }
+                            }),
                         RegistrationStep("Valor", "Qual valor?", RegistrationInput.Money, visible = { it[1] == "other" }),
                     ),
                     busy = busy,
@@ -364,7 +375,11 @@ internal fun CardsScreen(
                         write {
                             val paymentDate = LocalDate.now()
                             savedCents = repository.registerInvoicePayment(values[0], invoice.month,
-                                values[2].toLongOrNull().takeIf { values[1] == "other" }, paymentDate)
+                                when (values[1]) {
+                                    "minimum" -> checkNotNull(issued.firstOrNull { it.card.id == values[0] }?.let(::minimumFor))
+                                    "other" -> values[2].toLong()
+                                    else -> null
+                                }, paymentDate)
                             savedCard = values[0]
                             savedDate = paymentDate.toString()
                             done()
@@ -387,10 +402,11 @@ internal fun CardsScreen(
     if (invoicePanel == InvoicePanel.CORRECTION && invoice != null) {
         key(invoice.card.id, invoice.month.toString()) {
             val key = br.com.contasalfa.finance.invoiceReminderKey(invoice.card.id, invoice.month)
-            CorrectInvoice(invoice, busy, error, reminders[key], { if (!busy) invoicePanel = InvoicePanel.MANAGE }) { expected, actual, lead ->
+            CorrectInvoice(invoice, busy, error, reminders[key], invoiceMinimums[key], { if (!busy) invoicePanel = InvoicePanel.MANAGE }) { expected, actual, lead, minimum ->
                 write {
                     repository.correct(invoice.card, invoice.month, expected, actual)
                     setReminder(key, lead)
+                    setInvoiceMinimum(key, minimum)
                     invoicePanel = null
                 }
             }
@@ -909,15 +925,18 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
 }
 
 @Composable
-private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, reminder: Int?, close: () -> Unit, save: (Long?, Long?, Int?) -> Unit) {
+private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, reminder: Int?, minimum: Long?, close: () -> Unit, save: (Long?, Long?, Int?, Long?) -> Unit) {
     var expected by rememberSaveable { mutableStateOf(invoice.saved?.expectedCents?.let(::moneyInput).orEmpty()) }
     var actual by rememberSaveable { mutableStateOf(invoice.saved?.actualCents?.let(::moneyInput).orEmpty()) }
     var lead by rememberSaveable { mutableStateOf(reminder?.toString().orEmpty()) }
     val e = parseMoney(expected)
     val a = parseMoney(actual)
+    var minimumText by rememberSaveable { mutableStateOf(minimum?.let(::moneyInput).orEmpty()) }
+    val min = parseMoney(minimumText)
     ArcanumSheet(onDismissRequest = close, title = { Text("Corrigir valor da fatura") }, text = {
         SheetMoneyField(expected, { expected = it }, "Valor esperado")
         SheetMoneyField(actual, { actual = it }, "Valor real")
+        SheetMoneyField(minimumText, { minimumText = it }, "Mínimo da fatura (opcional)")
         var details by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { details = !details }) { Text("Mais detalhes") }
         if (details) LeadDaysField(lead, { lead = it }, "Dias de antecedência · opcional")
@@ -925,8 +944,9 @@ private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, 
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && (expected.isBlank() || e != null) && (actual.isBlank() || a != null) &&
-            (lead.isBlank() || lead.toIntOrNull()?.let { it in 0..30 } == true),
-            onClick = { save(e, a, lead.toIntOrNull()) }) { Text("Salvar valores") }
+            (lead.isBlank() || lead.toIntOrNull()?.let { it in 0..30 } == true) &&
+            (minimumText.isBlank() || min != null),
+            onClick = { save(e, a, lead.toIntOrNull(), min) }) { Text("Salvar valores") }
     })
 }
 

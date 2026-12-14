@@ -1,11 +1,17 @@
 package br.com.contasalfa.feature
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -21,6 +28,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +56,7 @@ internal data class RegistrationStep(
     val range: IntRange = 0..100,
     val iconGrid: Boolean = false,
     val swatches: Boolean = false,
+    val suffix: String = "",
     val length: Int = 80,
     val validate: (String) -> Boolean = { it.isNotBlank() },
     val visible: (List<String>) -> Boolean = { true },
@@ -61,7 +71,7 @@ internal data class RegistrationStep(
     fun display(value: String): String = when (input) {
         RegistrationInput.Money -> value.toLongOrNull()?.let(::formatMoney).orEmpty()
         RegistrationInput.Choice -> options.firstOrNull { it.value == value }?.label.orEmpty()
-        else -> value.trim()
+        else -> value.trim().let { if (it.isEmpty()) it else it + suffix }
     }
 }
 
@@ -98,6 +108,7 @@ internal fun RegistrationWizard(
     var pending by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val accent = tint(values)
+    val focus = LocalFocusManager.current
     fun resolved(index: Int) = steps[index].let { candidate ->
         candidate.contextualOptions?.let { candidate.copy(options = it(values)) } ?: candidate
     }
@@ -146,7 +157,13 @@ internal fun RegistrationWizard(
                         when {
                             saved -> {
                                 Spacer(Modifier.height(90.dp))
-                                Box(Modifier.align(Alignment.CenterHorizontally).size(96.dp)
+                                val animated = ValueAnimator.areAnimatorsEnabled()
+                                val scale = remember { Animatable(if (animated) .3f else 1f) }
+                                LaunchedEffect(animated) {
+                                    if (animated) scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                    else scale.snapTo(1f)
+                                }
+                                Box(Modifier.align(Alignment.CenterHorizontally).size(96.dp).scale(scale.value)
                                     .background(accent, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                                     Icon(ArcanumLineIcons.Check, null, Modifier.size(48.dp), tint = WizardBackground)
                                 }
@@ -156,8 +173,14 @@ internal fun RegistrationWizard(
                             step == null -> {
                                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     val amountIndex = visible.firstOrNull { steps[it].input == RegistrationInput.Money }
-                                    Text(title, fontSize = if (amountIndex == null) 30.sp else 14.sp,
-                                        color = if (amountIndex == null) WizardText else WizardMuted, fontWeight = FontWeight.SemiBold)
+                                    val name = visible.firstOrNull { steps[it].label == "Nome" }
+                                        ?.let { resolved(it).display(values[it]) }?.takeIf { it.isNotBlank() }
+                                    Text(title, fontSize = if (amountIndex == null && name == null) 30.sp else 14.sp,
+                                        color = if (amountIndex == null && name == null) WizardText else WizardMuted,
+                                        fontWeight = FontWeight.SemiBold)
+                                    if (amountIndex == null && name != null) {
+                                        Text(name, fontSize = 30.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                                    }
                                     amountIndex?.let { i ->
                                         Text(resolved(i).display(values[i]), color = accent, fontSize = 46.sp,
                                             lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
@@ -187,6 +210,13 @@ internal fun RegistrationWizard(
                                 when (step.input) {
                                     RegistrationInput.Text -> {
                                         BasicTextField(values[index], { set(index, it.take(step.length)) }, singleLine = true,
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                            keyboardActions = KeyboardActions(onDone = {
+                                                if (!busy && (step.optional || step.answered(values[index]))) {
+                                                    focus.clearFocus()
+                                                    next(index)
+                                                }
+                                            }),
                                             textStyle = MaterialTheme.typography.headlineMedium.copy(color = WizardText, fontSize = 30.sp),
                                             cursorBrush = SolidColor(accent), modifier = Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 8.dp))
                                         HorizontalDivider(thickness = 2.dp, color = accent)
@@ -199,7 +229,12 @@ internal fun RegistrationWizard(
                                         pending?.cancel()
                                         set(index, "")
                                     })
-                                    else -> RegistrationNumber(step, values[index], accent) { set(index, it) }
+                                    else -> {
+                                        RegistrationNumber(step, values[index], accent) { set(index, it) }
+                                        if (step.input == RegistrationInput.Day && values[index].isNotBlank()) {
+                                            TextButton(onClick = { set(index, "") }) { Text("Remover escolha", color = WizardMuted) }
+                                        }
+                                    }
                                 }
                                 if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {
@@ -221,7 +256,7 @@ internal fun RegistrationWizard(
                                     current = steps.indices.first { steps[it].visible(values) }
                                     saved = false
                                 }
-                                step != null -> next(current)
+                                step != null -> { focus.clearFocus(); next(current) }
                                 missing != null -> { current = missing; editing = true }
                                 else -> save(values.toList()) { saved = true }
                             }
@@ -339,7 +374,10 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                                 onClick = {
                                     val next = if (digit == "⌫") value.dropLast(1) else (value + digit).trimStart('0')
                                     if (next.length <= 9) change(next)
-                                }) { Text(digit, color = WizardText, fontSize = 26.sp) }
+                                }) {
+                                    if (digit == "⌫") Icon(ArcanumLineIcons.Erase, null, Modifier.size(24.dp), tint = WizardText)
+                                    else Text(digit, color = WizardText, fontSize = 26.sp)
+                                }
                         }
                     }
                 }
@@ -367,7 +405,10 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                     if (delta == 1) Text(quantity?.toString() ?: "—", color = accent, fontSize = 84.sp, fontWeight = FontWeight.SemiBold)
                     Surface(onClick = { change((quantity?.plus(delta) ?: step.range.first).coerceIn(step.range).toString()) },
                         shape = RoundedCornerShape(50), color = WizardField, modifier = Modifier.size(64.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Text(if (delta < 0) "−" else "+", color = WizardText, fontSize = 30.sp) }
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (delta < 0) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus,
+                                if (delta < 0) "Diminuir" else "Aumentar", Modifier.size(24.dp), tint = WizardText)
+                        }
                     }
                 }
             }

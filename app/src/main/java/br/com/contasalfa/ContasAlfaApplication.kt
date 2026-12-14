@@ -91,7 +91,7 @@ class ContasAlfaApplication : Application() {
     internal val reserveLedger by lazy { br.com.contasalfa.data.ReserveLedgerRepository(database, financeRepository) {
         preferencesRepository.financialMonthStart.first()
     } }
-    val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce) }
+    val financeRepository by lazy { FinanceRepository(database, planningRepository::importOnce, preferencesRepository.registrationRules) }
     internal val planningRepository by lazy { PlanningRepository(database, preferencesRepository) }
     internal val backups by lazy { BackupRepository(this, database, preferencesRepository, planningRepository::importOnce) }
 

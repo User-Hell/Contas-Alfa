@@ -66,7 +66,8 @@ internal data class SpendingAvailability(
 
 internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): MonthlyBudget {
     val received = summary.incomeCents
-    val plannedIncome = received + summary.pendingIncomeCents
+    val plan = summary.planOverride
+    val plannedIncome = plan?.incomeCents ?: (received + summary.pendingIncomeCents)
     val statementRemainder = creditRemainder(summary.expectedCreditCents, summary.creditCents)
     val statement = summary.creditCents + statementRemainder
     val oldUnpaidStatement = if (summary.creditPaid) 0L else statement
@@ -83,13 +84,13 @@ internal fun calculateMonthlyBudget(summary: MonthlySummary, today: LocalDate): 
     val currentMonth = financialCompetence(today, summary.financialMonthStartDay)
     // Carry prior open items into today's reserves only; every historical item remains in its own competence.
     val committed = periodOpen + if (summary.month == currentMonth) summary.priorOpenObligationsCents else 0L
-    val plannedFixed = summary.plannedFixedCents ?: (paidFixed + summary.pendingFixedCents)
-    val plannedOther = summary.plannedOtherObligationsCents ?: (statement + cardInvoices)
+    val plannedFixed = plan?.fixedCents ?: summary.plannedFixedCents ?: (paidFixed + summary.pendingFixedCents)
+    val plannedOther = plan?.cardCents ?: summary.plannedOtherObligationsCents ?: (statement + cardInvoices)
     val legacySavings = summary.savingsTargetCents ?: 0L
-    val plannedSavings = legacySavings + summary.plannedReserveContributionCents
+    val plannedSavings = plan?.savingsCents ?: (legacySavings + summary.plannedReserveContributionCents)
     val remainingSavings = (legacySavings - summary.savedCents).coerceAtLeast(0) +
         (summary.plannedReserveContributionCents - summary.reserveContributionProgressCents.coerceAtLeast(0)).coerceAtLeast(0)
-    val plannedLimit = summary.categoryLimitBaseCents ?: summary.limitCents
+    val plannedLimit = plan?.limitCents ?: summary.categoryLimitBaseCents ?: summary.limitCents
     val freeMargin = plannedIncome - plannedFixed - plannedOther - plannedSavings - (plannedLimit ?: 0L)
     val planOverrun = (-freeMargin).coerceAtLeast(0)
     val realBalance = received - cashExpense

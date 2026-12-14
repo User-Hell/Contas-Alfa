@@ -106,6 +106,9 @@ internal fun LimitSuggestions(
 internal class LimitRegistrationAccess(
     val create: (CategoryLimitChange, () -> Unit) -> Unit,
     val undo: (CategoryLimitChange, () -> Unit) -> Unit,
+    val rules: Flow<br.com.contasalfa.data.RegistrationRules>,
+    val week: Flow<List<TransactionEntity>>,
+    val weekly: (String, Long?, Long?, () -> Unit) -> Unit,
 )
 
 @Composable
@@ -128,11 +131,16 @@ internal fun LimitEditor(
     var advanced by rememberSaveable { mutableStateOf(false) }
     if (current == null && registration != null && !advanced) {
         val used = limits.map { it.name.lowercase() }.toSet()
-        val choices = (listOf(suggestedName) + categories + limitTemplates.map { it.name })
-            .filterNot(::isUncategorized).filterNot { it.lowercase() in used }.distinctBy { it.lowercase() }
+        val rules by registration.rules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
+        val week by registration.week.collectAsStateWithLifecycle(emptyList())
+        val choices = (listOf(suggestedName) + categories + limits.map { it.name } +
+            rules.weeklyLimits.values.map { it.name } + limitTemplates.map { it.name })
+            .filterNot(::isUncategorized).distinctBy(::limitCategoryKey)
         var savedName by rememberSaveable { mutableStateOf<String?>(null) }
         var savedCents by rememberSaveable { mutableStateOf(0L) }
         var recurringRegistration by rememberSaveable { mutableStateOf(false) }
+        var registeredWeekly by rememberSaveable { mutableStateOf(false) }
+        var previousWeekly by rememberSaveable { mutableStateOf<Long?>(null) }
         val offered = (choices + listOfNotNull(savedName)).distinctBy { it.lowercase() }
         RegistrationWizard(
             title = "Novo limite",
@@ -142,15 +150,20 @@ internal fun LimitEditor(
                         br.com.contasalfa.app.ArcanumLineIcons.category(defaultLimitIcon(name))) }),
                 RegistrationStep("Valor", "Qual o limite?", RegistrationInput.Money),
                 RegistrationStep("Período", "Por quanto tempo vale?", RegistrationInput.Choice,
-                    hint = "O Arcanum controla o limite por competência mensal.",
-                    options = listOf(RegistrationChoice("one", "Só neste mês"), RegistrationChoice("monthly", "Neste mês e nos próximos"))),
+                    hint = "A semana começa na segunda e termina no domingo.",
+                    contextualOptions = { answers ->
+                        if (answers[0].lowercase() in used && registeredWeekly) listOf(RegistrationChoice("weekly", "Semanal"))
+                        else if (answers[0].lowercase() in used && savedName != answers[0]) listOf(RegistrationChoice("weekly", "Semanal"))
+                        else listOf(RegistrationChoice("one", "Mensal · só neste mês"),
+                            RegistrationChoice("monthly", "Mensal · recorrente"), RegistrationChoice("weekly", "Semanal"))
+                    }),
             ),
             initial = listOf(suggestedName, suggestedCents?.toString().orEmpty(), ""),
             busy = busy, error = error, close = onClose,
             alternative = "Categoria e opções avançadas" to { advanced = true },
             impact = { values ->
                 values[1].toLongOrNull()?.let { cents ->
-                    val remaining = cents - categorySpending(transactions, values[0]).cents
+                    val remaining = cents - categorySpending(if (values[2] == "weekly") week else transactions, values[0]).cents
                     if (remaining >= 0) "Restam ${formatMoney(remaining)} do limite"
                     else "Gastos atuais excedem o limite em ${formatMoney(-remaining)}"
                 }
@@ -158,19 +171,24 @@ internal fun LimitEditor(
             save = { values, done ->
                 val change = CategoryLimitChange(null, values[0], values[1].toLong(),
                     defaultLimitIcon(values[0]), recurring = values[2] == "monthly")
-                registration.create(change) {
+                val weekly = values[2] == "weekly"
+                val previous = rules.weeklyLimits[limitCategoryKey(change.name)]?.cents
+                val complete = {
                     savedName = change.name
                     savedCents = checkNotNull(change.cents)
                     recurringRegistration = change.recurring
+                    registeredWeekly = weekly
+                    previousWeekly = previous
                     done()
                 }
+                if (weekly) registration.weekly(change.name, previous, change.cents, complete)
+                else registration.create(change, complete)
             },
             undo = { done ->
                 savedName?.let { name ->
-                    registration.undo(CategoryLimitChange(null, name, savedCents, defaultLimitIcon(name), recurringRegistration)) {
-                        savedName = null
-                        done()
-                    }
+                    val complete = { savedName = null; done() }
+                    if (registeredWeekly) registration.weekly(name, savedCents, previousWeekly, complete)
+                    else registration.undo(CategoryLimitChange(null, name, savedCents, defaultLimitIcon(name), recurringRegistration), complete)
                 }
             },
         )
