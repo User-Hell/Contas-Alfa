@@ -104,19 +104,19 @@ fun SettingsScreen(
             SettingItem("Editar aparência", theme, ArcanumLineIcons.Settings, violet) { editing = true },
             SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal",
                 ArcanumLineIcons.Calendar, blue) { sheet = "home" },
-            SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink) { sheet = "kyu" },
-            onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, it) },
+            SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { sheet = "kyu" },
+            onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, open = it) },
             SettingItem("Estilo dos ícones", if (glass) "Vidro grafite" else "Linha",
                 ArcanumLineIcons.Settings, violet) { sheet = "icons" },
         ),
         "Preferências financeiras" to listOfNotNull(
-            SettingItem("Mês financeiro", "Início no dia $financialMonthStart", ArcanumLineIcons.Repeat, green) { sheet = "month" },
-            onAddCategory?.let { SettingItem("Categorias", "Despesas e receitas", ArcanumLineIcons.List, amber, it) },
+            SettingItem("Mês financeiro", "Início no dia $financialMonthStart", ArcanumLineIcons.Repeat, green, badge = "Dia ${financialMonthStart.toString().padStart(2, '0')}") { sheet = "month" },
+            onAddCategory?.let { SettingItem("Categorias", "Despesas e receitas", ArcanumLineIcons.List, amber, open = it) },
         ),
         "Dados" to listOfNotNull(
-            onOpenData?.let { SettingItem("Backup e restauração", "Arquivo ZIP", ArcanumLineIcons.Shield, violet, it) },
-            onOpenStorage?.let { SettingItem("Dados e aplicativo", "Armazenamento e diagnóstico", ArcanumLineIcons.Card, blue, it) },
-            onOpenExports?.let { SettingItem("Exportar relatórios", "CSV e PDF no Extrato", ArcanumLineIcons.Chart, green, it) },
+            onOpenData?.let { SettingItem("Backup e restauração", "Arquivo ZIP", ArcanumLineIcons.Shield, violet, open = it) },
+            onOpenStorage?.let { SettingItem("Dados e aplicativo", "Armazenamento e diagnóstico", ArcanumLineIcons.Card, blue, open = it) },
+            onOpenExports?.let { SettingItem("Exportar relatórios", "CSV e PDF no Extrato", ArcanumLineIcons.Chart, green, open = it) },
         ),
     )
     val colors = MaterialTheme.colorScheme
@@ -253,6 +253,8 @@ private data class SettingItem(
     val detail: String,
     val icon: ImageVector,
     val accent: Color,
+    val indicator: Boolean? = null,
+    val badge: String? = null,
     val open: () -> Unit,
 )
 
@@ -269,6 +271,12 @@ private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, 
         Column(Modifier.weight(1f)) {
             Text(item.title, color = foreground, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(item.detail, color = muted, fontSize = 12.5.sp)
+        }
+        item.indicator?.let { active -> Switch(checked = active, onCheckedChange = null) }
+        item.badge?.let { badge ->
+            Surface(shape = CircleShape, color = item.accent.copy(alpha = .12f)) {
+                Text(badge, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = tint, fontSize = 11.sp)
+            }
         }
         Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(20.dp), tint = muted)
     }

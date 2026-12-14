@@ -29,6 +29,57 @@ class AppNavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test
+    fun everyHomeProfileKeepsTheSelectedCompetenceAndUpdatesItsAmounts() {
+        val app = compose.activity.application as ContasAlfaApplication
+        val prefs = app.preferencesRepository
+        val original = runBlocking { prefs.homeLayout.first() to prefs.privateHome.first() }
+        val today = java.time.LocalDate.now()
+        val month = br.com.contasalfa.finance.financialCompetence(today, runBlocking { prefs.financialMonthStart.first() })
+        val saved = mutableListOf<Long>()
+        fun addIncome(cents: Long) {
+            saved += runBlocking {
+                app.financeRepository.saveTransaction(
+                    TransactionEntity(cents, "Receita de regressão dos perfis", TransactionType.INCOME,
+                        today.toEpochDay(), ""),
+                    null, 1,
+                )
+            }
+        }
+        fun verifyIncome() {
+            val income = runBlocking { app.financeRepository.observeLedger(month, prefs.financialMonthStart.first()).first().summary.incomeCents }
+            val label = "de ${br.com.contasalfa.finance.formatMoney(income)}"
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        try {
+            runBlocking { prefs.setPrivateHome(false) }
+            addIncome(192_731)
+            var current = original.first
+            for (layout in listOf(HomeLayout.ESSENTIAL, HomeLayout.BENTO, HomeLayout.AGENDA,
+                HomeLayout.ANALYTICAL, HomeLayout.ESSENTIAL)) {
+                val currentLabel = "Layout: ${current.label}"
+                compose.waitUntil(10_000) { compose.onAllNodesWithText(currentLabel).fetchSemanticsNodes().size == 1 }
+                compose.onNodeWithText(currentLabel).performScrollTo().performClick()
+                compose.onNodeWithText(layout.label).performClick()
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText("Layout: ${layout.label}").fetchSemanticsNodes().size == 1
+                }
+                verifyIncome()
+                addIncome(1_317)
+                verifyIncome()
+                current = layout
+            }
+        } finally {
+            runBlocking {
+                saved.forEach { app.financeRepository.deleteTransaction(it) }
+                prefs.setHomeLayout(original.first)
+                prefs.setPrivateHome(original.second)
+            }
+        }
+    }
+
     private fun captureRegistration(name: String) {
         compose.waitForIdle()
         val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation

@@ -46,7 +46,6 @@ import br.com.contasalfa.data.CategoryLimit
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.finance.FinancialCalendar
 import br.com.contasalfa.finance.MonthlyBudget
-import br.com.contasalfa.finance.categorySpending
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.limitUsageRatio
 import java.time.LocalDate
@@ -169,8 +168,7 @@ private fun HomeMetric(
 
 @Composable
 internal fun HomeCategoryLimits(
-    entries: List<TransactionEntity>,
-    limits: List<CategoryLimit>,
+    usage: List<Pair<CategoryLimit, Long>>,
     style: HomeLimitStyle,
     onLimits: () -> Unit,
 ) {
@@ -180,10 +178,7 @@ internal fun HomeCategoryLimits(
             Text("Limites do mês", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onLimits) { Text("Ajustar") }
         }
-        if (limits.isEmpty()) Text("Nenhum limite configurado.")
-        val usage = remember(entries, limits) {
-            limits.map { limit -> limit to categorySpending(entries, limit.name).cents }
-        }
+        if (usage.isEmpty()) Text("Nenhum limite configurado.")
         when (style) {
         HomeLimitStyle.RINGS -> {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

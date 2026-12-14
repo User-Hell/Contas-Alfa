@@ -36,6 +36,8 @@ internal data class MonthlyLedger(
     val categoryOverruns: List<CategoryOverrun> = emptyList(),
     val expenseSources: Map<Long, LedgerExpenseSource> = emptyMap(),
     val diagnostics: br.com.contasalfa.finance.InsightDiagnosticDetails? = null,
+    val homeLimitUsage: List<Pair<CategoryLimit, Long>> = emptyList(),
+    val cardInvoicesOutstandingCents: Long = 0,
 )
 
 class FinanceRepository internal constructor(
@@ -636,6 +638,9 @@ private class FinanceRead(
             }
             br.com.contasalfa.finance.insightDiagnosticDetails(budget(summary), received + scheduled, protection, previousProtection)
         } else null
-        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns, sources, diagnostics)
+        return MonthlyLedger(entries, pending, summary, statement.parts.map(ManualPart::entry), projection, overruns, sources, diagnostics,
+            homeLimitUsage = limits.zip(usedByCategory),
+            cardInvoicesOutstandingCents = invoices.sumOf(CardInvoice::remainingCents),
+        )
     }
 }

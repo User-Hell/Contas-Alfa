@@ -398,9 +398,8 @@ fun ContasAlfaApp(
                                 onSettings = { openDetail(SETTINGS_ROUTE) },
                                 recent = data.transactions,
                                 statementDetails = data.statementDetails,
-                                cardInvoicesOutstandingCents = remember(cards, overviewMonth) {
-                                    cards.allInvoices().filter { it.month == overviewMonth }.sumOf { it.remainingCents }
-                                },
+                                cardInvoicesOutstandingCents = data.cardInvoicesOutstandingCents,
+                                limitUsage = data.homeLimitUsage,
                                 onViewTransactions = { openExtract(overviewMonth) },
                                 onViewOverview = { openReport(overviewMonth, OVERVIEW_ROUTE) },
                                 onEditTransaction = { openEditor(it) },
@@ -1037,13 +1036,16 @@ private data class PlanningMonth(
     val limits: List<CategoryLimit>,
     val commitments: List<FixedCommitment>,
     val statementDetails: List<TransactionEntity>,
+    val homeLimitUsage: List<Pair<CategoryLimit, Long>>,
+    val cardInvoicesOutstandingCents: Long,
 )
 
 @Composable
 private fun planningMonth(model: FinanceViewModel, month: YearMonth): PlanningMonth? = key(month) {
     remember(model, month) {
         combine(model.monthLedger(month), model.categoryLimits(month), model.commitments(month)) { ledger, limits, commitments ->
-            PlanningMonth(ledger.summary, ledger.transactions, limits, commitments, ledger.statementDetails)
+            PlanningMonth(ledger.summary, ledger.transactions, limits, commitments, ledger.statementDetails,
+                ledger.homeLimitUsage, ledger.cardInvoicesOutstandingCents)
         }
     }.collectAsStateWithLifecycle(initialValue = null).value
 }

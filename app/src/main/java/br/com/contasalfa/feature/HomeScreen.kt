@@ -141,6 +141,7 @@ internal fun HomeScreen(
     onMarkFixed: ((FixedCommitment, Boolean) -> Unit)? = null,
     onManageStatement: (() -> Unit)? = null,
     cardInvoicesOutstandingCents: Long = 0,
+    limitUsage: List<Pair<CategoryLimit, Long>>? = null,
     statementDetails: List<TransactionEntity> = recent.filter { it.creditGroup != null },
 ) {
     val today = br.com.contasalfa.DemoEnvironment.today()
@@ -341,7 +342,8 @@ internal fun HomeScreen(
                     HomeModule.INVOICE -> HomeInvoiceAndMetrics(status, displayedInvoiceTotal, displayedInvoiceOutstanding, creditExposure, onCards ?: onStatement,
                         if (layout == HomeLayout.ANALYTICAL) onBudget else onFixedCenter,
                         compact = layout == HomeLayout.ANALYTICAL) { showSpending = true }
-                    HomeModule.LIMITS -> HomeCategoryLimits(recent, limits, display.limits, onAdjustLimits)
+                    HomeModule.LIMITS -> HomeCategoryLimits(limitUsage ?: limits.map { it to br.com.contasalfa.finance.categorySpending(recent, it.name).cents },
+                        display.limits, onAdjustLimits)
                     HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
                     HomeModule.AGENDA -> HomeAgenda(calendar, layout == HomeLayout.ANALYTICAL,
                         onCalendar, onCalendarDay, agendaList, onAgendaList)
