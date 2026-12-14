@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão a publicar, por exemplo v0.20.0'
+        description: 'Tag da versão a publicar, por exemplo v0.20.1'
         required: true
         type: string
       previous_tag:
@@ -28,7 +28,7 @@ jobs:
       contents: write
     if: >-
       github.ref == 'refs/heads/redesign/rebuild-ui' &&
-      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.0]')) ||
+      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.1]')) ||
       (github.event_name == 'workflow_dispatch' && inputs.tag == 'v0.20.1' && inputs.previous_tag == 'v0.20.0'))
     env:
       TAG: v0.20.1
