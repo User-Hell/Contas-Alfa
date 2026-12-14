@@ -97,8 +97,8 @@ class AppNavigationTest {
         compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithTag("plan-open-records").performScrollTo().assertIsDisplayed().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Fixos e salário").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Fixos e salário").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sem contas fixas").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sem contas fixas").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
     }
 
@@ -111,8 +111,8 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("123,45")
         compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Limites do dia a dia").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("Limites do dia a dia").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sem limites definidos").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Sem limites definidos").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("tab-planning").assertIsSelected()
         val current = java.time.YearMonth.now()
         val next = current.plusMonths(1)
