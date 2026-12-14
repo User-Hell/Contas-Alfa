@@ -84,6 +84,7 @@ internal fun ToolsDrawer(
         modifier = Modifier.fillMaxWidth(.86f),
         drawerShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp),
         drawerContainerColor = if (dark) Color(0xFF101318) else colors.surface,
+        drawerContentColor = colors.onSurface,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,7 +107,8 @@ internal fun ToolsDrawer(
                         pair.forEach { (tab, label) ->
                             val active = activeTab == tab && activeRoute == tab.route
                             Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
-                                shape = RoundedCornerShape(16.dp), color = if (active) field else surface) {
+                                shape = RoundedCornerShape(16.dp), color = if (active) field else surface,
+                                contentColor = if (active) colors.primary else colors.onSurface) {
                                 Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                                     Icon(tab.icon, null, Modifier.size(24.dp), tint = if (active) colors.primary else muted)

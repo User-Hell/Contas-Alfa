@@ -83,7 +83,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
     private val insightsKey = booleanPreferencesKey("drawer_insights")
     internal val drawerGroups = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-        .map { (it[organizationKey] ?: false) to (it[insightsKey] ?: false) }
+        .map { (it[organizationKey] ?: true) to (it[insightsKey] ?: true) }
 
     internal suspend fun setDrawerGroup(organization: Boolean, expanded: Boolean) {
         preferences.edit { it[if (organization) organizationKey else insightsKey] = expanded }

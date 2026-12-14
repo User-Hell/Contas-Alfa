@@ -149,7 +149,7 @@ internal fun RegistrationWizard(
                 LinearProgressIndicator(
                     progress = { ((visible.indexOf(current) + 1).takeIf { it > 0 } ?: visible.size).toFloat() / visible.size },
                     modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = accent, trackColor = WizardField,
+                    color = accent, trackColor = WizardField, gapSize = 0.dp, drawStopIndicator = {},
                 )
                 key(current, saved) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
