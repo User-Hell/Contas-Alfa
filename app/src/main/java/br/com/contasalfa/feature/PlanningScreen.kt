@@ -104,7 +104,7 @@ internal fun PlanningScreen(
     onBackFromRecords: (() -> Unit)? = null,
 ) {
     val month = summary.month
-    val budget = calculateMonthlyBudget(summary, LocalDate.now())
+    val budget = calculateMonthlyBudget(summary, br.com.contasalfa.DemoEnvironment.today())
     var configureLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var limitMenu by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var removingLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
@@ -142,7 +142,7 @@ internal fun PlanningScreen(
     FinanceScreen(title = screenTitle) {
         if (limitsOnly && back != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = back) { Text("‹ Voltar") }
+                ArcanumBackButton(onClick = back)
                 Text("Limites", Modifier.weight(1f), style = br.com.contasalfa.app.AlfaTokens.Title)
                 IconButton(onClick = { editing = "" }, enabled = !saving) {
                     Icon(Icons.Default.Add, "Adicionar limite")
@@ -150,7 +150,7 @@ internal fun PlanningScreen(
             }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
         } else if (back != null) {
-            TextButton(onClick = back) { Text("‹ Voltar") }
+            ArcanumBackButton(onClick = back)
             Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
         }
         if (!limitsOnly && !recordsOnly) {

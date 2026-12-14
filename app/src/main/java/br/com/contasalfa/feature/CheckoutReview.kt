@@ -53,7 +53,7 @@ internal fun CheckoutReview(repository: ShoppingRepository, draftKey: String, it
     else {
         BackHandler(onBack = close)
         FinanceScreen(title = "Revisar compra") {
-            TextButton(onClick = close) { Text("‹ Voltar") }
+            ArcanumBackButton(onClick = close)
             if (loadFailed) Text("Não foi possível abrir o rascunho.") else CircularProgressIndicator()
         }
     }
@@ -87,7 +87,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val installments = remember { saved.stringState("installments") }
     val interests = remember { saved.stringState("interests") }
     val goalAmounts = remember { saved.stringState("goalAmounts") }
-    var dateText by rememberSaveable { mutableStateOf(saved.optString("dateText", saved.optString("date").ifBlank { LocalDate.now().toString() })) }
+    var dateText by rememberSaveable { mutableStateOf(saved.optString("dateText", saved.optString("date").ifBlank { br.com.contasalfa.DemoEnvironment.today().toString() })) }
     val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
     var reviewingPayment by rememberSaveable { mutableStateOf(false) }
     fun back() {
@@ -101,7 +101,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         .put("prices", JSONObject(prices.entries.associate { it.key.toString() to it.value }))
         .put("freight", freight).put("discount", discount).put("cash", cash).put("record", record)
         .put("dateText", dateText)
-        .put("date", date?.toString() ?: saved.optString("date").ifBlank { LocalDate.now().toString() }).put("components", JSONArray(components.toList()))
+        .put("date", date?.toString() ?: saved.optString("date").ifBlank { br.com.contasalfa.DemoEnvironment.today().toString() }).put("components", JSONArray(components.toList()))
         .put("selectedCards", JSONObject(selectedCards.toMap())).put("principals", JSONObject(principals.toMap()))
         .put("installments", JSONObject(installments.toMap())).put("interests", JSONObject(interests.toMap()))
         .put("goalAmounts", JSONObject(goalAmounts.toMap())).toString()
@@ -130,7 +130,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     }.getOrNull()
     val preview = runCatching {
         val purchaseDate = requireNotNull(date)
-        require(purchaseDate <= LocalDate.now())
+        require(purchaseDate <= br.com.contasalfa.DemoEnvironment.today())
         val pricedProducts = requireNotNull(productQuote)
         val shipping = freight.zeroOrMoney()
         val rebate = discount.zeroOrMoney()
@@ -154,7 +154,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         require(withdrawals.values.fold(0L, Math::addExact) <= cashCents)
         CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, purchaseDate, record) to quote
     }.getOrNull()
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val blockedInvoice = preview?.second?.takeIf { record }?.cards?.firstNotNullOfOrNull { payment ->
         val card = cards.cards.first { it.id == payment.component.cardId }
         cards.firstInvoiceWithPayments(card, payment.quote.installments.map { it.month })?.let { month ->
@@ -168,7 +168,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val productsReady = selectedCount > 0 && products.size == selectedCount
     BackHandler { back() }
     FinanceScreen(title = if (reviewingPayment) "Confirmação da compra" else "Revisar compra") {
-        TextButton(onClick = ::back, enabled = !busy) { Text("‹ Voltar") }
+        ArcanumBackButton(onClick = ::back, enabled = !busy)
         if (!reviewingPayment) {
             CheckoutSummary(
                 title = "Sua próxima compra", total = productQuote?.principalCents,
@@ -359,7 +359,7 @@ private fun CheckoutDateField(text: String, date: LocalDate?, enabled: Boolean, 
         label = { Text("Data · AAAA-MM-DD") },
         trailingIcon = {
             TextButton(enabled = enabled, onClick = {
-                val today = LocalDate.now()
+                val today = br.com.contasalfa.DemoEnvironment.today()
                 val initial = date?.takeIf { it <= today } ?: today
                 val picker = DatePickerDialog(
                     context,

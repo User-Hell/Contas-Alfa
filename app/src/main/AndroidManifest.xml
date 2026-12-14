@@ -9,5 +9,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".DemoActivity" android:process=":demo" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="${applicationId}.demo" />
     </application>
 </manifest>

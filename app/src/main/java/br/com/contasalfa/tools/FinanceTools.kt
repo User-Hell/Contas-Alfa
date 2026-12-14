@@ -68,7 +68,7 @@ internal data class ToolSettings(
 internal class FinanceTools(private val app: ContasAlfaApplication) {
     private val prefs = app.getSharedPreferences("finance_tools", Context.MODE_PRIVATE)
     private val notificationLock = Mutex()
-    val settings = MutableStateFlow(readSettings())
+    val settings = MutableStateFlow(if (br.com.contasalfa.DemoEnvironment.active) ToolSettings() else readSettings())
 
     private fun readSettings() = ToolSettings(
         ToolSetting.entries.filterTo(mutableSetOf()) { prefs.getBoolean(it.name, it.initial) },
@@ -79,18 +79,33 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     )
 
     fun setEnabled(setting: ToolSetting, enabled: Boolean) {
+        if (br.com.contasalfa.DemoEnvironment.active) {
+            val current = settings.value
+            settings.value = current.copy(enabled = if (enabled) current.enabled + setting else current.enabled - setting)
+            return
+        }
         prefs.edit().putBoolean(setting.name, enabled).apply()
         settings.value = readSettings()
         if (setting == ToolSetting.PLAN || setting == ToolSetting.DUE) schedule()
     }
 
     fun suppressReminder(key: String) {
+        if (br.com.contasalfa.DemoEnvironment.active) {
+            settings.value = settings.value.copy(overrides = settings.value.overrides + (key to -1))
+            return
+        }
         prefs.edit().putInt("lead:$key", -1).apply()
         settings.value = readSettings()
     }
 
     fun setLead(key: String?, days: Int?) {
         require(days == null || days in 0..30)
+        if (br.com.contasalfa.DemoEnvironment.active) {
+            val current = settings.value
+            settings.value = if (key == null) current.copy(leadDays = days ?: 3)
+                else current.copy(overrides = if (days == null) current.overrides - key else current.overrides + (key to days))
+            return
+        }
         val name = key?.let { "lead:$it" } ?: "leadDays"
         val edit = prefs.edit()
         if (days == null) edit.remove(name) else edit.putInt(name, days)
@@ -109,6 +124,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     }
 
     fun refreshAfterRestore() {
+        if (br.com.contasalfa.DemoEnvironment.active) return
         settings.value = readSettings()
         prefs.edit().also { edit ->
             prefs.all.keys.filter { it.startsWith("limit:") }.forEach(edit::remove)
@@ -128,6 +144,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     }
 
     fun schedule() {
+        if (br.com.contasalfa.DemoEnvironment.active) return
         val request = PeriodicWorkRequestBuilder<FinanceToolsWorker>(1, TimeUnit.HOURS).build()
         WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             "arcanum-finance-tools", ExistingPeriodicWorkPolicy.KEEP, request,
@@ -139,7 +156,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         val settings = app.preferencesRepository
         val today = flow {
             while (true) {
-                emit(LocalDate.now())
+                emit(br.com.contasalfa.DemoEnvironment.today())
                 delay(30_000)
             }
         }.distinctUntilChanged()
@@ -165,6 +182,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     }
 
     suspend fun checkPlan(today: LocalDate, overrun: Long) = notificationLock.withLock {
+        if (br.com.contasalfa.DemoEnvironment.active) return@withLock
         val key = "plan:${YearMonth.from(today)}"
         val wasOver = prefs.getBoolean(key, false)
         val isOver = overrun > 0
@@ -179,6 +197,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
     }
 
     suspend fun checkPayments(today: LocalDate, payments: List<UpcomingPayment>) = notificationLock.withLock {
+        if (br.com.contasalfa.DemoEnvironment.active) return@withLock
         val config = settings.value
         if (ToolSetting.DUE !in config.enabled || !app.canNotify()) return@withLock
         val edit = prefs.edit()
@@ -202,6 +221,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         startDay: Int,
         observations: List<br.com.contasalfa.finance.LimitWarningObservation>,
     ) = notificationLock.withLock {
+        if (br.com.contasalfa.DemoEnvironment.active) return@withLock
         if (app.backups.restoring.value) return@withLock
         val prefix = "limit:$month:"
         val edit = prefs.edit()
@@ -276,7 +296,7 @@ class FinanceToolsWorker(context: Context, parameters: WorkerParameters) : Corou
     override suspend fun doWork(): Result {
         val app = applicationContext as ContasAlfaApplication
         val tools = app.financeTools
-        val today = LocalDate.now()
+        val today = br.com.contasalfa.DemoEnvironment.today()
         return try {
             tools.checkBackgroundObservations(today)
             if (ToolSetting.PLAN in tools.settings.value.enabled) {

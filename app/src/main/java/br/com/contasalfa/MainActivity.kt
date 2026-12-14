@@ -14,10 +14,27 @@ import br.com.contasalfa.app.FinanceViewModel
 import br.com.contasalfa.app.ContasAlfaApp
 import br.com.contasalfa.app.ContasAlfaTheme
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val ready = androidx.compose.runtime.produceState(!DemoEnvironment.active) {
+                if (DemoEnvironment.active) {
+                    try {
+                        (application as ContasAlfaApplication).prepareDemo()
+                        value = true
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        android.util.Log.e("Arcanum", "Falha ao iniciar a demonstração", failure)
+                        finishDemo()
+                    }
+                }
+            }
+            if (!ready.value) {
+                androidx.compose.material3.CircularProgressIndicator()
+                return@setContent
+            }
             val model: FinanceViewModel = viewModel()
             val semantic by model.semanticColors.collectAsStateWithLifecycle()
             val seeds by model.themeSeeds.collectAsStateWithLifecycle()
@@ -30,7 +47,16 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.dark(Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            ContasAlfaTheme(dark = !light, seed = seed, overrides = if (light) semantic.light else semantic.dark) { ContasAlfaApp(model) }
+            ContasAlfaTheme(dark = !light, seed = seed, overrides = if (light) semantic.light else semantic.dark) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    br.com.contasalfa.feature.LocalDemoExit provides if (DemoEnvironment.active) ::finishDemo else null,
+                ) {
+                ContasAlfaApp(model, onStartDemo = {
+                    startActivity(android.content.Intent(this, DemoActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }, onExitDemo = ::finishDemo)
+                }
+            }
         }
     }
 }

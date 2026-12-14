@@ -13,7 +13,7 @@ private val amountPattern = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2
 private val datePattern = Regex("""\b\d{2}/\d{2}/\d{4}\b""")
 private val receiptDate = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
 
-internal fun receiptDraft(raw: String, today: LocalDate = LocalDate.now()): ReceiptDraft {
+internal fun receiptDraft(raw: String, today: LocalDate = br.com.contasalfa.DemoEnvironment.today()): ReceiptDraft {
     val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
     val candidates = lines.mapIndexedNotNull { index, line ->
         val label = totalLabel.find(line) ?: return@mapIndexedNotNull null

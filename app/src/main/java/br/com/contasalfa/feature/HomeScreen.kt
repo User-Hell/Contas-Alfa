@@ -142,7 +142,7 @@ internal fun HomeScreen(
     onManageStatement: (() -> Unit)? = null,
     statementDetails: List<TransactionEntity> = recent.filter { it.creditGroup != null },
 ) {
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val status = calculateMonthlyBudget(summary, today)
     val mascot = status.mascot.takeIf { showMascot }
     val allowance = status.plannedEverydayLimitCents

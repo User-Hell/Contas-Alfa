@@ -166,7 +166,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
             require(it.request == request) { "A aquisição já foi confirmada com outros valores." }
             return@withTransaction it
         }
-        val today = LocalDate.now()
+        val today = br.com.contasalfa.DemoEnvironment.today()
         require(command.date <= today)
         require(command.recordFinances || command.goalCents.isEmpty())
         require(command.goalCents.isEmpty() || command.date == today)
@@ -264,7 +264,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         }
         val reserves = database.reserveLedgerDao()
         val withdrawals = reserves.operation("checkout:$id")
-        val today = LocalDate.now()
+        val today = br.com.contasalfa.DemoEnvironment.today()
         val reversals = withdrawals.map { movement ->
             require(Math.addExact(reserves.balance(movement.accountId), -movement.cents) <=
                 br.com.contasalfa.finance.MAX_AMOUNT_CENTS) { "O estorno excede o saldo máximo da meta." }
@@ -320,7 +320,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         val quote = saved.saved().draft.quote
         val paidOn = confirmation.initialPaidOn
         val initial = quote.initialPayment
-        require(confirmation.purchaseDate <= LocalDate.now()) { "A data da compra não pode ser futura." }
+        require(confirmation.purchaseDate <= br.com.contasalfa.DemoEnvironment.today()) { "A data da compra não pode ser futura." }
         require(paidOn == null || initial != null && paidOn <= confirmation.purchaseDate) {
             "Informe uma data de pagamento válida para a entrada."
         }
@@ -393,7 +393,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
                 database.checkoutDao().acquisitionOf(stored.id) == null
             ) {
                 finance.insertTransaction(TransactionEntity(
-                    price, stored.name, TransactionType.EXPENSE, LocalDate.now().toEpochDay(),
+                    price, stored.name, TransactionType.EXPENSE, br.com.contasalfa.DemoEnvironment.today().toEpochDay(),
                     stored.category.ifBlank { "Compras" },
                 ))
             } else linkedExpense

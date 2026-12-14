@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false,
     essentialSources: List<br.com.contasalfa.finance.EssentialFixedSource> = emptyList(),
     detailId: String? = null, onGoalDetails: (String) -> Unit = {}) {
-    val currentMonth = month == financialCompetence(LocalDate.now(), financialMonthStart)
+    val currentMonth = month == financialCompetence(br.com.contasalfa.DemoEnvironment.today(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editingEssentials by rememberSaveable { mutableStateOf(false) }
     var focusedEditor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -408,7 +408,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
             }
             AccountProgress(reserve)
-        TextButton(onClick = { showHistory = true }) { Text("Histórico da reserva") }
+        ArcanumActionRow("Histórico da reserva") { showHistory = true }
     }
     if (emergencyOnly && reserve != null) {
         val account = reserve.account
@@ -615,7 +615,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         val amount = answers[if (emergency) 1 else 2].toLong() * if (answers[0] == "withdraw") -1 else 1
                         val newOperation = UUID.randomUUID().toString()
                         write(done) {
-                            val values = repository.registerMovement(newOperation, LocalDate.now(), account, amount)
+                            val values = repository.registerMovement(newOperation, br.com.contasalfa.DemoEnvironment.today(), account, amount)
                             operation = newOperation
                             movementAccount = account
                             receipt = ArrayList(values.map { it?.toString().orEmpty() })
@@ -636,7 +636,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
     if (distribute) {
         GoalDistributionEditor(accounts, freeReserveCash(budget), busy, error, { if (!busy) distribute = false }) { operation, amounts ->
-            write({ distribute = false }) { repository.move(operation, LocalDate.now(), amounts) }
+            write({ distribute = false }) { repository.move(operation, br.com.contasalfa.DemoEnvironment.today(), amounts) }
         }
     }
     if (showHistory) {

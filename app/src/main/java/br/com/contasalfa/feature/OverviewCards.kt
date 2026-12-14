@@ -70,7 +70,7 @@ internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
                 Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
             }
             val monthName = monthLabel(month)
-            val label = if (month.year == YearMonth.now().year) monthName.substringBefore(" de ") else monthName
+            val label = if (month.year == br.com.contasalfa.DemoEnvironment.month().year) monthName.substringBefore(" de ") else monthName
             Text(label, modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -65,13 +65,14 @@ internal fun PlanEditor(
     val cents = input?.takeIf { it > 0L }
     val valid = target.isBlank() || input != null
     val budget = calculateMonthlyBudget(summary.copy(savingsTargetCents = if (valid) cents else summary.savingsTargetCents),
-        LocalDate.now())
+        br.com.contasalfa.DemoEnvironment.today())
     val total = budget.plannedIncomeCents - budget.freeMarginCents
     val currentSaving = if (valid) cents ?: 0L else summary.savingsTargetCents ?: 0L
     val savingCeiling = maxOf(budget.freeMarginCents + currentSaving, currentSaving).coerceIn(0L, MAX_AMOUNT_CENTS)
-    FinanceScreen(title = "Ajustar plano") {
+    FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(enabled = !busy, onClick = onBack) { Text("‹ Voltar") }
+            ArcanumBackButton(enabled = !busy, onClick = onBack)
+            Text("Ajustar plano", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             TextButton(enabled = !busy, onClick = { target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
                 Text("Restaurar edição")
             }

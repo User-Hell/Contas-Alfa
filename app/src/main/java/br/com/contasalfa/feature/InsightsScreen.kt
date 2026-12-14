@@ -102,7 +102,7 @@ internal fun InsightsScreen(
     startsInDiagnostics: Boolean = false,
 ) {
     val month = summary.month
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val budget = calculateMonthlyBudget(summary, today)
     val result = remember(summary, transactions, previous, previousTransactions, today) {
         mutableStateOf<Pair<MonthlyInsights, RecordedSpendingComparison?>?>(null)
@@ -269,7 +269,7 @@ internal fun InsightsScreen(
         }
         if (section == 3 && hasDiagnostics) FinanceCard {
             InsightHeading("Diagnóstico do mês")
-            TextButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade dos diagnósticos") }
+            ArcanumActionRow("Sensibilidade dos diagnósticos") { configuringSensitivity = true }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Atenção", "Oportunidades", "Positivos").forEachIndexed { index, label ->
                     FilterChip(diagnosticFilter == index, { diagnosticFilter = index }, { Text(label, maxLines = 1) })

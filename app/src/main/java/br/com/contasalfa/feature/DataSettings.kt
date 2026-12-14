@@ -146,7 +146,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BackupAction("Criar backup", "Arquivo ZIP", Icons.Default.KeyboardArrowUp, !busy,
-                    Modifier.weight(1f)) { export.launch("Arcanum-${LocalDate.now()}.zip") }
+                    Modifier.weight(1f)) { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }
                 BackupAction("Restaurar", "De um ZIP", Icons.Default.KeyboardArrowDown, !busy,
                     Modifier.weight(1f)) { import.launch(arrayOf("*/*")) }
             }
@@ -314,7 +314,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 Column {
                     Text(reset.details)
                     if (financial && finalStep) Text("Confirmação final. Para recuperar os dados depois, será necessário restaurar um backup.")
-                    TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") }) {
+                    TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
                         Text("Criar backup antes")
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -387,7 +387,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${LocalDate.now()}.zip") }) {
+                TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
                     Text("Criar backup antes")
                 }
                 if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error

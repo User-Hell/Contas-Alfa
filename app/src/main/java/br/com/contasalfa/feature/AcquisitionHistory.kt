@@ -104,7 +104,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     val result by produceState<HistorySlice?>(null, data, filter, months, query) {
         value = withContext(Dispatchers.Default) {
             val incoming = data ?: return@withContext null
-            val start = YearMonth.now().minusMonths(months.toLong() - 1)
+            val start = br.com.contasalfa.DemoEnvironment.month().minusMonths(months.toLong() - 1)
             val entries = incoming.entries.filter {
                 (months == 0 || YearMonth.from(it.date) >= start) &&
                     when (filter) { 1 -> !it.reversed; 2 -> it.reversed; 3 -> !it.recorded; else -> true } &&
@@ -118,7 +118,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     BackHandler(onBack = close)
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            TextButton(onClick = close) { Text("‹ Voltar") }
+            ArcanumBackButton(onClick = close)
             Text("Histórico de aquisições", style = MaterialTheme.typography.headlineMedium)
         }
         item {

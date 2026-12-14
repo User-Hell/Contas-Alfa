@@ -88,7 +88,7 @@ internal fun PurchaseSimulatorSheet(
         conversion != null -> {
             val quote = conversion.draft.quote
             val initial = quote.initialPayment
-            val today = LocalDate.now()
+            val today = br.com.contasalfa.DemoEnvironment.today()
             ArcanumSheet(
                 onDismissRequest = { if (!busy) conversionId = null },
                 title = { Text("Confirmar compra real") },
@@ -188,9 +188,9 @@ private fun PurchaseSimulationEditor(
     var description by rememberSaveable { mutableStateOf(previous?.description ?: item.name) }
     var category by rememberSaveable { mutableStateOf(previous?.category ?: item.category) }
     var price by rememberSaveable { mutableStateOf((previous?.cashPriceCents ?: item.price)?.let(::formatBalance).orEmpty()) }
-    var first by rememberSaveable { mutableStateOf((previous?.firstMonth ?: YearMonth.now()).toString()) }
+    var first by rememberSaveable { mutableStateOf((previous?.firstMonth ?: br.com.contasalfa.DemoEnvironment.month()).toString()) }
     var entry by rememberSaveable { mutableStateOf(previous?.downPayment?.cents?.let(::formatBalance).orEmpty()) }
-    var entryMonth by rememberSaveable { mutableStateOf((previous?.downPayment?.month ?: YearMonth.now()).toString()) }
+    var entryMonth by rememberSaveable { mutableStateOf((previous?.downPayment?.month ?: br.com.contasalfa.DemoEnvironment.month()).toString()) }
     var mode by rememberSaveable { mutableStateOf(when (oldTerms) {
         null, PurchaseTerms.Cash -> PurchaseMode.CASH
         is PurchaseTerms.NoInterest -> PurchaseMode.NO_INTEREST

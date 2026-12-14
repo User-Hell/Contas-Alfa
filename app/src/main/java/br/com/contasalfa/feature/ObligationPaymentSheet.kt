@@ -52,7 +52,7 @@ internal fun ObligationPaymentSheet(
     var amountText by rememberSaveable { mutableStateOf(suggested) }
     var paymentNote by rememberSaveable { mutableStateOf("") }
     var plannedText by rememberSaveable { mutableStateOf(moneyInput(plannedCents)) }
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     var paymentDate by rememberSaveable { mutableStateOf(today.format(transactionDateFormat)) }
     val date = runCatching { LocalDate.parse(paymentDate, transactionDateFormat) }
         .getOrNull()?.takeIf { it.format(transactionDateFormat) == paymentDate }

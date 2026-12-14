@@ -131,6 +131,7 @@ internal class BackupRepository(
         ?: System.currentTimeMillis().also { preferences.edit().putLong("first_run", it).apply() }
 
     suspend fun export(uri: Uri) {
+        check(!br.com.contasalfa.DemoEnvironment.active)
         withContext(Dispatchers.IO) {
             context.contentResolver.openOutputStream(uri, "wt").use { output ->
                 writeBackup(checkNotNull(output))
@@ -192,6 +193,7 @@ internal class BackupRepository(
     }
 
     suspend fun preview(uri: Uri): ValidatedBackup = withContext(Dispatchers.IO) {
+        check(!br.com.contasalfa.DemoEnvironment.active)
         context.contentResolver.openInputStream(uri).use { input -> readBackup(checkNotNull(input)) }
     }
 
@@ -249,6 +251,7 @@ internal class BackupRepository(
     internal val restoring = restoreRunning.asStateFlow()
 
     suspend fun restore(backup: ValidatedBackup, replace: Boolean) = guardedChange {
+        check(!br.com.contasalfa.DemoEnvironment.active)
         val mergedMediaBytes = files.entries.sumOf { (key, file) ->
             if (!replace && file.isFile) file.length() else backup.media[key]?.size?.toLong() ?: 0L
         }

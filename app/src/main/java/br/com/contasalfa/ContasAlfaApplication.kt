@@ -3,6 +3,7 @@ package br.com.contasalfa
 import kotlinx.coroutines.flow.first
 
 import android.app.Application
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.runBlocking
 import androidx.room.Room
 import br.com.contasalfa.backup.BackupRepository
@@ -49,8 +50,13 @@ class ContasAlfaApplication : Application() {
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
     )
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(DemoEnvironment.initialize(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        if (DemoEnvironment.active) return
         if (br.com.contasalfa.mascot.hasMascotRecovery(this)) {
             try {
                 runBlocking { br.com.contasalfa.mascot.recoverMascotDraft(this@ContasAlfaApplication) { preferencesRepository.committedKyuMedia() } }
@@ -78,7 +84,9 @@ class ContasAlfaApplication : Application() {
         }
     }
 
-    private val database by lazy {
+    internal val database by lazy {
+        if (DemoEnvironment.active) Room.inMemoryDatabaseBuilder(this, ContasAlfaDatabase::class.java).build()
+        else
         Room.databaseBuilder(this, ContasAlfaDatabase::class.java, "contas-alfa.db")
             .addMigrations(migrateFinance1To2, migrateFinance2To3, migrateFinance3To4,
                 migrateFinance4To5, migrateFinance5To6, migrateFinance6To7, migrateFinance7To8, migrateFinance8To9, migrateFinance9To10,
@@ -95,5 +103,21 @@ class ContasAlfaApplication : Application() {
     internal val planningRepository by lazy { PlanningRepository(database, preferencesRepository) }
     internal val backups by lazy { BackupRepository(this, database, preferencesRepository, planningRepository::importOnce) }
 
-    val preferencesRepository by lazy { PreferencesRepository(this) }
+    val preferencesRepository by lazy {
+        if (DemoEnvironment.active) PreferencesRepository(DemoPreferences()) else PreferencesRepository(this)
+    }
+    private val demoSeedLock = kotlinx.coroutines.sync.Mutex()
+    private var demoReady = false
+
+    internal suspend fun prepareDemo() = demoSeedLock.withLock {
+        if (!demoReady) {
+            seedDemo()
+            demoReady = true
+        }
+    }
+
+    internal val scenarioStore by lazy {
+        if (DemoEnvironment.active) br.com.contasalfa.data.ScenarioStore(DemoPreferences())
+        else br.com.contasalfa.data.ScenarioStore(this)
+    }
 }

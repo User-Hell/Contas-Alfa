@@ -66,9 +66,9 @@ internal fun HistoryScreen(
     closingError: String? = null,
     onCapturePlan: () -> Unit = {},
 ) {
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val budget = calculateMonthlyBudget(summary, today)
-    val latestMonth = maxOf(YearMonth.now(), recentMonths.maxOfOrNull { it.month } ?: month)
+    val latestMonth = maxOf(br.com.contasalfa.DemoEnvironment.month(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = "Histórico", modifier = modifier) {
         Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
         Row(
@@ -165,7 +165,7 @@ internal fun HistoryScreen(
             FinanceCard {
                 Text("Saídas previstas e realizadas em 6 meses", style = MaterialTheme.typography.titleMedium)
                 val summaries = recentMonths.associateBy { it.month }
-                val chartEnd = maxOf(YearMonth.now(), month)
+                val chartEnd = maxOf(br.com.contasalfa.DemoEnvironment.month(), month)
                 val amounts = (5 downTo 0).map { offset ->
                     val sampleMonth = chartEnd.minusMonths(offset.toLong())
                     sampleMonth to if (sampleMonth == month) budget.spendingCents

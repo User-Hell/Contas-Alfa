@@ -29,7 +29,7 @@ internal fun TransactionRegistration(
     val categories by model.plannedCategories.collectAsStateWithLifecycle()
     val limits by remember(model, referenceMonth) { model.categoryLimits(referenceMonth) }.collectAsStateWithLifecycle(emptyList())
     val ledger by remember(model, referenceMonth) { model.monthLedger(referenceMonth) }.collectAsStateWithLifecycle(null)
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val rules by model.registrationRules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
     val weekTransactions by remember(model, today) { model.registrationWeek(today) }.collectAsStateWithLifecycle(emptyList())
     var transactionId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -188,7 +188,7 @@ private fun UnexpectedExpenseRegistration(model: FinanceViewModel, close: () -> 
         save = { values, done ->
             val movement = if (values[2] == "reserve") java.util.UUID.randomUUID().toString() else null
             val entry = TransactionEntity(values[1].toLong(), "Imprevisto · ${values[0]}", TransactionType.EXPENSE,
-                LocalDate.now().toEpochDay(), "Imprevistos")
+                br.com.contasalfa.DemoEnvironment.today().toEpochDay(), "Imprevistos")
             model.registerUnexpectedExpense(entry, movement) { id, previous ->
                 createdId = id
                 operationId = movement

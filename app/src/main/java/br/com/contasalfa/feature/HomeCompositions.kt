@@ -261,7 +261,7 @@ internal fun HomeAgenda(
                     formatMoney(requireNotNull(event.remainingCents)))
             }
         } else {
-            val today = LocalDate.now()
+            val today = br.com.contasalfa.DemoEnvironment.today()
             val initial = if (today in calendar.period) today else calendar.period.start
             var selected by rememberSaveable(calendar.period.start.toString()) { mutableStateOf(initial.toString()) }
             val date = LocalDate.parse(selected)

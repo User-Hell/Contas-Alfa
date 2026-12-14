@@ -21,7 +21,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
     selected: String?, select: (String?) -> Unit, manage: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Coleções", style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = manage) { Text("Gerenciar coleções") }
+        ArcanumActionRow("Gerenciar coleções", manage)
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected == null, { select(null) }, { Text("Todos") })

@@ -36,7 +36,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal val cards = app.cardRepository
     internal val backups get() = app.backups
     internal val tools = app.financeTools
-    internal val scenarioStore = br.com.contasalfa.data.ScenarioStore(application)
+    internal val scenarioStore = app.scenarioStore
     internal val shopping = app.shoppingRepository
     private val planning = app.planningRepository
     private val preferences = app.preferencesRepository
@@ -118,10 +118,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope, SharingStarted.Eagerly, false,
     )
 
-    private val today = MutableStateFlow(LocalDate.now())
+    private val today = MutableStateFlow(br.com.contasalfa.DemoEnvironment.today())
     val currentMonth = combine(today, financialMonthStart) { date, start ->
         br.com.contasalfa.finance.financialCompetence(date, start)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, YearMonth.now())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, br.com.contasalfa.DemoEnvironment.month())
 
     fun commitments(month: YearMonth) = today.flatMapLatest { planning.commitments(month) }
 
@@ -264,7 +264,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         write(_settingsState, "Não foi possível classificar a recorrência.") { planning.markSubscription(id, enabled) }
 
     internal fun resumeSubscription(id: String) =
-        write(_settingsState, "Não foi possível reativar a assinatura.") { planning.resumeSubscription(id, LocalDate.now()) }
+        write(_settingsState, "Não foi possível reativar a assinatura.") { planning.resumeSubscription(id, br.com.contasalfa.DemoEnvironment.today()) }
 
     internal fun fixedRealizationHistory(year: Int) = planning.realizationHistory(year)
 
@@ -353,7 +353,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     internal fun addFrequent(item: TransactionEntity, done: (Long) -> Unit) {
         var id = 0L
         write(_editorState, "Não foi possível lançar o frequente.", { done(id) }) {
-            id = finance.saveTransaction(item.copy(id = 0L, dateEpochDay = LocalDate.now().toEpochDay()), null, 1)
+            id = finance.saveTransaction(item.copy(id = 0L, dateEpochDay = br.com.contasalfa.DemoEnvironment.today().toEpochDay()), null, 1)
         }
     }
 
@@ -384,7 +384,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshMonth() {
-        val date = LocalDate.now()
+        val date = br.com.contasalfa.DemoEnvironment.today()
         today.value = date
     }
 

@@ -232,7 +232,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         } ?: expected, actual, old?.paidEpochDay))
     }
 
-    suspend fun setPaid(card: BankCard, month: YearMonth, paid: Boolean, today: LocalDate = LocalDate.now()) =
+    suspend fun setPaid(card: BankCard, month: YearMonth, paid: Boolean, today: LocalDate = br.com.contasalfa.DemoEnvironment.today()) =
         database.withTransaction {
             val rules = database.planningDao()
             val history = rules.paymentHistory()
@@ -283,7 +283,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
     suspend fun revertPayment(card: BankCard, month: YearMonth, date: LocalDate) =
         database.withTransaction { database.planningDao().revertMovement(invoicePaymentKey(card.id, month), date) }
 
-    suspend fun advance(id: String, move: CardAdvance, today: LocalDate = LocalDate.now()) = database.withTransaction {
+    suspend fun advance(id: String, move: CardAdvance, today: LocalDate = br.com.contasalfa.DemoEnvironment.today()) = database.withTransaction {
         val purchase = requireNotNull(dao.purchase(id))
         val existing = purchase.advances()
         existing.firstOrNull { it.index == move.index }?.let {

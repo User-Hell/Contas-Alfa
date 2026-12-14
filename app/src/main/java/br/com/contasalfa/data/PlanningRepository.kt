@@ -84,7 +84,7 @@ internal class PlanningRepository(
         importOnce()
         emitAll(preferences.financialMonthStart.flatMapLatest { day ->
             database.invalidationTracker.createFlow(*obligationTables).map {
-                database.withTransaction { database.obligations().commitments(month, LocalDate.now(), day) }
+                database.withTransaction { database.obligations().commitments(month, br.com.contasalfa.DemoEnvironment.today(), day) }
             }
         })
     }
@@ -329,11 +329,11 @@ internal class PlanningRepository(
     fun fixedRateHistory(id: String) = flow {
         importOnce()
         emitAll(database.invalidationTracker.createFlow(*obligationTables).map {
-            database.withTransaction { database.obligations().fixedRateHistory(id, LocalDate.now()) }
+            database.withTransaction { database.obligations().fixedRateHistory(id, br.com.contasalfa.DemoEnvironment.today()) }
         })
     }
 
-    suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long, today: LocalDate = LocalDate.now()) {
+    suspend fun reviseFutureAmount(month: YearMonth, id: String, cents: Long, today: LocalDate = br.com.contasalfa.DemoEnvironment.today()) {
         val startDay = preferences.financialMonthStart.first()
         val current = br.com.contasalfa.finance.financialCompetence(today, startDay)
         require(cents in 1..MAX_AMOUNT_CENTS && month > current) {
@@ -375,7 +375,7 @@ internal class PlanningRepository(
 }
 
 internal suspend fun saveMonthlyPayment(
-    database: ContasAlfaDatabase, month: YearMonth, id: String, paid: Boolean, date: LocalDate = LocalDate.now(),
+    database: ContasAlfaDatabase, month: YearMonth, id: String, paid: Boolean, date: LocalDate = br.com.contasalfa.DemoEnvironment.today(),
 ) {
     database.withTransaction {
         val dao = database.planningDao()

@@ -72,7 +72,7 @@ class FinanceRepository internal constructor(
         return database.withTransaction {
             val obligations = database.obligations()
             val state = FinanceRead(dao, database.planningDao(), obligations,
-                database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao(), plans)
+                database.cardSnapshot(obligations.history), br.com.contasalfa.DemoEnvironment.today(), database.reserveLedgerDao(), plans)
             val period = month.toString()
             val plan = state.budget(state.ledger(dao.monthTotals(period)).summary).planForClosing()
             database.monthlyClosingPlanDao().capture(
@@ -111,7 +111,7 @@ class FinanceRepository internal constructor(
     internal fun observeEssentialCategories(month: YearMonth, startDay: Int) =
         database.invalidationTracker.createFlow("transactions").map {
             database.withTransaction {
-                val current = br.com.contasalfa.finance.financialCompetence(LocalDate.now(), startDay)
+                val current = br.com.contasalfa.finance.financialCompetence(br.com.contasalfa.DemoEnvironment.today(), startDay)
                 val endingBefore = minOf(month, current)
                 val entries = (12L downTo 1L).map { offset ->
                     val period = br.com.contasalfa.finance.FinancialMonth(endingBefore.minusMonths(offset), startDay)
@@ -129,7 +129,7 @@ class FinanceRepository internal constructor(
             database.withTransaction {
                 val obligations = database.obligations()
                 read(FinanceRead(dao, database.planningDao(), obligations,
-                    database.cardSnapshot(obligations.history), LocalDate.now(), database.reserveLedgerDao(), rules.plans))
+                    database.cardSnapshot(obligations.history), br.com.contasalfa.DemoEnvironment.today(), database.reserveLedgerDao(), rules.plans))
             }
         }.onStart { preparePlanning() }
 
@@ -252,7 +252,7 @@ class FinanceRepository internal constructor(
         observeFinancialState { state ->
             val shoppingExpenses = database.shoppingDao().linkedExpenses().toSet()
             dao.projectionTotals(month.minusMonths(6).toString(), month.toString())
-                .map { realizedMonth(state.ledger(it, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, LocalDate.now()) }
+                .map { realizedMonth(state.ledger(it, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, br.com.contasalfa.DemoEnvironment.today()) }
                 .sortedBy { it.month }
         }
 
@@ -266,12 +266,12 @@ class FinanceRepository internal constructor(
             val totals = rows.associateBy { YearMonth.parse(it.month) }
             candidates.map { competence ->
                 val row = totals[competence] ?: dao.monthTotals(competence.toString())
-                realizedMonth(state.ledger(row, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, LocalDate.now())
+                realizedMonth(state.ledger(row, startDay = startDay, linkedShoppingExpenses = shoppingExpenses).summary, br.com.contasalfa.DemoEnvironment.today())
             }.filter { it.month == month || it.receivedIncomeCents != 0L || it.cashExpenseCents != 0L }
         }
 
     fun observeHistory(): Flow<List<MonthlySummary>> = observeFinancialState { state ->
-        val totals = dao.historyTotals(YearMonth.now().toString())
+        val totals = dao.historyTotals(br.com.contasalfa.DemoEnvironment.month().toString())
         totals.map { state.ledger(it).summary }
     }
 

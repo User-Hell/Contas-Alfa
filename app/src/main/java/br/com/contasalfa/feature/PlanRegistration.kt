@@ -24,7 +24,7 @@ internal fun PlanRegistration(
     save: (PlanDistributionOverride?, PlanDistributionOverride?, () -> Unit) -> Unit,
 ) {
     val previous = summary.planOverride
-    val official = calculateMonthlyBudget(summary, LocalDate.now())
+    val official = calculateMonthlyBudget(summary, br.com.contasalfa.DemoEnvironment.today())
     fun percent(cents: Long) = if (official.plannedIncomeCents <= 0L) "0"
         else (100.0 * cents / official.plannedIncomeCents).toInt().coerceIn(0, 100).toString()
     val initial = listOf(
@@ -62,7 +62,7 @@ internal fun PlanRegistration(
         },
         impact = { answers ->
             decode(answers)?.let { choice ->
-                val margin = calculateMonthlyBudget(summary.copy(planOverride = choice), LocalDate.now()).freeMarginCents
+                val margin = calculateMonthlyBudget(summary.copy(planOverride = choice), br.com.contasalfa.DemoEnvironment.today()).freeMarginCents
                 if (margin < 0) "O plano passa ${formatMoney(-margin)} da renda prevista"
                 else "Restam ${formatMoney(margin)} para distribuir"
             }

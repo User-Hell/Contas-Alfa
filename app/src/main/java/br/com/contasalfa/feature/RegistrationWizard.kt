@@ -136,6 +136,7 @@ internal fun RegistrationWizard(
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Surface(Modifier.fillMaxSize(), color = WizardBackground, contentColor = WizardText) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                LocalDemoExit.current?.let { DemoBanner(it, statusInset = false) }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     val first = current == visible.first() && !editing || saved
@@ -315,7 +316,7 @@ private fun RegistrationChoices(
                                 val tint = option.tint ?: accent
                                 Box(Modifier.size(36.dp).background(tint.copy(alpha = .16f), RoundedCornerShape(12.dp)),
                                     contentAlignment = Alignment.Center) {
-                                    option.icon?.let { Icon(it, null, Modifier.size(24.dp), tint = tint) }
+                                    option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
                                 }
                                 Text(option.label, color = if (active) WizardText else WizardMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
                             }
@@ -335,7 +336,7 @@ private fun RegistrationChoices(
                     if (option.icon != null || option.tint != null) {
                         Box(Modifier.size(40.dp).background(tint.copy(alpha = if (option.icon == null) 1f else .16f), RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center) {
-                            option.icon?.let { Icon(it, null, Modifier.size(24.dp), tint = tint) }
+                            option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
                         }
                     }
                     Text(option.label, Modifier.weight(1f), color = WizardText, fontSize = 18.sp)

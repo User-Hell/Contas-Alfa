@@ -54,7 +54,7 @@ class WeeklyBackupWorker(context: Context, parameters: WorkerParameters) : Corou
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val backups = (applicationContext as ContasAlfaApplication).backups
         val selected = backups.backupFolder.value?.let(Uri::parse) ?: return@withContext Result.success()
-        val today = LocalDate.now()
+        val today = br.com.contasalfa.DemoEnvironment.today()
         val automatic = backups.automatic
         if (today < automatic.options.value.due) return@withContext Result.success()
         val directory = DocumentFile.fromTreeUri(applicationContext, selected)

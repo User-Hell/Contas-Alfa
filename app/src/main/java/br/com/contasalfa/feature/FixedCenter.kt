@@ -71,11 +71,17 @@ internal fun FixedCenter(
     }.sortedWith(compareBy<FixedCommitment> { it.settled }.thenBy { it.due == null }.thenBy { it.due })
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Voltar") }
+            ArcanumBackButton(onClick = onBack)
             Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { adding = true }) { Text("+ Novo") }
+            if (items.isNotEmpty()) TextButton(onClick = { adding = true }) { Text("+ Novo") }
         }
         MonthPill(month, onMonth)
+        if (items.isEmpty() && subscriptions.isEmpty()) {
+            ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",
+                "Cadastre aluguel, internet e outras contas que se repetem.",
+                primaryLabel = "Nova conta fixa", onPrimary = { adding = true })
+            return@FinanceScreen
+        }
         val colors = MaterialTheme.colorScheme
         val positive = incomeAccent()
         val outstanding = colors.tertiary
@@ -132,7 +138,7 @@ internal fun FixedCenter(
                 FixedKind.INCOME -> listOf("A receber", "Todas", "Recebidas")
             }
             FilterChipRow(labels, setOf(status.ordinal), onSelect = { status = FixedStatus.entries[it] })
-            if (visible.isEmpty()) Text("Nenhuma recorrência neste recorte.")
+            if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
             visible.groupBy { it.income }.forEach { (receipt, group) ->
                 Text(if (receipt) "Receitas" else "Despesas", style = MaterialTheme.typography.titleSmall)
                 group.forEach { item ->

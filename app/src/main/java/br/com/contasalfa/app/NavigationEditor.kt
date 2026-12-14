@@ -22,7 +22,7 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
         encoded = options.copy(tabs = tabs).encode()
     }
     FinanceScreen(title = "Navegação") {
-        TextButton(onClick = back) { Text("‹ Voltar") }
+        br.com.contasalfa.feature.ArcanumBackButton(onClick = back)
         FinanceCard {
             Text("Barra inferior", style = MaterialTheme.typography.titleMedium)
             AppBottomBar(AppTab.HOME, options, preview = true) {}

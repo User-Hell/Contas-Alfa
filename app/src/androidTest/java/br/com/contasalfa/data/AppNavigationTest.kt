@@ -120,7 +120,7 @@ class AppNavigationTest {
             .let { if (next.year == current.year) it.substringBefore(" de ") else it }
         compose.onNodeWithContentDescription("Próximo mês").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(nextLabel, substring = false).fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         val field = compose.onNode(hasSetTextAction()).performScrollTo().fetchSemanticsNode()
         assertEquals("123,45", field.config[SemanticsProperties.EditableText].text)

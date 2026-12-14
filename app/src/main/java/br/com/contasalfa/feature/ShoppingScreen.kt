@@ -157,7 +157,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             else -> records.filter { it.id == id }
         }
         if (selected.isEmpty()) FinanceScreen(title = "Revisar compra") {
-            TextButton(onClick = { purchaseId = null }) { Text("‹ Voltar") }
+            ArcanumBackButton(onClick = { purchaseId = null })
             if (loadedRecords == null) CircularProgressIndicator() else Text("Nenhum produto disponível para revisar.")
         } else key(id) {
             CheckoutReview(repository, id.toString(), selected, busy, error,
@@ -171,8 +171,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     androidx.activity.compose.BackHandler(enabled = detailId != null) { onProductDetailChanged(null) }
     if (detailId != null && detail == null) {
-        FinanceScreen(title = "Detalhes do produto") {
-            TextButton(onClick = { onProductDetailChanged(null) }) { Text("‹ Voltar") }
+        FinanceScreen(title = null) {
+            ArcanumInternalHeader("Detalhes do produto", { onProductDetailChanged(null) })
             if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
         }
     } else if (detail != null) {
@@ -192,8 +192,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 update { repository.setProductPhoto(detail.id, null) }
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
-        FinanceScreen(title = "Detalhes do produto") {
-            TextButton(onClick = { onProductDetailChanged(null) }) { Text("‹ Voltar") }
+        FinanceScreen(title = null) {
+            ArcanumInternalHeader("Detalhes do produto", { onProductDetailChanged(null) })
             bitmap?.let { Image(it, "Foto do produto", Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
             Row {
                 TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
@@ -324,11 +324,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
                 { collectionId = it }, { managingCollections = true })
             if (collection != null) Text("Filtrando: ${collection.name}")
-            TextButton(onClick = { acquisitionHistory = true }) { Text("Histórico de aquisições") }
+            ArcanumActionRow("Histórico de aquisições") { acquisitionHistory = true }
             var showSummary by rememberSaveable { mutableStateOf(false) }
-            TextButton(onClick = { showSummary = !showSummary }) {
-                Text(if (showSummary) "Ocultar resumo do recorte" else "Resumo do recorte")
-            }
+            ArcanumActionRow(if (showSummary) "Ocultar resumo do recorte" else "Resumo do recorte") { showSummary = !showSummary }
             val costs = visible.associate { item ->
                 item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
             }

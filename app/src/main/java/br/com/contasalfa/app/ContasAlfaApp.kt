@@ -104,7 +104,11 @@ import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
+fun ContasAlfaApp(
+    model: FinanceViewModel = viewModel(),
+    onStartDemo: () -> Unit = {},
+    onExitDemo: () -> Unit = {},
+) {
     val nav = rememberNavController()
     val navigation by model.navigation.collectAsStateWithLifecycle()
     val entry by nav.currentBackStackEntryAsState()
@@ -194,7 +198,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         { change, done -> model.registerLimit(month, change, done) },
         { change, done -> model.undoLimitRegistration(month, change, done) },
         model.registrationRules,
-        model.registrationWeek(LocalDate.now()),
+        model.registrationWeek(br.com.contasalfa.DemoEnvironment.today()),
         model::changeWeeklyLimit,
     )
 
@@ -219,7 +223,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
     val config by tools.settings.collectAsStateWithLifecycle()
     val due by model.payments.collectAsStateWithLifecycle()
     val currentSummary by model.summary.collectAsStateWithLifecycle()
-    val currentBudget = currentSummary?.let { calculateMonthlyBudget(it, LocalDate.now()) }
+    val currentBudget = currentSummary?.let { calculateMonthlyBudget(it, br.com.contasalfa.DemoEnvironment.today()) }
     val mascotVisible by model.mascotEnabled.collectAsStateWithLifecycle()
     val balancesHidden by model.privateHome.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -260,9 +264,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         drawerContent = {
             val drawerVisible = drawer.isOpen || drawer.targetValue == DrawerValue.Open
             val monthData = if (drawerVisible) planningMonth(model, overviewMonth) else null
-            val drawerBudget = monthData?.let { calculateMonthlyBudget(it.summary, LocalDate.now()) }
+            val drawerBudget = monthData?.let { calculateMonthlyBudget(it.summary, br.com.contasalfa.DemoEnvironment.today()) }
             val groups by model.drawerGroups.collectAsStateWithLifecycle()
-            val weekEnd = LocalDate.now().plusDays(7)
+            val weekEnd = br.com.contasalfa.DemoEnvironment.today().plusDays(7)
             val goals = if (drawerVisible && balancesHidden == false) {
                 model.reserveLedger.state.collectAsStateWithLifecycle(initialValue = emptyList()).value
             } else emptyList()
@@ -313,6 +317,9 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
         },
     ) {
         Scaffold(
+            topBar = {
+                if (br.com.contasalfa.DemoEnvironment.active) br.com.contasalfa.feature.DemoBanner(onExitDemo)
+            },
             snackbarHost = { SnackbarHost(feedback) },
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
@@ -349,7 +356,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val data = planningMonth(model, overviewMonth)
                         val privateHome by model.privateHome.collectAsStateWithLifecycle()
                         val lastBackup by model.backups.lastBackup.collectAsStateWithLifecycle()
-                        val needsBackup = System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
+                        val needsBackup = !br.com.contasalfa.DemoEnvironment.active && System.currentTimeMillis() - maxOf(lastBackup, model.backups.initializedAt) > TimeUnit.DAYS.toMillis(14)
                         val homeLayout by model.homeLayout.collectAsStateWithLifecycle()
                         val organizations by model.homeModules.collectAsStateWithLifecycle()
                         val displays by model.homeDisplay.collectAsStateWithLifecycle()
@@ -615,7 +622,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             val frequent = if (page == ToolPage.FREQUENT) model.suggestions.collectAsStateWithLifecycle().value.frequent
                                 else emptyList()
                             val budget = if (page == ToolPage.PLAN) {
-                                ledgerMonth(model, overviewMonth)?.summary?.let { calculateMonthlyBudget(it, LocalDate.now()) }
+                                ledgerMonth(model, overviewMonth)?.summary?.let { calculateMonthlyBudget(it, br.com.contasalfa.DemoEnvironment.today()) }
                             } else currentBudget
                             ToolDetail(page, config, budget, due, projection, frequent,
                                 back = { nav.popBackStack() }, toggle = toggleTool, setLead = tools::setLead)
@@ -634,7 +641,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                     openDetail("navigation-settings")
                                 }
                             },
-                            expressionEditor = { expression ->
+                            expressionEditor = if (br.com.contasalfa.DemoEnvironment.active) null else { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },
                             followsSystem = model.systemTheme.collectAsStateWithLifecycle().value,
@@ -649,7 +656,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                             onFinancialMonthStart = model::setFinancialMonthStart,
                             onOpenData = { openDetail("backup-settings") },
                             onOpenStorage = { openDetail("storage-settings") },
-                            onOpenExports = { openExtract(overviewMonth, fromReport = true) },
+                            onOpenExports = if (br.com.contasalfa.DemoEnvironment.active) null else { { openExtract(overviewMonth, fromReport = true) } },
                             onAddCategory = { model.clearPaymentError(); openDetail("registration-category") },
                         )
                     }
@@ -660,13 +667,18 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
 
                     composable("backup-settings") {
                         FinanceScreen(title = "Backup e restauração") {
-                            DataSettings(model.backups)
+                            if (br.com.contasalfa.DemoEnvironment.active) {
+                                br.com.contasalfa.feature.DemoDataUnavailable()
+                            } else DataSettings(model.backups)
                         }
                     }
 
                     composable("storage-settings") {
                         FinanceScreen(title = "Dados e aplicativo") {
-                            DataSettings(model.backups, storageScreen = true) {
+                            br.com.contasalfa.feature.DemoModeSwitch(onStartDemo, onExitDemo)
+                            if (br.com.contasalfa.DemoEnvironment.active) {
+                                br.com.contasalfa.feature.DemoDataUnavailable()
+                            } else DataSettings(model.backups, storageScreen = true) {
                                 openExtract(overviewMonth, fromReport = true)
                             }
                         }
@@ -744,7 +756,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                     composable(SUBSCRIPTIONS_ROUTE) {
                         val services by model.subscriptions.collectAsStateWithLifecycle(initialValue = null)
                         val state by model.settingsState.collectAsStateWithLifecycle()
-                        val month = YearMonth.now()
+                        val month = br.com.contasalfa.DemoEnvironment.month()
                         if (services == null) Loading() else SubscriptionsScreen(
                             checkNotNull(services), month, state.saving, state.error,
                             onBack = { nav.popBackStack() },
@@ -783,7 +795,7 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                                         }
                                     } else emptyList()
                                     ReserveLedgerPanel(model.reserveLedger,
-                                        calculateMonthlyBudget(data.summary, LocalDate.now()), overviewMonth,
+                                        calculateMonthlyBudget(data.summary, br.com.contasalfa.DemoEnvironment.today()), overviewMonth,
                                         financialMonthStart, emergencyOnly = emergency, essentialSources = essentialSources,
                                         onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
                                 }
@@ -795,12 +807,10 @@ fun ContasAlfaApp(model: FinanceViewModel = viewModel()) {
                         val id = entry.arguments?.getString("id") ?: return@composable
                         val data = planningMonth(model, overviewMonth)
                         val start by model.financialMonthStart.collectAsStateWithLifecycle()
-                        if (data == null) Loading() else FinanceScreen(title = "Detalhes da meta") {
-                            androidx.compose.material3.TextButton(onClick = { nav.popBackStack() }) {
-                                androidx.compose.material3.Text("‹ Voltar")
-                            }
+                        if (data == null) Loading() else FinanceScreen(title = null) {
+                            br.com.contasalfa.feature.ArcanumInternalHeader("Detalhes da meta", { nav.popBackStack() })
                             br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
-                            ReserveLedgerPanel(model.reserveLedger, calculateMonthlyBudget(data.summary, LocalDate.now()),
+                            ReserveLedgerPanel(model.reserveLedger, calculateMonthlyBudget(data.summary, br.com.contasalfa.DemoEnvironment.today()),
                                 overviewMonth, start, detailId = id)
                         }
                     }

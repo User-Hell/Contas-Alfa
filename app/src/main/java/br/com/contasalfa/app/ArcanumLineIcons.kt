@@ -1,7 +1,7 @@
 package br.com.contasalfa.app
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,7 +53,7 @@ internal object ArcanumLineIcons {
     private fun icon(name: String, svg: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(
             pathData = PathParser().parsePathString(svg).toNodes(),
-            stroke = SolidColor(Color.Black),
+            stroke = Brush.verticalGradient(listOf(Color(0xFFF5F5F8), Color(0xFFC2C5D0)), startY = 3f, endY = 21f),
             strokeLineWidth = 1.75f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,

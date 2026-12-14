@@ -134,7 +134,7 @@ internal class ReserveLedgerRepository(
 ) {
     private val dao = database.reserveLedgerDao()
 
-    suspend fun saveEssentialCosts(costs: List<EssentialCost>, today: LocalDate = LocalDate.now()) {
+    suspend fun saveEssentialCosts(costs: List<EssentialCost>, today: LocalDate = br.com.contasalfa.DemoEnvironment.today()) {
         val start = financialMonthStart()
         val period = FinancialMonth(financialCompetence(today, start), start)
         database.withTransaction {
@@ -196,7 +196,7 @@ internal class ReserveLedgerRepository(
             essentialMonthlyCents = if (existing?.essentialCosts != null) existing.essentialMonthlyCents else account.essentialMonthlyCents))
         if (account.id == EMERGENCY_RESERVE_ID && existing?.essentialCosts == null &&
             account.essentialMonthlyCents != existing?.essentialMonthlyCents) {
-            confirmCost(LocalDate.now(), account.essentialMonthlyCents ?: 0L, saved)
+            confirmCost(br.com.contasalfa.DemoEnvironment.today(), account.essentialMonthlyCents ?: 0L, saved)
         }
     }
 
@@ -260,7 +260,7 @@ internal class ReserveLedgerRepository(
             return@withTransaction
         }
 
-        require(date == LocalDate.now()) { "Só é possível registrar o movimento na data atual." }
+        require(date == br.com.contasalfa.DemoEnvironment.today()) { "Só é possível registrar o movimento na data atual." }
         val total = amounts.values.fold(0L, Math::addExact)
         if (total > 0) require(total <= freeReserveCash(finance.budgetForReserveMovement(date, financialMonthStart()))) {
             "Saldo livre insuficiente para este aporte."

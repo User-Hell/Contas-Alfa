@@ -29,7 +29,7 @@ internal data class BackupHistoryEntry(val dateMillis: Long, val kind: BackupHis
 internal data class AutomaticBackupOptions(
     val frequency: AutomaticFrequency = AutomaticFrequency.WEEKLY,
     val retention: Int = 5,
-    val due: LocalDate = LocalDate.now(),
+    val due: LocalDate = br.com.contasalfa.DemoEnvironment.today(),
 )
 
 internal class AutomaticBackupSettings(context: Context) {
@@ -42,12 +42,12 @@ internal class AutomaticBackupSettings(context: Context) {
     private fun readOptions(): AutomaticBackupOptions {
         val frequency = AutomaticFrequency.entries.firstOrNull { it.name == preferences.getString("frequency", null) }
             ?: AutomaticFrequency.WEEKLY
-        val due = preferences.getLong("due", LocalDate.now().toEpochDay())
+        val due = preferences.getLong("due", br.com.contasalfa.DemoEnvironment.today().toEpochDay())
         return AutomaticBackupOptions(frequency, preferences.getInt("retention", 5), LocalDate.ofEpochDay(due))
     }
 
     @Synchronized
-    fun setOptions(frequency: AutomaticFrequency, retention: Int, today: LocalDate = LocalDate.now()) {
+    fun setOptions(frequency: AutomaticFrequency, retention: Int, today: LocalDate = br.com.contasalfa.DemoEnvironment.today()) {
         require(retention in 1..30)
         val current = options.value
         val due = if (current.frequency == frequency && preferences.contains("due")) current.due else frequency.next(today)
@@ -55,7 +55,7 @@ internal class AutomaticBackupSettings(context: Context) {
     }
 
     @Synchronized
-    fun start(today: LocalDate = LocalDate.now()) {
+    fun start(today: LocalDate = br.com.contasalfa.DemoEnvironment.today()) {
         val current = options.value
         saveOptions(current.copy(due = current.frequency.next(today)))
     }

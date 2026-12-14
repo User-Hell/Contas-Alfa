@@ -65,7 +65,7 @@ internal fun TransactionEditorScreen(
     initialCardId: String? = null,
 ) {
     val id = transaction?.id
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     var type by rememberSaveable(id, initialType) { mutableStateOf(transaction?.type ?: initialType) }
     val amount = rememberSaveable(id) { mutableStateOf(transaction?.amountCents?.let(::moneyInput).orEmpty()) }
     var description by rememberSaveable(id) { mutableStateOf(transaction?.description.orEmpty()) }

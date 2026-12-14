@@ -82,7 +82,7 @@ internal fun CalendarScreen(
     contextError: String? = null,
 ) {
     val habitState = rememberSaveableStateHolder()
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val period = calendar.period
     var selectedDate by rememberSaveable(month.toString(), period.startDay) {
         mutableStateOf((if (today in period) today else period.start).toString())
@@ -237,7 +237,7 @@ internal fun CalendarScreen(
                     flow -> "Nenhuma movimentação realizada neste dia."
                     else -> "Nenhum evento financeiro neste dia."
                 }
-                Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ArcanumEmptyMessage(message, br.com.contasalfa.app.ArcanumLineIcons.Calendar)
             } else {
                 events.forEach { CalendarEventRow(it, onOpenEvent) }
             }

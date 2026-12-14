@@ -123,7 +123,7 @@ fun TransactionsScreen(
     onEdit: (Long) -> Unit,
     modifier: Modifier = Modifier,
     showMascot: Boolean = true,
-    month: YearMonth = YearMonth.now(),
+    month: YearMonth = br.com.contasalfa.DemoEnvironment.month(),
     loading: Boolean = false,
     onMonthChange: ((YearMonth) -> Unit)? = null,
     onViewOverview: (() -> Unit)? = null,
@@ -165,7 +165,7 @@ fun TransactionsScreen(
     var search by rememberSaveable { mutableStateOf("") }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val activeCategory = category
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val firstDate = firstDay?.takeIf { it in 1..dayCount }?.let { period.start.plusDays(it.toLong() - 1) }
     val lastDate = lastDay?.takeIf { it in 1..dayCount }?.let { period.start.plusDays(it.toLong() - 1) }
     val query = remember(search) { transactionSearchKey(search) }
@@ -250,7 +250,7 @@ fun TransactionsScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 onBack?.let { back ->
-                    TextButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail")) { Text("‹ Voltar") }
+                    ArcanumBackButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail"))
                 }
                 Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
                 IconButton(onClick = {
@@ -273,12 +273,12 @@ fun TransactionsScreen(
                         onViewCalendar?.let { open ->
                             DropdownMenuItem(text = { Text("Calendário") }, onClick = { exportMenu = false; open() })
                         }
-                        DropdownMenuItem(text = { Text("Exportar CSV") },
+                        if (!br.com.contasalfa.DemoEnvironment.active) DropdownMenuItem(text = { Text("Exportar CSV") },
                             enabled = visible.isNotEmpty() && !exporting, onClick = {
                                 exportMenu = false
                                 exportCsv.launch("arcanum-extrato-$month.csv")
                             })
-                        DropdownMenuItem(text = { Text("Exportar PDF") },
+                        if (!br.com.contasalfa.DemoEnvironment.active) DropdownMenuItem(text = { Text("Exportar PDF") },
                             enabled = visible.isNotEmpty() && !exporting, onClick = {
                                 exportMenu = false
                                 exportPdf.launch("arcanum-extrato-$month.pdf")
@@ -588,17 +588,12 @@ internal fun TransactionList(
             horizontalArrangement = Arrangement.spacedBy(if (integrated) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(if (integrated) 32.dp else 38.dp).background(lerp(colors.surface, tint, .15f), RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    transaction.isManagedPayment -> Icon(ArcanumLineIcons.Check, null, Modifier.size(24.dp), tint = tint)
-                    integrated && !income -> Icon(ArcanumLineIcons.category(categoryIcon ?: defaultLimitIcon(transaction.category)),
-                        null, Modifier.size(24.dp), tint = tint)
-                    else -> Icon(if (income) ArcanumLineIcons.Plus else ArcanumLineIcons.Minus, null, Modifier.size(24.dp), tint = tint)
-                }
+            val symbol = when {
+                transaction.isManagedPayment -> ArcanumLineIcons.Check
+                income -> ArcanumLineIcons.Plus
+                else -> ArcanumLineIcons.category(categoryIcon ?: defaultLimitIcon(transaction.category))
             }
+            br.com.contasalfa.app.ArcanumGlassIcon(symbol, if (integrated) 32.dp else 38.dp, accent = tint)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (integrated) 2.dp else 5.dp)) {
                 Text(transaction.description.ifBlank {
                     transaction.category.takeUnless { it == "Sem categoria" }.orEmpty()
@@ -697,7 +692,7 @@ internal fun LedgerDeleteDialog(
         icon = {
             Box(Modifier.size(44.dp).background(colors.errorContainer, AlfaTokens.Pill),
                 contentAlignment = Alignment.Center) {
-                Icon(ArcanumLineIcons.Trash, contentDescription = null, tint = colors.onErrorContainer)
+                br.com.contasalfa.app.ArcanumGlassIcon(ArcanumLineIcons.Trash, 36.dp)
             }
         },
         title = { Text("Excluir lançamento?") },

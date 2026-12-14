@@ -69,8 +69,26 @@ private fun EmptyIconPlate(icon: ImageVector, compact: Boolean) {
 @Composable
 internal fun ArcanumInternalHeader(title: String, onBack: () -> Unit, onAdd: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(ArcanumLineIcons.Back, "Voltar") }
+        ArcanumBackButton(onBack)
         Text(title, Modifier.weight(1f), style = br.com.contasalfa.app.AlfaTokens.Title)
         if (onAdd != null) IconButton(onClick = onAdd) { Icon(ArcanumLineIcons.Plus, "Adicionar") }
+    }
+}
+
+@Composable
+internal fun ArcanumBackButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Icon(ArcanumLineIcons.Back, "Voltar")
+    }
+}
+
+@Composable
+internal fun ArcanumActionRow(label: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Icon(ArcanumLineIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

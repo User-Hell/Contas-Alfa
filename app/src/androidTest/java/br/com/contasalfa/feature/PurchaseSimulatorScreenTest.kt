@@ -54,7 +54,7 @@ class PurchaseSimulatorScreenTest {
             compose.onNodeWithText("Remover foto do produto?").assertIsDisplayed()
             compose.onNodeWithText("Confirmar remoção").performClick()
             compose.waitUntil(10_000) { runBlocking { shopping.observeProductPhoto(item.id).first() == null } }
-            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onAllNodesWithContentDescription("Foto de $name").assertCountEquals(0)
         } finally {
@@ -83,9 +83,9 @@ class PurchaseSimulatorScreenTest {
             await("Sua próxima compra")
             compose.onNodeWithText("Continuar para pagamento").performScrollTo().performClick()
             await("Confirmação da compra")
-            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             await("Sua próxima compra")
-            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             await("Revisar carrinho")
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
@@ -150,7 +150,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Itens do recorte selecionado").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithText(names.first()).performScrollTo().assertIsDisplayed()
             compose.onAllNodesWithText(names.last()).assertCountEquals(0)
-            compose.onNodeWithText("‹ Voltar").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             assertEquals(listOf(ListStatus.CART, ListStatus.CART),
                 runBlocking { shopping.items.first().filter { it.name in names }.map { it.status } })
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })

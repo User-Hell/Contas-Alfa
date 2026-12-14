@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun CardHomeTile(cards: CardSnapshot, month: YearMonth, open: () -> Unit) {
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val total = remember(cards, month) { cards.monthlyInvoiceTotal(month) }
     val upcoming = maxOf(month, YearMonth.from(today)).minusMonths(1)
     val next = cards.cards.flatMap { card -> (0..7).map { cards.invoice(card, upcoming.plusMonths(it.toLong())) } }
@@ -113,7 +113,7 @@ internal fun CardsScreen(
     fun minimumFor(invoice: CardInvoice): Long? =
         invoiceMinimums[br.com.contasalfa.finance.invoiceReminderKey(invoice.card.id, invoice.month)]
             ?.minus(invoice.paidCents)?.coerceAtMost(invoice.remainingCents)?.takeIf { it > 0L }
-    val today = LocalDate.now()
+    val today = br.com.contasalfa.DemoEnvironment.today()
     val overdue = remember(data, today) { data.overdueInvoices(today) }
 
     fun write(action: suspend () -> Unit) {
@@ -372,7 +372,7 @@ internal fun CardsScreen(
                     },
                     save = { values, done ->
                         write {
-                            val paymentDate = LocalDate.now()
+                            val paymentDate = br.com.contasalfa.DemoEnvironment.today()
                             savedCents = repository.registerInvoicePayment(values[0], invoice.month,
                                 when (values[1]) {
                                     "minimum" -> checkNotNull(issued.firstOrNull { it.card.id == values[0] }?.let(::minimumFor))
@@ -538,7 +538,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text("Fatura · ${monthLabel(invoice.month)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            val overdue = !invoice.paid && invoice.due < LocalDate.now()
+            val overdue = !invoice.paid && invoice.due < br.com.contasalfa.DemoEnvironment.today()
             Text(when {
                 invoice.paid -> "Paga"
                 overdue -> "Atrasada"
@@ -804,7 +804,7 @@ private fun CardTimeline(
             val period = month.plusMonths(index)
             combine(fixed(period), summary(period)) { items, state ->
                 CardTimelineInput(period, items.filter { it.competence == period && !it.income && it.installment == null },
-                    if (state.recurringStatement) calculateMonthlyBudget(state, LocalDate.now()).statementCents else 0)
+                    if (state.recurringStatement) calculateMonthlyBudget(state, br.com.contasalfa.DemoEnvironment.today()).statementCents else 0)
             }
         }) { it.toList() }
     }
