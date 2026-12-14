@@ -149,6 +149,21 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun registrationRulesRoundTripWithoutChangingRoomRecords() = runBlocking {
+        usingBackup { backups, _, preferences, _ ->
+            val rules = RegistrationRules(
+                plans = mapOf("2026-12" to br.com.contasalfa.finance.PlanDistributionOverride(100_000, 30, 16, 32, 10)),
+                invoiceMinimums = mapOf("invoice-key" to 7_200L),
+                weeklyLimits = mapOf(limitCategoryKey("Mercado") to WeeklyLimit("Mercado", 10_000)),
+            )
+            preferences.changeRegistrationRules { rules }
+            val archive = backups.readBackup(export(backups).inputStream())
+            preferences.changeRegistrationRules { RegistrationRules() }
+            backups.restore(archive, replace = true)
+            assertEquals(rules, preferences.registrationRules.first())
+        }
+    }
+
     @Test fun directRegistrationWithSixtyInstallmentsSurvivesBackup() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val cards = CardRepository(db)

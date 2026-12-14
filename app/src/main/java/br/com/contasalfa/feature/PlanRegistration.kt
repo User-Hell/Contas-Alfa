@@ -1,5 +1,8 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +37,7 @@ internal fun PlanRegistration(
     fun decode(values: List<String>): PlanDistributionOverride? =
         runCatching { PlanDistributionOverride(values[0].toLong(), values[1].toInt(), values[2].toInt(),
             values[3].toInt(), values[4].toInt()) }.getOrNull()
+    var restoring by rememberSaveable { mutableStateOf(false) }
     var priorReceipt by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var savedReceipt by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
 
@@ -51,6 +55,11 @@ internal fun PlanRegistration(
         error = error,
         close = close,
         alternative = "Ver registros e opções avançadas" to advanced,
+        preview = { step, _ ->
+            if (step == 0 && previous != null) TextButton(onClick = { restoring = true }, enabled = !busy) {
+                Text("Voltar aos valores dos registros", color = RegistrationBlue)
+            }
+        },
         impact = { answers ->
             decode(answers)?.let { choice ->
                 val margin = calculateMonthlyBudget(summary.copy(planOverride = choice), LocalDate.now()).freeMarginCents
@@ -67,5 +76,16 @@ internal fun PlanRegistration(
             }
         },
         undo = { done -> save(decode(savedReceipt), decode(priorReceipt), done) },
+    )
+    if (restoring && previous != null) AlertDialog(
+        onDismissRequest = { if (!busy) restoring = false },
+        title = { Text("Voltar aos valores dos registros?") },
+        text = { Text("A distribuição manual será removida desta competência.") },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = { save(previous, null) { restoring = false; close() } }) {
+                Text("Restaurar")
+            }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = { restoring = false }) { Text("Cancelar") } },
     )
 }

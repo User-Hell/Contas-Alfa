@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.AlertDialog
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -315,6 +316,19 @@ internal fun PlanningScreen(
             if (limitsOnly && limitRegistration != null) {
                 val rules by limitRegistration.rules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
                 val week by limitRegistration.week.collectAsStateWithLifecycle(emptyList())
+                var removeWeeklyKey by rememberSaveable { mutableStateOf<String?>(null) }
+                val removeWeekly = removeWeeklyKey?.let { rules.weeklyLimits[it] }
+                if (removeWeekly != null) AlertDialog(
+                    onDismissRequest = { if (!saving) removeWeeklyKey = null },
+                    title = { Text("Remover limite semanal?") },
+                    text = { Text(removeWeekly.name) },
+                    confirmButton = {
+                        TextButton(enabled = !saving, onClick = {
+                            limitRegistration.weekly(removeWeekly.name, removeWeekly.cents, null) { removeWeeklyKey = null }
+                        }) { Text("Remover") }
+                    },
+                    dismissButton = { TextButton(enabled = !saving, onClick = { removeWeeklyKey = null }) { Text("Cancelar") } },
+                )
                 if (rules.weeklyLimits.isNotEmpty()) {
                     SectionCard {
                         Text("Limites semanais", style = MaterialTheme.typography.titleMedium)
@@ -323,6 +337,9 @@ internal fun PlanningScreen(
                             val used = categorySpending(week, limit.name).cents
                             OverviewLine(limit.name, "${formatMoney(used)} de ${formatMoney(limit.cents)}",
                                 formatMoney(limit.cents - used))
+                            TextButton(enabled = !saving, onClick = { removeWeeklyKey = limitCategoryKey(limit.name) }) {
+                                Text("Remover limite semanal")
+                            }
                         }
                     }
                 }
