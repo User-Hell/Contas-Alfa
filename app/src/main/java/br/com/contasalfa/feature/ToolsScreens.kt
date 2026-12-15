@@ -234,9 +234,15 @@ internal fun UpcomingPaymentsCard(
                     Text("Próximos vencimentos", style = MaterialTheme.typography.labelLarge)
                 }
                 if (upcoming.isNotEmpty()) {
-                    Text(formatMoney(upcoming.sumOf { it.cents }), style = MaterialTheme.typography.headlineSmall)
-                    Text(if (upcoming.size == 1) "em 1 conta" else "em ${upcoming.size} contas",
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    val countLabel = if (upcoming.size == 1) "em 1 conta" else "em ${upcoming.size} contas"
+                    val amount = formatMoney(upcoming.sumOf { it.cents })
+                    Text(androidx.compose.ui.text.buildAnnotatedString {
+                        append(amount)
+                        append(" ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = colors.onSurfaceVariant, fontSize = 12.sp))
+                        append(countLabel)
+                        pop()
+                    }, style = MaterialTheme.typography.headlineSmall)
                 }
             }
             androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver todos ›") }

@@ -319,25 +319,20 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
 private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val modes = listOf("Agenda", "Fluxo financeiro", "Hábitos", "Projeções")
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        modes.chunked(2).forEachIndexed { row, labels ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                labels.forEachIndexed { column, label ->
-                    val index = row * 2 + column
-                    val active = index == selectedMode
-                    val shape = AlfaTokens.Pill
-                    Surface(
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("calendar-mode-$index")
-                            .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
-                        shape = shape,
-                        color = if (active) colors.primaryContainer else colors.surfaceContainer,
-                        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null,
-                    ) {
-                        Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                                color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
-                        }
-                    }
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        modes.forEachIndexed { index, label ->
+            val active = index == selectedMode
+            Surface(
+                modifier = Modifier.weight(if (index == 1) 1.35f else 1f).heightIn(min = 48.dp)
+                    .testTag("calendar-mode-$index")
+                    .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
+                shape = AlfaTokens.Pill,
+                color = if (active) colors.primaryContainer else colors.surfaceContainer,
+                border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null,
+            ) {
+                Box(Modifier.padding(horizontal = 3.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                        color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
                 }
             }
         }

@@ -324,6 +324,23 @@ internal fun InsightsScreen(
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
                     InsightHeading("Proteção da Reserva")
+                    val previousCoverage = diagnosticDetails.previousProtection?.coverage?.toFloat()
+                    val currentCoverage = protection.coverage?.toFloat()
+                    if (previousCoverage != null && currentCoverage != null &&
+                        previousCoverage.isFinite() && currentCoverage.isFinite()) {
+                        val chartColor = incomeAccent()
+                        val background = MaterialTheme.colorScheme.surfaceContainerHigh
+                        Surface(shape = MaterialTheme.shapes.medium, color = background) {
+                            Canvas(Modifier.fillMaxWidth().height(58.dp).padding(10.dp)) {
+                                val scale = maxOf(previousCoverage, currentCoverage, 1f)
+                                val start = Offset(0f, size.height * (1f - (previousCoverage / scale).coerceIn(0f, 1f)))
+                                val end = Offset(size.width, size.height * (1f - (currentCoverage / scale).coerceIn(0f, 1f)))
+                                drawLine(chartColor, start, end, strokeWidth = 2.dp.toPx())
+                                drawCircle(chartColor, 3.dp.toPx(), start)
+                                drawCircle(chartColor, 3.dp.toPx(), end)
+                            }
+                        }
+                    }
                     run {
                         Text(protection.date.format(transactionDateFormat))
                         InsightAmount("Saldo protegido", protection.balanceCents)
