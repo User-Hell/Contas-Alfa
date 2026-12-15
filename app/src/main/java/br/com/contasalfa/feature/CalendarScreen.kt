@@ -331,15 +331,15 @@ private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
         modes.forEachIndexed { index, label ->
             val active = index == selectedMode
             Surface(
-                modifier = Modifier.weight(if (index == 1) 1.35f else 1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(when (index) { 1 -> 1.38f; 3 -> 1.22f; else -> 1f }).heightIn(min = 42.dp)
                     .testTag("calendar-mode-$index")
                     .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
-                shape = AlfaTokens.Pill,
+                shape = MaterialTheme.shapes.extraSmall,
                 color = if (active) colors.primaryContainer else colors.surfaceContainer,
                 border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null,
             ) {
                 Box(Modifier.padding(horizontal = 3.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                    Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
                         color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
                 }
             }
