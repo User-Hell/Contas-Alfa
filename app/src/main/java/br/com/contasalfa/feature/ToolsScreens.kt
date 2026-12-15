@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -212,11 +215,66 @@ internal fun PlanNotice(
 }
 
 @Composable
-internal fun UpcomingPaymentsCard(payments: List<UpcomingPayment>, open: () -> Unit) {
+internal fun UpcomingPaymentsCard(
+    payments: List<UpcomingPayment>,
+    today: java.time.LocalDate,
+    open: () -> Unit,
+    openDay: (java.time.LocalDate) -> Unit,
+    openMonth: () -> Unit,
+) {
+    val upcoming = payments.sortedBy { it.due }.take(3)
+    val colors = MaterialTheme.colorScheme
     SectionCard {
-        SectionHeading("Próximos vencimentos", Icons.Outlined.DateRange, "Ver todos", open)
-        if (payments.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
-        payments.take(3).forEach { PaymentLine(it) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.DateRange, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                    Text("Próximos vencimentos", style = MaterialTheme.typography.labelLarge)
+                }
+                if (upcoming.isNotEmpty()) {
+                    Text(formatMoney(upcoming.sumOf { it.cents }), style = MaterialTheme.typography.headlineSmall)
+                    Text(if (upcoming.size == 1) "em 1 conta" else "em ${upcoming.size} contas",
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+            }
+            androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver todos ›") }
+        }
+        if (upcoming.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
+        upcoming.forEachIndexed { index, payment ->
+            val days = java.time.temporal.ChronoUnit.DAYS.between(today, payment.due)
+            val relative = when (days) {
+                0L -> "Hoje"
+                1L -> "Amanhã"
+                -1L -> "Ontem"
+                else -> if (days < 0) "Há ${-days} dias" else "Em $days dias"
+            }
+            val emphasis = if (days <= 2L) colors.error else colors.onSurfaceVariant
+            if (index == 0) androidx.compose.material3.HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clickable { openDay(payment.due) }
+                .drawBehind {
+                    val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 4.5.dp.toPx()
+                        else size.width - 4.5.dp.toPx()
+                    drawLine(colors.outlineVariant, Offset(x, if (index == 0) center.y else 0f),
+                        Offset(x, if (index == upcoming.lastIndex) center.y else size.height))
+                }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(9.dp).background(emphasis, androidx.compose.foundation.shape.CircleShape))
+                Column(Modifier.weight(1f)) {
+                    Text(payment.title, style = MaterialTheme.typography.titleSmall)
+                    Text(payment.due.format(toolDateFormat), style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(formatMoney(payment.cents), style = MaterialTheme.typography.titleSmall)
+                    Text(relative, style = MaterialTheme.typography.bodySmall, color = emphasis)
+                }
+            }
+        }
+        androidx.compose.material3.HorizontalDivider()
+        ArcanumActionRow("Detalhes do mês", openMonth)
     }
 }
 

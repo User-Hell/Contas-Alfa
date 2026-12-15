@@ -54,6 +54,7 @@ import br.com.contasalfa.finance.formatMoney
 internal fun FinancialProjectionCard(projection: ShoppingProjection) {
     val horizons = listOf(3, 6, 12)
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    var showCompetences by rememberSaveable { mutableStateOf(true) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var composition by rememberSaveable { mutableIntStateOf(0) }
     var commitmentMode by rememberSaveable { mutableIntStateOf(0) }
@@ -164,33 +165,45 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
             }
         }
         ProjectionSavingsPanel(projection, periods, active) { expanded = it }
-        periods.forEach { period ->
-            val id = period.month.toString()
-            val open = expanded == id
-            val source = when {
-                period.evidence.explicit && period.evidence.recurring -> "Cadastros e recorrências"
-                period.evidence.explicit -> "Cadastros do mês"
-                period.evidence.recurring -> "Recorrências cadastradas"
-                else -> "Sem dados de planejamento"
+        SectionCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Detalhamento por competência", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.OutlinedButton(onClick = { showCompetences = !showCompetences }) {
+                    Text(if (showCompetences) "Ocultar" else "Mostrar")
+                }
             }
-            val margin = period.freeMarginCents
-            val deficit = period.deficitCents ?: 0
-            val amount = when {
-                deficit > 0 -> "Déficit de ${formatMoney(deficit)}"
-                margin != null -> formatMoney(margin)
-                else -> "—"
-            }
-            Column {
-                OverviewLine(monthLabel(period.month), source, amount, total = deficit > 0)
-                if (period.budget != null) {
-                    TextButton(
-                        onClick = { expanded = if (open) null else id },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val month = monthLabel(period.month)
-                        Text(if (open) "Ocultar detalhes de $month" else "Detalhes de $month")
+            if (showCompetences) {
+                periods.forEach { period ->
+                    val id = period.month.toString()
+                    val open = expanded == id
+                    val source = when {
+                        period.evidence.explicit && period.evidence.recurring -> "Cadastros e recorrências"
+                        period.evidence.explicit -> "Cadastros do mês"
+                        period.evidence.recurring -> "Recorrências cadastradas"
+                        else -> "Sem dados de planejamento"
                     }
-                    if (open) ProjectionMonthDetails(period)
+                    val margin = period.freeMarginCents
+                    val deficit = period.deficitCents ?: 0
+                    val amount = when {
+                        deficit > 0 -> "Déficit de ${formatMoney(deficit)}"
+                        margin != null -> formatMoney(margin)
+                        else -> "—"
+                    }
+                    Column {
+                        OverviewLine(monthLabel(period.month), source, amount, total = deficit > 0)
+                        if (period.budget != null) {
+                            TextButton(
+                                onClick = { expanded = if (open) null else id },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                val month = monthLabel(period.month)
+                                Text(if (open) "Ocultar detalhes de $month" else "Detalhes de $month")
+                            }
+                            if (open) ProjectionMonthDetails(period)
+                        }
+                    }
                 }
             }
         }

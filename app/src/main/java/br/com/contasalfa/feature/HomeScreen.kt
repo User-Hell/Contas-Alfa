@@ -344,7 +344,7 @@ internal fun HomeScreen(
                         compact = layout == HomeLayout.ANALYTICAL) { showSpending = true }
                     HomeModule.LIMITS -> HomeCategoryLimits(limitUsage ?: limits.map { it to br.com.contasalfa.finance.categorySpending(recent, it.name).cents },
                         display.limits, onAdjustLimits)
-                    HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, it) }
+                    HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, today, it, onCalendarDay, onViewOverview) }
                     HomeModule.AGENDA -> HomeAgenda(calendar, layout == HomeLayout.ANALYTICAL,
                         onCalendar, onCalendarDay, agendaList, onAgendaList)
                     HomeModule.METRICS -> HomeAgendaMetrics(status, displayedInvoiceTotal, onCards ?: onStatement, onAdjustLimits, onFixedCenter) {

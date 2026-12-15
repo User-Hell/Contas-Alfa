@@ -154,52 +154,37 @@ internal fun InsightsScreen(
         val marginLabel = margin?.let { "${java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString().replace('.', ',')}%" } ?: "Indisponível"
         if (isOverview) {
             val colors = MaterialTheme.colorScheme
-            val negative = budget.realBalanceCents < 0L
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = if (negative) colors.errorContainer else colors.tertiaryContainer,
-                contentColor = if (negative) colors.onErrorContainer else colors.onTertiaryContainer,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InsightHeading("Resultado realizado")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatMoney(budget.realBalanceCents), Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineLarge)
-                        if (margin != null) Box(contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                progress = { (margin / 10_000f).coerceIn(0f, 1f) },
-                                modifier = Modifier.size(58.dp),
-                                color = if (negative) colors.error else colors.tertiary,
-                            )
-                            Text(marginLabel, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Entradas recebidas", style = MaterialTheme.typography.labelMedium)
-                            Text(formatMoney(budget.receivedIncomeCents), style = MaterialTheme.typography.titleMedium)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("Saídas realizadas", style = MaterialTheme.typography.labelMedium)
-                            Text(formatMoney(budget.cashExpenseCents), style = MaterialTheme.typography.titleMedium)
+            InsightHeading("Resultado realizado")
+            Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
+                color = if (budget.realBalanceCents < 0L) colors.error else colors.onSurface)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Entradas recebidas" to budget.receivedIncomeCents,
+                    "Saídas realizadas" to budget.cashExpenseCents).forEach { (label, cents) ->
+                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.small,
+                        color = colors.surfaceContainer) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelMedium)
+                            Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall)
                         }
                     }
                 }
             }
             val recent = trend.filter { it.month <= month && it.month > month.minusMonths(6) }.sortedBy { it.month }
-            InsightHeading("Seu desempenho")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InsightMetric("Resultado", formatMoney(budget.realBalanceCents), Modifier.weight(1f),
-                    recent.map { it.month to it.realBalanceCents }, colors.tertiary)
-                InsightMetric("Despesas", formatMoney(budget.cashExpenseCents), Modifier.weight(1f),
-                    recent.map { it.month to it.cashExpenseCents }, colors.error)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InsightMetric("Receitas", formatMoney(budget.receivedIncomeCents), Modifier.weight(1f),
-                    recent.map { it.month to it.receivedIncomeCents }, colors.primary)
-                InsightMetric("Taxa de resultado", marginLabel, Modifier.weight(1f),
-                    recent.map { it.month to it.realizedMarginBasisPoints() }, colors.secondary)
+            FinanceCard {
+                InsightHeading("Seu desempenho")
+                Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    InsightMetric("Resultado", formatMoney(budget.realBalanceCents), Modifier.weight(1f),
+                        recent.map { it.month to it.realBalanceCents }, colors.tertiary)
+                    InsightMetric("Despesas", formatMoney(budget.cashExpenseCents), Modifier.weight(1f),
+                        recent.map { it.month to it.cashExpenseCents }, colors.error)
+                }
+                HorizontalDivider()
+                Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    InsightMetric("Receitas", formatMoney(budget.receivedIncomeCents), Modifier.weight(1f),
+                        recent.map { it.month to it.receivedIncomeCents }, colors.primary)
+                    InsightMetric("Taxa de resultado", marginLabel, Modifier.weight(1f),
+                        recent.map { it.month to it.realizedMarginBasisPoints() }, colors.secondary)
+                }
             }
             FinanceCard {
                 InsightHeading("Compromissos e saldo previsto")
@@ -281,8 +266,9 @@ internal fun InsightsScreen(
                 val filter = if (income.paidShortfallWithoutLargestCents > 0L) 1 else 2
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
-                    TextButton(onClick = { toggleEvidence("income") }) { Text("Dependência de renda") }
-                    if (expandedSignal == "income") {
+                    InsightHeading("Dependência de renda")
+                    InsightBar(income.largest.cents, income.receivedCents, MaterialTheme.colorScheme.tertiary)
+                    run {
                         InsightAmount(income.largest.title, income.largest.cents)
                         InsightAmount("Receitas recebidas", income.receivedCents)
                         val share = limitUsageRatio(income.largest.cents, income.receivedCents) * 100
@@ -300,8 +286,9 @@ internal fun InsightsScreen(
                 val filter = if (commitments.commitmentsCents >= commitments.forecastIncomeCents) 1 else 2
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
-                    TextButton(onClick = { toggleEvidence("rigidity") }) { Text("Rigidez dos compromissos") }
-                    if (expandedSignal == "rigidity") {
+                    InsightHeading("Rigidez dos compromissos")
+                    InsightBar(commitments.commitmentsCents, commitments.forecastIncomeCents, MaterialTheme.colorScheme.primary)
+                    run {
                         InsightAmount("Fixos, faturas e parcelas planejados", commitments.commitmentsCents)
                         InsightAmount("Receitas recebidas e previstas", commitments.forecastIncomeCents)
                         if (commitments.forecastIncomeCents > 0L) {
@@ -323,8 +310,8 @@ internal fun InsightsScreen(
                 }
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
-                    TextButton(onClick = { toggleEvidence("protection") }) { Text("Proteção da Reserva") }
-                    if (expandedSignal == "protection") {
+                    InsightHeading("Proteção da Reserva")
+                    run {
                         Text(protection.date.format(transactionDateFormat))
                         InsightAmount("Saldo protegido", protection.balanceCents)
                         protection.essentialCents?.let { InsightAmount("Custo essencial da referência", it) }
@@ -511,25 +498,24 @@ internal fun InsightsScreen(
         if (isOverview) {
             onOpenProjections?.let { open ->
                 FinanceCard {
-                    InsightHeading("Próximos meses")
-                    TextButton(onClick = open) { Text("Abrir projeções") }
+                    InsightBanner("Próximos meses", "Abrir projeções", open)
                 }
             }
             FinanceCard {
-                InsightHeading("O que merece sua atenção")
                 val signals = listOfNotNull(diagnostics.realizedDeficit, diagnostics.increaseInPaidSpending,
                     diagnostics.largestCategory).size + trendEvidence.size
-                Text(if (signals == 0) "Nenhum sinal neste recorte." else "$signals sinais neste recorte.")
-                TextButton(onClick = { section = 3 }) { Text("Abrir diagnóstico") }
+                InsightBanner("O que merece sua atenção", "Abrir diagnóstico", { section = 3 },
+                    if (signals == 0) "Nenhum sinal neste recorte." else "$signals sinais neste recorte.")
             }
-            InsightHeading("Explorar análises")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InsightLink("Análise de gastos", Modifier.weight(1f)) { section = 1 }
-                InsightLink("Comparar períodos", Modifier.weight(1f)) { section = 2 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InsightLink("Simulador financeiro", Modifier.weight(1f), onOpenSimulator)
-                InsightLink("Diagnóstico", Modifier.weight(1f)) { section = 3 }
+            FinanceCard {
+                InsightHeading("Explorar análises")
+                InsightLink("Análise de gastos", Modifier.fillMaxWidth()) { section = 1 }
+                HorizontalDivider()
+                InsightLink("Comparar períodos", Modifier.fillMaxWidth()) { section = 2 }
+                HorizontalDivider()
+                InsightLink("Simulador financeiro", Modifier.fillMaxWidth(), onOpenSimulator)
+                HorizontalDivider()
+                InsightLink("Diagnóstico", Modifier.fillMaxWidth()) { section = 3 }
             }
         }
     }
@@ -627,6 +613,18 @@ private fun InsightMetric(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InsightBanner(title: String, action: String, open: () -> Unit, detail: String? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+        androidx.compose.material3.OutlinedButton(onClick = open) { Text(action) }
     }
 }
 

@@ -105,7 +105,7 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
     CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = Shapes(extraSmall = AlfaTokens.Pill, small = AlfaTokens.Pill,
+            shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,
                 medium = AlfaTokens.Card, large = AlfaTokens.Card, extraLarge = AlfaTokens.Sheet),
             content = content,
         )

@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +78,10 @@ internal fun FixedCenter(
             Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             if (items.isNotEmpty()) TextButton(onClick = { adding = true }) { Text("+ Novo") }
         }
-        MonthPill(month, onMonth)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { MonthPill(month, onMonth) }
+            androidx.compose.material3.OutlinedButton(onClick = onHistory) { Text("Histórico") }
+        }
         if (items.isEmpty() && subscriptions.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",
                 "Cadastre aluguel, internet e outras contas que se repetem.",
@@ -94,7 +100,6 @@ internal fun FixedCenter(
                         Text("Total comprometido", style = MaterialTheme.typography.labelLarge)
                         Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
                     }
-                    TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
                 }
                 Row(Modifier.fillMaxWidth().height(7.dp).clip(MaterialTheme.shapes.small)
                     .background(colors.surfaceContainerHighest),
@@ -116,17 +121,16 @@ internal fun FixedCenter(
                     style = MaterialTheme.typography.bodySmall)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FixedCenterLink("Filtrar receitas",
-                "${formatMoney(income.sumOf { it.remainingCents })} a receber", Modifier.weight(1f)) {
-                kind = FixedKind.INCOME
-            }
-            FixedCenterLink("Limites do mês", "Orçamento por categoria", Modifier.weight(1f), onLimits)
-        }
         val active = subscriptions.activeSubscriptions(month)
         val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
-        FixedCenterLink("Assinaturas", "$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
-            Modifier.fillMaxWidth(), onSubscriptions)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FixedCenterLink("Filtrar receitas", "${formatMoney(income.sumOf { it.remainingCents })} a receber",
+                Modifier.width(156.dp)) { kind = FixedKind.INCOME }
+            FixedCenterLink("Assinaturas", "$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
+                Modifier.width(172.dp), onSubscriptions)
+            FixedCenterLink("Limites do mês", "Orçamento por categoria", Modifier.width(166.dp), onLimits)
+        }
         SectionCard {
             Text("Recorrências", style = MaterialTheme.typography.titleMedium)
             FilterChipRow(FixedKind.entries.map { it.label }, setOf(kind.ordinal), onSelect = {
