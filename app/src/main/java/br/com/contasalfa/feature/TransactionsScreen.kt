@@ -448,7 +448,18 @@ private fun LedgerFilterSheet(
 
     ArcanumSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Filtros do extrato") },
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Filtrar lançamentos", Modifier.weight(1f))
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    selectedType = LedgerFilterType.ALL
+                    selectedCategory = null
+                    start = ""
+                    end = ""
+                }) { Text("Limpar") }
+            }
+        },
         text = {
             LedgerFilterGroup("Período") {
                 Text("Dias 1 a ${monthDays.last} da competência, desde ${period.start.format(transactionDateFormat)}",
@@ -466,24 +477,10 @@ private fun LedgerFilterSheet(
                 if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
             }
             LedgerFilterGroup("Tipos") {
-                LedgerFilterType.entries.forEachIndexed { index, option ->
-                    if (index > 0) HorizontalDivider()
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(option == selectedType, role = Role.RadioButton) { selectedType = option },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(option.label, Modifier.weight(1f))
-                        RadioButton(selected = option == selectedType, onClick = null)
-                    }
+                FilterChipRow(LedgerFilterType.entries.map { it.label }, setOf(selectedType.ordinal)) { index ->
+                    selectedType = LedgerFilterType.entries[index]
                 }
             }
-            TextButton(onClick = {
-                selectedType = LedgerFilterType.ALL
-                selectedCategory = null
-                start = ""
-                end = ""
-            }) { Text("Limpar seleção") }
             if (categories.isNotEmpty() || selectedCategory != null) {
                 LedgerFilterGroup("Categoria") {
                     val choices = (categories + listOfNotNull(category)).distinct()

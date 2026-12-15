@@ -639,7 +639,7 @@ fun ContasAlfaApp(
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
                             onOpenNavigation = { openDetail("navigation-settings") },
-                            onGlassIconsChange = model::setGlassIcons,
+                            onIconStyleChange = model::setIconStyle,
                             expressionEditor = if (br.com.contasalfa.DemoEnvironment.active) null else { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },

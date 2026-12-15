@@ -255,7 +255,8 @@ internal fun RegistrationWizard(
                                 }
                                 if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {
-                                    TextButton(onClick = alternative.second, enabled = !busy) { Text(alternative.first, color = WizardMuted) }
+                                    OutlinedButton(onClick = alternative.second, enabled = !busy,
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(alternative.first) }
                                 }
                             }
                         }
@@ -368,7 +369,9 @@ private fun RegistrationChoices(
                 }
             }
         }
-        if (current.isNotBlank()) TextButton(onClick = clear) { Text("Remover escolha", color = WizardMuted) }
+        if (current.isNotBlank()) OutlinedButton(onClick = clear, modifier = Modifier.heightIn(min = 44.dp)) {
+            Text("×  Remover escolha")
+        }
     }
 }
 

@@ -13,7 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import br.com.contasalfa.app.ArcanumLineIcons
 import br.com.contasalfa.app.ArcanumGlassIcon
-import br.com.contasalfa.app.LocalGlassIcons
+import br.com.contasalfa.app.LocalArcanumIconStyle
+import br.com.contasalfa.app.ArcanumIconStyle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -85,14 +86,14 @@ fun SettingsScreen(
     onOpenExports: (() -> Unit)? = null,
     onAddCategory: (() -> Unit)? = null,
     onOpenNavigation: (() -> Unit)? = null,
-    onGlassIconsChange: (Boolean) -> Unit = {},
+    onIconStyleChange: (ArcanumIconStyle) -> Unit = {},
 ) {
     var appearanceMenu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val dark = br.com.contasalfa.app.LocalAlfaDark.current
-    val glass = LocalGlassIcons.current
+    val iconStyle = LocalArcanumIconStyle.current
     val theme = if (followsSystem) "Sistema" else if (lightTheme) "Claro" else "Escuro"
     val violet = Color(0xFFA78BFA)
     val blue = Color(0xFF60A5FA)
@@ -182,7 +183,7 @@ fun SettingsScreen(
                 ArcanumLineIcons.Calendar, blue) { appearanceMenu = false; sheet = "home" },
             SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { appearanceMenu = false; sheet = "kyu" },
             onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, open = { appearanceMenu = false; it() }) },
-            SettingItem("Estilo dos ícones", if (glass) "Vidro grafite" else "Linha",
+            SettingItem("Estilo dos ícones", iconStyle.label,
                 ArcanumLineIcons.Settings, violet) { appearanceMenu = false; sheet = "icons" },
             ).forEach { SettingsItemRow(it, foreground, muted, dark) }
         },
@@ -205,19 +206,19 @@ fun SettingsScreen(
                     onAgendaList(it == 1)
                 }
                 "icons" -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        listOf(false to "Linha", true to "Vidro grafite").forEach { (option, label) ->
-                            Column(
-                                Modifier.selectable(glass == option, role = Role.RadioButton) { onGlassIconsChange(option) }
-                                    .padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ArcanumIconStyle.entries.forEach { option ->
+                            Row(
+                                Modifier.fillMaxWidth().selectable(iconStyle == option, role = Role.RadioButton) { onIconStyleChange(option) }
+                                    .padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                CompositionLocalProvider(LocalGlassIcons provides option) {
+                                CompositionLocalProvider(LocalArcanumIconStyle provides option) {
                                     ArcanumGlassIcon(ArcanumLineIcons.Settings, 42.dp)
                                 }
-                                Text(label)
-                                if (glass == option) Icon(Icons.Default.Check, contentDescription = "Selecionado")
+                                Text(option.label, Modifier.weight(1f))
+                                if (iconStyle == option) Icon(Icons.Default.Check, contentDescription = "Selecionado")
                             }
                         }
                     }

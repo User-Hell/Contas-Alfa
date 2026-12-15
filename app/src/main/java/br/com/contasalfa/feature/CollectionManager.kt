@@ -19,19 +19,21 @@ import br.com.contasalfa.data.ShoppingCollection
 @Composable
 internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Map<String, Int>,
     selected: String?, select: (String?) -> Unit, manage: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text("Coleções", style = MaterialTheme.typography.titleMedium)
-        ArcanumActionRow("Gerenciar coleções", manage)
+        androidx.compose.material3.OutlinedButton(onClick = manage) { Text("Gerenciar") }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected == null, { select(null) }, { Text("Todos") })
         collections.forEach { group ->
             key(group.id) {
                 FilterChip(selected == group.id, { select(group.id) }, {
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        Text("${group.icon?.plus(" ") ?: ""}${group.name}", maxLines = 2,
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("${group.icon?.plus(" ") ?: ""}${group.name}", maxLines = 1,
                             color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
-                        Text("${counts[group.id] ?: 0} produtos", style = MaterialTheme.typography.labelSmall)
+                        Text("${counts[group.id] ?: 0}", style = MaterialTheme.typography.labelSmall)
                     }
                 })
             }

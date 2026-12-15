@@ -95,6 +95,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             preferences.setHomeModules(layout, modules, display)
         }
 
+    internal val iconStyle = preferences.iconStyle.stateIn(viewModelScope, SharingStarted.Eagerly, "LINE")
+
+    internal fun setIconStyle(style: ArcanumIconStyle) {
+        write(_settingsState, "Não foi possível salvar o estilo dos ícones.") {
+            preferences.setIconStyle(style.name)
+        }
+    }
+
     internal val glassIcons = preferences.glassIcons.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     internal fun setGlassIcons(enabled: Boolean) {

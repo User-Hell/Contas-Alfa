@@ -288,6 +288,15 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
         }
     }
 
+    private val iconStyleKey = stringPreferencesKey("icon_style")
+    internal val iconStyle = preferences.data
+        .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+        .map { it[iconStyleKey] ?: if (it[glassIconsKey] == true) "GLASS" else "LINE" }
+
+    internal suspend fun setIconStyle(style: String) {
+        preferences.edit { it[iconStyleKey] = style }
+    }
+
     private val glassIconsKey = booleanPreferencesKey("glass_icons")
     internal val glassIcons = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }

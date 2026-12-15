@@ -230,16 +230,19 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 }
             }
             if (onOpenExports != null) DataPanel("Exportar") {
-                TextButton(enabled = !busy, onClick = onOpenExports) { Text("Exportações CSV e PDF no Extrato") }
+                DataAction("Exportações CSV e PDF no Extrato", !busy, onClick = onOpenExports)
             }
             DataPanel("Gerenciar dados") {
-                TextButton(enabled = !busy, onClick = { confirmCacheCleanup = true }) { Text("Limpar cache") }
+                DataAction("Limpar cache", !busy) { confirmCacheCleanup = true }
                 DataResetScope.entries.forEach { choice ->
-                    TextButton(enabled = !busy, onClick = { confirmFinancialReset = false; resetName = choice.name }) { Text(choice.label) }
+                    DataAction(choice.label, !busy, destructive = true) {
+                        confirmFinancialReset = false
+                        resetName = choice.name
+                    }
                 }
             }
             DataPanel("Diagnóstico técnico") {
-                TextButton(enabled = !busy, onClick = {
+                DataAction("Diagnóstico local", !busy) {
                     run("Não foi possível verificar a integridade local.") {
                         val integrity = backups.storageIntegrity()
                         diagnostic = listOf(
@@ -253,7 +256,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                             },
                         )
                     }
-                }) { Text("Diagnóstico local") }
+                }
             }
         }
     }
@@ -446,5 +449,25 @@ private fun BackupHistoryRow(action: String, date: String) {
         verticalAlignment = Alignment.CenterVertically) {
         Text(action, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         Text(date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@Composable
+private fun DataAction(label: String, enabled: Boolean, destructive: Boolean = false, onClick: () -> Unit) {
+    androidx.compose.material3.Surface(
+        onClick = onClick, enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            androidx.compose.material3.Icon(br.com.contasalfa.app.ArcanumLineIcons.Settings, null,
+                Modifier.padding(end = 10.dp).size(20.dp), tint = tint)
+            Text(label, Modifier.weight(1f), color = tint)
+            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

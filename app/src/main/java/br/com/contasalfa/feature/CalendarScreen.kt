@@ -114,7 +114,7 @@ internal fun CalendarScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Calendário financeiro", Modifier.weight(1f), style = AlfaTokens.Title)
             if (view == 0 || projections) {
-                TextButton(onClick = { editingFilters = true }) { Text("Filtros") }
+                androidx.compose.material3.OutlinedButton(onClick = { editingFilters = true }) { Text("Filtros") }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -124,8 +124,8 @@ internal fun CalendarScreen(
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
             }) { Text("Hoje") }
         }
-        if (view == 0) CalendarAgendaPanorama(calendar)
         CalendarModePicker(view) { view = it }
+        if (view == 0) CalendarAgendaPanorama(calendar)
         contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (view == 0) {
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
@@ -317,7 +317,7 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
 @Composable
 private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val modes = listOf("Agenda", "Fluxo financeiro", "Hábitos de consumo", "Projeções")
+    val modes = listOf("Agenda", "Fluxo financeiro", "Hábitos", "Projeções")
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         modes.chunked(2).forEachIndexed { row, labels ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
