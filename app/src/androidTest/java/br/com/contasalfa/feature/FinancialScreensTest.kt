@@ -92,20 +92,6 @@ class FinancialScreensTest {
         }
         val reviewItem = runBlocking { shopping.items.first().single { it.name == "Luminária" } }
         try {
-            compose.waitUntil(15_000) { compose.onAllNodesWithText("R$ 2.000,00").fetchSemanticsNodes().isNotEmpty() }
-            capture("home")
-            compose.onNodeWithText("Próximos vencimentos").performScrollTo()
-            capture("vencimentos")
-            compose.onNodeWithText("Fixos", substring = false).performScrollTo().performClick()
-            compose.waitUntil(15_000) { compose.onAllNodesWithText("Energia", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            capture("fixos")
-
-            compose.onNodeWithTag("tab-transactions").performClick()
-            compose.onNodeWithContentDescription("Opções do extrato").performClick()
-            compose.onNodeWithText("Calendário", substring = false).performClick()
-            compose.waitUntil(15_000) { compose.onAllNodesWithText("Calendário financeiro").fetchSemanticsNodes().isNotEmpty() }
-            capture("calendario")
-
             compose.onNodeWithTag("tab-lists").performClick()
             compose.waitUntil(15_000) { compose.onAllNodesWithText("Luminária").fetchSemanticsNodes().isNotEmpty() }
             capture("listas")
@@ -123,6 +109,22 @@ class FinancialScreensTest {
             compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
             compose.onNodeWithText("Diagnóstico do mês").performScrollTo()
             capture("diagnostico")
+
+            compose.onNodeWithTag("tab-transactions").performClick()
+            compose.onNodeWithContentDescription("Opções do extrato").performClick()
+            compose.onNodeWithText("Calendário", substring = false).performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Calendário financeiro").fetchSemanticsNodes().isNotEmpty() }
+            capture("calendario")
+
+            compose.onNodeWithTag("tab-home").performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("O mês em uma conta").fetchSemanticsNodes().isNotEmpty() }
+            capture("home")
+            compose.onNodeWithText("Fixos", substring = false).performScrollTo().performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Fixos e recorrências").fetchSemanticsNodes().isNotEmpty() }
+            capture("fixos")
+            compose.onNodeWithTag("tab-home").performClick()
+            compose.onNodeWithText("Próximos vencimentos").performScrollTo()
+            capture("vencimentos")
         } finally {
             runBlocking {
                 shopping.delete(reviewItem)

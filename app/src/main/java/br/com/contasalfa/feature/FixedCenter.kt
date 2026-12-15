@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.FixedSubscription
 import br.com.contasalfa.data.FixedCommitment
@@ -166,19 +168,17 @@ internal fun FixedCenter(
             }
             if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
             visible.groupBy { it.income }.forEach { (receipt, group) ->
-                Text(if (receipt) "Receitas" else "Despesas", style = MaterialTheme.typography.titleSmall)
-                group.forEach { item ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (receipt) "Receitas" else "Despesas", style = MaterialTheme.typography.labelLarge)
+                    Text(group.size.toString(), style = MaterialTheme.typography.labelMedium)
+                }
+                group.forEachIndexed { index, item ->
                     key(item.id, item.competence) {
-                        val details = listOfNotNull(
-                            item.category, item.due?.format(transactionDateFormat), item.details.takeIf { it.isNotBlank() },
-                            formatMoney(if (item.settled) item.paidCents else item.remainingCents),
-                        ).joinToString(" · ")
-                        FixedPaymentRow(item.name, details, item.settled, !busy, { onPaid(item, it) },
-                            overdue = item.overdue, onManagePayment = { onManage(item) }, symbol = item.symbol, colorRgb = item.colorRgb)
-                        val expanded = expandedId == "${item.id}:${item.competence}"
-                        TextButton(onClick = { expandedId = if (expanded) null else "${item.id}:${item.competence}" }) {
-                            Text(if (expanded) "Recolher ${item.name}" else "Detalhes de ${item.name}")
-                        }
+                        if (index > 0) androidx.compose.material3.HorizontalDivider()
+                        val key = "${item.id}:${item.competence}"
+                        val expanded = expandedId == key
+                        FixedAgendaRow(item, !busy, expanded, { expandedId = if (expanded) null else key },
+                            { checked -> onPaid(item, checked) })
                         if (expanded) {
                             OverviewLine("Competência", "", monthLabel(item.displayCompetence))
                             OverviewLine(if (item.income) "Recebido" else "Pago", "", formatMoney(item.paidCents))
@@ -214,5 +214,52 @@ private fun FixedCenterLink(title: String, detail: String, modifier: Modifier, o
             Text(detail, style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+
+@Composable
+private fun FixedAgendaRow(
+    item: FixedCommitment, enabled: Boolean, expanded: Boolean, onExpand: () -> Unit, onPaid: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val due = item.due
+    val status = when {
+        item.settled && item.income -> "Recebida"
+        item.settled -> "Pago"
+        item.overdue -> "Atrasado"
+        item.income -> "A receber"
+        else -> "Pendente"
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Surface(onClick = onExpand, enabled = enabled, modifier = Modifier.weight(1f),
+            color = androidx.compose.ui.graphics.Color.Transparent) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (due != null) Surface(Modifier.width(38.dp), shape = MaterialTheme.shapes.medium,
+                    color = colors.surfaceContainerLowest) {
+                    Column(Modifier.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(due.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall)
+                        Text(due.format(java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.forLanguageTag("pt-BR")))
+                            .trimEnd('.').uppercase(), style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(item.name, style = MaterialTheme.typography.titleSmall)
+                    Text(status, style = MaterialTheme.typography.labelSmall,
+                        color = if (item.overdue && !item.settled) colors.error else colors.onSurfaceVariant)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(formatMoney(if (item.settled) item.paidCents else item.remainingCents),
+                        style = MaterialTheme.typography.labelLarge)
+                    Text(if (expanded) "⌃" else "⌄", color = colors.onSurfaceVariant)
+                }
+            }
+        }
+        androidx.compose.material3.Checkbox(item.settled, onPaid, enabled = enabled,
+            modifier = Modifier.semantics {
+                contentDescription = if (item.settled) "Reabrir pagamento: ${item.name}" else "Marcar como pago: ${item.name}"
+            })
     }
 }
