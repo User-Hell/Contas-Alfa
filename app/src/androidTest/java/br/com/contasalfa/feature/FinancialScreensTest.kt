@@ -66,6 +66,29 @@ class FinancialScreensTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun capturesPrimaryCompositionsForVisualReview() {
+        fun capture(name: String) {
+            compose.waitForIdle()
+            val bitmap = checkNotNull(
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot(),
+            )
+            java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("O mês em uma conta").fetchSemanticsNodes().isNotEmpty() }
+        capture("home")
+        compose.onNodeWithTag("tab-lists").performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("shopping-loaded")).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture("listas")
+        compose.onNodeWithTag("tab-insights").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Resultado realizado").fetchSemanticsNodes().isNotEmpty() }
+        capture("analises")
+    }
+
+    @Test
     fun capturesLedgerAndItsSheetsThroughRealNavigation() {
         val app = compose.activity.application as ContasAlfaApplication
         val today = LocalDate.now()

@@ -1,7 +1,7 @@
-name: Arcanum estados vazios
+name: Comparação visual Android
 on:
   push:
-    branches: [redesign/estados-vazios]
+    branches: [review/minimalist-swiss-android]
 permissions:
   contents: read
 jobs:
@@ -47,3 +47,15 @@ jobs:
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w -r br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' results.txt
+      - name: Read visual captures from the synthetic test app
+        if: always()
+        run: |
+          set -euo pipefail
+          app=br.com.contasalfa.cadastros.test
+          for file in rev2-extrato-filtros.png rev2-armazenamento.png rev2-projecoes.png rev2-fixos.png rev2-analises.png rev2-calendario.png rev2-listas.png rev2-home.png; do
+            if adb exec-out run-as "$app" cat "cache/$file" > "$RUNNER_TEMP/visual.png" && test -s "$RUNNER_TEMP/visual.png"; then
+              echo "VISUAL_BEGIN $file"
+              base64 -w 512 "$RUNNER_TEMP/visual.png"
+              printf '\nVISUAL_END\n'
+            fi
+          done
