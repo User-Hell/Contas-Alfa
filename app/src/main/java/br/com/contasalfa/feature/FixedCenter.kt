@@ -112,13 +112,16 @@ internal fun FixedCenter(
                         Text("Pago", style = MaterialTheme.typography.labelMedium)
                         Text(formatMoney(paid), style = MaterialTheme.typography.labelLarge, color = positive)
                     }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Column(Modifier.weight(1f)) {
                         Text("Em aberto", style = MaterialTheme.typography.labelMedium)
                         Text(formatMoney(remaining), style = MaterialTheme.typography.labelLarge, color = outstanding)
                     }
+                    Column(Modifier.weight(1f)) {
+                        Text("Progresso", style = MaterialTheme.typography.labelMedium)
+                        Text("${expenses.count { it.settled }} de ${expenses.size} pagas",
+                            style = MaterialTheme.typography.labelLarge)
+                    }
                 }
-                Text("${expenses.count { it.settled }} de ${expenses.size} contas pagas",
-                    style = MaterialTheme.typography.bodySmall)
             }
         }
         val active = subscriptions.activeSubscriptions(month)

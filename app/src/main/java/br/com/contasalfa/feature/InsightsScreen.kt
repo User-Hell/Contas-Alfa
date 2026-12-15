@@ -3,6 +3,7 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -253,8 +255,23 @@ internal fun InsightsScreen(
                 secondaryLabel = "Sensibilidade dos diagnósticos", onSecondary = { configuringSensitivity = true })
         }
         if (section == 3 && hasDiagnostics) FinanceCard {
-            InsightHeading("Diagnóstico do mês")
-            ArcanumActionRow("Sensibilidade dos diagnósticos") { configuringSensitivity = true }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Diagnóstico do mês", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.OutlinedButton(onClick = { configuringSensitivity = true }) {
+                    Text("Sensibilidade")
+                }
+            }
+            val groups = buildList {
+                diagnosticDetails?.income?.let { add(if (it.paidShortfallWithoutLargestCents > 0L) 1 else 2) }
+                diagnosticDetails?.commitments?.let { add(if (it.commitmentsCents >= it.forecastIncomeCents) 1 else 2) }
+                diagnosticDetails?.protection?.let { add(protectionDiagnosticFilter(diagnosticDetails.protectionChange)) }
+                if (diagnostics.realizedDeficit != null) add(1)
+                if (diagnostics.increaseInPaidSpending != null) add(1)
+                if (diagnostics.largestCategory != null) add(2)
+                trendEvidence.forEach { add(if (it.signal == InsightSignal.DEFICIT_RECOVERY) 3 else 1) }
+            }
+            if (groups.isNotEmpty()) DiagnosticBreakdown(groups)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Atenção", "Oportunidades", "Positivos").forEachIndexed { index, label ->
                     FilterChip(diagnosticFilter == index, { diagnosticFilter = index }, { Text(label, maxLines = 1) })
@@ -303,11 +320,7 @@ internal fun InsightsScreen(
             }
             diagnosticDetails?.protection?.let { protection ->
                 val change = diagnosticDetails.protectionChange
-                val filter = when {
-                    change == null || change == 0 -> 2
-                    change < 0 -> 1
-                    else -> 3
-                }
+                val filter = protectionDiagnosticFilter(change)
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
                     InsightHeading("Proteção da Reserva")
@@ -723,5 +736,47 @@ private fun InsightEvidenceLine(signal: InsightSignal, sample: br.com.contasalfa
     } else {
         InsightAmount(monthLabel(sample.month),
             if (signal == InsightSignal.SPENDING_GROWTH) sample.cashExpenseCents else sample.realBalanceCents)
+    }
+}
+
+
+private fun protectionDiagnosticFilter(change: Int?): Int = when {
+    change == null || change == 0 -> 2
+    change < 0 -> 1
+    else -> 3
+}
+
+@Composable
+private fun DiagnosticBreakdown(groups: List<Int>) {
+    val labels = listOf("Atenção", "Oportunidades", "Positivos")
+    val scheme = MaterialTheme.colorScheme
+    val colors = listOf(scheme.error, scheme.tertiary, incomeAccent())
+    val counts = labels.indices.map { index -> groups.count { it == index + 1 } }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(94.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+                var start = -90f
+                counts.forEachIndexed { index, count ->
+                    val angle = 360f * count / groups.size
+                    if (count > 0) {
+                        drawArc(colors[index], start, angle, useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx()))
+                        start += angle
+                    }
+                }
+            }
+            Text(groups.size.toString(), style = MaterialTheme.typography.headlineSmall)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            labels.forEachIndexed { index, label ->
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(8.dp).background(colors[index], androidx.compose.foundation.shape.CircleShape))
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text(counts[index].toString(), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
     }
 }
