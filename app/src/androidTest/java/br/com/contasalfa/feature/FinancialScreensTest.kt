@@ -190,6 +190,7 @@ class FinancialScreensTest {
             }
         }
         compose.onNodeWithText("Editar aparência").performScrollTo().performClick()
+        compose.onNodeWithText("Tema e cores").performClick()
         compose.onNodeWithText("Paleta clara").performClick()
         compose.onNodeWithText("Oceano").performScrollTo().performClick()
         compose.onNodeWithText("Paleta escura").performScrollTo().performClick()
