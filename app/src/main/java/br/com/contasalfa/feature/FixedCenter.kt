@@ -90,16 +90,15 @@ internal fun FixedCenter(
         }
         val colors = MaterialTheme.colorScheme
         val positive = incomeAccent()
-        val outstanding = colors.tertiary
+        val outstanding = colors.error
         Surface(Modifier.fillMaxWidth(), color = lerp(colors.surfaceContainer, colors.primary, .08f),
             shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Total comprometido", style = MaterialTheme.typography.labelLarge)
-                        Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
-                    }
+                    Text("Total comprometido", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant)
+                    Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
                 }
                 Row(Modifier.fillMaxWidth().height(7.dp).clip(MaterialTheme.shapes.small)
                     .background(colors.surfaceContainerHighest),
