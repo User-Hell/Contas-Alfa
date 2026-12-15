@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
@@ -451,8 +452,8 @@ private fun LedgerFilterSheet(
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Filtrar lançamentos", Modifier.weight(1f))
-                androidx.compose.material3.OutlinedButton(onClick = {
+                Text("Filtrar lançamentos", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.OutlinedButton(contentPadding = PaddingValues(horizontal = 10.dp), onClick = {
                     selectedType = LedgerFilterType.ALL
                     selectedCategory = null
                     start = ""
@@ -477,8 +478,16 @@ private fun LedgerFilterSheet(
                 if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
             }
             LedgerFilterGroup("Tipos") {
-                FilterChipRow(LedgerFilterType.entries.map { it.label }, setOf(selectedType.ordinal)) { index ->
-                    selectedType = LedgerFilterType.entries[index]
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    LedgerFilterType.entries.forEach { option ->
+                        androidx.compose.material3.FilterChip(
+                            selected = selectedType == option, onClick = { selectedType = option },
+                            label = { Text(option.label, style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
                 }
             }
             if (categories.isNotEmpty() || selectedCategory != null) {
@@ -491,8 +500,10 @@ private fun LedgerFilterSheet(
             }
         },
         confirmButton = {
-            SheetButton(enabled = valid, onClick = { onApply(selectedType, selectedCategory, startDay, endDay) }) {
-                Text("Aplicar filtros")
+            Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                SheetButton(enabled = valid, onClick = { onApply(selectedType, selectedCategory, startDay, endDay) }) {
+                    Text("Aplicar filtros")
+                }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

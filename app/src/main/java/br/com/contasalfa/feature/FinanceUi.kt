@@ -98,6 +98,10 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             surfaceContainerLow = palette.panel, surfaceContainerLowest = palette.canvas,
             surfaceContainerHigh = palette.raised, surfaceContainerHighest = palette.raised,
             outlineVariant = palette.foreground.copy(alpha = .08f),
+            primary = if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.primary,
+            onPrimary = if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
+            primaryContainer = if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
+            onPrimaryContainer = if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),
         content = content,
     )

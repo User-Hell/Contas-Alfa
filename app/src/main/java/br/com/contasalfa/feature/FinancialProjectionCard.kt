@@ -216,22 +216,18 @@ private fun ProjectionHorizon(periods: List<ProjectedBudgetMonth>) {
     val values = periods.map { it.freeMarginCents }
     val known = values.filterNotNull()
     val complete = periods.isNotEmpty() && known.size == periods.size
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Horizonte financeiro", style = MaterialTheme.typography.titleMedium)
-            if (periods.isNotEmpty()) {
-                Text("${monthLabel(periods.first().month)} a ${monthLabel(periods.last().month)}",
-                    style = MaterialTheme.typography.labelMedium)
-            }
-            if (complete) {
-                val accumulated = known.runningFold(0L, Long::plus)
-                Text("Margem livre acumulada", style = MaterialTheme.typography.labelLarge)
-                Text(formatMoney(accumulated.last()), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Horizonte financeiro", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        if (periods.isNotEmpty()) {
+            Text("${monthLabel(periods.first().month)} a ${monthLabel(periods.last().month)}",
+                style = MaterialTheme.typography.labelMedium)
+        }
+        if (complete) {
+            val accumulated = known.runningFold(0L, Long::plus)
+            Text("Margem livre acumulada", style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(accumulated.last()), style = MaterialTheme.typography.headlineLarge,
+                color = if (accumulated.last() < 0L) colors.error else colors.onSurface)
+            FinanceCard {
                 Canvas(Modifier.fillMaxWidth().height(76.dp)) {
                     val low = accumulated.min().toDouble()
                     val range = (accumulated.max().toDouble() - low).coerceAtLeast(1.0)
@@ -250,20 +246,21 @@ private fun ProjectionHorizon(periods: List<ProjectedBudgetMonth>) {
                         lineTo(points.first().x, zero)
                         close()
                     }
-                    drawPath(area, colors.onPrimaryContainer.copy(alpha = 0.12f))
-                    drawLine(colors.onPrimaryContainer.copy(alpha = 0.32f), Offset(0f, zero), Offset(size.width, zero))
-                    drawPath(line, colors.onPrimaryContainer,
+                    drawPath(area, colors.onSurface.copy(alpha = 0.12f))
+                    drawLine(colors.onSurface.copy(alpha = 0.32f), Offset(0f, zero), Offset(size.width, zero))
+                    drawPath(line, colors.onSurface,
                         style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(
                             floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
                 }
+                HorizontalDivider()
                 Text("Média mensal: ${formatMoney(accumulated.last() / known.size)}")
                 Text("${known.count { it < 0 }} meses deficitários", style = MaterialTheme.typography.bodySmall)
-            } else {
-                Text("Margem acumulada indisponível. ${known.size} de ${periods.size} meses têm base de cálculo.")
             }
-            Text("Estimativa do planejamento. Saldo disponível é apurado no mês em curso.",
-                style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text("Margem acumulada indisponível. ${known.size} de ${periods.size} meses têm base de cálculo.")
         }
+        Text("Estimativa do planejamento. Saldo disponível é apurado no mês em curso.",
+            style = MaterialTheme.typography.bodySmall)
     }
 }
 

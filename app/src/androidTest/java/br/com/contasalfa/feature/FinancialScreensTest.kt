@@ -83,6 +83,8 @@ class FinancialScreensTest {
             shopping.save(br.com.contasalfa.data.ShoppingItem("Luminária", br.com.contasalfa.data.ListKind.WISH,
                 14900L, "Iluminação", br.com.contasalfa.data.ListPriority.MEDIUM, "Loja de teste", "", ""))
         }
+        val reviewItem = runBlocking { shopping.items.first().single { it.name == "Luminária" } }
+        try {
         compose.onNodeWithTag("tab-lists").performClick()
         compose.waitUntil(15_000) {
             compose.onAllNodesWithText("Luminária").fetchSemanticsNodes().isNotEmpty()
@@ -96,6 +98,9 @@ class FinancialScreensTest {
         capture("analises")
         compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
         capture("diagnostico")
+        } finally {
+            runBlocking { shopping.delete(reviewItem) }
+        }
     }
 
     @Test
