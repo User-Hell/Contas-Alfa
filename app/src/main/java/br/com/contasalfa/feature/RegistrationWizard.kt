@@ -62,6 +62,7 @@ internal data class RegistrationStep(
     val visible: (List<String>) -> Boolean = { true },
     val allowCustomText: Boolean = false,
     val displayValue: ((String) -> String)? = null,
+    val choiceAction: (@Composable ((String) -> Unit) -> Unit)? = null,
     val customContent: (@Composable (String, (String) -> Unit) -> Unit)? = null,
 ) {
     fun answered(value: String) = when (input) {
@@ -101,6 +102,7 @@ internal fun RegistrationWizard(
     tint: (List<String>) -> Color = { RegistrationBlue },
     impact: (List<String>) -> String? = { null },
     alternative: Pair<String, () -> Unit>? = null,
+    choiceDelayMillis: Long = 230L,
     preview: @Composable (Int, List<String>) -> Unit = { _, _ -> },
 ) {
     var values by rememberSaveable { mutableStateOf(ArrayList(initial)) }
@@ -230,7 +232,7 @@ internal fun RegistrationWizard(
                                     RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
-                                        if (!step.swatches) pending = scope.launch { delay(230); next(index) }
+                                        if (!step.swatches) pending = scope.launch { delay(choiceDelayMillis); next(index) }
                                     }, clear = {
                                         pending?.cancel()
                                         set(index, "")
@@ -241,6 +243,10 @@ internal fun RegistrationWizard(
                                             TextButton(onClick = { set(index, "") }) { Text("Remover escolha", color = WizardMuted) }
                                         }
                                     }
+                                }
+                                step.choiceAction?.invoke { value ->
+                                    pending?.cancel()
+                                    set(index, value)
                                 }
                                 if (step.allowCustomText) {
                                     androidx.compose.material3.OutlinedTextField(
@@ -439,4 +445,15 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
         }
         else -> Unit
     }
+}
+
+
+@Composable
+internal fun RegistrationAction(label: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, WizardMuted.copy(alpha = .35f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = WizardSurface, contentColor = WizardText),
+    ) { Text(label) }
 }

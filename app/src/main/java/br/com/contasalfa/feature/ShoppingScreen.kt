@@ -72,6 +72,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var acquisitionHistory by rememberSaveable { mutableStateOf(false) }
+    var showSummary by rememberSaveable { mutableStateOf(false) }
     var showingFilters by rememberSaveable { mutableStateOf(false) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
     var scopedCartIds by rememberSaveable { mutableStateOf(longArrayOf()) }
@@ -140,9 +141,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         return
     }
     if (showingFilters) {
-        ShoppingSelectionSheet(filter, priorityFilter, onClose = { showingFilters = false }) { status, priority ->
+        ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
+            onClose = { showingFilters = false }) { status, priority, selectedCategory, selectedPlatform ->
             filter = status
             priorityFilter = priority
+            category = selectedCategory
+            platform = selectedPlatform
             showingFilters = false
         }
     }
@@ -329,7 +333,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
                 { collectionId = it }, { managingCollections = true })
             if (collection != null) Text("Filtrando: ${collection.name}")
-            var showSummary by rememberSaveable { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { acquisitionHistory = true }, modifier = Modifier.weight(1f)) {
                     Text("Histórico de aquisições")
@@ -338,70 +341,69 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text(if (showSummary) "Ocultar resumo" else "Resumo do recorte")
                 }
             }
-            val costs = visible.associate { item ->
-                item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
-            }
-            val sections = ListStatus.entries.map { status ->
-                status to visible.filter { it.status == status }.sumOf { costs[it.id] ?: 0L }
-            }
-            val known = sections.sumOf { it.second }
-            val colors = MaterialTheme.colorScheme
-            if (showSummary) FinanceCard {
-                SectionHeading("Resumo de compras", Icons.Outlined.ShoppingCart)
-                Text(formatMoney(known), style = AlfaTokens.Title)
-                Text("Total conhecido no recorte", style = MaterialTheme.typography.labelMedium)
-                if (known > 0) Row(Modifier.fillMaxWidth().height(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    sections.forEach { (status, amount) ->
-                        if (amount > 0) Box(Modifier.weight(amount.toFloat()).fillMaxHeight()
-                            .background(when (status) {
-                                ListStatus.BOUGHT -> colors.tertiary
-                                ListStatus.CART -> colors.primary
-                                else -> colors.secondary
-                            }))
-                    }
+        }
+        if (showSummary) item(key = "shopping-summary") {
+            Column(Modifier.padding(bottom = 12.dp)) {
+                val costs = visible.associate { item ->
+                    item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
                 }
-                sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
-                if (costs.values.any { it == null }) Text("Itens sem preço ficam fora do total.",
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (list.isNotEmpty()) item {
-            ShoppingListControls(
-                query = query,
-                onQueryChange = { query = it },
-                onFilters = { showingFilters = true },
-                activeFilters = listOfNotNull(filter, priorityFilter).size,
-                sort = sort,
-                onSortChange = { sort = it },
-                visibleCount = visible.size,
-                onShare = {
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
+                val sections = ListStatus.entries.map { status ->
+                    status to visible.filter { it.status == status }.sumOf { costs[it.id] ?: 0L }
+                }
+                val known = sections.sumOf { it.second }
+                val colors = MaterialTheme.colorScheme
+                FinanceCard {
+                    SectionHeading("Resumo de compras", Icons.Outlined.ShoppingCart)
+                    Text(formatMoney(known), style = AlfaTokens.Title)
+                    Text("Total conhecido no recorte", style = MaterialTheme.typography.labelMedium)
+                    if (known > 0) Row(Modifier.fillMaxWidth().height(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        sections.forEach { (status, amount) ->
+                            if (amount > 0) Box(Modifier.weight(amount.toFloat()).fillMaxHeight()
+                                .background(when (status) {
+                                    ListStatus.BOUGHT -> colors.tertiary
+                                    ListStatus.CART -> colors.primary
+                                    else -> colors.secondary
+                                }))
+                        }
                     }
-                    try {
-                        context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
-                    } catch (_: ActivityNotFoundException) {
-                        shareUnavailable = true
-                    }
-                },
-            )
-        }
-        if (categories.size >= 2) item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categories.forEach { tag ->
-                    CategoryTag(tag, tag == activeCategory) { category = if (tag == activeCategory) null else tag }
+                    sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
+                    if (costs.values.any { it == null }) Text("Itens sem preço ficam fora do total.",
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        if (platforms.size >= 2) item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(activePlatform == null, { platform = null }, { Text("Todas as lojas") })
-                platforms.forEach { store ->
-                    val key = shoppingStoreKey(store)
-                    FilterChip(activePlatform == key, { platform = key.takeUnless { it == activePlatform } },
-                        { Text(store.ifBlank { "Sem loja" }) }, modifier = Modifier.testTag("shopping-store-$store"))
+        item(key = "shopping-filters") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShoppingListControls(
+                    query = query,
+                    onQueryChange = { query = it },
+                    onFilters = { showingFilters = true },
+                    activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size,
+                    sort = sort,
+                    onSortChange = { sort = it },
+                    visibleCount = visible.size,
+                    onShare = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
+                        }
+                        try {
+                            context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
+                        } catch (_: ActivityNotFoundException) {
+                            shareUnavailable = true
+                        }
+                    },
+                )
+                if (platforms.size >= 2) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(activePlatform == null, { platform = null }, { Text("Todas as lojas") })
+                        platforms.forEach { store ->
+                            val key = shoppingStoreKey(store)
+                            FilterChip(activePlatform == key, { platform = key.takeUnless { it == activePlatform } },
+                                { Text(store) }, modifier = Modifier.testTag("shopping-store-$store"))
+                        }
+                    }
                 }
             }
         }
@@ -433,19 +435,41 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     if (editorId == 0L) {
         RegistrationWizard(
             title = "Novo item da lista",
+            tint = { androidx.compose.ui.graphics.Color(0xFFE9D5FF) },
+            choiceDelayMillis = 1_200L,
             steps = listOf(
                 RegistrationStep("Nome", "O que você quer comprar?"),
                 RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money, optional = true),
                 RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
                     hint = if (collections.isEmpty()) "Nenhuma coleção cadastrada." else null,
                     optional = true,
-                    options = collections.map { RegistrationChoice(it.id, it.name, br.com.contasalfa.app.ArcanumLineIcons.Cart) }),
+                    options = collections.map { RegistrationChoice(it.id, it.name, br.com.contasalfa.app.ArcanumLineIcons.Cart) },
+                    choiceAction = { select ->
+                        var creating by rememberSaveable { mutableStateOf(false) }
+                        var name by rememberSaveable { mutableStateOf("") }
+                        if (creating) {
+                            OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(),
+                                label = { Text("Nome da coleção") }, singleLine = true, enabled = !busy)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RegistrationAction("Cancelar", Modifier.weight(1f), !busy) { creating = false }
+                                RegistrationAction("Criar e selecionar", Modifier.weight(1f), !busy && name.isNotBlank()) {
+                                    val id = java.util.UUID.randomUUID().toString()
+                                    update({
+                                        select(id)
+                                        creating = false
+                                        name = ""
+                                    }) { repository.saveCollection(id, name) }
+                                }
+                            }
+                        } else RegistrationAction("Nova coleção", Modifier.fillMaxWidth(), !busy) { creating = true }
+                    }),
                 RegistrationStep("Prioridade", "Qual é a prioridade?", RegistrationInput.Choice,
                     options = ListPriority.entries.map { RegistrationChoice(it.name, it.label) }),
                 RegistrationStep("Tipo", "Em qual lista fica?", RegistrationInput.Choice,
                     options = ListKind.entries.map { RegistrationChoice(it.name, it.label) }),
                 RegistrationStep("Status", "Em que etapa está?", RegistrationInput.Choice,
-                    options = listOf(ListStatus.OPEN, ListStatus.CART).map { RegistrationChoice(it.name, it.label) }),
+                    hint = "Com preço informado, Comprado abre a revisão da aquisição.",
+                    options = ListStatus.entries.map { RegistrationChoice(it.name, it.label) }),
                 RegistrationStep("Categoria", "Qual é a categoria?", optional = true),
                 RegistrationStep("Loja", "Em qual loja ou plataforma?", optional = true),
                 RegistrationStep("Link", "Qual é o link do produto?", optional = true, length = 2048),
@@ -456,20 +480,26 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                         uri?.let { set(it.toString()) }
                     }
-                    TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                        Text(if (selected.isBlank()) "Escolher foto" else "Trocar foto")
-                    }
+                    RegistrationAction(if (selected.isBlank()) "Escolher foto" else "Trocar foto",
+                        Modifier.fillMaxWidth().padding(top = 16.dp), !busy) { picker.launch("image/*") }
                     if (selected.isNotBlank()) {
-                        TextButton(enabled = !busy, onClick = { set("") }) { Text("Remover foto") }
+                        RegistrationAction("Remover foto", Modifier.fillMaxWidth().padding(top = 8.dp), !busy) { set("") }
                     }
                 }),
             ),
             close = { editorId = null; createdProductId = null },
             save = { values, complete ->
-                update(complete) {
+                val reviewPurchase = values[5] == ListStatus.BOUGHT.name && values[1].toLongOrNull() != null
+                update({
+                    if (reviewPurchase) {
+                        purchaseId = createdProductId
+                        createdProductId = null
+                        editorId = null
+                    } else complete()
+                }) {
                     val item = ShoppingItem(values[0].trim(), ListKind.valueOf(values[4]), values[1].toLongOrNull(),
                         values[6].trim(), ListPriority.valueOf(values[3]), values[7].trim(),
-                        values[8].trim(), values[9].trim(), status = ListStatus.valueOf(values[5]))
+                        values[8].trim(), values[9].trim(), status = if (reviewPurchase) ListStatus.CART else ListStatus.valueOf(values[5]))
                     val photo = values[10].takeIf { it.isNotBlank() }?.let {
                         encodeProductPhoto(context.contentResolver, Uri.parse(it))
                     }
@@ -614,7 +644,15 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
         val metadata = listOfNotNull(entry.platform.takeIf { it.isNotBlank() },
             entry.category.takeIf { it.isNotBlank() },
             goals.firstOrNull { it.account.id == linkedGoal?.goalId }?.account?.name?.let { "Meta: $it" })
-        if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        if (metadata.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            metadata.forEach { label ->
+                Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Text(label, Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
         ShoppingStatusSegments(entry.status, enabled, onStatus)
         if (entry.status != ListStatus.BOUGHT) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -746,11 +784,14 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
 
 @Composable
 private fun ShoppingSelectionSheet(
-    initialStatus: ListStatus?, initialPriority: ListPriority?, onClose: () -> Unit,
-    apply: (ListStatus?, ListPriority?) -> Unit,
+    initialStatus: ListStatus?, initialPriority: ListPriority?,
+    categories: List<String>, initialCategory: String?, platforms: List<String>, initialPlatform: String?,
+    onClose: () -> Unit, apply: (ListStatus?, ListPriority?, String?, String?) -> Unit,
 ) {
     var status by rememberSaveable { mutableStateOf(initialStatus) }
     var priority by rememberSaveable { mutableStateOf(initialPriority) }
+    var category by rememberSaveable { mutableStateOf(initialCategory) }
+    var platform by rememberSaveable { mutableStateOf(initialPlatform) }
     val statuses = ListStatus.entries
     val priorities = ListPriority.entries
     ArcanumSheet(onDismissRequest = onClose, title = { Text("Filtros") }, text = {
@@ -762,9 +803,23 @@ private fun ShoppingSelectionSheet(
         FilterChipRow(priorities.map { it.label }, setOf(priorities.indexOfFirst { it == priority })) {
             priority = priorities[it].takeUnless { selected -> priority == selected }
         }
-        TextButton(onClick = { status = null; priority = null }) { Text("Limpar seleção") }
+        if (categories.isNotEmpty()) {
+            Text("Categoria", style = MaterialTheme.typography.titleMedium)
+            FilterChipRow(categories, setOf(categories.indexOf(category))) {
+                category = categories[it].takeUnless { choice -> choice == category }
+            }
+        }
+        if (platforms.isNotEmpty()) {
+            Text("Loja", style = MaterialTheme.typography.titleMedium)
+            FilterChipRow(platforms, setOf(platforms.indexOfFirst { shoppingStoreKey(it) == platform })) {
+                platform = shoppingStoreKey(platforms[it]).takeUnless { choice -> choice == platform }
+            }
+        }
+        OutlinedButton(onClick = { status = null; priority = null; category = null; platform = null }) {
+            Text("Limpar seleção")
+        }
     }, confirmButton = {
-        SheetButton(onClick = { apply(status, priority) }) { Text("Aplicar filtros") }
+        SheetButton(onClick = { apply(status, priority, category, platform) }) { Text("Aplicar filtros") }
     })
 }
 
