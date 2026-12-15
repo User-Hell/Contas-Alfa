@@ -94,7 +94,7 @@ class FinancialScreensTest {
             compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000L))
             capture("extrato-navegacao")
             compose.onNodeWithText("Filtros").performScrollTo().performClick()
-            compose.onNodeWithText("Filtros do extrato").assertIsDisplayed()
+            compose.onNodeWithText("Filtrar lançamentos").assertIsDisplayed()
             capture("extrato-filtros")
             compose.onNodeWithText("Cancelar").performScrollTo().performClick()
             compose.onNodeWithText(expenseName).performScrollTo().performClick()

@@ -208,7 +208,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ShoppingThumbnail(bitmap, detail.name, 76.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(detail.status.label, style = MaterialTheme.typography.labelMedium)
                         Text(detail.name, style = MaterialTheme.typography.titleLarge)
                         Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineSmall)
                     }

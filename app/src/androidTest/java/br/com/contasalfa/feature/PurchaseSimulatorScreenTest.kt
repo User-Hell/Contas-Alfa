@@ -112,15 +112,15 @@ class PurchaseSimulatorScreenTest {
             }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onNodeWithText(name).performClick()
-            compose.onNodeWithText("Adicionar ao carrinho").performScrollTo().performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Retirar do carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("No carrinho").performScrollTo().performClick()
+            compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.CART } } }
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             compose.activityRule.scenario.recreate()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Detalhes do produto").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Detalhes do item").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("tab-lists").assertIsSelected()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Retirar do carrinho").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Retirar do carrinho").performScrollTo().performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Adicionar ao carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.CART } } }
+            compose.onNodeWithText("A comprar").performScrollTo().performClick()
+            compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.OPEN } } }
             assertEquals(ListStatus.OPEN, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
         } finally {
