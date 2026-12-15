@@ -580,22 +580,22 @@ private fun ShoppingListControls(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.weight(1f),
-            label = { Text("Buscar na lista") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            shape = AlfaTokens.Card,
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "Limpar busca")
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Buscar na lista", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                shape = AlfaTokens.Card,
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "Limpar busca")
+                        }
                     }
-                }
-            } else null,
+                } else null,
             )
             OutlinedButton(onClick = onFilters) { Text(if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)") }
         }
@@ -607,7 +607,7 @@ private fun ShoppingListControls(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Box {
-                TextButton(onClick = { showSort = true }) {
+                OutlinedButton(onClick = { showSort = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
                     Text(sort.label)
                     Icon(Icons.Default.ArrowDropDown, contentDescription = "Ordenar lista")
                 }
