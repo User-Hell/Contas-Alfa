@@ -58,7 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.mascot.MascotMediaSettings
 
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
     mascotEnabled: Boolean,
     onMascotEnabled: (Boolean) -> Unit,
     lightTheme: Boolean,
