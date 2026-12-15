@@ -201,12 +201,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 Box(Modifier.weight(1f)) { ArcanumInternalHeader("Detalhes do item", { onProductDetailChanged(null) }) }
                 OutlinedButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
-            Row {
-                TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                    Text(if (photo == null) "Adicionar foto" else "Trocar foto")
-                }
-                if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-            }
             FinanceCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -220,6 +214,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     update { repository.save(detail.copy(priority = priority)) }
                 }
                 ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                        Text(if (photo == null) "Adicionar foto" else "Trocar foto")
+                    }
+                    if (photo != null) OutlinedButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
+                }
                 val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                 if (uri != null) TextButton(onClick = {
                     try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -250,28 +250,39 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 val linkedGoal by remember(repository, detail.id) { repository.observeProductGoal(detail.id) }
                     .collectAsStateWithLifecycle(null)
                 val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
-                Text("Meta vinculada")
-                if (goals.isEmpty() && linkedGoal == null) ArcanumEmptyMessage("Crie uma meta para vincular este item.", br.com.contasalfa.app.ArcanumLineIcons.Target)
-                goals.forEach { goal ->
-                    val id = goal.account.id
-                    val selected = linkedGoal?.goalId == id
-                    FilterChip(selected, { update { repository.setProductGoal(detail.id, id.takeUnless { selected }) } },
-                        { Text(goal.account.name) }, enabled = !busy)
-                    if (selected) OverviewLine("Guardado na meta", "", formatMoney(goal.savedCents))
+                OverviewLine("Loja", "", detail.platform.ifBlank { "Sem loja" })
+                HorizontalDivider()
+                OverviewLine("Categoria", "", detail.category.ifBlank { "Sem categoria" })
+                HorizontalDivider()
+                Text("Meta vinculada", style = MaterialTheme.typography.labelLarge)
+                if (goals.isEmpty() && linkedGoal == null) {
+                    ArcanumEmptyMessage("Crie uma meta para vincular este item.", br.com.contasalfa.app.ArcanumLineIcons.Target)
                 }
-                if (linkedGoal != null) TextButton(enabled = !busy, onClick = {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    goals.forEach { goal ->
+                        val id = goal.account.id
+                        val selected = linkedGoal?.goalId == id
+                        FilterChip(selected, { update { repository.setProductGoal(detail.id, id.takeUnless { selected }) } },
+                            { Text(goal.account.name) }, enabled = !busy)
+                    }
+                }
+                goals.firstOrNull { it.account.id == linkedGoal?.goalId }?.let {
+                    OverviewLine("Guardado na meta", "", formatMoney(it.savedCents))
+                }
+                if (linkedGoal != null) OutlinedButton(enabled = !busy, onClick = {
                     update { repository.setProductGoal(detail.id, null) }
                 }) { Text("Remover vínculo com meta") }
                 if (collections.isNotEmpty()) {
-                    Text("Coleções")
-                    collections.forEach { group ->
-                        val included = membersByCollection[group.id].orEmpty().any { it.productId == detail.id }
-                        FilterChip(included, { update { repository.setCollectionProduct(group.id, detail.id, !included) } },
-                            { Text(group.name) }, enabled = !busy)
+                    HorizontalDivider()
+                    Text("Coleções", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        collections.forEach { group ->
+                            val included = membersByCollection[group.id].orEmpty().any { it.productId == detail.id }
+                            FilterChip(included, { update { repository.setCollectionProduct(group.id, detail.id, !included) } },
+                                { Text(group.name) }, enabled = !busy)
+                        }
                     }
                 }
-                OverviewLine("Loja", "", detail.platform.ifBlank { "Sem loja" })
-                OverviewLine("Categoria", "", detail.category.ifBlank { "Sem categoria" })
                 if (detail.notes.isNotBlank()) Text(detail.notes)
                 if (detail.expenseId != null) Text("Despesa vinculada")
             }
@@ -441,8 +452,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 RegistrationStep("Nome", "O que você quer comprar?"),
                 RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money, optional = true),
                 RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
-                    hint = if (collections.isEmpty()) "Nenhuma coleção cadastrada." else null,
-                    optional = true,
+                    hint = "Escolha uma coleção existente ou crie uma aqui.",
+                    optional = true, autoAdvance = false,
                     options = collections.map { RegistrationChoice(it.id, it.name, br.com.contasalfa.app.ArcanumLineIcons.Cart) },
                     choiceAction = { select ->
                         var creating by rememberSaveable { mutableStateOf(false) }

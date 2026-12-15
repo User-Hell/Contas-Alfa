@@ -62,6 +62,7 @@ internal data class RegistrationStep(
     val visible: (List<String>) -> Boolean = { true },
     val allowCustomText: Boolean = false,
     val displayValue: ((String) -> String)? = null,
+    val autoAdvance: Boolean = true,
     val choiceAction: (@Composable ((String) -> Unit) -> Unit)? = null,
     val customContent: (@Composable (String, (String) -> Unit) -> Unit)? = null,
 ) {
@@ -232,7 +233,7 @@ internal fun RegistrationWizard(
                                     RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
-                                        if (!step.swatches) pending = scope.launch { delay(choiceDelayMillis); next(index) }
+                                        if (!step.swatches && step.autoAdvance) pending = scope.launch { delay(choiceDelayMillis); next(index) }
                                     }, clear = {
                                         pending?.cancel()
                                         set(index, "")
