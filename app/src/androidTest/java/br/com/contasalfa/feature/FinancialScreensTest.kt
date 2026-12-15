@@ -95,8 +95,9 @@ class FinancialScreensTest {
             capture("extrato-navegacao")
             compose.onNodeWithText("Filtros").performScrollTo().performClick()
             compose.onNodeWithText("Filtrar lançamentos").assertIsDisplayed()
+            compose.onNodeWithText("Aplicar filtros").assertIsDisplayed()
             capture("extrato-filtros")
-            compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+            compose.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
             compose.onNodeWithText(expenseName).performScrollTo().performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Editar lançamento").fetchSemanticsNodes().isNotEmpty()
@@ -459,12 +460,12 @@ class FinancialScreensTest {
 
         compose.onNodeWithText("Filtros").performScrollTo().performClick()
         compose.onNodeWithText("Compras").performScrollTo().performClick()
-        compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
         monthScope.performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Filtros").performScrollTo().performClick()
         compose.onNodeWithText("Compras").performScrollTo().performClick()
-        compose.onNodeWithText("Aplicar filtros").performScrollTo().performClick()
+        compose.onNodeWithText("Aplicar filtros").assertIsDisplayed().performClick()
         compose.onNodeWithText("Filtros ativos: Compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(-5_000))
     }
