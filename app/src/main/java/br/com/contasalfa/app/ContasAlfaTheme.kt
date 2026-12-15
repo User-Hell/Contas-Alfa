@@ -85,6 +85,8 @@ internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
 
 internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }
 
+internal val LocalReferenceTheme = staticCompositionLocalOf { false }
+
 internal val LocalAlfaDark = staticCompositionLocalOf { true }
 
 @Composable
@@ -102,7 +104,8 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
                 readableRoleColor(color, scheme.surface) else color
         }
     }
-    CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors) {
+    CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
+        LocalReferenceTheme provides (dark && seed == DefaultAccent && overrides.isEmpty())) {
         MaterialTheme(
             colorScheme = scheme,
             shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,

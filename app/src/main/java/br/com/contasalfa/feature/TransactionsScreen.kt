@@ -435,7 +435,7 @@ private fun LedgerFilterSheet(
     lastDay: Int?,
     onDismiss: () -> Unit,
     onApply: (LedgerFilterType, String?, Int?, Int?) -> Unit,
-) {
+) = ReferenceTheme(ReferencePalette.VIOLET) {
     var selectedType by rememberSaveable { mutableStateOf(type) }
     var selectedCategory by rememberSaveable { mutableStateOf(category) }
     var start by rememberSaveable { mutableStateOf(firstDay?.toString().orEmpty()) }

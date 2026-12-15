@@ -150,6 +150,7 @@ internal fun InsightsScreen(
             else -> "Análises"
         },
         modifier = modifier,
+        referencePalette = if (section == 3) ReferencePalette.CALENDAR else ReferencePalette.SWISS,
     ) {
         InsightMonthPicker(month, maxMonth, onMonthChange)
         val margin = realizedMarginBasisPoints(budget.realBalanceCents, budget.receivedIncomeCents)

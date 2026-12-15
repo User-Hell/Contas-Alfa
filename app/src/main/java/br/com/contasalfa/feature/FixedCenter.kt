@@ -72,7 +72,7 @@ internal fun FixedCenter(
         (kind == FixedKind.ALL || item.income == (kind == FixedKind.INCOME)) &&
             (status == FixedStatus.ALL || item.settled == (status == FixedStatus.SETTLED))
     }.sortedWith(compareBy<FixedCommitment> { it.settled }.thenBy { it.due == null }.thenBy { it.due })
-    FinanceScreen(title = null) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ArcanumBackButton(onClick = onBack)
             Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

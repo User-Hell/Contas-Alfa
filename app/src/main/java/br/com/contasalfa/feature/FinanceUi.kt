@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -74,20 +75,53 @@ internal fun monthLabel(month: YearMonth): String =
     month.format(DateTimeFormatter.ofPattern("MMMM 'de' uuuu", brazil))
         .replaceFirstChar { it.titlecase(brazil) }
 
+internal enum class ReferencePalette(
+    val canvas: Color, val panel: Color, val raised: Color, val foreground: Color, val muted: Color,
+) {
+    SWISS(Color(0xFF09090B), Color(0xFF121215), Color(0xFF18181C), Color(0xFFFAFAFA), Color(0xFFA1A1AA)),
+    VIOLET(Color(0xFF121015), Color(0xFF1B1820), Color(0xFF24202B), Color(0xFFF5F3F7), Color(0xFFA199AD)),
+    CALENDAR(Color(0xFF0B0B0F), Color(0xFF13131A), Color(0xFF1A1A24), Color(0xFFF8FAFC), Color(0xFF94A3B8)),
+}
+
+@Composable
+internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () -> Unit) {
+    val current = MaterialTheme.colorScheme
+    if (palette == null || !br.com.contasalfa.app.LocalReferenceTheme.current) {
+        content()
+        return
+    }
+    MaterialTheme(
+        colorScheme = current.copy(
+            background = palette.canvas, onBackground = palette.foreground,
+            surface = palette.panel, onSurface = palette.foreground, onSurfaceVariant = palette.muted,
+            surfaceVariant = palette.raised, surfaceContainer = palette.panel,
+            surfaceContainerLow = palette.panel, surfaceContainerLowest = palette.canvas,
+            surfaceContainerHigh = palette.raised, surfaceContainerHighest = palette.raised,
+            outlineVariant = palette.foreground.copy(alpha = .08f),
+        ),
+        content = content,
+    )
+}
+
 @Composable
 internal fun FinanceScreen(
     title: String?,
     modifier: Modifier = Modifier,
     bottomSpace: Dp = 24.dp,
+    referencePalette: ReferencePalette? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, top = AlfaTokens.ScreenPadding, bottom = bottomSpace + LocalBottomBarClearance.current)),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (title != null) Text(title, style = AlfaTokens.Title)
-        content()
+    ReferenceTheme(referencePalette) {
+        val canvas = if (referencePalette != null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier
+        Column(
+            modifier = modifier.fillMaxSize().then(canvas).verticalScroll(rememberScrollState())
+                .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
+                    top = AlfaTokens.ScreenPadding, bottom = bottomSpace + LocalBottomBarClearance.current)),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (title != null) Text(title, style = AlfaTokens.Title)
+            content()
+        }
     }
 }
 
