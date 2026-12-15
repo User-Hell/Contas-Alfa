@@ -508,7 +508,7 @@ class FinancialScreensTest {
             assertEquals(portraitBounds, portrait.fetchSemanticsNode().boundsInRoot)
             awaitAmount(240_000L)
 
-            compose.onNodeWithText("Detalhes do mês").performScrollTo().performClick()
+            compose.onNodeWithText("Detalhes de contas e cartões").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Detalhes de $fixedName").performScrollTo().performClick()
             awaitText("Previsto originalmente")
             compose.onNode(hasText("Valor efetivo") and hasSetTextAction()).performScrollTo()

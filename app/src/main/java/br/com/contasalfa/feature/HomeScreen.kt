@@ -367,7 +367,7 @@ internal fun HomeScreen(
         HomeModuleGrid(visibleModules, display.halfWidth, spacing, renderModule)
         var showDetails by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showDetails = !showDetails }) {
-            Text(if (showDetails) "Recolher detalhes" else "Detalhes do mês")
+            Text(if (showDetails) "Recolher contas e cartões" else "Detalhes de contas e cartões")
         }
         if (showDetails) {
             cardShortcut()
