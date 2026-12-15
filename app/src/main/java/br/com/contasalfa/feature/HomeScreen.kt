@@ -108,6 +108,7 @@ internal fun HomeScreen(
     calendar: br.com.contasalfa.finance.FinancialCalendar? = null,
     onCalendar: () -> Unit = {},
     onCalendarDay: (LocalDate) -> Unit = {},
+    onUpcomingDay: (LocalDate) -> Unit = onCalendarDay,
     layout: HomeLayout = HomeLayout.ESSENTIAL,
     avatarFor: (MascotExpression) -> br.com.contasalfa.mascot.AvatarStyle = { br.com.contasalfa.mascot.AvatarStyle() },
     phraseFor: (MascotPresentation) -> String = { it.message },
@@ -344,7 +345,7 @@ internal fun HomeScreen(
                         compact = layout == HomeLayout.ANALYTICAL) { showSpending = true }
                     HomeModule.LIMITS -> HomeCategoryLimits(limitUsage ?: limits.map { it to br.com.contasalfa.finance.categorySpending(recent, it.name).cents },
                         display.limits, onAdjustLimits)
-                    HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, today, it, onCalendarDay, onViewOverview) }
+                    HomeModule.DUE -> onDueTool?.let { UpcomingPaymentsCard(upcoming, today, it, onUpcomingDay, onViewOverview) }
                     HomeModule.AGENDA -> HomeAgenda(calendar, layout == HomeLayout.ANALYTICAL,
                         onCalendar, onCalendarDay, agendaList, onAgendaList)
                     HomeModule.METRICS -> HomeAgendaMetrics(status, displayedInvoiceTotal, onCards ?: onStatement, onAdjustLimits, onFixedCenter) {

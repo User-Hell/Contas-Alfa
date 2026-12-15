@@ -122,6 +122,7 @@ fun ContasAlfaApp(
     var shoppingDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var extractMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryFocus by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarDateFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var dateFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var expensesOnly by rememberSaveable { mutableStateOf(false) }
     var filterRequest by rememberSaveable { mutableStateOf(0) }
@@ -184,9 +185,12 @@ fun ContasAlfaApp(
         if (limits) openDetail("planning-limits/$overviewMonth") else openTab(AppTab.PLANNING)
     }
 
-    fun openReport(month: YearMonth, destination: String, calendarHabits: Boolean = false) {
+    fun openReport(month: YearMonth, destination: String, calendarHabits: Boolean = false, calendarDay: LocalDate? = null) {
         reportMonth = month.toString()
-        if (destination == CALENDAR_ROUTE) calendarStartsInHabits = calendarHabits
+        if (destination == CALENDAR_ROUTE) {
+            calendarStartsInHabits = calendarHabits
+            calendarDateFocus = calendarDay?.toString()
+        }
         openDetail(destination)
     }
 
@@ -432,6 +436,10 @@ fun ContasAlfaApp(
                                 onPlanTool = { openDetail(ToolPage.PLAN.route) },
                                 onDueTool = { openDetail(ToolPage.DUE.route) },
                                 upcoming = due,
+                                onUpcomingDay = { day ->
+                                    val competence = br.com.contasalfa.finance.financialCompetence(day, data.summary.financialMonthStartDay)
+                                    openReport(competence, CALENDAR_ROUTE, calendarDay = day)
+                                },
                                 onBackupReminder = if (needsBackup) ({ openDetail(SETTINGS_ROUTE) }) else null,
                             )
                         }
@@ -489,8 +497,9 @@ fun ContasAlfaApp(
                             habitCategory = model.habitCategory.collectAsStateWithLifecycle(initialValue = null).value,
                             onHabitCategory = model::setHabitCategory,
                             initialHabits = calendarStartsInHabits,
+                            initialDate = calendarDateFocus?.let(LocalDate::parse),
                             onOpenDiagnostics = { openReport(month, OVERVIEW_ROUTE) },
-                            onMonthChange = { reportMonth = it.toString() },
+                            onMonthChange = { calendarDateFocus = null; reportMonth = it.toString() },
                             onOpenDay = { date -> openExtract(month, fromReport = true, day = date) },
                             onOpenEvent = { source ->
                                 when (source) {

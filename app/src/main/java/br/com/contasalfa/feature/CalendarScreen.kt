@@ -75,6 +75,7 @@ internal fun CalendarScreen(
     habitCategory: String? = null,
     onHabitCategory: (String?) -> Unit = {},
     initialHabits: Boolean = false,
+    initialDate: LocalDate? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
     context: CalendarPreferences = CalendarPreferences(),
     cards: List<Pair<String, String>> = emptyList(),
@@ -84,8 +85,8 @@ internal fun CalendarScreen(
     val habitState = rememberSaveableStateHolder()
     val today = br.com.contasalfa.DemoEnvironment.today()
     val period = calendar.period
-    var selectedDate by rememberSaveable(month.toString(), period.startDay) {
-        mutableStateOf((if (today in period) today else period.start).toString())
+    var selectedDate by rememberSaveable(month.toString(), period.startDay, initialDate?.toString()) {
+        mutableStateOf((initialDate?.takeIf { it in period } ?: if (today in period) today else period.start).toString())
     }
     var view by rememberSaveable { mutableIntStateOf(if (initialHabits) 2 else 0) }
     var chronological by rememberSaveable { mutableStateOf(false) }
