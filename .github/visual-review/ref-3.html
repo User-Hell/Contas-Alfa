@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arcanum — Aba Análises (Minimalist Swiss / Apple Dark Glass)</title>
+  <style>
+    :root {
+      --bg-outer: #000000;
+      --bg-canvas: #09090b;
+      --bg-glass: rgba(24, 24, 27, 0.72);
+      --bg-card-alt: #121215;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent-emerald: #34d399;
+      --accent-rose: #fda4af;
+      --accent-rose-solid: #f472b6;
+      --accent-sky: #93c5fd;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 18px 12px 42px;
+    }
+
+    .device-frame {
+      width: 100%;
+      max-width: 404px;
+      min-height: 840px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 40px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9);
+      position: relative;
+    }
+
+    /* Header Editorial Limpo */
+    .header-area {
+      padding: 20px 20px 12px;
+      background: rgba(9, 9, 11, 0.85);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .header-top h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .month-pill-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 4px 6px;
+    }
+
+    .m-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .m-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .scroll-area {
+      padding: 16px 18px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* 1. Bloco Editorial Aberto (Sem caixa pesada) */
+    .editorial-hero {
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .hero-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .hero-amount {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .flow-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .flow-pill {
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 11px 13px;
+    }
+
+    .flow-pill span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .flow-pill strong {
+      display: block;
+      font-size: 15.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 3px;
+    }
+
+    /* Section Header Minimalista */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: -10px;
+    }
+
+    .section-head h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* 2. Seu Desempenho — Lista Agrupada iOS / Swiss */
+    .grouped-panel {
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .perf-split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .perf-cell {
+      padding: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .perf-cell:nth-child(odd) {
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .perf-cell:nth-child(3),
+    .perf-cell:nth-child(4) {
+      border-bottom: none;
+    }
+
+    .perf-cell-lbl {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .perf-cell-val {
+      font-size: 17px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* 3. Lista Limpa com Divisores Finos */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 13px;
+    }
+
+    .list-row:last-child { border-bottom: none; }
+    .list-row span { color: var(--text-secondary); }
+    .list-row strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    .panel-footer-action {
+      width: 100%;
+      padding: 12px 15px;
+      background: rgba(255, 255, 255, 0.03);
+      border: none;
+      border-top: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    /* 4. Evolução Financeira */
+    .seg-pill-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #09090b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 3px;
+    }
+
+    .seg-pill-bar button {
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-pill-bar button.active {
+      background: #27272a;
+      color: var(--text-primary);
+    }
+
+    /* 5. Atalhos Horizontais (Carousel / Pills) + Lista de Exploração */
+    .quick-banner {
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .pill-cta {
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Explorar Análises como Lista Vertical Limpa */
+    .nav-list-item {
+      width: 100%;
+      padding: 14px 15px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .nav-list-item:last-child { border-bottom: none; }
+
+    /* Tab Bar Translúcida Estilo iOS */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: rgba(18, 18, 21, 0.92);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 9px 4px 14px;
+    }
+
+    .tb-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .tb-item.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .toast-pill {
+      position: absolute;
+      bottom: 72px;
+      left: 18px;
+      right: 18px;
+      background: #27272a;
+      border: 1px solid var(--border-strong);
+      color: #fafafa;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast-pill.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="device-frame">
+    <!-- Header Editorial -->
+    <header class="header-area">
+      <div class="header-top">
+        <h1>Análises</h1>
+        <span style="font-size:11.5px; color:var(--text-muted);">Resumo mensal</span>
+      </div>
+
+      <div class="month-pill-bar">
+        <button class="m-arrow" onclick="toast('Novembro de 2026')">‹</button>
+        <span class="m-title">Dezembro de 2026</span>
+        <button class="m-arrow" onclick="toast('Janeiro de 2027')">›</button>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <!-- 1. Hero Aberto & Tipográfico -->
+      <section class="editorial-hero">
+        <div class="hero-main-row">
+          <div>
+            <div class="hero-label">Resultado realizado</div>
+            <div class="hero-amount">R$ 2.000,00</div>
+          </div>
+
+          <div style="position:relative; width:62px; height:62px; display:flex; align-items:center; justify-content:center;">
+            <svg width="62" height="62" viewBox="0 0 62 62">
+              <circle cx="31" cy="31" r="25" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="5" />
+              <circle cx="31" cy="31" r="25" fill="none" stroke="#fda4af" stroke-width="5"
+                stroke-dasharray="126 158" stroke-linecap="round" transform="rotate(-90 31 31)" />
+            </svg>
+            <span style="position:absolute; font-size:12px; font-weight:700;">80%</span>
+          </div>
+        </div>
+
+        <div class="flow-strip">
+          <div class="flow-pill">
+            <span>Entradas recebidas</span>
+            <strong>R$ 2.500,00</strong>
+          </div>
+          <div class="flow-pill">
+            <span>Saídas realizadas</span>
+            <strong>R$ 500,00</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Seu Desempenho (Painel Único Dividido por Hairlines) -->
+      <div class="section-head">
+        <h2>Seu desempenho</h2>
+      </div>
+      <section class="grouped-panel">
+        <div class="perf-split-grid">
+          <div class="perf-cell">
+            <div>
+              <div class="perf-cell-lbl">Resultado</div>
+              <div class="perf-cell-val">R$ 2.000,00</div>
+            </div>
+            <svg width="100%" height="24" viewBox="0 0 120 24" fill="none">
+              <polyline points="4,20 26,20 48,20 70,20 92,20 116,5" stroke="#fda4af" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <circle cx="4" cy="20" r="2" fill="#fda4af"/><circle cx="26" cy="20" r="2" fill="#fda4af"/><circle cx="48" cy="20" r="2" fill="#fda4af"/><circle cx="70" cy="20" r="2" fill="#fda4af"/><circle cx="92" cy="20" r="2" fill="#fda4af"/><circle cx="116" cy="5" r="2.5" fill="#fda4af"/>
+            </svg>
+          </div>
+
+          <div class="perf-cell">
+            <div>
+              <div class="perf-cell-lbl">Despesas</div>
+              <div class="perf-cell-val">R$ 500,00</div>
+            </div>
+            <svg width="100%" height="24" viewBox="0 0 120 24" fill="none">
+              <polyline points="4,20 26,20 48,20 70,20 92,20 116,5" stroke="#fda4af" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <circle cx="4" cy="20" r="2" fill="#fda4af"/><circle cx="26" cy="20" r="2" fill="#fda4af"/><circle cx="48" cy="20" r="2" fill="#fda4af"/><circle cx="70" cy="20" r="2" fill="#fda4af"/><circle cx="92" cy="20" r="2" fill="#fda4af"/><circle cx="116" cy="5" r="2.5" fill="#fda4af"/>
+            </svg>
+          </div>
+
+          <div class="perf-cell">
+            <div>
+              <div class="perf-cell-lbl">Receitas</div>
+              <div class="perf-cell-val">R$ 2.500,00</div>
+            </div>
+            <svg width="100%" height="24" viewBox="0 0 120 24" fill="none">
+              <polyline points="4,20 26,20 48,20 70,20 92,20 116,5" stroke="#93c5fd" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <circle cx="4" cy="20" r="2" fill="#93c5fd"/><circle cx="26" cy="20" r="2" fill="#93c5fd"/><circle cx="48" cy="20" r="2" fill="#93c5fd"/><circle cx="70" cy="20" r="2" fill="#93c5fd"/><circle cx="92" cy="20" r="2" fill="#93c5fd"/><circle cx="116" cy="5" r="2.5" fill="#93c5fd"/>
+            </svg>
+          </div>
+
+          <div class="perf-cell" style="justify-content:flex-start;">
+            <div>
+              <div class="perf-cell-lbl">Taxa de resultado</div>
+              <div class="perf-cell-val">80%</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Compromissos e Saldo Previsto -->
+      <div class="section-head">
+        <h2>Compromissos e saldo previsto</h2>
+      </div>
+      <section class="grouped-panel">
+        <div class="list-row"><span>Obrigações em aberto na competência</span><strong>R$ 0,00</strong></div>
+        <div class="list-row"><span>Saldo previsto</span><strong>R$ 2.000,00</strong></div>
+        <div class="list-row"><span>Disponível agora</span><strong>R$ 2.000,00</strong></div>
+        <div class="list-row"><span>Dia a dia</span><strong>R$ 500,00</strong></div>
+        <button class="panel-footer-action" onclick="toast('Abrindo extrato do mês')">
+          <span>Ver extrato do mês</span>
+          <span style="color:var(--text-secondary);">›</span>
+        </button>
+      </section>
+
+      <!-- 4. Evolução Financeira -->
+      <div class="section-head">
+        <h2>Evolução financeira</h2>
+      </div>
+      <section class="grouped-panel" style="padding:15px; display:flex; flex-direction:column; gap:14px;">
+        <div class="seg-pill-bar">
+          <button id="p3" onclick="setPeriod('3m')">3 meses</button>
+          <button id="p6" class="active" onclick="setPeriod('6m')">6 meses</button>
+          <button id="pAll" onclick="setPeriod('all')">Tudo</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <div style="font-size:13.5px; font-weight:600;">Dezembro de 2026</div>
+            <div style="font-size:11.5px; color:var(--text-secondary);">Resultado realizado</div>
+          </div>
+          <strong style="font-size:15px; font-variant-numeric:tabular-nums;">R$ 2.000,00</strong>
+        </div>
+
+        <div>
+          <div id="evoChart" style="display:grid; grid-template-columns:repeat(6, 1fr); align-items:end; height:84px; gap:8px;"></div>
+          <div id="evoLabels" style="display:grid; grid-template-columns:repeat(6, 1fr); text-align:center; font-size:10.5px; color:var(--text-secondary); margin-top:6px;"></div>
+        </div>
+
+        <div style="border-top:1px solid var(--border-subtle); padding-top:10px; display:flex; flex-direction:column; gap:8px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-secondary);">Entradas recebidas</span><strong style="font-variant-numeric:tabular-nums;">R$ 2.500,00</strong></div>
+          <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-secondary);">Saídas realizadas</span><strong style="font-variant-numeric:tabular-nums;">R$ 500,00</strong></div>
+        </div>
+      </section>
+
+      <!-- 5. Distribuição dos Gastos -->
+      <div class="section-head">
+        <h2>Distribuição dos gastos</h2>
+        <span style="font-size:11.5px; color:var(--text-muted);">2 saídas registradas</span>
+      </div>
+      <section class="grouped-panel" style="padding:15px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:18px;">
+          <div style="position:relative; width:110px; height:110px; flex-shrink:0; display:flex; align-items:center; justify-content:center;">
+            <svg width="110" height="110" viewBox="0 0 110 110">
+              <circle cx="55" cy="55" r="44" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12" />
+              <circle cx="55" cy="55" r="44" fill="none" stroke="#93c5fd" stroke-width="12"
+                stroke-dasharray="275 277" transform="rotate(-90 55 55)" />
+            </svg>
+            <div style="position:absolute; text-align:center;">
+              <div style="font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;">R$ 500,00</div>
+              <div style="font-size:10px; color:var(--text-secondary);">Total</div>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:7px; font-size:13px;">
+            <span style="width:8px; height:8px; border-radius:50%; background:#93c5fd;"></span>
+            <span>Sem categoria</span>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+            <span>Sem categoria</span>
+            <strong style="font-variant-numeric:tabular-nums;">R$ 500,00</strong>
+          </div>
+          <div style="width:100%; height:4px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+            <div style="width:100%; height:100%; background:#93c5fd;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Banners Compactos de Ação -->
+      <div class="quick-banner" onclick="toast('Abrindo projeções')">
+        <div>
+          <div style="font-size:14px; font-weight:600;">Próximos meses</div>
+          <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">Previsão das próximas competências</div>
+        </div>
+        <span class="pill-cta">Abrir projeções</span>
+      </div>
+
+      <div class="quick-banner" onclick="toast('Abrindo diagnóstico')">
+        <div>
+          <div style="font-size:14px; font-weight:600;">O que merece sua atenção</div>
+          <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">1 sinais neste recorte.</div>
+        </div>
+        <span class="pill-cta">Abrir diagnóstico</span>
+      </div>
+
+      <!-- 7. Explorar Análises (Lista Única Limpa) -->
+      <div class="section-head">
+        <h2>Explorar análises</h2>
+      </div>
+      <section class="grouped-panel">
+        <button class="nav-list-item" onclick="toast('Abrindo Análise de gastos')">
+          <span>Análise de gastos</span>
+          <span style="color:var(--text-secondary);">›</span>
+        </button>
+        <button class="nav-list-item" onclick="toast('Abrindo Comparar períodos')">
+          <span>Comparar períodos</span>
+          <span style="color:var(--text-secondary);">›</span>
+        </button>
+        <button class="nav-list-item" onclick="toast('Abrindo Simulador financeiro')">
+          <span>Simulador financeiro</span>
+          <span style="color:var(--text-secondary);">›</span>
+        </button>
+        <button class="nav-list-item" onclick="toast('Abrindo Diagnóstico')">
+          <span>Diagnóstico</span>
+          <span style="color:var(--text-secondary);">›</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- Tab Bar Inferior -->
+    <footer class="tab-bar">
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Início</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>Extrato</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg><span>Listas</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg><span>Planejar</span></div>
+      <div class="tb-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span>Análises</span></div>
+    </footer>
+
+    <div class="toast-pill" id="toastBox"></div>
+  </div>
+
+  <script>
+    function toast(msg) {
+      const t = document.getElementById('toastBox');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove('show'), 2100);
+    }
+
+    function setPeriod(p) {
+      document.getElementById('p3').classList.toggle('active', p === '3m');
+      document.getElementById('p6').classList.toggle('active', p === '6m');
+      document.getElementById('pAll').classList.toggle('active', p === 'all');
+
+      const datasets = {
+        '3m': { labels: ['out.', 'nov.', 'dez.'], cols: 3, bars: [[0,0],[0,0],[74,16]] },
+        '6m': { labels: ['jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'], cols: 6, bars: [[0,0],[0,0],[0,0],[0,0],[0,0],[74,16]] },
+        'all': { labels: ['jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'], cols: 6, bars: [[0,0],[0,0],[0,0],[0,0],[0,0],[74,16]] }
+      };
+
+      const cfg = datasets[p];
+      const chart = document.getElementById('evoChart');
+      const lbls = document.getElementById('evoLabels');
+      chart.style.gridTemplateColumns = `repeat(${cfg.cols}, 1fr)`;
+      lbls.style.gridTemplateColumns = `repeat(${cfg.cols}, 1fr)`;
+
+      chart.innerHTML = cfg.bars.map(pair => `
+        <div style="display:flex; align-items:flex-end; justify-content:center; gap:3px; height:100%;">
+          ${pair[0] ? `<div style="width:14px; height:${pair[0]}px; background:#f472b6; border-radius:4px 4px 0 0;"></div>` : ''}
+          ${pair[1] ? `<div style="width:14px; height:${pair[1]}px; background:#f9a8d4; border-radius:4px 4px 0 0;"></div>` : ''}
+        </div>
+      `).join('');
+
+      lbls.innerHTML = cfg.labels.map(l => `<span>${l}</span>`).join('');
+    }
+
+    setPeriod('6m');
+  </script>
+</body>
+</html>

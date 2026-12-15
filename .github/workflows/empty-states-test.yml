@@ -59,3 +59,20 @@ jobs:
               printf '\nVISUAL_END\n'
             fi
           done
+
+      - name: Render offline visual references
+        if: always()
+        run: |
+          set -euo pipefail
+          browser=$(command -v google-chrome || command -v chromium)
+          for html in .github/visual-review/ref-*.html; do
+            file="$(basename "${html%.html}").png"
+            "$browser" --headless --no-sandbox --disable-gpu --disable-background-networking \
+              --host-resolver-rules='MAP * ~NOTFOUND' --no-first-run --hide-scrollbars \
+              --window-size=460,920 --user-data-dir="$RUNNER_TEMP/arcanum-render-profile" \
+              --screenshot="$RUNNER_TEMP/$file" "file://$GITHUB_WORKSPACE/$html" >/dev/null 2>&1
+            test -s "$RUNNER_TEMP/$file"
+            echo "VISUAL_BEGIN $file"
+            base64 -w 512 "$RUNNER_TEMP/$file"
+            printf '\nVISUAL_END\n'
+          done

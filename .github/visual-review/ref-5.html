@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arcanum — Projeção de compras (Minimalist Swiss / Dark Glass)</title>
+  <style>
+    :root {
+      --bg-outer: #000000;
+      --bg-canvas: #09090b;
+      --bg-card: #121215;
+      --bg-card-elevated: #18181c;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent-emerald: #34d399;
+      --accent-rose: #fda4af;
+      --accent-rose-solid: #f472b6;
+      --accent-sky: #93c5fd;
+      --accent-violet: #a78bfa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 18px 12px 42px;
+    }
+
+    .device-frame {
+      width: 100%;
+      max-width: 404px;
+      min-height: 850px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 40px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9);
+      position: relative;
+    }
+
+    /* Faixa Modo Demonstração */
+    .demo-banner {
+      background: rgba(244, 114, 182, 0.12);
+      border-bottom: 1px solid rgba(244, 114, 182, 0.22);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .demo-banner span { color: var(--text-primary); font-weight: 500; }
+    .demo-banner button {
+      background: transparent;
+      border: none;
+      color: var(--accent-sky);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Header Editorial */
+    .header-area {
+      padding: 14px 20px 12px;
+      background: rgba(9, 9, 11, 0.88);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .back-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .header-top h1 {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    /* Segmented Pill Bar (3m / 6m / 12m) */
+    .seg-pill-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 3px;
+    }
+
+    .seg-pill-bar button {
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-pill-bar button.active {
+      background: #27272a;
+      color: var(--text-primary);
+    }
+
+    .scroll-area {
+      padding: 16px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Section Header */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: -8px;
+    }
+
+    .section-head h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* Painel Agrupado Swiss */
+    .grouped-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    /* Toggle Switch Limpo */
+    .toggle-row {
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toggle-row span {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .switch {
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      background: #27272a;
+      border: 1px solid var(--border-strong);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .switch.on {
+      background: var(--accent-sky);
+      border-color: var(--accent-sky);
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #09090b;
+      transition: transform 0.2s ease;
+    }
+
+    .switch.on::after {
+      transform: translateX(18px);
+    }
+
+    /* Hero Editorial Horizonte Financeiro */
+    .editorial-hero {
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hero-eyebrow {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .hero-subperiod {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .hero-amount {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-rose);
+      margin-top: 2px;
+    }
+
+    .hero-chart-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hero-meta-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .badge-deficit {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(253, 164, 175, 0.12);
+      color: var(--accent-rose);
+    }
+
+    /* Segmented 2 Opções Interno */
+    .seg-2-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #09090b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 3px;
+    }
+
+    .seg-2-bar button {
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-2-bar button.active {
+      background: #27272a;
+      color: var(--text-primary);
+    }
+
+    /* Month Selector Pills (Jan, Fev, Mar, Abr, Mai) */
+    .month-chips {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .m-chip {
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: #09090b;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .m-chip.active {
+      background: #27272a;
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    /* Quick Banner & Panel Footer */
+    .quick-banner {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .pill-cta {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .panel-footer-action {
+      width: 100%;
+      padding: 12px 15px;
+      background: rgba(255, 255, 255, 0.025);
+      border: none;
+      border-top: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    /* Parcelas Segmentadas */
+    .seg-bar-row {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 3px;
+      margin: 8px 0 6px;
+    }
+
+    .seg-unit {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .seg-unit.paid { background: var(--accent-sky); }
+    .seg-unit.curr { background: #fafafa; }
+
+    /* Input Aporte Novo Mensal */
+    .clean-input-box {
+      background: #09090b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 9px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .clean-input-box label {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .clean-input-box input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      width: 100%;
+    }
+
+    /* Lista Mensal de Competências Futuras */
+    .forecast-row {
+      padding: 14px 15px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .forecast-row:last-child { border-bottom: none; }
+
+    .forecast-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .forecast-month {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .forecast-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .forecast-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent-rose);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .forecast-link {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 5px 11px;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Tab Bar Translúcida */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: rgba(18, 18, 21, 0.92);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 9px 4px 14px;
+    }
+
+    .tb-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .tb-item.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .toast-pill {
+      position: absolute;
+      bottom: 72px;
+      left: 18px;
+      right: 18px;
+      background: #27272a;
+      border: 1px solid var(--border-strong);
+      color: #fafafa;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast-pill.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="device-frame">
+    <!-- Faixa Modo Demonstração -->
+    <div class="demo-banner">
+      <span>Modo demonstração</span>
+      <button onclick="toast('Sair do modo demonstração')">Sair e apagar</button>
+    </div>
+
+    <!-- Header Editorial -->
+    <header class="header-area">
+      <div class="header-top">
+        <button class="back-btn" onclick="toast('Voltar para Planejar')">←</button>
+        <h1>Projeção de compras</h1>
+      </div>
+
+      <div class="seg-pill-bar">
+        <button id="h3" onclick="setHorizon('3m')">3 meses</button>
+        <button id="h6" onclick="setHorizon('6m')">6 meses</button>
+        <button id="h12" class="active" onclick="setHorizon('12m')">12 meses</button>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <!-- Switch Mostrar projeção nos itens da lista -->
+      <section class="grouped-panel">
+        <div class="toggle-row">
+          <span>Mostrar projeção nos itens da lista</span>
+          <div class="switch on" id="listSwitch" onclick="this.classList.toggle('on'); toast('Preferência atualizada')"></div>
+        </div>
+      </section>
+
+      <!-- 1. Hero Aberto: Horizonte Financeiro -->
+      <section class="editorial-hero">
+        <div>
+          <div class="hero-eyebrow">Horizonte financeiro</div>
+          <div class="hero-subperiod" id="horizonRange">Janeiro de 2027 a Dezembro de 2027</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:8px;">Margem livre acumulada</div>
+          <div class="hero-amount" id="horizonTotal">-R$ 12.552,00</div>
+        </div>
+
+        <div class="hero-chart-box">
+          <!-- Gráfico de Área / Linha Tracejada Descendente -->
+          <svg width="100%" height="64" viewBox="0 0 320 64" fill="none">
+            <defs>
+              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            <path d="M 4 8 L 316 54 L 316 60 L 4 60 Z" fill="url(#areaGrad)" />
+            <line x1="4" y1="8" x2="316" y2="54" stroke="#fafafa" stroke-width="2.2" stroke-dasharray="5 5" stroke-linecap="round" />
+          </svg>
+
+          <div class="hero-meta-strip">
+            <span style="color:var(--text-secondary);">Média mensal: <strong style="color:var(--text-primary); font-variant-numeric:tabular-nums;" id="horizonAvg">-R$ 1.046,00</strong></span>
+            <span class="badge-deficit" id="horizonDeficitCount">12 meses deficitários</span>
+          </div>
+
+          <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+            Estimativa do planejamento. Saldo disponível é apurado no mês em curso.
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Trajetória Prevista -->
+      <div class="section-head">
+        <h2>Trajetória prevista</h2>
+      </div>
+      <section class="grouped-panel">
+        <div style="padding:14px 15px; display:flex; flex-direction:column; gap:12px;">
+          <div class="seg-2-bar">
+            <button id="tRes" class="active" onclick="setTraj('res')">Resultado</button>
+            <button id="tComp" onclick="setTraj('comp')">Composição</button>
+          </div>
+
+          <div style="font-size:13px; font-weight:600;" id="trajSubtitle">Margem livre prevista</div>
+
+          <!-- Barras Negativas Jan-Jun -->
+          <div id="trajChart" style="padding:4px 0;">
+            <div style="display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; align-items:start; height:58px; border-top:1px solid var(--border-subtle);">
+              <div style="display:flex; justify-content:center;"><div style="width:18px; height:48px; background:var(--accent-rose); border-radius:0 0 4px 4px;"></div></div>
+              <div style="display:flex; justify-content:center;"><div style="width:18px; height:48px; background:var(--accent-rose); border-radius:0 0 4px 4px;"></div></div>
+              <div style="display:flex; justify-content:center;"><div style="width:18px; height:48px; background:var(--accent-rose); border-radius:0 0 4px 4px;"></div></div>
+              <div style="display:flex; justify-content:center;"><div style="width:18px; height:43px; background:var(--accent-rose); border-radius:0 0 4px 4px;"></div></div>
+              <div style="display:flex; justify-content:center;"><div style="width:18px; height:43px; background:var(--accent-rose); border-radius:0 0 4px 4px;"></div></div>
+              <div style="display:flex; justify-content:center;"><div style="width:18px; height:36px; background:var(--accent-rose); border-radius:0 0 4px 4px;"></div></div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(6, 1fr); text-align:center; font-size:11px; color:var(--text-secondary); margin-top:6px;">
+              <span>Jan</span><span>Fev</span><span>Mar</span><span>Abr</span><span>Mai</span><span>Jun</span>
+            </div>
+          </div>
+        </div>
+
+        <button class="panel-footer-action" onclick="toast('Abrindo premissas da projeção')">
+          <span>Premissas da projeção</span>
+          <span style="color:var(--text-secondary);">›</span>
+        </button>
+      </section>
+
+      <!-- 3. Corredor de Cenários -->
+      <div class="quick-banner" onclick="toast('Abrindo comparador de cenários')">
+        <div>
+          <div style="font-size:14px; font-weight:600;">Corredor de cenários</div>
+          <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">Simule variações otimistas e conservadoras</div>
+        </div>
+        <span class="pill-cta">Comparar cenários</span>
+      </div>
+
+      <!-- 4. Liberação de Compromissos -->
+      <div class="section-head">
+        <h2>Liberação de compromissos</h2>
+      </div>
+      <section class="grouped-panel" style="padding:15px; display:flex; flex-direction:column; gap:14px;">
+        <!-- Gráfico Escada Verde -->
+        <svg width="100%" height="36" viewBox="0 0 320 36" fill="none">
+          <path d="M 8 10 H 100 V 17 H 162 V 24 H 312" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <circle id="libDot" cx="8" cy="10" r="4.5" fill="#fafafa"/>
+        </svg>
+
+        <div class="month-chips" id="libChips">
+          <button class="m-chip active" onclick="selectLib(0)">Jan</button>
+          <button class="m-chip" onclick="selectLib(1)">Fev</button>
+          <button class="m-chip" onclick="selectLib(2)">Mar</button>
+          <button class="m-chip" onclick="selectLib(3)">Abr</button>
+          <button class="m-chip" onclick="selectLib(4)">Mai</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border-subtle); padding-top:10px; font-size:13px;">
+          <span style="color:var(--text-secondary);" id="libDate">Janeiro de 2027</span>
+          <strong style="font-variant-numeric:tabular-nums; font-size:14.5px;" id="libVal">R$ 2.185,50</strong>
+        </div>
+      </section>
+
+      <!-- 5. Parcelas por Compromisso -->
+      <div class="section-head">
+        <h2>Parcelas por compromisso</h2>
+      </div>
+      <section class="grouped-panel">
+        <div style="padding:14px 15px; border-bottom:1px solid var(--border-subtle);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <strong style="font-size:14px;">Mesa de trabalho</strong>
+            <span style="font-size:13px; font-weight:600; font-variant-numeric:tabular-nums;">R$ 156,00/mês</span>
+          </div>
+          <div class="seg-bar-row">
+            <div class="seg-unit paid"></div><div class="seg-unit paid"></div><div class="seg-unit curr"></div>
+            <div class="seg-unit"></div><div class="seg-unit"></div><div class="seg-unit"></div>
+            <div class="seg-unit"></div><div class="seg-unit"></div><div class="seg-unit"></div>
+            <div class="seg-unit"></div><div class="seg-unit"></div><div class="seg-unit"></div>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted);">Última parcela na agenda · Março de 2027</div>
+        </div>
+
+        <div style="padding:14px 15px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <strong style="font-size:14px;">Notebook</strong>
+            <span style="font-size:13px; font-weight:600; font-variant-numeric:tabular-nums;">R$ 210,00/mês</span>
+          </div>
+          <div class="seg-bar-row">
+            <div class="seg-unit paid"></div><div class="seg-unit paid"></div><div class="seg-unit paid"></div><div class="seg-unit paid"></div><div class="seg-unit curr"></div>
+            <div class="seg-unit"></div><div class="seg-unit"></div><div class="seg-unit"></div>
+            <div class="seg-unit"></div><div class="seg-unit"></div><div class="seg-unit"></div><div class="seg-unit"></div>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted);">Última parcela na agenda · Maio de 2027</div>
+        </div>
+      </section>
+
+      <!-- 6. Comprometimento da Renda -->
+      <div class="section-head">
+        <h2>Comprometimento da renda</h2>
+      </div>
+      <section class="grouped-panel" style="padding:15px; display:flex; flex-direction:column; gap:14px;">
+        <div class="seg-2-bar">
+          <button id="cComp" class="active" onclick="setCompMode('comp')">Compromissos</button>
+          <button id="cFull" onclick="setCompMode('full')">Plano completo</button>
+        </div>
+
+        <!-- Linha de Comprometimento + Referência 100% -->
+        <div>
+          <svg width="100%" height="56" viewBox="0 0 320 56" fill="none">
+            <path d="M 8 10 L 68 10 L 140 18 L 312 18 L 312 52 L 8 52 Z" fill="rgba(147, 197, 253, 0.08)" />
+            <line x1="8" y1="36" x2="312" y2="36" stroke="rgba(255,255,255,0.2)" stroke-dasharray="4 4" />
+            <polyline points="8,10 68,10 140,18 220,18 312,18" stroke="#93c5fd" stroke-width="2" fill="none" />
+            <circle id="compDot" cx="8" cy="10" r="4.5" fill="#fafafa" />
+          </svg>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Referência · 100%</div>
+        </div>
+
+        <div class="month-chips" id="compChips">
+          <button class="m-chip active" onclick="selectComp(0)">Jan</button>
+          <button class="m-chip" onclick="selectComp(1)">Fev</button>
+          <button class="m-chip" onclick="selectComp(2)">Mar</button>
+          <button class="m-chip" onclick="selectComp(3)">Abr</button>
+          <button class="m-chip" onclick="selectComp(4)">Mai</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border-subtle); padding-top:10px;">
+          <div style="font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;" id="compPct">242,8% da renda prevista</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Até o fim do horizonte: -40,7 p.p.</div>
+        </div>
+      </section>
+
+      <!-- 7. Economia Projetada -->
+      <div class="section-head">
+        <h2>Economia projetada</h2>
+      </div>
+      <section class="grouped-panel" style="padding:15px; display:flex; flex-direction:column; gap:14px;">
+        <div class="seg-2-bar">
+          <button id="eMetas" class="active" onclick="setEco('metas')">Metas</button>
+          <button id="eRes" onclick="setEco('res')">Reserva</button>
+        </div>
+
+        <div class="month-chips" id="ecoChips">
+          <button class="m-chip active" onclick="selectEco(0)">Jan</button>
+          <button class="m-chip" onclick="selectEco(1)">Fev</button>
+          <button class="m-chip" onclick="selectEco(2)">Mar</button>
+          <button class="m-chip" onclick="selectEco(3)">Abr</button>
+          <button class="m-chip" onclick="selectEco(4)">Mai</button>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-secondary);">Saldo inicial</span><strong style="font-variant-numeric:tabular-nums;">R$ 5.700,00</strong></div>
+          <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-secondary);">Objetivo</span><strong style="font-variant-numeric:tabular-nums;">R$ 15.100,00</strong></div>
+          <div style="width:100%; height:4px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden; margin-top:2px;">
+            <div style="width:37.7%; height:100%; background:var(--accent-sky);"></div>
+          </div>
+        </div>
+
+        <div style="font-size:12.5px; color:var(--accent-rose); line-height:1.4;">
+          Os aportes não cabem na margem da competência.
+        </div>
+
+        <div style="border-top:1px solid var(--border-subtle); padding-top:10px; display:flex; flex-direction:column; gap:8px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-secondary);">Aportes planejados nas contas</span><strong style="font-variant-numeric:tabular-nums;">R$ 950,00</strong></div>
+          <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-secondary);">Aportes novos</span><strong style="font-variant-numeric:tabular-nums;" id="aporteNovoOut">R$ 0,00</strong></div>
+        </div>
+
+        <div class="clean-input-box">
+          <label>Aporte novo mensal (R$)</label>
+          <input type="number" value="0" min="0" oninput="updateAporte(this.value)" />
+        </div>
+
+        <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+          Os aportes das contas são testados contra a margem após o plano mensal. A projeção não movimenta dinheiro.
+        </div>
+      </section>
+
+      <!-- 8. Lista Mensal de Competências (Jan a Out de 2027) -->
+      <div class="section-head">
+        <h2>Detalhamento por competência</h2>
+      </div>
+      <section class="grouped-panel" id="monthlyList"></section>
+    </div>
+
+    <!-- Tab Bar Inferior -->
+    <footer class="tab-bar">
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Início</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>Extrato</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg><span>Listas</span></div>
+      <div class="tb-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg><span>Planejar</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span>Análises</span></div>
+    </footer>
+
+    <div class="toast-pill" id="toastBox"></div>
+  </div>
+
+  <script>
+    function toast(msg) {
+      const t = document.getElementById('toastBox');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove('show'), 2100);
+    }
+
+    function setHorizon(h) {
+      ['h3', 'h6', 'h12'].forEach(id => document.getElementById(id).classList.remove('active'));
+      document.getElementById('h' + h.replace('m', '')).classList.add('active');
+
+      const map = {
+        '3m': { range: 'Janeiro de 2027 a Março de 2027', total: '-R$ 3.856,50', avg: '-R$ 1.285,50', count: '3 meses deficitários' },
+        '6m': { range: 'Janeiro de 2027 a Junho de 2027', total: '-R$ 7.035,00', avg: '-R$ 1.172,50', count: '6 meses deficitários' },
+        '12m': { range: 'Janeiro de 2027 a Dezembro de 2027', total: '-R$ 12.552,00', avg: '-R$ 1.046,00', count: '12 meses deficitários' }
+      };
+      const cfg = map[h];
+      document.getElementById('horizonRange').textContent = cfg.range;
+      document.getElementById('horizonTotal').textContent = cfg.total;
+      document.getElementById('horizonAvg').textContent = cfg.avg;
+      document.getElementById('horizonDeficitCount').textContent = cfg.count;
+    }
+
+    function setTraj(mode) {
+      document.getElementById('tRes').classList.toggle('active', mode === 'res');
+      document.getElementById('tComp').classList.toggle('active', mode === 'comp');
+      document.getElementById('trajSubtitle').textContent = mode === 'res' ? 'Margem livre prevista' : 'Composição de receitas e saídas';
+    }
+
+    function selectLib(idx) {
+      document.querySelectorAll('#libChips .m-chip').forEach((b, i) => b.classList.toggle('active', i === idx));
+      const data = [
+        { date: 'Janeiro de 2027', val: 'R$ 2.185,50', x: 8, y: 10 },
+        { date: 'Fevereiro de 2027', val: 'R$ 2.185,50', x: 75, y: 10 },
+        { date: 'Março de 2027', val: 'R$ 2.029,50', x: 140, y: 17 },
+        { date: 'Abril de 2027', val: 'R$ 2.029,50', x: 215, y: 24 },
+        { date: 'Maio de 2027', val: 'R$ 1.819,50', x: 290, y: 24 }
+      ];
+      document.getElementById('libDate').textContent = data[idx].date;
+      document.getElementById('libVal').textContent = data[idx].val;
+      document.getElementById('libDot').setAttribute('cx', data[idx].x);
+      document.getElementById('libDot').setAttribute('cy', data[idx].y);
+    }
+
+    function selectComp(idx) {
+      document.querySelectorAll('#compChips .m-chip').forEach((b, i) => b.classList.toggle('active', i === idx));
+      const data = [
+        { pct: '242,8% da renda prevista', x: 8, y: 10 },
+        { pct: '242,8% da renda prevista', x: 68, y: 10 },
+        { pct: '225,5% da renda prevista', x: 140, y: 18 },
+        { pct: '225,5% da renda prevista', x: 220, y: 18 },
+        { pct: '202,1% da renda prevista', x: 300, y: 18 }
+      ];
+      document.getElementById('compPct').textContent = data[idx].pct;
+      document.getElementById('compDot').setAttribute('cx', data[idx].x);
+      document.getElementById('compDot').setAttribute('cy', data[idx].y);
+    }
+
+    function setCompMode(m) {
+      document.getElementById('cComp').classList.toggle('active', m === 'comp');
+      document.getElementById('cFull').classList.toggle('active', m === 'full');
+    }
+
+    function selectEco(idx) {
+      document.querySelectorAll('#ecoChips .m-chip').forEach((b, i) => b.classList.toggle('active', i === idx));
+    }
+
+    function setEco(m) {
+      document.getElementById('eMetas').classList.toggle('active', m === 'metas');
+      document.getElementById('eRes').classList.toggle('active', m === 'res');
+    }
+
+    function updateAporte(val) {
+      const num = parseFloat(val) || 0;
+      document.getElementById('aporteNovoOut').textContent = 'R$ ' + num.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    }
+
+    const monthsList = [
+      { m: 'Janeiro de 2027', sub: 'Cadastros e recorrências', val: 'Déficit de R$ 1.285,50' },
+      { m: 'Fevereiro de 2027', sub: 'Cadastros e recorrências', val: 'Déficit de R$ 1.285,50' },
+      { m: 'Março de 2027', sub: 'Cadastros e recorrências', val: 'Déficit de R$ 1.285,50' },
+      { m: 'Abril de 2027', sub: 'Cadastros e recorrências', val: 'Déficit de R$ 1.129,50' },
+      { m: 'Maio de 2027', sub: 'Cadastros e recorrências', val: 'Déficit de R$ 1.129,50' },
+      { m: 'Junho de 2027', sub: 'Recorrências cadastradas', val: 'Déficit de R$ 919,50' },
+      { m: 'Julho de 2027', sub: 'Recorrências cadastradas', val: 'Déficit de R$ 919,50' },
+      { m: 'Agosto de 2027', sub: 'Recorrências cadastradas', val: 'Déficit de R$ 919,50' },
+      { m: 'Setembro de 2027', sub: 'Recorrências cadastradas', val: 'Déficit de R$ 919,50' },
+      { m: 'Outubro de 2027', sub: 'Recorrências cadastradas', val: 'Déficit de R$ 919,50' }
+    ];
+
+    document.getElementById('monthlyList').innerHTML = monthsList.map(item => `
+      <div class="forecast-row">
+        <div class="forecast-top">
+          <div>
+            <div class="forecast-month">${item.m}</div>
+            <div class="forecast-sub">${item.sub}</div>
+          </div>
+          <div class="forecast-val">${item.val}</div>
+        </div>
+        <button class="forecast-link" onclick="toast('Abrindo detalhes de ${item.m}')">Detalhes de ${item.m}</button>
+      </div>
+    `).join('');
+  </script>
+</body>
+</html>

@@ -81,10 +81,10 @@ internal data class RegistrationStep(
 }
 
 private val WizardBackground = Color(0xFF0B0D10)
-private val WizardSurface = Color(0xFF171A20)
-private val WizardField = Color(0xFF22262E)
+private val WizardSurface = Color(0xFF191C22)
+private val WizardField = Color(0xFF242830)
 private val WizardText = Color(0xFFF5F6F8)
-private val WizardMuted = Color(0xFF9AA1AE)
+private val WizardMuted = Color(0xFFA0A6B2)
 internal val RegistrationBlue = Color(0xFFAABEFF)
 internal val RegistrationGreen = Color(0xFF79C9AD)
 internal val RegistrationPink = Color(0xFFE7B0D5)
@@ -192,9 +192,15 @@ internal fun RegistrationWizard(
                                         Text(resolved(i).display(values[i]), color = accent, fontSize = 46.sp,
                                             lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
                                     }
-                                    impact(values)?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 14.sp) }
+                                    impact(values)?.let { message ->
+                                        Surface(Modifier.fillMaxWidth().padding(top = 10.dp),
+                                            shape = RoundedCornerShape(12.dp), color = WizardSurface) {
+                                            Text(message, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                color = WizardText, fontSize = 13.sp, textAlign = TextAlign.Center)
+                                        }
+                                    }
                                 }
-                                Column(Modifier.padding(top = 18.dp).clip(RoundedCornerShape(22.dp)).background(WizardSurface)) {
+                                Column(Modifier.padding(top = 18.dp).clip(RoundedCornerShape(18.dp)).background(WizardSurface)) {
                                     visible.forEachIndexed { row, i ->
                                         if (row > 0) HorizontalDivider(color = WizardField)
                                         Surface(onClick = { current = i; editing = true }, enabled = !busy, color = Color.Transparent) {
@@ -226,9 +232,22 @@ internal fun RegistrationWizard(
                                                     next(index)
                                                 }
                                             }),
-                                            textStyle = MaterialTheme.typography.headlineMedium.copy(color = WizardText, fontSize = 30.sp),
-                                            cursorBrush = SolidColor(accent), modifier = Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 8.dp))
-                                        HorizontalDivider(thickness = 2.dp, color = accent)
+                                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = WizardText),
+                                            cursorBrush = SolidColor(accent),
+                                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                                            decorationBox = { input ->
+                                                Surface(shape = RoundedCornerShape(18.dp), color = WizardSurface,
+                                                    border = BorderStroke(1.dp, WizardField)) {
+                                                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                                        contentAlignment = Alignment.CenterStart) {
+                                                        if (values[index].isBlank()) Text("Digite aqui", color = WizardMuted,
+                                                            style = MaterialTheme.typography.bodyLarge)
+                                                        input()
+                                                    }
+                                                }
+                                            },
+                                        )
                                     }
                                     RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, select = { value ->
                                         pending?.cancel()
@@ -270,6 +289,7 @@ internal fun RegistrationWizard(
                         error?.let { Text(it, Modifier.padding(top = 12.dp), color = RegistrationPink) }
                     }
                 }
+                HorizontalDivider(color = WizardField)
                 Column(Modifier.padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 22.dp)) {
                     val missing = visible.firstOrNull { !steps[it].optional && !resolved(it).answered(values[it]) }
                     Button(

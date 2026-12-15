@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arcanum — Calendário Financeiro (Nova Direção Visual)</title>
+  <style>
+    :root {
+      --bg-outer: #050507;
+      --bg-canvas: #0b0b0f;
+      --bg-surface: #13131a;
+      --bg-elevated: #1a1a24;
+      --bg-glass: rgba(255, 255, 255, 0.03);
+      --border-hairline: rgba(255, 255, 255, 0.06);
+      --border-focus: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+      --text-faint: #64748b;
+      --brand-violet: #a78bfa;
+      --brand-violet-deep: #7c3aed;
+      --brand-violet-soft: rgba(167, 139, 250, 0.12);
+      --status-green: #10b981;
+      --status-green-soft: rgba(16, 185, 129, 0.12);
+      --status-red: #f43f5e;
+      --status-red-soft: rgba(244, 63, 94, 0.12);
+      --status-sky: #38bdf8;
+      --status-amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 18px 12px 42px;
+      gap: 14px;
+    }
+
+    /* Seletor de estado no topo */
+    .control-strip {
+      width: 100%;
+      max-width: 404px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    .seg-mini {
+      display: flex;
+      background: var(--bg-canvas);
+      border-radius: 10px;
+      padding: 2px;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .seg-mini button {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .seg-mini button.active {
+      background: var(--bg-elevated);
+      color: var(--brand-violet);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+
+    /* Moldura do App */
+    .device-frame {
+      width: 100%;
+      max-width: 404px;
+      min-height: 830px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-focus);
+      border-radius: 36px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.85);
+      position: relative;
+    }
+
+    /* Top App Bar Minimalista */
+    .top-bar {
+      padding: 16px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(11, 11, 15, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .top-bar-left h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .top-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-pill-btn.accent {
+      color: var(--brand-violet);
+      border-color: rgba(167, 139, 250, 0.25);
+      background: var(--brand-violet-soft);
+    }
+
+    /* Navegador de Mês Horizontal */
+    .month-bar {
+      padding: 12px 18px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .month-selector {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .month-label {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .scroll-area {
+      padding: 10px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Tabs Estilizadas (Underline / Dock limpo sem pílulas gigantes 2x2) */
+    .filter-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .filter-strip::-webkit-scrollbar { display: none; }
+
+    .f-tab {
+      flex: 1;
+      white-space: nowrap;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .f-tab.active {
+      background: var(--brand-violet-deep);
+      border-color: var(--brand-violet);
+      color: #ffffff;
+    }
+
+    /* Card Bento Padrão */
+    .bento-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 18px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Hero Panorama Financeiro (Estilo Editorial Fintech) */
+    .hero-kpi-card {
+      background: radial-gradient(circle at top right, rgba(124, 58, 237, 0.22), transparent 65%), var(--bg-surface);
+      border: 1px solid rgba(167, 139, 250, 0.22);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .kpi-split {
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .kpi-divider {
+      width: 1px;
+      height: 34px;
+      background: var(--border-hairline);
+    }
+
+    .kpi-tag {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .kpi-num {
+      font-size: 17.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 3px;
+    }
+
+    .meter-track {
+      height: 5px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      border-radius: 999px;
+    }
+
+    /* Calendário Limpo */
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-faint);
+    }
+
+    .cal-matrix {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1 / 1.02;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .cal-cell:hover { background: var(--bg-glass); }
+    .cal-cell.active {
+      background: var(--brand-violet-deep);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
+    }
+    .cal-cell.outline {
+      border-color: var(--brand-violet);
+      background: var(--brand-violet-soft);
+    }
+
+    .cell-mini-txt { font-size: 8px; color: var(--text-dim); font-weight: 500; }
+    .dot-strip { display: flex; gap: 2.5px; height: 4px; }
+    .pip { width: 4px; height: 4px; border-radius: 50%; }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .legend-bar span { display: inline-flex; align-items: center; gap: 5px; }
+    .pip-lg { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* Botões de Ação Padronizados (Substituindo todos os links azuis soltos) */
+    .action-btn {
+      width: 100%;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--border-focus);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+
+    .action-btn.ghost-violet {
+      background: var(--brand-violet-soft);
+      border-color: rgba(167, 139, 250, 0.25);
+      color: var(--brand-violet);
+    }
+
+    .action-btn.solid-violet {
+      background: var(--brand-violet-deep);
+      border-color: var(--brand-violet);
+      color: #ffffff;
+    }
+
+    /* Lista de Lançamentos estilo Ledger / Extrato */
+    .ledger-row {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ledger-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ledger-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cat-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .status-pill {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--status-green-soft);
+      color: var(--status-green);
+      margin-top: 2px;
+    }
+
+    .val-mono {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+
+    .val-neg { color: var(--status-red); }
+    .val-pos { color: var(--status-green); }
+
+    /* Sub-switch Mês / Lista cronológica */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 11px;
+      padding: 3px;
+    }
+
+    .mode-switch button {
+      height: 30px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-switch button.active {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+
+    /* Info & Alertas */
+    .info-strip {
+      background: rgba(255,255,255,0.025);
+      border-left: 3px solid var(--brand-violet);
+      padding: 9px 12px;
+      border-radius: 0 10px 10px 0;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      line-height: 1.45;
+    }
+
+    .warn-strip {
+      background: var(--status-red-soft);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #fda4af;
+      font-weight: 600;
+    }
+
+    /* Semanas Projeções */
+    .week-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .wk-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .wk-card.active {
+      border-color: var(--brand-violet);
+      background: var(--brand-violet-soft);
+    }
+
+    /* Modal Bottom Sheet */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 5, 7, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      z-index: 50;
+    }
+
+    .sheet-backdrop.open { display: flex; }
+
+    .bottom-sheet {
+      width: 100%;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-focus);
+      border-radius: 26px 26px 0 0;
+      padding: 14px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      margin: 0 auto 4px;
+    }
+
+    .field-tile {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    /* Tab Bar Inferior */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-hairline);
+      padding: 9px 4px 13px;
+    }
+
+    .tb-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-faint);
+      font-weight: 500;
+    }
+
+    .tb-item.active {
+      color: var(--brand-violet);
+      font-weight: 700;
+    }
+
+    .toast-pill {
+      position: absolute;
+      bottom: 70px;
+      left: 18px;
+      right: 18px;
+      background: #1e1b2e;
+      border: 1px solid var(--brand-violet);
+      color: #f8fafc;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast-pill.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="control-strip">
+    <span>Cenário de visualização:</span>
+    <div class="seg-mini">
+      <button id="btnFilled" class="active" onclick="setScenario('filled')">Com dados</button>
+      <button id="btnEmpty" onclick="setScenario('empty')">Inicial</button>
+    </div>
+  </div>
+
+  <div class="device-frame">
+    <!-- Top Bar Fixa -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <h1>Calendário financeiro</h1>
+      </div>
+      <div class="top-bar-actions">
+        <button class="icon-pill-btn" onclick="selectDay(15)">Hoje</button>
+        <button class="icon-pill-btn accent" onclick="openSheet(true)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line></svg>
+          Filtros
+        </button>
+      </div>
+    </header>
+
+    <!-- Seletor de Mês -->
+    <div class="month-bar">
+      <div class="month-selector">
+        <button class="nav-circle" onclick="toast('Novembro 2026')">‹</button>
+        <span class="month-label">Dezembro 2026</span>
+        <button class="nav-circle" onclick="toast('Janeiro 2027')">›</button>
+      </div>
+      <span style="font-size:11px; color:var(--text-faint); font-weight:600;" id="activeFilterBadge">Todos os cartões</span>
+    </div>
+
+    <div class="scroll-area">
+      <!-- 4 Filtros Principais em Faixa Única -->
+      <nav class="filter-strip">
+        <button class="f-tab active" data-view="agenda" onclick="setView('agenda')">Agenda</button>
+        <button class="f-tab" data-view="fluxo" onclick="setView('fluxo')">Fluxo financeiro</button>
+        <button class="f-tab" data-view="habitos" onclick="setView('habitos')">Hábitos</button>
+        <button class="f-tab" data-view="projecoes" onclick="setView('projecoes')">Projeções</button>
+      </nav>
+
+      <!-- Área Dinâmica -->
+      <main id="mainView" style="display:flex; flex-direction:column; gap:14px;"></main>
+    </div>
+
+    <!-- Bottom Sheet de Filtros -->
+    <div class="sheet-backdrop" id="sheetModal" onclick="if(event.target===this) openSheet(false)">
+      <div class="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div style="font-size:17px; font-weight:700;">Filtros do calendário</div>
+
+        <div class="field-tile" onclick="nextCard()">
+          <div>
+            <div style="font-size:11px; color:var(--text-dim);">Cartão</div>
+            <div style="font-size:14px; font-weight:700; margin-top:2px;" id="lblCard">Todos os cartões</div>
+          </div>
+          <span style="color:var(--brand-violet); font-weight:700;">Alterar ▾</span>
+        </div>
+
+        <div class="field-tile" onclick="nextEvent()">
+          <div>
+            <div style="font-size:11px; color:var(--text-dim);">Eventos projetados</div>
+            <div style="font-size:14px; font-weight:700; margin-top:2px;" id="lblEvent">Tudo</div>
+          </div>
+          <span style="color:var(--brand-violet); font-weight:700;">Alterar ▾</span>
+        </div>
+
+        <div class="info-strip">A trajetória inclui todos os compromissos conhecidos.</div>
+
+        <button class="action-btn solid-violet" onclick="openSheet(false)">Fechar</button>
+      </div>
+    </div>
+
+    <div class="toast-pill" id="toastBox"></div>
+
+    <!-- Navegação Inferior -->
+    <footer class="tab-bar">
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Início</span></div>
+      <div class="tb-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>Extrato</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg><span>Listas</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg><span>Planejar</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span>Análises</span></div>
+    </footer>
+  </div>
+
+  <script>
+    let view = 'agenda';
+    let scenario = 'filled';
+    let selectedDay = 15;
+    let agendaSub = 'mes';
+    let habitChip = 'Valor';
+    let weekSel = 3;
+
+    const cards = ['Todos os cartões', 'Nubank', 'Inter'];
+    let cIdx = 0;
+    const events = ['Tudo', 'Receitas previstas', 'Vencimentos em aberto'];
+    let eIdx = 0;
+
+    function toast(msg) {
+      const t = document.getElementById('toastBox');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._timer);
+      window._timer = setTimeout(() => t.classList.remove('show'), 2100);
+    }
+
+    function openSheet(state) {
+      document.getElementById('sheetModal').classList.toggle('open', state);
+    }
+
+    function nextCard() {
+      cIdx = (cIdx + 1) % cards.length;
+      document.getElementById('lblCard').textContent = cards[cIdx];
+      document.getElementById('activeFilterBadge').textContent = cards[cIdx];
+    }
+
+    function nextEvent() {
+      eIdx = (eIdx + 1) % events.length;
+      document.getElementById('lblEvent').textContent = events[eIdx];
+    }
+
+    function setScenario(s) {
+      scenario = s;
+      document.getElementById('btnFilled').classList.toggle('active', s === 'filled');
+      document.getElementById('btnEmpty').classList.toggle('active', s === 'empty');
+      render();
+    }
+
+    function setView(v) {
+      view = v;
+      document.querySelectorAll('.f-tab').forEach(el => el.classList.toggle('active', el.dataset.view === v));
+      render();
+    }
+
+    function selectDay(d) {
+      selectedDay = d;
+      render();
+    }
+
+    function renderCalendar(type) {
+      const dots = scenario === 'filled'
+        ? { 2:['#10b981'], 3:['#38bdf8'], 5:['#38bdf8','#f43f5e'], 7:['#38bdf8'], 9:['#38bdf8'], 10:['#38bdf8','#38bdf8'], 11:['#38bdf8'], 13:['#38bdf8'], 15:['#38bdf8'], 17:['#f43f5e'], 20:['#f43f5e'] }
+        : { 5:['#10b981'], 15:['#38bdf8'] };
+
+      let out = `
+        <div class="bento-card">
+          <div class="cal-weekdays"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+          <div class="cal-matrix">
+            <div></div>`;
+
+      for (let d = 1; d <= 31; d++) {
+        const active = d === selectedDay;
+        if (type === 'habitos') {
+          const val = d <= 15 ? 'R$ 0' : '-';
+          out += `<button class="cal-cell ${active ? 'outline' : ''}" onclick="selectDay(${d})">${d}<span class="cell-mini-txt">${val}</span></button>`;
+        } else {
+          const dList = (type === 'agenda' || type === 'fluxo') ? (dots[d] || []) : [];
+          const pips = dList.map(c => `<span class="pip" style="background:${c}"></span>`).join('');
+          out += `<button class="cal-cell ${active ? 'active' : ''}" onclick="selectDay(${d})">${d}<div class="dot-strip">${pips}</div></button>`;
+        }
+      }
+      out += `</div>`;
+
+      if (type === 'agenda') {
+        out += `
+          <div class="legend-bar">
+            <span><i class="pip-lg" style="background:#10b981"></i>Entradas recebidas</span>
+            <span><i class="pip-lg" style="background:#38bdf8"></i>Pagamentos</span>
+            <span><i class="pip-lg" style="background:#f43f5e"></i>Previstos</span>
+            <span><i class="pip-lg" style="background:#a78bfa"></i>Atrasados</span>
+          </div>`;
+      } else if (type === 'habitos') {
+        out += `<div class="legend-bar"><span><i class="pip-lg" style="background:#f43f5e"></i>Intensidade relativa no recorte</span></div>`;
+      } else if (type === 'projecoes') {
+        out += `
+          <div class="legend-bar">
+            <span><i class="pip-lg" style="background:#10b981"></i>Receitas previstas</span>
+            <span><i class="pip-lg" style="background:#f43f5e"></i>Vencimentos em aberto</span>
+          </div>`;
+      }
+      out += `</div>`;
+      return out;
+    }
+
+    function renderDayBlock() {
+      const dd = String(selectedDay).padStart(2, '0');
+      if (selectedDay === 15) {
+        return `
+          <div class="bento-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:15px;">Dia ${dd}/12/2026</strong>
+              <span style="font-size:11px; color:var(--text-dim);">2 lançamentos</span>
+            </div>
+
+            <div class="kpi-split" style="background:var(--bg-elevated); padding:10px 12px; border-radius:12px; border:1px solid var(--border-hairline);">
+              <div>
+                <div class="kpi-tag">Entradas recebidas</div>
+                <div class="kpi-num" style="font-size:15px;">R$ 0,00</div>
+              </div>
+              <div class="kpi-divider"></div>
+              <div>
+                <div class="kpi-tag">Pagamentos realizados</div>
+                <div class="kpi-num" style="font-size:15px;">R$ 500,00</div>
+              </div>
+            </div>
+
+            <div class="ledger-row">
+              <div class="ledger-top">
+                <div class="ledger-left">
+                  <div class="cat-badge">SC</div>
+                  <div>
+                    <div style="font-size:13.5px; font-weight:700;">Sem categoria</div>
+                    <span class="status-pill">Pagamento realizado</span>
+                  </div>
+                </div>
+                <span class="val-mono">R$ 300,00</span>
+              </div>
+              <button class="action-btn" onclick="toast('Abrir lançamento: Sem categoria')">Abrir lançamento</button>
+            </div>
+
+            <div class="ledger-row">
+              <div class="ledger-top">
+                <div class="ledger-left">
+                  <div class="cat-badge">FA</div>
+                  <div>
+                    <div style="font-size:13.5px; font-weight:700;">Farmácia</div>
+                    <span class="status-pill">Pagamento realizado</span>
+                  </div>
+                </div>
+                <span class="val-mono">R$ 200,00</span>
+              </div>
+              <button class="action-btn" onclick="toast('Abrir lançamento: Farmácia')">Abrir lançamento</button>
+            </div>
+
+            <button class="action-btn ghost-violet" onclick="toast('Ver extrato do dia ${dd}/12/2026')">Ver extrato do dia</button>
+          </div>`;
+      }
+
+      return `
+        <div class="bento-card">
+          <strong style="font-size:15px;">Dia ${dd}/12/2026</strong>
+          <div class="kpi-split" style="background:var(--bg-elevated); padding:10px 12px; border-radius:12px; border:1px solid var(--border-hairline);">
+            <div><div class="kpi-tag">Entradas recebidas</div><div class="kpi-num" style="font-size:15px;">R$ 0,00</div></div>
+            <div class="kpi-divider"></div>
+            <div><div class="kpi-tag">Pagamentos realizados</div><div class="kpi-num" style="font-size:15px;">R$ 0,00</div></div>
+          </div>
+          <div class="info-strip">Nenhum evento financeiro neste dia.</div>
+          <button class="action-btn ghost-violet" onclick="toast('Ver extrato do dia ${dd}/12/2026')">Ver extrato do dia</button>
+        </div>`;
+    }
+
+    function render() {
+      const el = document.getElementById('mainView');
+      const isFilled = scenario === 'filled';
+
+      if (view === 'agenda') {
+        let html = `
+          <div class="hero-kpi-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; font-weight:700; color:var(--brand-violet); text-transform:uppercase; letter-spacing:0.05em;">Panorama do mês</span>
+              <span style="font-size:11.5px; color:var(--text-dim);">${isFilled ? '2 de 9 compromissos pagos' : 'Sem compromissos cadastrados'}</span>
+            </div>
+            <div class="kpi-split">
+              <div>
+                <div class="kpi-tag"><i class="pip-lg" style="background:#10b981"></i>Receitas recebidas</div>
+                <div class="kpi-num">${isFilled ? 'R$ 5.510,00' : 'R$ 2.500,00'}</div>
+              </div>
+              <div class="kpi-divider"></div>
+              <div>
+                <div class="kpi-tag"><i class="pip-lg" style="background:#f43f5e"></i>Contas em aberto</div>
+                <div class="kpi-num">${isFilled ? 'R$ 854,60' : 'R$ 0,00'}</div>
+              </div>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width:${isFilled ? '22%' : '0%'};"></div></div>
+          </div>
+
+          <div class="mode-switch">
+            <button class="${agendaSub==='mes'?'active':''}" onclick="agendaSub='mes';render()">Mês</button>
+            <button class="${agendaSub==='lista'?'active':''}" onclick="agendaSub='lista';render()">Lista cronológica</button>
+          </div>`;
+
+        if (agendaSub === 'mes') {
+          html += renderCalendar('agenda');
+          html += renderDayBlock();
+        } else {
+          html += `
+            <div class="bento-card">
+              <strong style="font-size:15px;">Lista cronológica</strong>
+              <div class="ledger-row">
+                <div class="ledger-top"><div><strong>15/12 · Sem categoria</strong><div style="font-size:11px; color:var(--text-dim);">Pagamento realizado</div></div><span class="val-mono">R$ 300,00</span></div>
+                <button class="action-btn" onclick="toast('Abrir lançamento')">Abrir lançamento</button>
+              </div>
+              <div class="ledger-row">
+                <div class="ledger-top"><div><strong>15/12 · Farmácia</strong><div style="font-size:11px; color:var(--text-dim);">Pagamento realizado</div></div><span class="val-mono">R$ 200,00</span></div>
+                <button class="action-btn" onclick="toast('Abrir lançamento')">Abrir lançamento</button>
+              </div>
+            </div>`;
+        }
+
+        if (isFilled) {
+          html += `
+            <div class="bento-card">
+              <strong style="font-size:15px;">Próximos compromissos</strong>
+              ${[
+                ['17/12/2026', 'Fatura · Nubank', 'R$ 359,00'],
+                ['20/12/2026', 'Música', 'R$ 21,90'],
+                ['20/12/2026', 'Nuvem', 'R$ 12,90'],
+                ['20/12/2026', 'Streaming', 'R$ 44,90']
+              ].map(r => `
+                <div class="ledger-row" style="padding:10px 12px;">
+                  <div class="ledger-top">
+                    <span><span style="color:var(--text-dim); font-size:12px;">${r[0]}</span> · <strong>${r[1]}</strong></span>
+                    <span class="val-mono">${r[2]}</span>
+                  </div>
+                </div>`).join('')}
+            </div>`;
+        }
+        el.innerHTML = html;
+      }
+
+      if (view === 'fluxo') {
+        let html = renderCalendar('fluxo');
+        html += `
+          <div class="bento-card">
+            <div>
+              <strong style="font-size:15px;">Fluxo financeiro diário</strong>
+              <div style="font-size:12px; color:var(--text-dim); margin-top:2px;">Resultado acumulado das entradas e saídas realizadas</div>
+            </div>
+            <div style="background:var(--bg-elevated); border:1px solid var(--border-hairline); border-radius:14px; padding:12px 10px 8px;">
+              <svg width="100%" height="88" viewBox="0 0 300 88" fill="none">
+                <line x1="0" y1="76" x2="300" y2="76" stroke="rgba(255,255,255,0.06)"/>
+                <path d="M 10 76 L 75 76 L 75 16 L 265 16 L 265 34 L 290 34 L 290 76 Z" fill="rgba(167,139,250,0.1)"/>
+                <polyline points="10,76 75,76 75,16" stroke="#10b981" stroke-width="2.2" fill="none"/>
+                <polyline points="75,16 265,16" stroke="#38bdf8" stroke-width="2.2" fill="none"/>
+                <polyline points="265,16 265,34 290,34" stroke="#f43f5e" stroke-width="2.2" fill="none"/>
+                <circle cx="278" cy="34" r="4.5" fill="#38bdf8"/>
+              </svg>
+              <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); margin-top:4px;">
+                <span>01/12/2026</span><span>15/12/2026</span>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Resultado anterior</span><span class="val-mono">R$ 2.500,00</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Movimentação líquida</span><span class="val-mono val-neg">-R$ 500,00</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Resultado acumulado</span><span class="val-mono">R$ 2.000,00</span></div>
+          </div>`;
+        html += renderDayBlock();
+        el.innerHTML = html;
+      }
+
+      if (view === 'habitos') {
+        const dd = String(selectedDay).padStart(2, '0');
+        let html = `
+          <div class="bento-card">
+            <div>
+              <strong style="font-size:15px;">Hábitos de consumo</strong>
+              <div style="font-size:12px; color:var(--text-dim); margin-top:2px;">Aquisições registradas em Compras, na data da aquisição.</div>
+            </div>
+            <button class="action-btn ghost-violet" onclick="toast('Explorar diagnósticos desta competência')">Explorar diagnósticos desta competência</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${['Valor','Frequência','Pequenos gastos'].map(c => `<button class="f-tab ${habitChip===c?'active':''}" style="flex:0 1 auto;" onclick="habitChip='${c}';render()">${c}</button>`).join('')}
+            </div>
+            <button class="action-btn" style="justify-content:space-between; padding:0 14px;" onclick="toast('Categorias')"><span>Todas as categorias</span><span>▾</span></button>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="ledger-row" style="gap:3px;"><span style="font-size:11px; color:var(--text-dim);">Total</span><span class="val-mono">R$ 0,00</span></div>
+              <div class="ledger-row" style="gap:3px;"><span style="font-size:11px; color:var(--text-dim);">Aquisições</span><span class="val-mono">0</span></div>
+              <div class="ledger-row" style="gap:3px;"><span style="font-size:11px; color:var(--text-dim);">Média</span><strong style="font-size:13px;">Sem aquisições</strong></div>
+              <div class="ledger-row" style="gap:3px;"><span style="font-size:11px; color:var(--text-dim);">Maior sequência no período</span><span class="val-mono">0 dia(s)</span></div>
+            </div>
+          </div>`;
+        html += renderCalendar('habitos');
+        html += `
+          <div class="bento-card">
+            <strong style="font-size:15px;">Dia ${dd}/12/2026</strong>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Total</span><span class="val-mono">R$ 0,00</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Aquisições</span><span class="val-mono">0</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Média</span><strong>Sem aquisições</strong></div>
+            <div class="info-strip">Nenhuma aquisição registrada neste dia.</div>
+          </div>`;
+        el.innerHTML = html;
+      }
+
+      if (view === 'projecoes') {
+        const sVal = isFilled ? '-R$ 1.593,90' : 'R$ 2.000,00';
+        const sCls = isFilled ? 'val-neg' : '';
+        const dStart = isFilled ? '16/12/2026' : '15/12/2026';
+
+        let html = renderCalendar('projecoes');
+        html += `
+          <div class="bento-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong style="font-size:14px;">Saldo inicial de referência</strong>
+                <div style="font-size:11.5px; color:var(--text-dim);">01/12/2026</div>
+              </div>
+              <span style="font-size:12px; color:var(--text-dim);">Sem valor informado</span>
+            </div>
+            <button class="action-btn" onclick="toast('Informar saldo inicial')">Informar saldo inicial</button>
+          </div>
+
+          <div class="bento-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <strong style="font-size:15px;">Trajetória projetada</strong>
+                <div style="font-size:11.5px; color:var(--text-dim);">Realizado sem reservas · ${dStart}</div>
+              </div>
+              <span class="val-mono ${sCls}">${sVal}</span>
+            </div>
+            <div class="info-strip">Projeção da competência com receitas e vencimentos conhecidos. Exclui gastos futuros variáveis.</div>
+            ${isFilled ? `<div class="warn-strip"><span>Vencidos sem nova data</span><strong class="val-mono">R$ 185,00</strong></div>` : ''}
+            <div style="background:var(--bg-elevated); border:1px solid var(--border-hairline); border-radius:14px; padding:12px 10px 8px;">
+              <svg width="100%" height="76" viewBox="0 0 300 76" fill="none">
+                ${isFilled
+                  ? `<polyline points="10,24 24,24 24,46 95,46 95,52 125,52 125,58 150,58 150,34 290,34" stroke="#a78bfa" stroke-width="2.2" stroke-dasharray="4 3" fill="none"/><line x1="150" y1="34" x2="150" y2="58" stroke="#10b981" stroke-width="2.4"/><circle cx="16" cy="24" r="4.5" fill="#38bdf8"/>`
+                  : `<line x1="10" y1="22" x2="290" y2="22" stroke="#a78bfa" stroke-width="2.2" stroke-dasharray="5 4"/><circle cx="18" cy="22" r="4.5" fill="#38bdf8"/>`
+                }
+              </svg>
+              <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); margin-top:4px;">
+                <span>${dStart}</span><span>31/12/2026</span>
+              </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Saldo anterior</span><span class="val-mono ${sCls}">${sVal}</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Receitas previstas</span><span class="val-mono">R$ 0,00</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Vencimentos em aberto</span><span class="val-mono">R$ 0,00</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Saldo projetado</span><span class="val-mono ${sCls}">${sVal}</span></div>
+          </div>
+
+          <div class="bento-card">
+            <div>
+              <strong style="font-size:15px;">Concentração de compromissos</strong>
+              <div style="font-size:12px; color:var(--text-dim); margin-top:2px;">Receitas previstas e vencimentos em aberto na competência. Gastos variáveis futuros ficam fora deste recorte.</div>
+            </div>
+
+            <div class="week-strip">
+              ${[
+                {w:1, a:'01/12', b:'07/12', p:0, n:0},
+                {w:2, a:'08/12', b:'14/12', p:0, n:isFilled?6:0},
+                {w:3, a:'15/12', b:'21/12', p:0, n:isFilled?12:0},
+                {w:4, a:'22/12', b:'28/12', p:isFilled?14:0, n:isFilled?6:0},
+                {w:5, a:'29/12', b:'31/12', p:0, n:0}
+              ].map(x => `
+                <button class="wk-card ${weekSel===x.w?'active':''}" onclick="weekSel=${x.w};render()">
+                  <span style="font-size:10.5px; font-weight:700;">Sem. ${x.w}</span>
+                  <div style="height:32px; display:flex; flex-direction:column; justify-content:center; align-items:center; width:20px;">
+                    ${x.p ? `<div style="width:14px; height:${x.p}px; background:#10b981; border-radius:3px 3px 0 0;"></div>` : ''}
+                    <div style="width:100%; height:1px; background:rgba(255,255,255,0.2);"></div>
+                    ${x.n ? `<div style="width:14px; height:${x.n}px; background:#f43f5e; border-radius:0 0 3px 3px;"></div>` : ''}
+                  </div>
+                  <span style="font-size:9px; color:var(--text-dim); line-height:1.2;">${x.a}<br>${x.b}</span>
+                </button>`).join('')}
+            </div>
+
+            <div class="legend-bar">
+              <span><i class="pip-lg" style="background:#10b981"></i>Receitas previstas</span>
+              <span><i class="pip-lg" style="background:#f43f5e"></i>Vencimentos em aberto</span>
+            </div>
+
+            <div style="font-size:12.5px; font-weight:700;">Semana ${weekSel} · 15/12/2026 a 21/12/2026</div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Receitas previstas</span><span class="val-mono">R$ 0,00</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Vencimentos em aberto</span><span class="val-mono">${isFilled?'R$ 438,70':'R$ 0,00'}</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px;"><span style="color:var(--text-dim);">Diferença no intervalo</span><span class="val-mono ${isFilled?'val-neg':''}">${isFilled?'-R$ 438,70':'R$ 0,00'}</span></div>
+
+            <div class="info-strip">
+              ${isFilled
+                ? 'Há vencimentos sem receitas previstas no intervalo. A diferença não expressa o saldo disponível.'
+                : 'Nenhum compromisso em aberto ou receita prevista no intervalo.'}
+            </div>
+
+            ${isFilled ? `
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button class="action-btn" onclick="setView('agenda');selectDay(17)">Ver 17/12 na agenda</button>
+                <button class="action-btn" onclick="setView('agenda');selectDay(20)">Ver 20/12 na agenda</button>
+              </div>` : ''}
+          </div>
+
+          <div class="bento-card">
+            <strong style="font-size:15px;">Dia ${String(selectedDay).padStart(2,'0')}/12/2026</strong>
+            <div class="info-strip">Nenhuma receita prevista ou vencimento em aberto neste dia.</div>
+          </div>`;
+        el.innerHTML = html;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

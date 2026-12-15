@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arcanum — Formulários redesenhados</title>
+<meta name="claude:search" content="Protótipo interativo dos formulários de cadastro do app financeiro Arcanum: novo gasto e receita, limite, meta, movimentar dinheiro, conta fixa, compra, cartão e imprevisto. Mostra o antes e o depois, com teclado numérico próprio, chips e faixa de impacto. Visual de app Android em tema escuro.">
+<style>
+:root{--pg:#f4f5f8;--pt:#1b1e25;--ps:#5b6272;--pc:#fff;--pb:#c9cdd6;--pa:#3b5bdb}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--pg:#101216;--pt:#eceef2;--ps:#a0a6b2;--pc:#191c22;--pb:#3a3f4a;--pa:#aabeff}}
+:root[data-theme="dark"]{--pg:#101216;--pt:#eceef2;--ps:#a0a6b2;--pc:#191c22;--pb:#3a3f4a;--pa:#aabeff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--pg);color:var(--pt);font:15px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.top{max-width:860px;margin:auto;padding:16px}h1{font-size:22px;margin:0 0 4px}.top p{margin:0;color:var(--ps);font-size:14px}
+.tbs{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 12px;max-width:860px;margin:auto;scrollbar-width:none}.tbs::-webkit-scrollbar{display:none}
+.tb{flex:none;height:36px;min-width:76px;padding:0 16px;border-radius:18px;border:.5px solid var(--pb);background:none;color:var(--ps);font:inherit;font-size:13px}
+.tb.on{background:var(--pa);color:var(--pg);border-color:var(--pa);font-weight:600}
+.wrap{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:24px;max-width:860px;margin:auto;padding:0 16px 32px;align-items:start}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.notes{background:var(--pc);border-radius:16px;padding:14px 18px;font-size:14px}.notes h2{font-size:15px;margin:0 0 4px}.notes ul{padding-left:18px;margin:6px 0}.notes li{margin:6px 0}.hint{color:var(--ps);font-size:13px;margin-top:10px}
+.ab{display:flex;gap:8px;margin-bottom:10px}
+.ph{position:relative;width:min(390px,100%);height:820px;background:#0b0d10;border-radius:32px;border:1px solid #2a2e36;display:flex;flex-direction:column;overflow:hidden;color:#f5f6f8;--s:#191c22;--f:#242830;--m:#a0a6b2;--a:#aabeff;--p:#79c9ad;--x:#e7b0d5;--w:#e9c77d}
+.hd{display:flex;align-items:center;padding:10px 8px 4px 56px}.hd b{flex:1;text-align:center;font-size:17px;font-weight:600}.cl{width:48px;height:48px;border:0;background:none;color:#f5f6f8;font-size:18px}
+.bd{flex:1;overflow:auto;padding:0 16px 8px}
+.seg{display:flex;background:var(--f);border-radius:14px;padding:4px;margin:4px 0 8px}.seg button{flex:1;height:40px;border:0;border-radius:11px;background:none;color:var(--m);font:inherit;font-size:14px}.seg .on{background:var(--s);color:#f5f6f8;font-weight:600}
+.lb{text-align:center;color:var(--m);font-size:12px;margin-top:6px}
+.amt{text-align:center;padding:2px 0 4px;font-size:44px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.c-x{color:var(--x)}.c-p{color:var(--p)}.c-a{color:var(--a)}
+.cur{display:inline-block;width:2px;height:.85em;background:currentColor;margin-left:3px;vertical-align:-.08em;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.cur{animation:none}}
+.imp{margin:6px 0 10px;padding:8px 12px;border-radius:12px;background:var(--s);font-size:13px;color:var(--m);text-align:center}.imp b{color:#f5f6f8}.imp.al b{color:var(--w)}
+.cr{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.cr::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;min-width:76px;padding:0 16px;border-radius:18px;border:.5px solid #3a3f4a;background:none;color:var(--m);font:inherit;font-size:13px}.chip.on{background:var(--a);color:#0b0d10;font-weight:600;border-color:var(--a)}
+.sw{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid transparent}.sw.on{border-color:#fff}
+.sec{font-size:12px;color:var(--m);margin:4px 0 6px}
+.grp{background:var(--s);border-radius:18px;margin:4px 0 10px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 16px;border-top:1px solid #23272e}.row:first-child{border-top:0}
+.row .v{flex:1;min-width:0}.row .l{font-size:12px;color:var(--m)}.row .r{color:var(--m);font-size:14px}
+.row input{background:none;border:0;color:inherit;font:inherit;font-size:16px;width:100%;outline:0;padding:0}
+.ic{width:32px;height:32px;border-radius:10px;background:var(--f);display:grid;place-items:center;font-size:15px;flex:none}
+.st{display:flex;align-items:center;gap:10px}.st button{width:36px;height:36px;border-radius:50%;border:0;background:var(--f);color:#fff;font-size:18px}.st b{min-width:22px;text-align:center}
+.tg{width:48px;height:28px;border-radius:14px;background:var(--f);position:relative;flex:none}.tg.on{background:var(--a)}.tg:after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:#f5f6f8;transition:left .2s}.tg.on:after{left:24px;background:#0b0d10}
+.cd{border-radius:20px;padding:16px;height:118px;display:flex;flex-direction:column;justify-content:space-between;color:#1b1630;margin:4px 0 10px;background:#c5aef7;font-weight:600}.cd span{font-size:13px;font-weight:500}
+.ft{padding:8px 16px 0;background:#0b0d10}
+.cta{width:100%;height:52px;border-radius:26px;border:0;background:var(--a);color:#0b0d10;font:inherit;font-size:16px;font-weight:600}.cta.c-x{background:var(--x);color:#0b0d10}.cta.c-p{background:var(--p);color:#0b0d10}
+.ghost{width:100%;height:40px;background:none;border:0;color:var(--a);font:inherit;font-size:14px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px 8px 10px}.kp button{height:44px;border:0;background:none;color:#f5f6f8;font:inherit;font-size:22px;border-radius:12px}.kp button:active{background:var(--f)}
+.ts{position:absolute;left:16px;right:16px;bottom:330px;background:#2f3440;padding:12px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}.ts.show{opacity:1}
+.bx{background:var(--f);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px}.bx small{display:block;color:var(--m);font-size:11px}.em{color:var(--m);font-size:12px;text-align:center;margin-top:120px}
+</style>
+</head>
+<body>
+<div class="top"><h1>Formulários de cadastro — antes e depois</h1><p>Toque nos chips, nos botões e no teclado numérico: tudo funciona. Dados fictícios; os emojis são provisórios, no app entra o conjunto de ícones definido no item A-03.</p></div>
+<div class="tbs" id="tabs"></div>
+<div class="wrap"><div><div class="ab" id="ab"><button class="tb on" data-old="0">Depois (proposta)</button><button class="tb" data-old="1">Antes (atual)</button></div><div class="ph" id="ph"></div></div><div class="notes" id="nt"></div></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const R=v=>'R$ '+(Math.abs(v)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const S={f:'gasto',s:0,c:0,old:0,n:1,dia:5,fe:20,ve:27};
+const nm=x=>Array.isArray(x)?x[1]:x,ic=x=>Array.isArray(x)?x[0]+' ':'';
+const ch=(g,a,on=0)=>'<div class="cr">'+a.map((x,i)=>`<button class="chip${i==on?' on':''}" data-g="${g}" data-v="${nm(x)}">${ic(x)}${nm(x)}</button>`).join('')+'</div>';
+const sel=g=>{const e=$(`[data-g="${g}"].on`);return e?e.dataset.v:''};
+const row=(i,l,v,r)=>`<div class="row"><span class="ic">${i}</span><div class="v">${l?`<div class="l">${l}</div>`:''}${v}</div>${r||''}</div>`;
+const grp=(...a)=>`<div class="grp">${a.join('')}</div>`;
+const inp=(v,p,id)=>`<input ${id?`id="${id}" `:''}value="${v||''}" placeholder="${p||''}">`;
+const st=k=>`<div class="st"><button data-k="${k}" data-d="-1" aria-label="Diminuir">−</button><b id="v_${k}">${S[k]}</b><button data-k="${k}" data-d="1" aria-label="Aumentar">+</button></div>`;
+const tg=on=>`<div class="tg${on?' on':''}" role="switch" tabindex="0"></div>`;
+const sw=(g,a)=>'<div class="cr">'+a.map((c,i)=>`<button class="sw${i?'':' on'}" data-g="${g}" data-v="${c}" style="background:${c}" aria-label="Cor ${i+1}"></button>`).join('')+'</div>';
+const sec=t=>`<div class="sec">${t}</div>`;
+const CATS=[['🍴','Alimentação'],['🚌','Transporte'],['🎮','Lazer'],['💊','Saúde'],['🏠','Casa'],['＋','Nova']];
+const INC=[['💼','Salário'],['🧾','Freelance'],['↩','Reembolso'],['✦','Outros'],['＋','Nova']];
+const LIM={Alimentação:[30000,24000],Transporte:[30000,13500]};
+const MAP={Mercado:'Alimentação',Ônibus:'Transporte',Padaria:'Alimentação',Salário:'Salário',Reembolso:'Reembolso'};
+const TAB={gasto:'Gasto / Receita',lim:'Limite',meta:'Meta',mov:'Movimentar',fixo:'Conta fixa',compra:'Compra',cartao:'Cartão',imp:'Imprevisto'};
+const F={
+gasto:{t:()=>S.s?'Nova receita':'Novo gasto',seg:['Gasto','Receita'],lab:()=>'Valor',col:()=>S.s?'p':'x',cta:()=>S.s?'Salvar receita':'Salvar gasto',ok:()=>S.s?'Receita salva':'Gasto salvo',two:1,
+body:()=>grp(row('✎','Descrição',inp(S.s?'Salário':'Mercado','','ds')))+ch('sug',S.s?['Salário','Reembolso']:['Mercado','Ônibus','Padaria'],-1)+sec('Categoria')+ch('cat',S.s?INC:CATS)+sec('Quando')+ch('dt',['Hoje','Ontem','Outra…'])+sec(S.s?'Recebido em':'Pago com')+ch('pay',S.s?['Conta','Pix','Dinheiro']:['Débito','Dinheiro','Pix','Cartão'])+`<div id="cx" hidden>${grp(row('💳','Cartão','Nubank','<span class="r">▸</span>'),row('🔢','Parcelas','<span id="pt"></span>',st('n')))}</div><button class="ghost" id="mb">Mais detalhes ▾</button><div id="mais" hidden>${grp(row('📝','Observação',inp('','Opcional')),row('🧾','Recibo','<span class="r">Escanear ou anexar</span>'))}</div>`,
+nt:['<b>F-02</b> Valor primeiro, com cursor e teclado numérico próprio: nada de teclado do sistema cobrindo campos. Digite 5-0-0-0 e veja R$ 50,00.','<b>F-03</b> Gasto e Receita na mesma folha; a cor do valor muda.','<b>F-04/05/06</b> Categoria, data e pagamento viram chips. O caso comum (Hoje, Débito) não exige toque extra. Escolha Cartão para ver as parcelas.','<b>F-07</b> Frequentes preenchem descrição e categoria juntos.','<b>F-08</b> Faixa de impacto no limite da categoria: mude para Transporte, ou digite um valor alto. Só informa, nunca bloqueia.','<b>F-10</b> Botão fixo, Salvar e adicionar outro, Desfazer depois de salvar.']},
+lim:{t:()=>'Novo limite',lab:()=>'Limite mensal',col:()=>'a',cta:()=>'Salvar limite',ok:'Limite salvo',
+body:()=>sec('Categoria')+ch('cat',CATS.slice(0,5).concat([['＋','Nova']]))+sec('Avisar ao atingir')+ch('al',['70%','80%','90%'],1)+grp(row('🎨','Cor','',''),`<div class="row">${sw('cor',['#aabeff','#79c9ad','#e9c77d','#e7b0d5']).replace('class="cr"','class="cr" style="padding:0"')}</div>`,row('🔁','Renovar todo mês','',tg(1))),
+nt:['Mesma folha dos outros formulários: valor no topo, escolhas em chips, aviso em linha.','A faixa de média ajuda a calibrar o limite (ele só informa; o valor é seu).','Ordem do contrato mantida: categoria, valor, prévia e personalização.']},
+meta:{t:()=>'Nova meta',lab:()=>'Valor-alvo',col:()=>'p',cta:()=>'Criar meta',ok:'Meta criada',
+body:()=>grp(row('🎯','Nome',inp('Viagem','','mn')),row('📅','Data-alvo (opcional)','','<span class="r">Definir ▸</span>'))+sec('Cor')+sw('cor',['#e9c77d','#aabeff','#e7b0d5','#79c9ad'])+sec('Aporte mensal planejado')+ch('ap',['R$ 100','R$ 200','R$ 300','R$ 500'],2),
+nt:['O valor-alvo é o herói, como no gasto; sem caixa em repouso.','A faixa mostra quando a meta conclui no ritmo escolhido: troque o aporte e veja mudar.','Aporte planejado não é dinheiro guardado (regra do 93 mantida).']},
+mov:{t:()=>'Movimentar dinheiro',seg:['Aportar','Retirar'],lab:()=>'Valor',col:()=>S.s?'x':'p',cta:()=>S.s?'Retirar':'Aportar',ok:'Movimentação feita',
+body:()=>sec('Meta')+ch('meta',['Impressora 3D','Computador','Viagem','Reserva'])+sec('Quando')+ch('dt',['Hoje','Ontem','Outra…']),
+nt:['Segmentos Aportar/Retirar iguais, como no contrato.','Faixa mostra o saldo livre depois da operação, e avisa se faltar.','Movimentação interna: não vira receita nem despesa de consumo.']},
+fixo:{t:()=>S.s?'Receita fixa':'Despesa fixa',seg:['Despesa fixa','Receita fixa'],lab:()=>'Valor mensal',col:()=>S.s?'p':'x',cta:()=>S.s?'Salvar receita fixa':'Salvar conta fixa',ok:'Salvo em Fixos',two:1,
+body:()=>grp(row('✎','Nome',inp(S.s?'Salário':'Aluguel')),row('🏠','Categoria','Casa','<span class="r">▸</span>'))+sec('Repete')+ch('rep',['Mensal','Semanal','Anual'])+grp(row('📅','Dia do mês','',st('dia')),row('⏳','Começa em','dez 2026','<span class="r">▸</span>'),row('🔔','Lembrete','',tg(1))),
+nt:['Dois formulários viram um só (contrato M12), trocando por segmento.','Faixa mostra o total comprometido antes e depois.','Periodicidade em chips; dia do mês em stepper grande, sem seletor extra.']},
+compra:{t:()=>'Novo item',lab:()=>'Preço estimado',col:()=>'a',cta:()=>'Adicionar à lista',ok:'Item adicionado',
+body:()=>grp(row('✎','Nome',inp('Luminária')),row('🏬','Loja',inp('Loja X')),row('🔗','Link',inp('','https://…')),row('💬','Comentários',inp('','Opcional')))+sec('Prioridade')+ch('pr',['Baixa','Média','Alta'],1)+sec('Coleção')+ch('col',['Casa nova','Tech',['＋','Nova']]),
+nt:['Compras ganham loja, link e comentários (pedido explícito do contrato).','Faixa "cabe no orçamento" já aprovada, agora ao vivo enquanto você digita.','Prioridade e coleção em chips: sem listas suspensas.']},
+cartao:{t:()=>'Novo cartão',lab:()=>'Limite total',col:()=>'a',cta:()=>'Salvar cartão',ok:'Cartão salvo',
+body:()=>`<div class="cd" id="cd"><b id="cn2">Nubank</b><span id="cl"></span></div>`+grp(row('✎','Nome',inp('Nubank','','cn')),row('✂','Fechamento (dia)','',st('fe')),row('📆','Vencimento (dia)','',st('ve')))+sec('Cor do cartão')+sw('cor',['#c5aef7','#f5c69a','#9fd8c0','#9db5ff']),
+nt:['O cartão se desenha enquanto você preenche (nome, limite, cor).','Fechamento e vencimento em steppers, sem número de cartão (contrato).','Faixa lembra o ciclo: fecha dia X, vence dia Y.']},
+imp:{t:()=>'Imprevisto financeiro',lab:()=>'Valor',col:()=>'x',cta:()=>'Adicionar hipótese',ok:'Hipótese adicionada',
+body:()=>sec('Tipo')+ch('tp',['Despesa pontual','Redução de renda','Mais despesas'])+sec('Início')+ch('ini',['Este mês','Próximo mês','Outra…'])+sec('Duração')+ch('dur',['Uma vez','3 meses','6 meses','Sem fim'],1)+grp(row('✎','Descrição','<input placeholder="Opcional">')),
+nt:['Tipo, início e duração viram chips; a duração muda o impacto ao vivo.','Lembrete fixo de que o Simulador é isolado dos registros reais.']}
+};
+const OLD=`<div class="hd"><b>Novo gasto</b><button class="cl">✕</button></div><div class="bd"><div class="amt c-x" style="font-size:36px">R$ 50,00</div><div class="bx"><small>Descrição</small>Mercado</div><div style="display:flex;gap:8px"><div class="bx" style="flex:1"><small>Categoria</small>Alimentação</div><div class="bx" style="flex:1"><small>Data</small>04 dez</div></div><div class="bx"><small>Forma de pagamento</small>Débito</div><div class="bx" style="height:64px"><small>Observação (opcional)</small></div><button class="cta">Salvar gasto</button><p class="em">área vazia, e o teclado do sistema disputa espaço com os campos</p></div>`;
+const OLDN=['Valor em destaque, mas sem sinal de que é editável.','Cinco caixas empilhadas, rótulos de 11 sp.','Categoria, data e pagamento abrem seletores: toques extras para o caso comum.','Sem troca Gasto/Receita, sem impacto no limite, metade da tela vazia.'];
+function upd(){
+const d=F[S.f],c=S.c;let h='',al=0;
+$('#amt').innerHTML=R(c)+'<span class="cur"></span>';
+if(S.f=='gasto'){if(S.s)h=`Saldo real depois: <b>${R(65000+c)}</b>`;else{const k=sel('cat'),l=LIM[k];if(l){const r=l[0]-l[1]-c;if(r>=0)h=`${k} · restam <b>${R(r)}</b> de ${R(l[0])}`;else{h=`Passa <b>${R(-r)}</b> do limite de ${k}`;al=1}}}
+const cx=$('#cx');if(cx){cx.hidden=S.s||sel('pay')!='Cartão';$('#pt').textContent=S.n+'× de '+R(Math.round(c/S.n))}}
+else if(S.f=='lim'){h=`Média dos últimos 3 meses em ${sel('cat')}: <b>R$ 280,00</b>`;if(c&&c<28000){h+=' · limite abaixo da média';al=1}}
+else if(S.f=='meta'){const ap=(parseInt(sel('ap').replace(/\D/g,''))||0)*100,m=c&&ap?Math.ceil(c/ap):0;if(m){const dt=new Date(2026,11+m,1).toLocaleDateString('pt-BR',{month:'short',year:'numeric'});h=`No ritmo de <b>${sel('ap')}/mês</b> conclui em <b>${dt}</b> (${m} meses)`}else h='Defina o valor-alvo'}
+else if(S.f=='mov'){if(!S.s){const r=35000-c;if(r>=0)h=`Saldo livre depois: <b>${R(r)}</b>`;else{h=`Faltam <b>${R(-r)}</b> no saldo livre`;al=1}}else{if(c>54000){h='Retirada maior que o guardado';al=1}else h=`Guardado em ${sel('meta')} depois: <b>${R(54000-c)}</b>`}}
+else if(S.f=='fixo'){h=S.s?`Receitas recorrentes: ${R(100000)} → <b>${R(100000+c)}</b>`:`Total comprometido: ${R(164000)} → <b>${R(164000+c)}</b>`}
+else if(S.f=='compra'){const r=50000-c;if(r>=0)h=`Disponível ${R(50000)} → <b>${R(r)}</b> · cabe no orçamento`;else{h=`Passa <b>${R(-r)}</b> do disponível`;al=1}}
+else if(S.f=='cartao'){h=`Fecha dia <b>${S.fe}</b> · vence dia <b>${S.ve}</b>`;$('#cl').textContent='Limite '+R(c);$('#cd').style.background=sel('cor')||'#c5aef7'}
+else if(S.f=='imp'){const m={'Uma vez':1,'3 meses':3,'6 meses':6,'Sem fim':12}[sel('dur')]||1;h=`Impacto em 12 meses: <b>−${R(c*m)}</b> · isolado dos registros reais`}
+const e=$('#imp');e.innerHTML=h;e.hidden=!h;e.className='imp'+(al?' al':'')}
+function notes(l){$('#nt').innerHTML='<h2>O que mudou</h2><ul>'+l.map(x=>`<li>${x}</li>`).join('')+'</ul>'+(S.old?'':'<p class="hint">Experimente digitar valores e trocar as opções para ver a faixa de impacto reagir.</p>')}
+function draw(){
+const d=F[S.f],ph=$('#ph');$('#ab').hidden=S.f!='gasto';
+$$('#tabs .tb').forEach(b=>b.classList.toggle('on',b.dataset.tab==S.f));
+$$('#ab .tb').forEach(b=>b.classList.toggle('on',+b.dataset.old==S.old));
+if(S.f=='gasto'&&S.old){ph.innerHTML=OLD;$('#nt').innerHTML='<h2>Problemas do atual</h2><ul>'+OLDN.map(x=>`<li>${x}</li>`).join('')+'</ul>';return}
+const keys=['1','2','3','4','5','6','7','8','9','00','0','⌫'];
+ph.innerHTML=`<div class="hd"><b>${d.t()}</b><button class="cl" aria-label="Fechar">✕</button></div><div class="bd">${d.seg?`<div class="seg">${d.seg.map((x,i)=>`<button class="${i==S.s?'on':''}" data-s="${i}">${x}</button>`).join('')}</div>`:''}<div class="lb">${d.lab()}</div><div id="amt" class="amt c-${d.col()}"></div><div id="imp" class="imp"></div>${d.body()}</div><div class="ft"><button class="cta c-${d.col()}" id="cta">${d.cta()}</button>${d.two?'<button class="ghost" id="g2">Salvar e adicionar outro</button>':''}<div class="kp">${keys.map(k=>`<button data-kp="${k}" aria-label="${k}">${k}</button>`).join('')}</div></div><div class="ts" id="ts"></div>`;
+upd();notes(d.nt)}
+$('#tabs').innerHTML=Object.keys(TAB).map(k=>`<button class="tb" data-tab="${k}">${TAB[k]}</button>`).join('');
+function toast(m){const t=$('#ts');t.textContent='✓ '+m+' · Desfazer';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+document.addEventListener('click',e=>{
+const b=e.target.closest('button,.tg');if(!b)return;const D=b.dataset;
+if(D.tab){S.f=D.tab;S.s=0;S.c=0;S.old=0;draw()}
+else if(D.old!==undefined){S.old=+D.old;draw()}
+else if(D.s!==undefined){S.s=+D.s;draw()}
+else if(D.kp){const v=D.kp;S.c=v=='⌫'?Math.floor(S.c/10):v=='00'?S.c*100:S.c*10+ +v;S.c=Math.min(S.c,99999999);upd()}
+else if(D.g){$$(`[data-g="${D.g}"]`).forEach(x=>x.classList.remove('on'));b.classList.add('on');
+if(D.g=='sug'){$('#ds').value=D.v;const t=$(`[data-g="cat"][data-v="${MAP[D.v]}"]`);if(t){$$('[data-g="cat"]').forEach(x=>x.classList.remove('on'));t.classList.add('on')}}upd()}
+else if(D.k){const lim={n:[1,24],dia:[1,28],fe:[1,28],ve:[1,28]}[D.k];S[D.k]=Math.max(lim[0],Math.min(lim[1],S[D.k]+ +D.d));$('#v_'+D.k).textContent=S[D.k];upd()}
+else if(b.classList.contains('tg'))b.classList.toggle('on');
+else if(b.id=='mb'){const m=$('#mais');m.hidden=!m.hidden;b.textContent=m.hidden?'Mais detalhes ▾':'Menos detalhes ▴'}
+else if(b.id=='cta'||b.id=='g2'){const o=F[S.f].ok;toast(typeof o=='function'?o():o);if(b.id=='g2'){S.c=0;upd()}}
+});
+document.addEventListener('input',e=>{if(e.target.id=='cn')$('#cn2').textContent=e.target.value});
+draw();
+</script>
+</body>
+</html>

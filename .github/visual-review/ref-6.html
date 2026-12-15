@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arcanum — Fixos e recorrências v2 (Agenda Cronológica & Compacta)</title>
+  <style>
+    :root {
+      --bg-outer: #000000;
+      --bg-canvas: #09090b;
+      --bg-card: #121215;
+      --bg-card-hover: #18181c;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent-emerald: #34d399;
+      --accent-rose: #fda4af;
+      --accent-sky: #93c5fd;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 18px 12px 42px;
+    }
+
+    .device-frame {
+      width: 100%;
+      max-width: 404px;
+      min-height: 850px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 40px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9);
+      position: relative;
+    }
+
+    /* Faixa Modo Demonstração */
+    .demo-banner {
+      background: rgba(244, 114, 182, 0.12);
+      border-bottom: 1px solid rgba(244, 114, 182, 0.22);
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .demo-banner span { color: var(--text-primary); font-weight: 500; }
+    .demo-banner button {
+      background: transparent;
+      border: none;
+      color: var(--accent-sky);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Header Editorial Compacto */
+    .header-area {
+      padding: 14px 20px 12px;
+      background: rgba(9, 9, 11, 0.9);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .back-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    .header-top h1 {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .new-pill-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: none;
+      background: #fafafa;
+      color: #09090b;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Seletor de Mês Inline */
+    .month-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .month-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+
+    .month-switcher button {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 15px;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .month-switcher span {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .hist-link {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .scroll-area {
+      padding: 16px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* 1. Painel Único de Balanço de Recorrências (3 Colunas + Barra) */
+    .summary-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .summary-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .summary-header span {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .summary-header strong {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+
+    .bar-paid { width: 81.3%; background: var(--accent-emerald); }
+    .bar-open { width: 18.7%; background: var(--accent-rose); }
+
+    .kpi-3-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+    }
+
+    .kpi-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .kpi-col:nth-child(2) {
+      border-left: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+      padding: 0 10px;
+    }
+
+    .kpi-col:last-child {
+      padding-left: 10px;
+    }
+
+    .kpi-col span {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .kpi-col strong {
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 2. Strip Horizontal de Atalhos (Scrollable Chips) */
+    .strip-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .strip-scroll::-webkit-scrollbar { display: none; }
+
+    .util-chip {
+      flex-shrink: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .util-chip strong {
+      font-size: 12.5px;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .util-chip span {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* 3. Barra Única de Filtros (Tabs Underline + Dropdown/Toggle Estado) */
+    .filter-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+      gap: 8px;
+    }
+
+    .type-tabs {
+      display: flex;
+      gap: 14px;
+    }
+
+    .t-tab {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 0;
+      position: relative;
+    }
+
+    .t-tab.active {
+      color: var(--text-primary);
+    }
+
+    .t-tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: -9px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--text-primary);
+      border-radius: 2px;
+    }
+
+    .status-cycle-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 5px 11px;
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* 4. Lista Compacta com Badges de Calendário (Dia) e Sem Botão Extra */
+    .group-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-bottom: -6px;
+    }
+
+    .grouped-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .compact-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .compact-row:last-child { border-bottom: none; }
+    .compact-row:active { background: var(--bg-card-hover); }
+
+    /* Mini Calendário do Dia */
+    .day-badge {
+      width: 38px;
+      height: 40px;
+      border-radius: 11px;
+      background: #09090b;
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .day-badge strong {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-badge span {
+      font-size: 9px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .row-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-info-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .row-info-top strong {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot-status {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .row-info-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .row-amount {
+      font-size: 13.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .check-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      background: #09090b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #09090b;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .check-circle.checked {
+      background: var(--accent-emerald);
+      border-color: var(--accent-emerald);
+    }
+
+    /* Tab Bar Translúcida */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: rgba(18, 18, 21, 0.92);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 9px 4px 14px;
+    }
+
+    .tb-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .tb-item.active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .toast-pill {
+      position: absolute;
+      bottom: 72px;
+      left: 18px;
+      right: 18px;
+      background: #27272a;
+      border: 1px solid var(--border-strong);
+      color: #fafafa;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast-pill.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="device-frame">
+    <!-- Faixa Modo Demonstração -->
+    <div class="demo-banner">
+      <span>Modo demonstração</span>
+      <button onclick="toast('Sair do modo demonstração')">Sair e apagar</button>
+    </div>
+
+    <!-- Header Compacto -->
+    <header class="header-area">
+      <div class="header-top">
+        <div class="header-left">
+          <button class="back-btn" onclick="toast('Voltar para Planejar')">←</button>
+          <h1>Fixos e recorrências</h1>
+        </div>
+        <button class="new-pill-btn" onclick="toast('Criar nova recorrência')">+ Novo</button>
+      </div>
+
+      <div class="month-row">
+        <div class="month-switcher">
+          <button onclick="toast('Novembro')">‹</button>
+          <span>Dezembro</span>
+          <button onclick="toast('Janeiro')">›</button>
+        </div>
+        <button class="hist-link" onclick="toast('Histórico de recorrências')">Histórico</button>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <!-- 1. Card Único de Resumo com 3 KPIs -->
+      <section class="summary-card">
+        <div class="summary-header">
+          <span>Total comprometido</span>
+          <strong>R$ 1.819,50</strong>
+        </div>
+
+        <div class="bar-track">
+          <div class="bar-paid"></div>
+          <div class="bar-open"></div>
+        </div>
+
+        <div class="kpi-3-grid">
+          <div class="kpi-col">
+            <span>Pago</span>
+            <strong style="color:var(--accent-emerald);">R$ 1.479,90</strong>
+          </div>
+          <div class="kpi-col">
+            <span>Em aberto</span>
+            <strong style="color:var(--accent-rose);">R$ 339,60</strong>
+          </div>
+          <div class="kpi-col">
+            <span>Progresso</span>
+            <strong>2 de 7 pagas</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Carrossel Horizontal de Atalhos -->
+      <div class="strip-scroll">
+        <button class="util-chip" onclick="setType('receitas')">
+          <strong>Filtrar receitas</strong>
+          <span>R$ 900,00 a receber</span>
+        </button>
+        <button class="util-chip" onclick="toast('Abrindo assinaturas')">
+          <strong>Assinaturas</strong>
+          <span>3 ativos · R$ 79,70/mês</span>
+        </button>
+        <button class="util-chip" onclick="toast('Abrindo limites do mês')">
+          <strong>Limites do mês</strong>
+          <span>Orçamento por categoria</span>
+        </button>
+      </div>
+
+      <!-- 3. Barra Única de Filtro (Tabs + Chip de Estado) -->
+      <div class="filter-toolbar">
+        <div class="type-tabs">
+          <button id="tAll" class="t-tab active" onclick="setType('todos')">Todos</button>
+          <button id="tExp" class="t-tab" onclick="setType('despesas')">Despesas</button>
+          <button id="tInc" class="t-tab" onclick="setType('receitas')">Receitas</button>
+        </div>
+
+        <button class="status-cycle-btn" onclick="cycleStatus()">
+          <span id="statusLabel">Em aberto</span>
+          <span style="color:var(--text-secondary);">▾</span>
+        </button>
+      </div>
+
+      <!-- 4. Lista Despesas (Ultra-compacta, toque na linha abre detalhes) -->
+      <div id="secDesp" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="group-label">
+          <span>Despesas</span>
+          <span id="cntDesp">7</span>
+        </div>
+        <section class="grouped-panel" id="listDesp"></section>
+      </div>
+
+      <!-- 5. Lista Receitas -->
+      <div id="secRec" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="group-label">
+          <span>Receitas</span>
+          <span id="cntRec">3</span>
+        </div>
+        <section class="grouped-panel" id="listRec"></section>
+      </div>
+    </div>
+
+    <!-- Tab Bar Inferior -->
+    <footer class="tab-bar">
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Início</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>Extrato</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg><span>Listas</span></div>
+      <div class="tb-item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg><span>Planejar</span></div>
+      <div class="tb-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span>Análises</span></div>
+    </footer>
+
+    <div class="toast-pill" id="toastBox"></div>
+  </div>
+
+  <script>
+    let typeMode = 'todos';
+    const statuses = ['aberto', 'todas', 'concluidas'];
+    const statusLabels = { aberto: 'Em aberto', todas: 'Todas', concluidas: 'Concluídas' };
+    let statusIdx = 0;
+
+    const data = [
+      { id: 1, kind: 'despesas', day: '20', mon: 'OUT', name: 'Música', fullDate: '20/10/2026', val: 'R$ 21,90', status: 'Atrasado', done: false },
+      { id: 2, kind: 'despesas', day: '20', mon: 'NOV', name: 'Nuvem', fullDate: '20/11/2026', val: 'R$ 12,90', status: 'Atrasado', done: false },
+      { id: 3, kind: 'despesas', day: '20', mon: 'NOV', name: 'Streaming', fullDate: '20/11/2026', val: 'R$ 44,90', status: 'Atrasado', done: false },
+      { id: 4, kind: 'despesas', day: '12', mon: 'DEZ', name: 'Energia', fullDate: '12/12/2026', val: 'R$ 185,00', status: 'Atrasado', done: false },
+      { id: 5, kind: 'despesas', day: '20', mon: 'DEZ', name: 'Música', fullDate: '20/12/2026', val: 'R$ 21,90', status: 'Pendente', done: false },
+      { id: 6, kind: 'despesas', day: '20', mon: 'DEZ', name: 'Streaming', fullDate: '20/12/2026', val: 'R$ 44,90', status: 'Pendente', done: false },
+      { id: 7, kind: 'despesas', day: '24', mon: 'DEZ', name: 'Seguro residencial', fullDate: '24/12/2026', val: 'R$ 74,90', status: 'Pendente', done: false },
+      { id: 8, kind: 'receitas', day: '25', mon: 'OUT', name: 'Freelance', fullDate: '25/10/2026', val: 'R$ 900,00', status: 'Atrasado', done: false },
+      { id: 9, kind: 'receitas', day: '25', mon: 'NOV', name: 'Freelance', fullDate: '25/11/2026', val: 'R$ 900,00', status: 'Atrasado', done: false },
+      { id: 10, kind: 'receitas', day: '25', mon: 'DEZ', name: 'Freelance', fullDate: '25/12/2026', val: 'R$ 900,00', status: 'Pendente', done: false }
+    ];
+
+    function toast(msg) {
+      const t = document.getElementById('toastBox');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove('show'), 2100);
+    }
+
+    function toggleItem(e, id) {
+      e.stopPropagation();
+      const item = data.find(x => x.id === id);
+      if (item) {
+        item.done = !item.done;
+        toast(item.done ? `${item.name} concluído` : `${item.name} reaberto`);
+        render();
+      }
+    }
+
+    function setType(t) {
+      typeMode = t;
+      document.getElementById('tAll').classList.toggle('active', t === 'todos');
+      document.getElementById('tExp').classList.toggle('active', t === 'despesas');
+      document.getElementById('tInc').classList.toggle('active', t === 'receitas');
+      render();
+    }
+
+    function cycleStatus() {
+      statusIdx = (statusIdx + 1) % statuses.length;
+      document.getElementById('statusLabel').textContent = statusLabels[statuses[statusIdx]];
+      render();
+    }
+
+    function buildRow(it) {
+      const dotColor = it.done ? '#34d399' : (it.status === 'Atrasado' ? '#fda4af' : '#a1a1aa');
+      const statusText = it.done ? 'Pago' : it.status;
+      return `
+        <div class="compact-row" onclick="toast('Detalhes de ${it.name} (${it.fullDate})')">
+          <div class="day-badge">
+            <strong>${it.day}</strong>
+            <span>${it.mon}</span>
+          </div>
+          <div class="row-info">
+            <div class="row-info-top">
+              <strong>${it.name}</strong>
+              <span class="dot-status" style="background:${dotColor};"></span>
+            </div>
+            <div class="row-info-sub">${statusText} · Dia ${it.day}</div>
+          </div>
+          <div class="row-right">
+            <div class="row-amount" style="color:${it.kind === 'receitas' ? 'var(--accent-emerald)' : 'var(--text-primary)'};">${it.val}</div>
+            <div class="check-circle ${it.done ? 'checked' : ''}" onclick="toggleItem(event, ${it.id})">
+              ${it.done ? '✓' : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const st = statuses[statusIdx];
+      const match = (it) => {
+        if (st === 'aberto' && it.done) return false;
+        if (st === 'concluidas' && !it.done) return false;
+        return true;
+      };
+
+      const desp = data.filter(x => x.kind === 'despesas' && match(x));
+      const rec = data.filter(x => x.kind === 'receitas' && match(x));
+
+      document.getElementById('secDesp').style.display = (typeMode === 'todos' || typeMode === 'despesas') ? 'flex' : 'none';
+      document.getElementById('secRec').style.display = (typeMode === 'todos' || typeMode === 'receitas') ? 'flex' : 'none';
+
+      document.getElementById('cntDesp').textContent = desp.length;
+      document.getElementById('cntRec').textContent = rec.length;
+
+      document.getElementById('listDesp').innerHTML = desp.length
+        ? desp.map(buildRow).join('')
+        : '<div style="padding:16px; font-size:12.5px; color:var(--text-muted); text-align:center;">Nenhuma despesa</div>';
+
+      document.getElementById('listRec').innerHTML = rec.length
+        ? rec.map(buildRow).join('')
+        : '<div style="padding:16px; font-size:12.5px; color:var(--text-muted); text-align:center;">Nenhuma receita</div>';
+    }
+
+    render();
+  </script>
+</body>
+</html>
