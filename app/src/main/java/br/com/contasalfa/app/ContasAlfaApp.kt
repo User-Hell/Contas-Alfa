@@ -640,6 +640,8 @@ fun ContasAlfaApp(
                             accent, model::setAccentSeed,
                             onOpenNavigation = { openDetail("navigation-settings") },
                             onIconStyleChange = model::setIconStyle,
+                            homeLayout = model.homeLayout.collectAsStateWithLifecycle().value,
+                            onHomeLayout = model::setHomeLayout,
                             expressionEditor = if (br.com.contasalfa.DemoEnvironment.active) null else { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },

@@ -15,6 +15,7 @@ import br.com.contasalfa.app.ArcanumLineIcons
 import br.com.contasalfa.app.ArcanumGlassIcon
 import br.com.contasalfa.app.LocalArcanumIconStyle
 import br.com.contasalfa.app.ArcanumIconStyle
+import br.com.contasalfa.data.HomeLayout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -87,6 +88,8 @@ fun SettingsScreen(
     onAddCategory: (() -> Unit)? = null,
     onOpenNavigation: (() -> Unit)? = null,
     onIconStyleChange: (ArcanumIconStyle) -> Unit = {},
+    homeLayout: HomeLayout? = null,
+    onHomeLayout: (HomeLayout) -> Unit = {},
 ) {
     var appearanceMenu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -179,6 +182,12 @@ fun SettingsScreen(
                     appearanceMenu = false
                     editing = true
                 },
+                homeLayout?.let { layout ->
+                    SettingItem("Layout da Home", layout.label, ArcanumLineIcons.List, violet) {
+                        appearanceMenu = false
+                        sheet = "home-layout"
+                    }
+                },
             SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal",
                 ArcanumLineIcons.Calendar, blue) { appearanceMenu = false; sheet = "home" },
             SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { appearanceMenu = false; sheet = "kyu" },
@@ -195,6 +204,7 @@ fun SettingsScreen(
     }
     if (sheet != null) {
         val title = when (sheet) {
+            "home-layout" -> "Layout da Home"
             "home" -> "Agenda da Home"
             "kyu" -> "Kyu"
             "icons" -> "Estilo dos ícones"
@@ -202,6 +212,16 @@ fun SettingsScreen(
         }
         ArcanumSheet(onDismissRequest = { sheet = null }, title = { Text(title) }, text = {
             when (sheet) {
+                "home-layout" -> Column {
+                    HomeLayout.entries.forEach { option ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(homeLayout == option, role = Role.RadioButton) { onHomeLayout(option) },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(option.label, Modifier.weight(1f))
+                            if (homeLayout == option) Icon(Icons.Default.Check, "Selecionado")
+                        }
+                    }
+                }
                 "home" -> AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) {
                     onAgendaList(it == 1)
                 }
