@@ -442,7 +442,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 RegistrationStep("Loja", "Em qual loja ou plataforma?", optional = true),
                 RegistrationStep("Link", "Qual é o link do produto?", optional = true, length = 2048),
                 RegistrationStep("Notas", "Quer acrescentar alguma nota?", optional = true, length = 500),
-                RegistrationStep("Foto", "Quer adicionar uma foto?", optional = true, customContent = { selected, set ->
+                RegistrationStep("Foto", "Quer adicionar uma foto?", optional = true,
+                    displayValue = { if (it.isBlank()) "" else "Foto selecionada" },
+                    customContent = { selected, set ->
                     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                         uri?.let { set(it.toString()) }
                     }

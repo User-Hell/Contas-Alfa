@@ -61,6 +61,7 @@ internal data class RegistrationStep(
     val validate: (String) -> Boolean = { it.isNotBlank() },
     val visible: (List<String>) -> Boolean = { true },
     val allowCustomText: Boolean = false,
+    val displayValue: ((String) -> String)? = null,
     val customContent: (@Composable (String, (String) -> Unit) -> Unit)? = null,
 ) {
     fun answered(value: String) = when (input) {
@@ -70,7 +71,7 @@ internal data class RegistrationStep(
         RegistrationInput.Text -> validate(value)
     }
 
-    fun display(value: String): String = when (input) {
+    fun display(value: String): String = displayValue?.invoke(value) ?: when (input) {
         RegistrationInput.Money -> value.toLongOrNull()?.let(::formatMoney).orEmpty()
         RegistrationInput.Choice -> options.firstOrNull { it.value == value }?.label.orEmpty()
         else -> value.trim().let { if (it.isEmpty()) it else it + suffix }
