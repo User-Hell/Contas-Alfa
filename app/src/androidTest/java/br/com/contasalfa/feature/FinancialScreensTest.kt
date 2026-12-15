@@ -126,7 +126,7 @@ class FinancialScreensTest {
         } finally {
             runBlocking {
                 shopping.delete(reviewItem)
-                app.planningRepository.deleteFixed(month, fixed)
+                app.planningRepository.endFixed(month, fixed)
                 ids.forEach { app.financeRepository.deleteTransaction(it) }
             }
         }

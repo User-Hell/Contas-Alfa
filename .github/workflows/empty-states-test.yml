@@ -67,9 +67,11 @@ jobs:
           browser=$(command -v google-chrome || command -v chromium)
           for html in .github/visual-review/ref-*.html; do
             file="$(basename "${html%.html}").png"
+            viewport=460,920
+            case "$file" in ref-1.png|ref-2.png) viewport=1760,1120;; esac
             "$browser" --headless --no-sandbox --disable-gpu --disable-background-networking \
               --host-resolver-rules='MAP * ~NOTFOUND' --no-first-run --hide-scrollbars \
-              --window-size=460,920 --user-data-dir="$RUNNER_TEMP/arcanum-render-profile" \
+              --window-size="$viewport" --user-data-dir="$RUNNER_TEMP/arcanum-render-profile" \
               --screenshot="$RUNNER_TEMP/$file" "file://$GITHUB_WORKSPACE/$html" >/dev/null 2>&1
             test -s "$RUNNER_TEMP/$file"
             echo "VISUAL_BEGIN $file"
