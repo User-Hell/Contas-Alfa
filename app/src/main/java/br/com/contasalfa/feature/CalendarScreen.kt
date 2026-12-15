@@ -111,7 +111,7 @@ internal fun CalendarScreen(
     }
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
-    FinanceScreen(title = null) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.CALENDAR) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Calendário financeiro", Modifier.weight(1f), style = AlfaTokens.Title)
             if (view == 0 || projections) {

@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           app=br.com.contasalfa.cadastros.test
-          for file in rev2-extrato-filtros.png rev2-armazenamento.png rev2-projecoes.png rev2-fixos.png rev2-analises.png rev2-calendario.png rev2-listas.png rev2-home.png; do
+          for file in rev2-extrato-filtros.png rev2-armazenamento.png rev2-projecoes.png rev2-fixos.png rev2-analises.png rev2-calendario.png rev2-listas.png rev2-home.png rev2-diagnostico.png rev2-validade-item.png; do
             if adb exec-out run-as "$app" cat "cache/$file" > "$RUNNER_TEMP/visual.png" && test -s "$RUNNER_TEMP/visual.png"; then
               echo "VISUAL_BEGIN $file"
               base64 -w 512 "$RUNNER_TEMP/visual.png"

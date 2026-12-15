@@ -78,14 +78,24 @@ class FinancialScreensTest {
         }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("O mês em uma conta").fetchSemanticsNodes().isNotEmpty() }
         capture("home")
+        val shopping = (compose.activity.application as ContasAlfaApplication).shoppingRepository
+        runBlocking {
+            shopping.save(br.com.contasalfa.data.ShoppingItem("Luminária", br.com.contasalfa.data.ListKind.WISH,
+                14900L, "Iluminação", br.com.contasalfa.data.ListPriority.MEDIUM, "Loja de teste", "", ""))
+        }
         compose.onNodeWithTag("tab-lists").performClick()
         compose.waitUntil(15_000) {
-            compose.onAllNodes(hasTestTag("shopping-loaded")).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Luminária").fetchSemanticsNodes().isNotEmpty()
         }
         capture("listas")
-        compose.onNodeWithTag("tab-insights").performClick()
+        compose.onNodeWithText("Luminária").performClick()
+        compose.onNodeWithText("Detalhes do item").assertIsDisplayed()
+        capture("validade-item")
+        compose.onNodeWithTag("tab-monthly-overview").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Resultado realizado").fetchSemanticsNodes().isNotEmpty() }
         capture("analises")
+        compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
+        capture("diagnostico")
     }
 
     @Test

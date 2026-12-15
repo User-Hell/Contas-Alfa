@@ -221,7 +221,7 @@ internal fun UpcomingPaymentsCard(
     open: () -> Unit,
     openDay: (java.time.LocalDate) -> Unit,
     openMonth: () -> Unit,
-) {
+) = ReferenceTheme(ReferencePalette.SWISS) {
     val upcoming = payments.sortedBy { it.due }.take(3)
     val colors = MaterialTheme.colorScheme
     SectionCard {
@@ -296,7 +296,7 @@ internal fun ToolDetail(
     back: () -> Unit, toggle: (ToolSetting, Boolean) -> Unit, setLead: (String?, Int?) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    FinanceScreen(null) {
+    FinanceScreen(null, referencePalette = if (page == ToolPage.PROJECTION) ReferencePalette.SWISS else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")

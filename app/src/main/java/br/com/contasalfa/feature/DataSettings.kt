@@ -45,7 +45,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = false, onOpenExports: (() -> Unit)? = null) {
+internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = false, onOpenExports: (() -> Unit)? = null) =
+    ReferenceTheme(if (storageScreen) ReferencePalette.VIOLET else null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lastBackup by backups.lastBackup.collectAsStateWithLifecycle()

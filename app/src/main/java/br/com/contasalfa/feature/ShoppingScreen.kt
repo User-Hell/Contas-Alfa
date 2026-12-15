@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null,
-    detailId: Long?, onProductDetailChanged: (Long?) -> Unit) {
+    detailId: Long?, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.VIOLET) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
@@ -138,7 +138,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             { item -> update { repository.deleteCollection(item) } },
             create = { item, complete -> update(complete) { repository.saveCollection(item.id, item.name, item.icon) } },
             undoCreate = { item, complete -> update(complete) { repository.deleteCollection(item) } })
-        return
+        return@ReferenceTheme
     }
     if (showingFilters) {
         ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
@@ -152,7 +152,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     if (acquisitionHistory) {
         AcquisitionHistory(repository) { acquisitionHistory = false }
-        return
+        return@ReferenceTheme
     }
     purchaseId?.let { id ->
         val selected = when (id) {
@@ -171,11 +171,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 update({ purchaseId = null }) { repository.confirmCheckout(command) }
             }
         }
-        return
+        return@ReferenceTheme
     }
     androidx.activity.compose.BackHandler(enabled = detailId != null) { onProductDetailChanged(null) }
     if (detailId != null && detail == null) {
-        FinanceScreen(title = null) {
+        FinanceScreen(title = null, referencePalette = ReferencePalette.VIOLET) {
             ArcanumInternalHeader("Detalhes do produto", { onProductDetailChanged(null) })
             if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
         }
@@ -196,7 +196,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 update { repository.setProductPhoto(detail.id, null) }
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
-        FinanceScreen(title = null) {
+        FinanceScreen(title = null, referencePalette = ReferencePalette.VIOLET) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { ArcanumInternalHeader("Detalhes do item", { onProductDetailChanged(null) }) }
                 OutlinedButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
@@ -297,7 +297,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
     } else LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().testTag("shopping-list"),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("shopping-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
             top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
