@@ -133,6 +133,7 @@ class FinancialScreensTest {
             capture("extrato-navegacao")
             compose.onNodeWithText("Filtros").performScrollTo().performClick()
             compose.onNodeWithText("Filtrar lançamentos").assertIsDisplayed()
+            compose.onNodeWithText("Aplicar filtros").assertIsDisplayed()
             capture("extrato-filtros")
             compose.onNodeWithText("Cancelar").performScrollTo().performClick()
             compose.onNodeWithText(expenseName).performScrollTo().performClick()

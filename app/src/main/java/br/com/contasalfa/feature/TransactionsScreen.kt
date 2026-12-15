@@ -12,6 +12,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.SnackbarHost
@@ -447,67 +450,69 @@ private fun LedgerFilterSheet(
     val valid = (start.isEmpty() || startDay != null && startDay in monthDays) && (end.isEmpty() || endDay != null && endDay in monthDays) &&
         (startDay == null || endDay == null || startDay <= endDay)
 
-    ArcanumSheet(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Filtrar lançamentos", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                androidx.compose.material3.OutlinedButton(contentPadding = PaddingValues(horizontal = 10.dp), onClick = {
-                    selectedType = LedgerFilterType.ALL
-                    selectedCategory = null
-                    start = ""
-                    end = ""
-                }) { Text("Limpar") }
-            }
-        },
-        text = {
-            LedgerFilterGroup("Período") {
-                Text("Dias 1 a ${monthDays.last} da competência, desde ${period.start.format(transactionDateFormat)}",
-                    style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
-                        label = { Text("Dia inicial") },
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-                    OutlinedTextField(end, { end = it }, Modifier.weight(1f), singleLine = true,
-                        label = { Text("Dia final") },
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+    ArcanumSheet(onDismissRequest = onDismiss, content = {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).imePadding().navigationBarsPadding()
+                .padding(horizontal = AlfaTokens.ScreenPadding)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Filtrar lançamentos", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.material3.OutlinedButton(contentPadding = PaddingValues(horizontal = 10.dp), onClick = {
+                        selectedType = LedgerFilterType.ALL
+                        selectedCategory = null
+                        start = ""
+                        end = ""
+                    }) { Text("Limpar") }
                 }
-                if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
-            }
-            LedgerFilterGroup("Tipos") {
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    LedgerFilterType.entries.forEach { option ->
-                        androidx.compose.material3.FilterChip(
-                            selected = selectedType == option, onClick = { selectedType = option },
-                            label = { Text(option.label, style = MaterialTheme.typography.labelSmall) },
-                        )
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LedgerFilterGroup("Período") {
+                        Text("Dias 1 a ${monthDays.last} da competência, desde ${period.start.format(transactionDateFormat)}",
+                            style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
+                                label = { Text("Dia inicial") },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                            OutlinedTextField(end, { end = it }, Modifier.weight(1f), singleLine = true,
+                                label = { Text("Dia final") },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                        }
+                        if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
+                    }
+                    LedgerFilterGroup("Tipos") {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            LedgerFilterType.entries.forEach { option ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = selectedType == option, onClick = { selectedType = option },
+                                    label = { Text(option.label, style = MaterialTheme.typography.labelSmall) },
+                                )
+                            }
+                        }
+                    }
+                    if (categories.isNotEmpty() || selectedCategory != null) {
+                        LedgerFilterGroup("Categoria") {
+                            val choices = (categories + listOfNotNull(category)).distinct()
+                            FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
+                                selectedCategory = choices[index].takeUnless { it == selectedCategory }
+                            }
+                        }
                     }
                 }
-            }
-            if (categories.isNotEmpty() || selectedCategory != null) {
-                LedgerFilterGroup("Categoria") {
-                    val choices = (categories + listOfNotNull(category)).distinct()
-                    FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
-                        selectedCategory = choices[index].takeUnless { it == selectedCategory }
+                HorizontalDivider(Modifier.padding(top = 8.dp))
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SheetButton(enabled = valid, onClick = { onApply(selectedType, selectedCategory, startDay, endDay) }) {
+                        Text("Aplicar filtros")
                     }
+                    TextButton(onClick = onDismiss) { Text("Cancelar") }
                 }
             }
-        },
-        confirmButton = {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-                SheetButton(enabled = valid, onClick = { onApply(selectedType, selectedCategory, startDay, endDay) }) {
-                    Text("Aplicar filtros")
-                }
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+        }
+    })
 }
 
 @Composable
