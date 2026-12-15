@@ -157,13 +157,31 @@ internal fun InsightsScreen(
         val marginLabel = margin?.let { "${java.math.BigDecimal.valueOf(it, 2).stripTrailingZeros().toPlainString().replace('.', ',')}%" } ?: "Indisponível"
         if (isOverview) {
             val colors = MaterialTheme.colorScheme
-            InsightHeading("Resultado realizado")
-            Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
-                color = if (budget.realBalanceCents < 0L) colors.error else colors.onSurface)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Resultado realizado", style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant)
+                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
+                        color = if (budget.realBalanceCents < 0L) colors.error else colors.onSurface)
+                }
+                if (margin != null) {
+                    Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            progress = { (margin / 10_000f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxSize(),
+                            color = if (margin < 0) colors.error else colors.tertiary,
+                            trackColor = colors.surfaceContainerHigh, strokeWidth = 4.dp,
+                        )
+                        Text(marginLabel, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Entradas recebidas" to budget.receivedIncomeCents,
                     "Saídas realizadas" to budget.cashExpenseCents).forEach { (label, cents) ->
-                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.small,
+                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
                         color = colors.surfaceContainer) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(label, style = MaterialTheme.typography.labelMedium)

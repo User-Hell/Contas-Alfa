@@ -65,10 +65,10 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
     val originals = projection.months(horizons[selected])
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FilterChipRow(horizons.map { "$it meses" }, setOf(selected), onSelect = {
-            selected = it
+        AlfaSegments(horizons.map { "$it meses" }, selected) { index ->
+            selected = index
             expanded = null
-        })
+        }
         val changes = ProjectionAssumption.entries.mapNotNull { kind ->
             assumptionValues.getOrNull(kind.ordinal)?.let(::projectionMarginInput)?.let { kind to it }
         }.toMap()

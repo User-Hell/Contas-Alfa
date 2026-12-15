@@ -344,13 +344,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
                 { collectionId = it }, { managingCollections = true })
             if (collection != null) Text("Filtrando: ${collection.name}")
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { acquisitionHistory = true }, modifier = Modifier.weight(1f)) {
-                    Text("Histórico de aquisições")
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShoppingShortcut("Histórico de aquisições", br.com.contasalfa.app.ArcanumLineIcons.List) {
+                    acquisitionHistory = true
                 }
-                OutlinedButton(onClick = { showSummary = !showSummary }, modifier = Modifier.weight(1f)) {
-                    Text(if (showSummary) "Ocultar resumo" else "Resumo do recorte")
-                }
+                ShoppingShortcut(if (showSummary) "Ocultar resumo" else "Resumo do recorte",
+                    br.com.contasalfa.app.ArcanumLineIcons.Chart) { showSummary = !showSummary }
             }
         }
         if (showSummary) item(key = "shopping-summary") {
@@ -867,5 +866,21 @@ private fun ShoppingStatusSegments(status: ListStatus, enabled: Boolean, onChang
     AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, enabled) { index ->
         val option = ListStatus.entries[index]
         if (option != status) onChange(option)
+    }
+}
+
+
+@Composable
+private fun ShoppingShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        shape = AlfaTokens.Card, color = colors.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint = colors.primary)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text("›", color = colors.onSurfaceVariant)
+        }
     }
 }

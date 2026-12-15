@@ -77,29 +77,58 @@ class FinancialScreensTest {
             }
         }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("O mês em uma conta").fetchSemanticsNodes().isNotEmpty() }
-        capture("home")
-        val shopping = (compose.activity.application as ContasAlfaApplication).shoppingRepository
+        val app = compose.activity.application as ContasAlfaApplication
+        val today = LocalDate.now()
+        val month = YearMonth.from(today)
+        val ids = runBlocking {
+            listOf(app.financeRepository.saveTransaction(entry(250_000L, TransactionType.INCOME, today).copy(description = "Salário visual"), null, 1),
+                app.financeRepository.saveTransaction(entry(50_000L, TransactionType.EXPENSE, today).copy(category = "Alimentação"), null, 1))
+        }
+        val fixed = runBlocking { app.planningRepository.addFixed(month, fixedDraft("Energia", 18_500L)) }
+        val shopping = app.shoppingRepository
         runBlocking {
             shopping.save(br.com.contasalfa.data.ShoppingItem("Luminária", br.com.contasalfa.data.ListKind.WISH,
                 14900L, "Iluminação", br.com.contasalfa.data.ListPriority.MEDIUM, "Loja de teste", "", ""))
         }
         val reviewItem = runBlocking { shopping.items.first().single { it.name == "Luminária" } }
         try {
-        compose.onNodeWithTag("tab-lists").performClick()
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithText("Luminária").fetchSemanticsNodes().isNotEmpty()
-        }
-        capture("listas")
-        compose.onNodeWithText("Luminária").performClick()
-        compose.onNodeWithText("Detalhes do item").assertIsDisplayed()
-        capture("validade-item")
-        compose.onNodeWithTag("tab-monthly-overview").performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Resultado realizado").fetchSemanticsNodes().isNotEmpty() }
-        capture("analises")
-        compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
-        capture("diagnostico")
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("R$ 2.000,00").fetchSemanticsNodes().isNotEmpty() }
+            capture("home")
+            compose.onNodeWithText("Próximos vencimentos").performScrollTo()
+            capture("vencimentos")
+            compose.onNodeWithText("Fixos", substring = false).performScrollTo().performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Energia", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            capture("fixos")
+
+            compose.onNodeWithTag("tab-transactions").performClick()
+            compose.onNodeWithContentDescription("Opções do extrato").performClick()
+            compose.onNodeWithText("Calendário", substring = false).performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Calendário financeiro").fetchSemanticsNodes().isNotEmpty() }
+            capture("calendario")
+
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Luminária").fetchSemanticsNodes().isNotEmpty() }
+            capture("listas")
+            compose.onNodeWithText("Novo item", substring = true).performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("O que você quer comprar?").fetchSemanticsNodes().isNotEmpty() }
+            capture("formulario")
+            compose.onNodeWithContentDescription("Fechar", substring = false).performClick()
+            compose.onNodeWithText("Luminária").performClick()
+            compose.onNodeWithText("Detalhes do item").assertIsDisplayed()
+            capture("validade-item")
+
+            compose.onNodeWithTag("tab-monthly-overview").performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Resultado realizado").fetchSemanticsNodes().isNotEmpty() }
+            capture("analises")
+            compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
+            compose.onNodeWithText("Diagnóstico do mês").performScrollTo()
+            capture("diagnostico")
         } finally {
-            runBlocking { shopping.delete(reviewItem) }
+            runBlocking {
+                shopping.delete(reviewItem)
+                app.planningRepository.deleteFixed(month, fixed)
+                ids.forEach { app.financeRepository.deleteTransaction(it) }
+            }
         }
     }
 
