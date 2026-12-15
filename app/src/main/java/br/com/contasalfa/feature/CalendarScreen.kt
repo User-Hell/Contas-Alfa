@@ -389,13 +389,14 @@ private fun CalendarCell(
     realizedOnly: Boolean,
     future: Boolean,
     projections: Boolean,
+    habitMode: Boolean,
     habitLabel: String?,
     intensity: Float,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val markers = buildList {
-        if (habitLabel != null) return@buildList
+        if (habitMode) return@buildList
         if (projections) {
             if (day.events.any { it.scheduleAmount().income > 0L }) add(AlfaTokens.Income)
             if (day.events.any { it.scheduleAmount().due > 0L }) add(colors.tertiary)
@@ -420,7 +421,7 @@ private fun CalendarCell(
             .semantics {
                 selected = isSelected
                 val detail = when {
-                    habitLabel != null -> habitLabel
+                    habitMode -> habitLabel.orEmpty()
                     projections -> "Receitas previstas e vencimentos em aberto."
                     !realizedOnly -> "${day.events.size} eventos financeiros."
                     future -> "Dia futuro."
@@ -430,12 +431,12 @@ private fun CalendarCell(
             },
         shape = MaterialTheme.shapes.small,
         border = when {
-            isSelected && habitLabel != null -> androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface)
+            isSelected && habitMode -> androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface)
             today && !isSelected -> androidx.compose.foundation.BorderStroke(1.dp, colors.outline)
             else -> null
         },
         color = when {
-            isSelected && habitLabel == null -> colors.primaryContainer
+            isSelected && !habitMode -> colors.primaryContainer
             intensity > 0f -> lerp(colors.surface, colors.tertiaryContainer, intensity)
             else -> colors.surface
         },
@@ -449,7 +450,7 @@ private fun CalendarCell(
                 color = if (today) colors.primary else colors.onSurface)
             if (habitLabel != null) {
                 Text(habitLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            } else Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
+            } else if (!habitMode) Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
                 markers.forEach { color ->
                     Box(Modifier.padding(horizontal = 1.dp).size(3.dp).background(color, CircleShape))
                 }
@@ -502,13 +503,12 @@ private fun CalendarGrid(
                             val future = cell.date > today
                             val value = habitValues[cell.date] ?: 0L
                             val label = when {
-                                habitMetric == null -> null
-                                future || !habitsObserved -> "—"
+                                habitMetric == null || future || !habitsObserved || value == 0L -> null
                                 habitMetric == HabitMetric.VALUE -> formatMoney(value)
                                 else -> value.toString()
                             }
                             CalendarCell(cell, cell.date == selected, cell.date == today, realizedOnly, future,
-                                projections, label, (value.toDouble() / maxHabit).toFloat()) { onSelect(cell.date) }
+                                projections, habitMetric != null, label, (value.toDouble() / maxHabit).toFloat()) { onSelect(cell.date) }
                         }
                     }
                 }

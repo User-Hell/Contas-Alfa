@@ -60,6 +60,8 @@ internal data class RegistrationStep(
     val length: Int = 80,
     val validate: (String) -> Boolean = { it.isNotBlank() },
     val visible: (List<String>) -> Boolean = { true },
+    val allowCustomText: Boolean = false,
+    val customContent: (@Composable (String, (String) -> Unit) -> Unit)? = null,
 ) {
     fun answered(value: String) = when (input) {
         RegistrationInput.Money -> (value.toLongOrNull() ?: 0L) > 0
@@ -209,7 +211,9 @@ internal fun RegistrationWizard(
                                 step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 15.sp) }
                                 if (step.swatches) preview(index, values)
                                 when (step.input) {
-                                    RegistrationInput.Text -> {
+                                    RegistrationInput.Text -> if (step.customContent != null) {
+                                        step.customContent.invoke(values[index]) { set(index, it) }
+                                    } else {
                                         BasicTextField(values[index], { set(index, it.take(step.length)) }, singleLine = true,
                                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                             keyboardActions = KeyboardActions(onDone = {
@@ -236,6 +240,17 @@ internal fun RegistrationWizard(
                                             TextButton(onClick = { set(index, "") }) { Text("Remover escolha", color = WizardMuted) }
                                         }
                                     }
+                                }
+                                if (step.allowCustomText) {
+                                    androidx.compose.material3.OutlinedTextField(
+                                        values[index], { value ->
+                                            pending?.cancel()
+                                            set(index, value.take(step.length))
+                                        },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                                        label = { Text("Digitar categoria") },
+                                        singleLine = true,
+                                    )
                                 }
                                 if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {
@@ -276,10 +291,14 @@ internal fun RegistrationWizard(
                         }, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     }
                     if (saved) {
-                        if (undo != null) TextButton(enabled = !busy, onClick = { undo { saved = false } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Desfazer", color = WizardMuted)
-                        }
-                        TextButton(enabled = !busy, onClick = close, modifier = Modifier.fillMaxWidth()) { Text("Concluir", color = WizardMuted) }
+                        androidx.compose.material3.OutlinedButton(
+                            enabled = !busy, onClick = close,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 46.dp),
+                        ) { Text("Concluir", color = WizardText) }
+                        if (undo != null) androidx.compose.material3.OutlinedButton(
+                            enabled = !busy, onClick = { undo { saved = false } },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 46.dp),
+                        ) { Text("Desfazer", color = WizardMuted) }
                     }
                 }
             }

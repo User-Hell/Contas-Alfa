@@ -424,23 +424,46 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var createdProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     if (editorId == 0L) {
         RegistrationWizard(
-            title = "Nova compra",
+            title = "Novo item da lista",
             steps = listOf(
                 RegistrationStep("Nome", "O que você quer comprar?"),
-                RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money),
+                RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money, optional = true),
                 RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
                     hint = if (collections.isEmpty()) "Nenhuma coleção cadastrada." else null,
                     optional = true,
                     options = collections.map { RegistrationChoice(it.id, it.name, br.com.contasalfa.app.ArcanumLineIcons.Cart) }),
                 RegistrationStep("Prioridade", "Qual é a prioridade?", RegistrationInput.Choice,
                     options = ListPriority.entries.map { RegistrationChoice(it.name, it.label) }),
+                RegistrationStep("Tipo", "Em qual lista fica?", RegistrationInput.Choice,
+                    options = ListKind.entries.map { RegistrationChoice(it.name, it.label) }),
+                RegistrationStep("Status", "Em que etapa está?", RegistrationInput.Choice,
+                    options = listOf(ListStatus.OPEN, ListStatus.CART).map { RegistrationChoice(it.name, it.label) }),
+                RegistrationStep("Categoria", "Qual é a categoria?", optional = true),
+                RegistrationStep("Loja", "Em qual loja ou plataforma?", optional = true),
+                RegistrationStep("Link", "Qual é o link do produto?", optional = true, length = 2048),
+                RegistrationStep("Notas", "Quer acrescentar alguma nota?", optional = true, length = 500),
+                RegistrationStep("Foto", "Quer adicionar uma foto?", optional = true, customContent = { selected, set ->
+                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                        uri?.let { set(it.toString()) }
+                    }
+                    TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                        Text(if (selected.isBlank()) "Escolher foto" else "Trocar foto")
+                    }
+                    if (selected.isNotBlank()) {
+                        TextButton(enabled = !busy, onClick = { set("") }) { Text("Remover foto") }
+                    }
+                }),
             ),
             close = { editorId = null; createdProductId = null },
             save = { values, complete ->
                 update(complete) {
-                    val item = ShoppingItem(values[0].trim(), ListKind.SHOPPING, values[1].toLong(),
-                        "", ListPriority.valueOf(values[3]), "", "", "")
-                    createdProductId = repository.createProduct(item, values[2].ifBlank { null })
+                    val item = ShoppingItem(values[0].trim(), ListKind.valueOf(values[4]), values[1].toLongOrNull(),
+                        values[6].trim(), ListPriority.valueOf(values[3]), values[7].trim(),
+                        values[8].trim(), values[9].trim(), status = ListStatus.valueOf(values[5]))
+                    val photo = values[10].takeIf { it.isNotBlank() }?.let {
+                        encodeProductPhoto(context.contentResolver, Uri.parse(it))
+                    }
+                    createdProductId = repository.createProduct(item, values[2].ifBlank { null }, photo)
                 }
             },
             undo = { complete ->

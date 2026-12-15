@@ -87,6 +87,7 @@ fun SettingsScreen(
     onOpenNavigation: (() -> Unit)? = null,
     onGlassIconsChange: (Boolean) -> Unit = {},
 ) {
+    var appearanceMenu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -101,13 +102,7 @@ fun SettingsScreen(
     val amber = Color(0xFFFBBF24)
     val groups = listOf(
         "Personalização" to listOfNotNull(
-            SettingItem("Editar aparência", theme, ArcanumLineIcons.Settings, violet) { editing = true },
-            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal",
-                ArcanumLineIcons.Calendar, blue) { sheet = "home" },
-            SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { sheet = "kyu" },
-            onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, open = it) },
-            SettingItem("Estilo dos ícones", if (glass) "Vidro grafite" else "Linha",
-                ArcanumLineIcons.Settings, violet) { sheet = "icons" },
+            SettingItem("Editar aparência", theme, ArcanumLineIcons.Settings, violet) { appearanceMenu = true },
         ),
         "Preferências financeiras" to listOfNotNull(
             SettingItem("Mês financeiro", "Início no dia $financialMonthStart", ArcanumLineIcons.Repeat, green, badge = "Dia ${financialMonthStart.toString().padStart(2, '0')}") { sheet = "month" },
@@ -174,6 +169,25 @@ fun SettingsScreen(
         } else if (!hasMatches) Text("Nenhum ajuste encontrado", color = muted)
         error?.let { Text(it, color = colors.error) }
     }
+    if (appearanceMenu) ArcanumSheet(
+        onDismissRequest = { appearanceMenu = false },
+        title = { Text("Editar aparência") },
+        text = {
+            listOfNotNull(
+                SettingItem("Tema e cores", theme, ArcanumLineIcons.Settings, violet) {
+                    appearanceMenu = false
+                    editing = true
+                },
+            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal",
+                ArcanumLineIcons.Calendar, blue) { appearanceMenu = false; sheet = "home" },
+            SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { appearanceMenu = false; sheet = "kyu" },
+            onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, open = { appearanceMenu = false; it() }) },
+            SettingItem("Estilo dos ícones", if (glass) "Vidro grafite" else "Linha",
+                ArcanumLineIcons.Settings, violet) { appearanceMenu = false; sheet = "icons" },
+            ).forEach { SettingsItemRow(it, foreground, muted, dark) }
+        },
+        confirmButton = { SheetButton(onClick = { appearanceMenu = false }) { Text("Fechar") } },
+    )
     if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
         applyAppearance(system, light, day, night, semantic)
         editing = false

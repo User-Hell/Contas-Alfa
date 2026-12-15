@@ -59,7 +59,7 @@ internal fun TransactionRegistration(
             options = listOf(RegistrationChoice(expense, "Gasto", ArcanumLineIcons.Cart, RegistrationPink),
                 RegistrationChoice(income, "Receita", ArcanumLineIcons.Cash, RegistrationGreen))),
         RegistrationStep("Valor", "Qual foi o valor?", RegistrationInput.Money),
-        RegistrationStep("Categoria", "Em qual categoria?", RegistrationInput.Choice, optional = true, hint = "Opcional",
+        RegistrationStep("Categoria", "Em qual categoria?", RegistrationInput.Choice, optional = true, hint = "Opcional", allowCustomText = true,
             visible = { it[0] == expense },
             options = categories.filterNot { it == "Sem categoria" }.map { category ->
                 val style = configured[br.com.contasalfa.data.limitCategoryKey(category)]
@@ -125,7 +125,7 @@ internal fun TransactionRegistration(
         save = { values, complete ->
             validationError = null
             val type = if (isDedicated || values[0] == expense) TransactionType.EXPENSE else TransactionType.INCOME
-            val category = if (isDedicated || type == TransactionType.INCOME) "" else values[2].takeIf { it in categories }.orEmpty()
+            val category = if (isDedicated || type == TransactionType.INCOME) "" else values[2].trim()
             val name = if (isDedicated) values[0] else values[9]
             val date = checkNotNull(date(values))
             val entry = TransactionEntity(values[1].toLong(), name.trim(), type, date.toEpochDay(), category)

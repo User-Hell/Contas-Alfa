@@ -363,11 +363,12 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         }
     }
 
-    internal suspend fun createProduct(item: ShoppingItem, collectionId: String?): Long =
+    internal suspend fun createProduct(item: ShoppingItem, collectionId: String?, photo: String? = null): Long =
         database.withTransaction {
-            require(item.id == 0L && item.name.isNotBlank() && item.status == ListStatus.OPEN && item.expenseId == null)
+            require(item.id == 0L && item.name.isNotBlank() && item.status != ListStatus.BOUGHT && item.expenseId == null)
             val id = dao.insert(item)
             if (collectionId != null) database.shoppingCollectionDao().link(CollectionProduct(collectionId, id))
+            if (photo != null) setProductPhoto(id, photo)
             id
         }
 
