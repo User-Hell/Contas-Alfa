@@ -136,15 +136,35 @@ internal fun FixedCenter(
         }
         SectionCard {
             Text("Recorrências", style = MaterialTheme.typography.titleMedium)
-            FilterChipRow(FixedKind.entries.map { it.label }, setOf(kind.ordinal), onSelect = {
-                kind = FixedKind.entries[it]
-            })
+            var choosingStatus by rememberSaveable { mutableStateOf(false) }
             val labels = when (kind) {
                 FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
                 FixedKind.EXPENSES -> listOf("Em aberto", "Todas", "Pagas")
                 FixedKind.INCOME -> listOf("A receber", "Todas", "Recebidas")
             }
-            FilterChipRow(labels, setOf(status.ordinal), onSelect = { status = FixedStatus.entries[it] })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FixedKind.entries.forEach { option ->
+                        androidx.compose.material3.FilterChip(kind == option, { kind = option },
+                            { Text(option.label, maxLines = 1) })
+                    }
+                }
+                Box {
+                    androidx.compose.material3.OutlinedButton(onClick = { choosingStatus = true }) {
+                        Text("${labels[status.ordinal]} ▾")
+                    }
+                    androidx.compose.material3.DropdownMenu(choosingStatus, { choosingStatus = false }) {
+                        labels.forEachIndexed { index, label ->
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = {
+                                status = FixedStatus.entries[index]
+                                choosingStatus = false
+                            })
+                        }
+                    }
+                }
+            }
             if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
             visible.groupBy { it.income }.forEach { (receipt, group) ->
                 Text(if (receipt) "Receitas" else "Despesas", style = MaterialTheme.typography.titleSmall)
