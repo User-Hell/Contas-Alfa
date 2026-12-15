@@ -101,7 +101,10 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onNodeWithTag("analysis-screen").isDisplayed() }
         compose.onNodeWithText("Análises", substring = false).assertIsDisplayed()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("Ver extrato do mês").performScrollTo().assertIsDisplayed().performClick()
+        val ledgerShortcut = compose.onNodeWithText("Ver extrato do mês")
+        ledgerShortcut.performScrollTo()
+        compose.waitUntil(10_000) { ledgerShortcut.isDisplayed() }
+        ledgerShortcut.performClick()
         // The ledger composes the search field only after its data flow emits.
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isNotEmpty() &&
@@ -118,7 +121,8 @@ class AppNavigationTest {
             compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 &&
                 compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithText("Ver extrato do mês").performScrollTo().assertIsDisplayed()
+        ledgerShortcut.performScrollTo()
+        compose.waitUntil(10_000) { ledgerShortcut.isDisplayed() }
         compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-monthly-overview").assertIsSelected()
@@ -134,6 +138,7 @@ class AppNavigationTest {
 
         compose.waitForIdle()
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
+        compose.waitUntil(10_000) { compose.onNodeWithTag("shopping-loaded").isDisplayed() }
         compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
         compose.onNodeWithText("Desejos").assertDoesNotExist()
         compose.onNodeWithTag("tab-planning").performClick().assertIsSelected()
