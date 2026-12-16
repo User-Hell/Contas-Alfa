@@ -276,20 +276,20 @@ internal fun HomeScreen(
             HomeForecastChart(status)
             if (status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
                 formatMoney(status.committedCents))
-            val projectionColor = if (projectedBalance < 0) colors.error else incomeAccent()
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = lerp(colors.surface, projectionColor, .09f),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    OverviewLine("Saldo previsto", "Inclui entradas previstas e obrigações do mês",
-                        formatMoney(projectedBalance), total = true)
+            androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Saldo previsto", style = MaterialTheme.typography.titleSmall)
+                    Text("Inclui entradas previstas e obrigações do mês",
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
+                Text(formatMoney(projectedBalance), style = MaterialTheme.typography.titleMedium,
+                    color = if (projectedBalance < 0) colors.error else colors.onSurface)
             }
-            TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
-            TextButton(onClick = { showForecastDetails = !showForecastDetails }) {
-                Text(if (showForecastDetails) "Recolher previsão" else "Detalhar previsão")
-            }
+            HomeForecastAction("Quanto posso gastar?") { showSpending = true }
+            HomeForecastAction(if (showForecastDetails) "Recolher previsão" else "Detalhar previsão",
+                if (showForecastDetails) "⌃" else "⌄") { showForecastDetails = !showForecastDetails }
             if (showForecastDetails) {
                 OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
                 if (status.futureIncomeCents > 0) {
@@ -610,6 +610,21 @@ internal fun HomeModuleGrid(
                     } else renderModule(row.first())
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun HomeForecastAction(label: String, indicator: String = "›", onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh,
+        contentColor = colors.onSurface) {
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(indicator, color = colors.onSurfaceVariant)
         }
     }
 }

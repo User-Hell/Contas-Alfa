@@ -3,6 +3,8 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -274,14 +276,7 @@ internal fun InsightsScreen(
                 primaryLabel = "Ver movimentações", onPrimary = { onOpenTransactions(null) },
                 secondaryLabel = "Sensibilidade dos diagnósticos", onSecondary = { configuringSensitivity = true })
         }
-        if (section == 3 && hasDiagnostics) FinanceCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Diagnóstico do mês", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                androidx.compose.material3.OutlinedButton(onClick = { configuringSensitivity = true }) {
-                    Text("Sensibilidade")
-                }
-            }
+        if (section == 3 && hasDiagnostics) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val groups = buildList {
                 diagnosticDetails?.income?.let { add(if (it.paidShortfallWithoutLargestCents > 0L) 1 else 2) }
                 diagnosticDetails?.commitments?.let { add(if (it.commitmentsCents >= it.forecastIncomeCents) 1 else 2) }
@@ -291,21 +286,26 @@ internal fun InsightsScreen(
                 if (diagnostics.largestCategory != null) add(2)
                 trendEvidence.forEach { add(if (it.signal == InsightSignal.DEFICIT_RECOVERY) 3 else 1) }
             }
-            if (groups.isNotEmpty()) DiagnosticBreakdown(groups)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Todos", "Atenção", "Oportunidades", "Positivos").forEachIndexed { index, label ->
-                    FilterChip(diagnosticFilter == index, { diagnosticFilter = index }, { Text(label, maxLines = 1) })
+            FinanceCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Diagnóstico do mês", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.material3.OutlinedButton(onClick = { configuringSensitivity = true }) {
+                        Text("Sensibilidade")
+                    }
                 }
+                if (groups.isNotEmpty()) DiagnosticBreakdown(groups)
             }
+            DiagnosticFilterTabs(diagnosticFilter) { diagnosticFilter = it }
             var visible = false
             fun toggleEvidence(name: String) { expandedSignal = name.takeUnless { it == expandedSignal } }
             diagnosticDetails?.income?.let { income ->
                 val filter = if (income.paidShortfallWithoutLargestCents > 0L) 1 else 2
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
-                    InsightHeading("Dependência de renda")
-                    InsightBar(income.largest.cents, income.receivedCents, MaterialTheme.colorScheme.tertiary)
-                    run {
+                    FinanceCard {
+                        InsightHeading("Dependência de renda")
+                        InsightBar(income.largest.cents, income.receivedCents, MaterialTheme.colorScheme.tertiary)
                         InsightAmount(income.largest.title, income.largest.cents)
                         InsightAmount("Receitas recebidas", income.receivedCents)
                         val share = limitUsageRatio(income.largest.cents, income.receivedCents) * 100
@@ -323,9 +323,9 @@ internal fun InsightsScreen(
                 val filter = if (commitments.commitmentsCents >= commitments.forecastIncomeCents) 1 else 2
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     visible = true
-                    InsightHeading("Rigidez dos compromissos")
-                    InsightBar(commitments.commitmentsCents, commitments.forecastIncomeCents, MaterialTheme.colorScheme.primary)
-                    run {
+                    FinanceCard {
+                        InsightHeading("Rigidez dos compromissos")
+                        InsightBar(commitments.commitmentsCents, commitments.forecastIncomeCents, MaterialTheme.colorScheme.primary)
                         InsightAmount("Fixos, faturas e parcelas planejados", commitments.commitmentsCents)
                         InsightAmount("Receitas recebidas e previstas", commitments.forecastIncomeCents)
                         if (commitments.forecastIncomeCents > 0L) {
@@ -786,8 +786,7 @@ private fun protectionDiagnosticFilter(change: Int?): Int = when {
 @Composable
 private fun DiagnosticBreakdown(groups: List<Int>) {
     val labels = listOf("Atenção", "Oportunidades", "Positivos")
-    val scheme = MaterialTheme.colorScheme
-    val colors = listOf(scheme.error, scheme.tertiary, incomeAccent())
+    val colors = listOf(Color(0xFFF43F5E), Color(0xFFF59E0B), Color(0xFF10B981))
     val counts = labels.indices.map { index -> groups.count { it == index + 1 } }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -803,7 +802,10 @@ private fun DiagnosticBreakdown(groups: List<Int>) {
                     }
                 }
             }
-            Text(groups.size.toString(), style = MaterialTheme.typography.headlineSmall)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(groups.size.toString(), style = MaterialTheme.typography.headlineSmall)
+                Text("Sinais", style = MaterialTheme.typography.labelSmall)
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             labels.forEachIndexed { index, label ->
@@ -812,6 +814,26 @@ private fun DiagnosticBreakdown(groups: List<Int>) {
                     Box(Modifier.size(8.dp).background(colors[index], androidx.compose.foundation.shape.CircleShape))
                     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     Text(counts[index].toString(), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun DiagnosticFilterTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("Todos", "Atenção", "Oportunidades", "Positivos").forEachIndexed { index, label ->
+            val active = index == selected
+            Surface(modifier = Modifier.weight(if (index == 2) 1.5f else 1f).heightIn(min = 44.dp)
+                .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { onSelect(index) },
+                shape = MaterialTheme.shapes.extraSmall,
+                color = if (active) colors.primaryContainer else colors.surfaceContainer) {
+                Box(Modifier.padding(horizontal = 3.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
+                        color = if (active) colors.onPrimaryContainer else colors.onSurface)
                 }
             }
         }

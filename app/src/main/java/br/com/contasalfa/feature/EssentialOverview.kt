@@ -1,6 +1,10 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -73,9 +77,23 @@ internal fun EssentialOverview(summary: MonthlySummary, budget: MonthlyBudget,
                 }
             }
         }
-        categories.forEachIndexed { index, item ->
-            TextButton(onClick = { selected = if (selected == index) null else index }) {
-                Text("${item.first} · ${formatMoney(item.second)}", color = palette[index])
+        if (categories.isNotEmpty()) {
+            HorizontalDivider(color = colors.outlineVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                categories.forEachIndexed { index, item ->
+                    val highlighted = selected == index
+                    Surface(onClick = { selected = if (highlighted) null else index },
+                        modifier = Modifier.fillMaxWidth().semantics { this.selected = highlighted },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (highlighted) colors.surfaceContainerHigh else colors.surface) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(8.dp).background(palette[index], CircleShape))
+                            Text(item.first, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(formatMoney(item.second), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
         }
     }
