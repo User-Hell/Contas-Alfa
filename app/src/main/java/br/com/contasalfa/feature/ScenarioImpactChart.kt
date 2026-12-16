@@ -75,7 +75,8 @@ internal fun ScenarioImpactChart(
         val contributions = remember(scenario, selection.month) {
             try { scenario.contributions(listOf(selection.month)) } catch (_: ArithmeticException) { null }
         }
-        ScenarioMonthBreakdown(selection, contributions?.map { it.description to it.cents })
+        ScenarioMonthBreakdown(selection.month, selection.originalCents, selection.simulatedCents,
+            selection.impactCents(), contributions?.map { it.description to it.cents })
         return
     }
     val thirdValues = remember(thirdMonths, accumulated) {
@@ -189,11 +190,15 @@ internal fun ScenarioImpactChart(
 private data class MarginStep(val label: String, val from: Long, val to: Long, val color: Color)
 
 @Composable
-private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pair<String, Long>>?) {
-    val original = month.originalCents
-    val simulated = month.simulatedCents
+private fun ScenarioMonthBreakdown(
+    month: java.time.YearMonth,
+    original: Long?,
+    simulated: Long?,
+    impact: Long?,
+    contributions: List<Pair<String, Long>>?,
+) {
     if (original == null || simulated == null) {
-        Text("Margem indisponível para ${monthLabel(month.month)}.", style = MaterialTheme.typography.bodyMedium)
+        Text("Margem indisponível para ${monthLabel(month)}.", style = MaterialTheme.typography.bodyMedium)
         return
     }
     val colors = MaterialTheme.colorScheme
@@ -205,9 +210,9 @@ private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pai
         changes.runningFold(original) { balance, (_, cents) -> Math.addExact(balance, cents) }
     } catch (_: ArithmeticException) { emptyList() }
     val reconciled = contributions != null && totals.lastOrNull() == simulated
-    val effects = if (reconciled) changes else listOfNotNull(month.impactCents()?.let { "Impacto líquido" to it })
+    val effects = if (reconciled) changes else listOfNotNull(impact?.let { "Impacto líquido" to it })
     val steps = buildList {
-        add(MarginStep("Referência", 0, original, colors.onSurfaceVariant))
+        add(MarginStep("Base", 0, original, colors.onSurfaceVariant))
         if (reconciled) {
             effects.forEachIndexed { index, (label, cents) ->
                 add(MarginStep(label, totals[index], totals[index + 1], if (cents < 0L) colors.error else positive))
@@ -215,7 +220,7 @@ private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pai
         } else {
             add(MarginStep("Impacto líquido", original, simulated, if (simulated < original) colors.error else positive))
         }
-        add(MarginStep("Margem final", 0, simulated, finalColor))
+        add(MarginStep("Final", 0, simulated, finalColor))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
@@ -224,7 +229,7 @@ private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pai
         }
         Column {
             Text("Impacto no mês", style = MaterialTheme.typography.labelMedium)
-            Text(month.impactCents()?.let(::signedScenarioMoney) ?: "Indisponível",
+            Text(impact?.let(::signedScenarioMoney) ?: "Indisponível",
                 style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -250,10 +255,10 @@ private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pai
                     androidx.compose.ui.geometry.Size(bar, kotlin.math.abs(from - to).coerceAtLeast(2.dp.toPx())))
             }
         }
-        Row(Modifier.size(chartWidth, 52.dp)) {
+        Row(Modifier.size(chartWidth, 32.dp)) {
             steps.forEach { step ->
                 Text(step.label, Modifier.weight(1f).padding(horizontal = 3.dp),
-                    style = MaterialTheme.typography.labelSmall, maxLines = 3,
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
