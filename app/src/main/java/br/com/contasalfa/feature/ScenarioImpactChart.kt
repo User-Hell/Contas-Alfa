@@ -212,7 +212,7 @@ internal fun ScenarioMonthBreakdown(
     val reconciled = contributions != null && totals.lastOrNull() == simulated
     val effects = if (reconciled) changes else listOfNotNull(impact?.let { "Impacto líquido" to it })
     val steps = buildList {
-        add(MarginStep("Referência", 0, original, colors.onSurfaceVariant))
+        add(MarginStep("Base", 0, original, colors.onSurfaceVariant))
         if (reconciled) {
             effects.forEachIndexed { index, (label, cents) ->
                 add(MarginStep(label, totals[index], totals[index + 1], if (cents < 0L) colors.error else positive))
@@ -220,7 +220,7 @@ internal fun ScenarioMonthBreakdown(
         } else {
             add(MarginStep("Impacto líquido", original, simulated, if (simulated < original) colors.error else positive))
         }
-        add(MarginStep("Margem final", 0, simulated, finalColor))
+        add(MarginStep("Final", 0, simulated, finalColor))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
@@ -255,10 +255,10 @@ internal fun ScenarioMonthBreakdown(
                     androidx.compose.ui.geometry.Size(bar, kotlin.math.abs(from - to).coerceAtLeast(2.dp.toPx())))
             }
         }
-        Row(Modifier.size(chartWidth, 52.dp)) {
+        Row(Modifier.size(chartWidth, 32.dp)) {
             steps.forEach { step ->
                 Text(step.label, Modifier.weight(1f).padding(horizontal = 3.dp),
-                    style = MaterialTheme.typography.labelSmall, maxLines = 3,
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
