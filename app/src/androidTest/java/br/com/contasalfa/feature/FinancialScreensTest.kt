@@ -107,8 +107,15 @@ class FinancialScreensTest {
             compose.waitUntil(15_000) { compose.onAllNodesWithText("Resultado realizado").fetchSemanticsNodes().isNotEmpty() }
             capture("analises")
             compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
-            compose.onNodeWithText("Diagnóstico do mês").performScrollTo()
-            capture("diagnostico")
+            compose.waitUntil(15_000) {
+                compose.onAllNodesWithText("Diagnóstico do mês", substring = false).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Diagnóstico", substring = false).performScrollTo().assertIsDisplayed()
+            compose.waitForIdle()
+            java.io.File(compose.activity.cacheDir, "rev2-diagnostico.png").outputStream().use {
+                val frame = compose.onRoot().captureToImage().asAndroidBitmap()
+                check(frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
 
             compose.onNodeWithTag("tab-transactions").performClick()
             compose.onNodeWithContentDescription("Opções do extrato").performClick()
