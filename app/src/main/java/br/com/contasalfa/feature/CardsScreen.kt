@@ -148,13 +148,20 @@ internal fun CardsScreen(
             if (tab != 3) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, changeMonth) }
             if (tab == 0 && overdue.isNotEmpty()) {
                 FinanceCard {
+                    val colors = MaterialTheme.colorScheme
                     Text("Faturas em atraso", style = MaterialTheme.typography.titleMedium)
+                    Text(formatMoney(overdue.sumOf { it.remainingCents }),
+                        style = MaterialTheme.typography.headlineSmall, color = colors.error)
+                    Text(if (overdue.size == 1) "1 fatura em aberto" else "${overdue.size} faturas em aberto",
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     overdue.forEach { past ->
-                        TextButton(onClick = {
+                        HorizontalDivider(color = colors.outlineVariant)
+                        InvoiceHistoryAction(past.card.name, "${monthLabel(past.month)} · Em atraso",
+                            formatMoney(past.remainingCents), overdue = true) {
                             selected = past.card.id
                             changeMonth(past.month)
                             tab = 0
-                        }) { Text("${past.card.name} · ${monthLabel(past.month)} · ${formatMoney(past.remainingCents)}") }
+                        }
                     }
                 }
             }
@@ -448,7 +455,7 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
-        color = lerp(colors.surfaceContainerHigh, Color(card.color.toInt()), .24f),
+        color = colors.surfaceContainer,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(card.name, style = MaterialTheme.typography.titleMedium)
@@ -464,13 +471,10 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
         val key = invoice.month.toString()
         val expanded = expandedMonth == key
         FinanceCard {
-            TextButton(
-                onClick = { expandedMonth = if (expanded) null else key },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                OverviewLine(monthLabel(invoice.month),
-                    if (invoice.paid) "Quitada" else "Vence ${invoice.due.format(transactionDateFormat)} · Em aberto",
-                    formatMoney(invoice.total))
+            InvoiceHistoryAction(monthLabel(invoice.month),
+                if (invoice.paid) "Quitada" else "Vence ${invoice.due.format(transactionDateFormat)} · Em aberto",
+                formatMoney(invoice.total), expanded = expanded) {
+                expandedMonth = if (expanded) null else key
             }
             if (expanded) {
                 invoice.parts.forEach { part ->
@@ -1038,6 +1042,29 @@ private fun InstallmentSummary(data: CardSnapshot, card: BankCard, purchase: Car
                 topLeft = androidx.compose.ui.geometry.Offset(index * cell, 0f),
                 size = androidx.compose.ui.geometry.Size(cell - if (index == count - 1) 0f else gap, size.height),
             )
+        }
+    }
+}
+
+
+@Composable
+private fun InvoiceHistoryAction(
+    label: String, detail: String, amount: String, overdue: Boolean = false,
+    expanded: Boolean = false, open: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = open, modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraSmall, color = colors.surface,
+        contentColor = colors.onSurface) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.titleSmall)
+                Text(detail, style = MaterialTheme.typography.labelSmall,
+                    color = if (overdue) colors.error else colors.onSurfaceVariant)
+            }
+            Text(amount, style = MaterialTheme.typography.labelLarge)
+            Text(if (expanded) "⌃" else "›", color = colors.onSurfaceVariant)
         }
     }
 }

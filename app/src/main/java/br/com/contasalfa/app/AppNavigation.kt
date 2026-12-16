@@ -54,6 +54,7 @@ internal enum class AppTab(val route: String, val label: String, val icon: Image
 
     companion object {
         fun fromRoute(route: String?): AppTab = when (route) {
+            "acquisition-history" -> SHOPPING
             OVERVIEW_ROUTE, DIAGNOSTICS_ROUTE, HISTORY_ROUTE, CALENDAR_ROUTE, EXTRACT_DETAIL_ROUTE, GENERAL_SIMULATOR_ROUTE -> EXTRACT
             PLAN_EDITOR_ROUTE, PLAN_LIMITS_ROUTE, PLAN_RECORDS_ROUTE, "financial-goals", "emergency-reserve", "goal-details/{id}", "fixed-center" -> PLANNING
             else -> entries.firstOrNull { it.route == route } ?: HOME

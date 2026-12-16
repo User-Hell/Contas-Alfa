@@ -94,16 +94,18 @@ internal fun FixedCenter(
         val colors = MaterialTheme.colorScheme
         val positive = incomeAccent()
         val outstanding = colors.error
-        Surface(Modifier.fillMaxWidth(), color = lerp(colors.surfaceContainer, colors.primary, .08f),
+        Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainer,
             shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Total comprometido", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    Text("Total do mês", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                         color = colors.onSurfaceVariant)
                     Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
                 }
-                Row(Modifier.fillMaxWidth().height(7.dp).clip(MaterialTheme.shapes.small)
+                Text("${expenses.count { it.settled }} de ${expenses.size} pagas",
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().height(5.dp).clip(MaterialTheme.shapes.small)
                     .background(colors.surfaceContainerHighest),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (paid > 0L) Box(Modifier.weight(paid.toFloat()).height(7.dp).background(positive))
@@ -117,11 +119,6 @@ internal fun FixedCenter(
                     Column(Modifier.weight(1f)) {
                         Text("Em aberto", style = MaterialTheme.typography.labelMedium)
                         Text(formatMoney(remaining), style = MaterialTheme.typography.labelLarge, color = outstanding)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Progresso", style = MaterialTheme.typography.labelMedium)
-                        Text("${expenses.count { it.settled }} de ${expenses.size} pagas",
-                            style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

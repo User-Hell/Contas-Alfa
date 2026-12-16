@@ -332,7 +332,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         FilterChipRow(listOf("Ativas", "Todas", "Concluídas"), setOf(goalFilter)) { goalFilter = it }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
+            Text(if (goalFilter == 2) "Metas concluídas" else "Seus objetivos", style = MaterialTheme.typography.titleMedium)
             Box {
                 TextButton(onClick = { goalOrdering = true }) { Text("Organizar") }
                 DropdownMenu(expanded = goalOrdering, onDismissRequest = { goalOrdering = false }) {
@@ -353,7 +353,20 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         orderedGoals.forEach { balance ->
             key(balance.account.id) {
                 val account = balance.account
-                GoalOverviewCard(
+                if (goalFilter == 2) {
+                    Surface(onClick = { onGoalDetails(account.id) }, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(account.name, style = MaterialTheme.typography.titleSmall)
+                                Text("Alvo de ${formatMoney(account.targetCents)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.titleSmall)
+                            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else GoalOverviewCard(
                     balance, goalMoves, month, financialMonthStart,
                     canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name && !busy,
                     onDetails = { onGoalDetails(account.id) },

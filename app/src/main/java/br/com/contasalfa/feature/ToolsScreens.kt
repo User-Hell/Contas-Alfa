@@ -125,6 +125,7 @@ internal fun ToolsDrawer(
                 }
             val organization = listOf(
                 DrawerEntry("Cartões", CARDS_ROUTE, icons.Card, colors.tertiary, "$cardCount cartões"),
+                DrawerEntry("Histórico de aquisições", "acquisition-history", icons.List, colors.tertiary),
                 DrawerEntry("Fixos e recorrências", FIXED_CENTER_ROUTE, icons.Repeat, warning,
                     fixedSummary),
                 DrawerEntry("Limites", "drawer-limits", icons.Gauge, colors.primary,
@@ -139,6 +140,7 @@ internal fun ToolsDrawer(
             val insights = listOf(
                 DrawerEntry("Análises", br.com.contasalfa.app.OVERVIEW_ROUTE, icons.Chart, colors.primary),
                 DrawerEntry("Calendário", br.com.contasalfa.app.CALENDAR_ROUTE, icons.Calendar, green),
+                DrawerEntry("Histórico e fatura", br.com.contasalfa.app.HISTORY_ROUTE, icons.Card, colors.tertiary),
                 DrawerEntry("Projeções", ToolPage.PROJECTION.route, icons.Trend, colors.tertiary),
                 DrawerEntry("Simulador", br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE, icons.Sliders, warning),
                 DrawerEntry("Diagnóstico", br.com.contasalfa.app.DIAGNOSTICS_ROUTE, icons.Diagnostic, colors.error),

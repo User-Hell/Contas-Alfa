@@ -49,6 +49,11 @@ internal fun InsightSpendingPatterns(
     comparison: RecordedSpendingComparison?,
     onOpenSpendingDay: (LocalDate, String) -> Unit,
 ) {
+    if (insights.dailySpending.any { it.count > 0 }) FinanceCard {
+        Text("Saídas registradas", style = MaterialTheme.typography.labelMedium)
+        Text(formatMoney(insights.dailySpending.sumOf { it.cents }), style = MaterialTheme.typography.headlineMedium)
+        Text("${insights.dailySpending.sumOf { it.count }} lançamentos", style = MaterialTheme.typography.bodySmall)
+    }
     SpendingHeatmap(insights.dailySpending, onOpenSpendingDay)
     RecordedSpendingChanges(comparison)
 }
@@ -122,7 +127,13 @@ private fun SpendingHeatmap(
             val visiblePage = boundedSpendingPage(page, categories.size)
             categories.spendingPage(visiblePage).forEach { category ->
                 TextButton(onClick = { onOpenSpendingDay(selectedDay.date, category.category) }) {
-                    Text("${category.category} · ${formatMoney(category.cents)} · ${category.count} saídas")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(category.category, style = MaterialTheme.typography.bodyMedium)
+                            Text("${category.count} saídas", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(formatMoney(category.cents), style = MaterialTheme.typography.titleSmall)
+                    }
                 }
             }
             SpendingPageControls(visiblePage, categories.size) { page = it }

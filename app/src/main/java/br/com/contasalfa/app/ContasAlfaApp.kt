@@ -306,7 +306,7 @@ fun ContasAlfaApp(
                         drawer.close()
                         when (destination) {
                             "drawer-limits" -> openPlanning(true)
-                            OVERVIEW_ROUTE, CALENDAR_ROUTE, DIAGNOSTICS_ROUTE -> openReport(overviewMonth, destination)
+                            OVERVIEW_ROUTE, CALENDAR_ROUTE, DIAGNOSTICS_ROUTE, HISTORY_ROUTE -> openReport(overviewMonth, destination)
                             else -> openDetail(destination)
                         }
                     }
@@ -811,6 +811,10 @@ fun ContasAlfaApp(
                                 }
                             }
                         }
+                    }
+
+                    composable("acquisition-history") {
+                        br.com.contasalfa.feature.AcquisitionHistory(model.shopping) { nav.popBackStack() }
                     }
 
                     composable("goal-details/{id}") { entry ->

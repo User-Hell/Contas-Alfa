@@ -212,12 +212,25 @@ internal fun InsightsScreen(
             }
             FinanceCard {
                 InsightHeading("Compromissos e saldo previsto")
-                if (budget.futureIncomeCents > 0L) InsightAmount("Entradas a receber", budget.futureIncomeCents)
-                InsightAmount("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
-                InsightAmount("Saldo previsto", budget.plannedBalanceCents)
+                Text("Saldo previsto da competência", style = MaterialTheme.typography.labelMedium)
+                Text(formatMoney(budget.plannedBalanceCents), style = MaterialTheme.typography.headlineMedium,
+                    color = if (budget.plannedBalanceCents < 0L) colors.error else colors.onSurface)
+                val baseline = budget.plannedIncomeCents
+                if (baseline > 0L) InsightBar(budget.spendingCents, baseline, colors.tertiary)
+                InsightAmount("Base de entradas", baseline)
+                InsightAmount("Saídas e compromissos", budget.spendingCents)
+                var showComposition by rememberSaveable(month.toString()) { mutableStateOf(false) }
+                androidx.compose.material3.OutlinedButton(onClick = { showComposition = !showComposition }) {
+                    Text(if (showComposition) "Ocultar composição" else "Ver composição")
+                }
+                if (showComposition) {
+                    if (budget.futureIncomeCents > 0L) InsightAmount("Entradas a receber", budget.futureIncomeCents)
+                    InsightAmount("Saídas realizadas", budget.cashExpenseCents)
+                    InsightAmount("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
+                    InsightAmount("Dia a dia", budget.everydayCents)
+                    if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
+                }
                 InsightAmount("Disponível agora", budget.availability.nowCents)
-                InsightAmount("Dia a dia", budget.everydayCents)
-                if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
                 TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
             }
         } else {
@@ -727,7 +740,13 @@ private fun InsightCategoryRow(category: CategorySpending, greatest: Long, onOpe
     Surface(onClick = onOpen, shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            InsightAmount(category.category.ifBlank { "Sem categoria" }, category.cents)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(category.category.ifBlank { "Sem categoria" }, Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium)
+                Text(formatMoney(category.cents), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+            }
             InsightBar(category.cents, greatest)
         }
     }
