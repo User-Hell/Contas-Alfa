@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +68,6 @@ import br.com.contasalfa.finance.RecordedSpendingComparison
 import br.com.contasalfa.finance.recordedSpendingComparison
 import br.com.contasalfa.finance.insightEvidenceHistory
 import br.com.contasalfa.finance.MonthlySummary
-import br.com.contasalfa.finance.WeeklyFlow
 import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.comparePaidSpending
@@ -549,19 +549,7 @@ internal fun InsightsScreen(
                 }
             }
         } else if (section == 1 && view == 1) {
-            FinanceCard {
-                InsightHeading("Entradas e saídas por semana")
-                val weeks = insights.weeklyFlow
-                val scale = weeks.maxOf { maxOf(it.incomeCents, it.spendingCents) }
-                if (scale == 0L) {
-                    Text("Nenhuma movimentação lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    weeks.forEachIndexed { index, week ->
-                        if (index > 0) HorizontalDivider()
-                        InsightWeekRow(week, scale)
-                    }
-                }
-            }
+            WeeklySpendingPace(insights, today)
         } else if (section == 1) {
             InsightSpendingPatterns(insights, result.value?.second, onOpenSpendingDay)
         }
@@ -760,15 +748,105 @@ private fun InsightCategoryRow(category: CategorySpending, greatest: Long, onOpe
 }
 
 @Composable
-private fun InsightWeekRow(week: WeeklyFlow, scale: Long) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val period = if (week.firstDay == week.lastDay) "Dia ${week.firstDay}"
-            else "${week.firstDay} a ${week.lastDay}"
-        Text(period, style = MaterialTheme.typography.labelLarge)
-        InsightAmount("Entradas", week.incomeCents)
-        InsightBar(week.incomeCents, scale, MaterialTheme.colorScheme.tertiary)
-        InsightAmount("Saídas", week.spendingCents)
-        InsightBar(week.spendingCents, scale)
+private fun WeeklySpendingPace(insights: MonthlyInsights, today: LocalDate) {
+    val weeks = insights.dailySpending.filter { it.date <= today }.chunked(7)
+    if (weeks.isEmpty()) {
+        FinanceCard { Text("Nenhuma semana registrada nesta competência.") }
+        return
+    }
+    var weekIndex by rememberSaveable(weeks.first().first().date.toString()) {
+        mutableIntStateOf(weeks.lastIndex)
+    }
+    val index = weekIndex.coerceIn(0, weeks.lastIndex)
+    val week = weeks[index]
+    val previous = weeks.getOrNull(index - 1).orEmpty().take(week.size)
+    val currentTotals = remember(week) { week.runningFold(0L) { sum, day -> sum + day.cents }.drop(1) }
+    val priorTotals = remember(previous) { previous.runningFold(0L) { sum, day -> sum + day.cents }.drop(1) }
+    var selected by rememberSaveable(week.first().date.toString()) { mutableIntStateOf(week.lastIndex) }
+    val dayIndex = selected.coerceIn(0, week.lastIndex)
+    val current = currentTotals[dayIndex]
+    val prior = priorTotals.getOrNull(dayIndex)
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val dateFormat = remember { java.time.format.DateTimeFormatter.ofPattern("dd/MM") }
+
+    FinanceCard {
+        InsightHeading("Gastos por semana")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { weekIndex = index - 1 }, enabled = index > 0) {
+                Icon(Icons.Default.KeyboardArrowLeft, "Semana anterior")
+            }
+            Text("${week.first().date.format(dateFormat)} a ${week.last().date.format(dateFormat)}",
+                Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
+            IconButton(onClick = { weekIndex = index + 1 }, enabled = index < weeks.lastIndex) {
+                Icon(Icons.Default.KeyboardArrowRight, "Próxima semana")
+            }
+        }
+        Text("Acumulado até ${week[dayIndex].date.format(dateFormat)}", style = MaterialTheme.typography.labelMedium)
+        Text(formatMoney(current), style = MaterialTheme.typography.headlineMedium)
+        if (prior != null) {
+            val delta = current - prior
+            Text("${if (delta > 0) "+" else ""}${formatMoney(delta)} frente à semana anterior",
+                style = MaterialTheme.typography.bodySmall)
+        }
+        Text(if (prior == null) "Semana selecionada · linha contínua" else
+            "Semana selecionada · contínua  /  Semana anterior · tracejada",
+            color = muted, style = MaterialTheme.typography.labelSmall)
+        val dayLabel = week[dayIndex].date.format(dateFormat)
+        val chartDescription = "Gasto acumulado em $dayLabel: ${formatMoney(current)}" +
+            (prior?.let { ". Semana anterior: ${formatMoney(it)}" } ?: "")
+        Canvas(Modifier.fillMaxWidth().height(142.dp)
+            .semantics { contentDescription = chartDescription }
+            .pointerInput(week) {
+                detectTapGestures { point -> selected = (point.x / size.width * week.size).toInt().coerceIn(0, week.lastIndex) }
+            }) {
+            val top = 8.dp.toPx()
+            val bottom = size.height - top
+            val step = size.width / week.size
+            val max = (currentTotals + priorTotals).max().coerceAtLeast(1L)
+            fun y(cents: Long) = bottom - (bottom - top) * (cents.toDouble() / max).toFloat()
+            repeat(4) { line ->
+                val level = top + (bottom - top) * line / 3
+                drawLine(grid, Offset(0f, level), Offset(size.width, level))
+            }
+            fun series(totals: List<Long>) = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, bottom)
+                totals.forEachIndexed { day, total ->
+                    lineTo(day * step, y(total))
+                    lineTo((day + 1) * step, y(total))
+                }
+            }
+            val marker = (dayIndex + .5f) * step
+            drawRect(primary.copy(alpha = .08f), Offset(dayIndex * step, top),
+                androidx.compose.ui.geometry.Size(step, bottom - top))
+            if (priorTotals.isNotEmpty()) drawPath(series(priorTotals), muted, style = Stroke(2.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+            drawPath(series(currentTotals), primary, style = Stroke(2.dp.toPx()))
+            drawCircle(primary, 4.dp.toPx(), Offset(marker, y(current)))
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            week.forEachIndexed { day, entry ->
+                Surface(
+                    modifier = Modifier.weight(1f).selectable(day == dayIndex, onClick = { selected = day }),
+                    color = if (day == dayIndex) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                        Text(entry.date.dayOfMonth.toString(), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+        InsightAmount("Gasto no dia · $dayLabel", week[dayIndex].cents)
+        InsightAmount("Entradas na semana", insights.weeklyFlow[index].incomeCents)
+        if (prior != null) {
+            InsightAmount("Mesmo dia da semana anterior", previous[dayIndex].cents)
+        } else {
+            Text("Comparação disponível a partir da segunda semana da competência.",
+                color = muted, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

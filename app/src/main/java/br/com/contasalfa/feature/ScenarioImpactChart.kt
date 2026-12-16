@@ -5,6 +5,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
@@ -58,6 +65,19 @@ internal fun ScenarioImpactChart(
     }
     val selectedIndex = values.indexOfFirst { it.month.toString() == selectedMonth }.coerceAtLeast(0)
     val selection = values[selectedIndex]
+    if (!accumulated && comparedWith == null && thirdScenario == null) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            values.forEachIndexed { index, month ->
+                FilterChip(index == selectedIndex, { selectedMonth = month.month.toString() }, { Text(monthLabel(month.month)) })
+            }
+        }
+        val contributions = remember(scenario, selection.month) {
+            try { scenario.contributions(listOf(selection.month)) } catch (_: ArithmeticException) { null }
+        }
+        ScenarioMonthBreakdown(selection, contributions?.map { it.description to it.cents })
+        return
+    }
     val thirdValues = remember(thirdMonths, accumulated) {
         if (accumulated) thirdMonths.accumulatedScenarioMargins() else thirdMonths
     }
@@ -163,6 +183,116 @@ internal fun ScenarioImpactChart(
         }
         if (contributions == null) Text("Contribuições fora da faixa de cálculo.")
         else contributions.forEach { item -> OverviewLine(item.description, "", signedScenarioMoney(item.cents)) }
+    }
+}
+
+private data class MarginStep(val label: String, val from: Long, val to: Long, val color: Color)
+
+@Composable
+private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pair<String, Long>>?) {
+    val original = month.originalCents
+    val simulated = month.simulatedCents
+    if (original == null || simulated == null) {
+        Text("Margem indisponível para ${monthLabel(month.month)}.", style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    val colors = MaterialTheme.colorScheme
+    val positive = incomeAccent()
+    val finalColor = if (simulated < 0) colors.error else colors.onSurface
+    var showValues by rememberSaveable { mutableStateOf(false) }
+    val changes = contributions.orEmpty().filter { it.second != 0L }
+    val totals = try {
+        changes.runningFold(original) { balance, (_, cents) -> Math.addExact(balance, cents) }
+    } catch (_: ArithmeticException) { emptyList() }
+    val reconciled = contributions != null && totals.lastOrNull() == simulated
+    val effects = if (reconciled) changes else listOfNotNull(month.impactCents()?.let { "Impacto líquido" to it })
+    val steps = buildList {
+        add(MarginStep("Referência", 0, original, colors.onSurfaceVariant))
+        if (reconciled) {
+            effects.forEachIndexed { index, (label, cents) ->
+                add(MarginStep(label, totals[index], totals[index + 1], if (cents < 0L) colors.error else positive))
+            }
+        } else {
+            add(MarginStep("Impacto líquido", original, simulated, if (simulated < original) colors.error else positive))
+        }
+        add(MarginStep("Margem final", 0, simulated, finalColor))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("Margem simulada", style = MaterialTheme.typography.labelMedium)
+            Text(formatMoney(simulated), style = MaterialTheme.typography.headlineSmall, color = finalColor)
+        }
+        Column {
+            Text("Impacto no mês", style = MaterialTheme.typography.labelMedium)
+            Text(month.impactCents()?.let(::signedScenarioMoney) ?: "Indisponível",
+                style = MaterialTheme.typography.titleMedium)
+        }
+    }
+    val low = minOf(0L, steps.minOf { minOf(it.from, it.to) }).toDouble()
+    val high = maxOf(0L, steps.maxOf { maxOf(it.from, it.to) }).toDouble()
+    val chartWidth = maxOf(256, steps.size * 60).dp
+    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Canvas(Modifier.size(chartWidth, 148.dp)) {
+            val padding = 8.dp.toPx()
+            val slot = size.width / steps.size
+            val bar = slot * .54f
+            fun y(cents: Long) = padding + (size.height - 2 * padding) *
+                ((high - cents.toDouble()) / (high - low).coerceAtLeast(1.0)).toFloat()
+            drawLine(colors.outlineVariant, Offset(0f, y(0)), Offset(size.width, y(0)))
+            steps.forEachIndexed { index, step ->
+                val x = (index + .5f) * slot
+                val from = y(step.from)
+                val to = y(step.to)
+                val connector = index < steps.lastIndex
+                if (connector) drawLine(colors.outline, Offset(x + bar / 2, to), Offset(x + slot - bar / 2, to),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
+                drawRect(step.color, Offset(x - bar / 2, minOf(from, to)),
+                    androidx.compose.ui.geometry.Size(bar, kotlin.math.abs(from - to).coerceAtLeast(2.dp.toPx())))
+            }
+        }
+        Row(Modifier.size(chartWidth, 52.dp)) {
+            steps.forEach { step ->
+                Text(step.label, Modifier.weight(1f).padding(horizontal = 3.dp),
+                    style = MaterialTheme.typography.labelSmall, maxLines = 3,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+    }
+
+    TextButton(onClick = { showValues = !showValues }) {
+        Text(if (showValues) "Ocultar valores do mês" else "Ver valores do mês")
+    }
+    if (showValues) {
+        Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLow) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text("Componente", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text("Valor", style = MaterialTheme.typography.labelMedium)
+                }
+                HorizontalDivider(color = colors.outlineVariant)
+                MarginValueRow("Margem de referência", formatMoney(original), colors.onSurface)
+                effects.forEach { (label, cents) ->
+                    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
+                    MarginValueRow(label, signedScenarioMoney(cents), if (cents < 0L) colors.error else positive)
+                }
+                Surface(color = colors.surfaceContainerHigh) {
+                    MarginValueRow("Margem final", formatMoney(simulated), finalColor, total = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarginValueRow(label: String, amount: String, color: Color, total: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (total) FontWeight.SemiBold else FontWeight.Normal)
+        Text(amount, color = color,
+            style = if (total) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold)
     }
 }
 
