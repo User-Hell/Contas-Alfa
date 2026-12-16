@@ -211,6 +211,24 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 )
             }
             val months = remember(active) { active.months().take(active.displayHorizon) }
+            val pressure = remember(months) { months.scenarioPressure() }
+            val lowest = pressure.lowest
+            if (lowest?.simulatedCents != null) SectionCard {
+                Text("Mês mais apertado", style = MaterialTheme.typography.titleMedium)
+                Text(monthLabel(lowest.month), style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Margem de referência", style = MaterialTheme.typography.labelSmall)
+                        Text(lowest.originalCents?.let(::formatMoney) ?: "Sem referência",
+                            style = MaterialTheme.typography.titleSmall)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Margem simulada", style = MaterialTheme.typography.labelSmall)
+                        Text(lowest.simulatedCents?.let(::formatMoney).orEmpty(),
+                            style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
             SectionCard {
                 Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
                 ScenarioImpactChart(active, months)
