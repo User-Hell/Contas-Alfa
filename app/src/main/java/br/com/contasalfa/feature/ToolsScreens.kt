@@ -128,6 +128,8 @@ internal fun ToolsDrawer(
                 DrawerEntry("Histórico de aquisições", "acquisition-history", icons.List, colors.tertiary),
                 DrawerEntry("Fixos e recorrências", FIXED_CENTER_ROUTE, icons.Repeat, warning,
                     fixedSummary),
+                DrawerEntry("Assinaturas", SUBSCRIPTIONS_ROUTE, icons.Repeat, warning),
+                DrawerEntry("Histórico de recorrências", FIXED_HISTORY_ROUTE, icons.List, muted),
                 DrawerEntry("Limites", "drawer-limits", icons.Gauge, colors.primary,
                     budget?.let { summary ->
                         val limit = summary.plannedEverydayLimitCents?.takeIf { it > 0 } ?: return@let null
@@ -139,6 +141,7 @@ internal fun ToolsDrawer(
             )
             val insights = listOf(
                 DrawerEntry("Análises", br.com.contasalfa.app.OVERVIEW_ROUTE, icons.Chart, colors.primary),
+                DrawerEntry("Análise de gastos", br.com.contasalfa.app.SPENDING_ANALYSIS_ROUTE, icons.Chart, colors.primary),
                 DrawerEntry("Calendário", br.com.contasalfa.app.CALENDAR_ROUTE, icons.Calendar, green),
                 DrawerEntry("Histórico e fatura", br.com.contasalfa.app.HISTORY_ROUTE, icons.Card, colors.tertiary),
                 DrawerEntry("Projeções", ToolPage.PROJECTION.route, icons.Trend, colors.tertiary),

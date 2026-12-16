@@ -51,7 +51,7 @@ internal fun SubscriptionsScreen(
         else -> services
     }
     val next = active.mapNotNull { it.next }.filter { it.due != null }.minByOrNull { checkNotNull(it.due) }
-    FinanceScreen(title = null) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         ArcanumInternalHeader("Assinaturas", onBack, if (services.isNotEmpty() && !busy) ({ adding = true }) else null)
         if (services.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Nenhuma assinatura",
@@ -110,14 +110,16 @@ internal fun SubscriptionsScreen(
                 if (expanded) {
                     OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
                     TextButton(onClick = onHistory) { Text("Histórico") }
-                    item.next?.let { TextButton(enabled = !busy, onClick = { onManage(it) }) { Text("Gerenciar cobrança") } }
+                    item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
                     if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
                         Text("Encerrar assinatura")
                     } else TextButton(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
                 }
             }
         }
-        TextButton(onClick = onHistory) { Text("Histórico de recorrências") }
+        androidx.compose.material3.OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) {
+            Text("Histórico de recorrências")
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
     if (adding) FixedRegistration(fixedRegistration, subscription = true, busy = busy, error = error, close = { adding = false }) {

@@ -59,12 +59,13 @@ internal fun FixedRealizationHistory(
     val candidates = remember(rows, income) { rows.filter { it.income == income }.distinctBy { it.fixedId }.sortedBy { it.name } }
     val totals = remember(rows, income, fixedId) { fixedHistoryTotals(rows, income, fixedId) }
     val selectedMonth = selection.takeIf { it in 1..12 }?.let { YearMonth.of(year, it) }
-    FinanceScreen(title = "Histórico de recorrências") {
-        ArcanumBackButton(onClick = onBack)
+    FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
+        ArcanumInternalHeader("Histórico de recorrências", onBack)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (year > 1) year-- }) { Text("Ano anterior") }
+            androidx.compose.material3.OutlinedButton(enabled = year > 1, onClick = { year-- }) { Text("Ano anterior") }
             Text(year.toString(), style = MaterialTheme.typography.titleMedium)
-            TextButton(enabled = year < br.com.contasalfa.DemoEnvironment.today().year, onClick = { year++ }) { Text("Próximo ano") }
+            androidx.compose.material3.OutlinedButton(enabled = year < br.com.contasalfa.DemoEnvironment.today().year,
+                onClick = { year++ }) { Text("Próximo ano") }
         }
         AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
         Box {

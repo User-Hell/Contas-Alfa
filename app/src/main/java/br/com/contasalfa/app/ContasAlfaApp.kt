@@ -306,7 +306,7 @@ fun ContasAlfaApp(
                         drawer.close()
                         when (destination) {
                             "drawer-limits" -> openPlanning(true)
-                            OVERVIEW_ROUTE, CALENDAR_ROUTE, DIAGNOSTICS_ROUTE, HISTORY_ROUTE -> openReport(overviewMonth, destination)
+                            OVERVIEW_ROUTE, CALENDAR_ROUTE, DIAGNOSTICS_ROUTE, HISTORY_ROUTE, SPENDING_ANALYSIS_ROUTE -> openReport(overviewMonth, destination)
                             else -> openDetail(destination)
                         }
                     }
@@ -338,7 +338,8 @@ fun ContasAlfaApp(
                             return@AppBottomBar
                         }
                         if (tab == AppTab.EXTRACT &&
-                            (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE || route == GENERAL_SIMULATOR_ROUTE)) {
+                            (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE ||
+                                route == SPENDING_ANALYSIS_ROUTE || route == GENERAL_SIMULATOR_ROUTE)) {
                             openExtract(reportMonth?.let(YearMonth::parse) ?: currentMonth)
                         } else if (tab == AppTab.EXTRACT && (route == AppTab.HOME.route || route == AppTab.PLANNING.route) &&
                             (extractMonth?.let(YearMonth::parse) ?: currentMonth) != overviewMonth
@@ -516,7 +517,7 @@ fun ContasAlfaApp(
                         )
                     }
 
-                    listOf(OVERVIEW_ROUTE, DIAGNOSTICS_ROUTE).forEach { analysisRoute ->
+                    listOf(OVERVIEW_ROUTE, DIAGNOSTICS_ROUTE, SPENDING_ANALYSIS_ROUTE).forEach { analysisRoute ->
                         composable(analysisRoute) {
                             val month = reportMonth?.let(YearMonth::parse) ?: currentMonth
                             val data = remember(model, month) { model.analysisLedger(month, includeDiagnostics = true) }
@@ -540,6 +541,7 @@ fun ContasAlfaApp(
                                 InsightsScreen(
                                     sensitivity = sensitivity,
                                     startsInDiagnostics = analysisRoute == DIAGNOSTICS_ROUTE,
+                                    startsInSpending = analysisRoute == SPENDING_ANALYSIS_ROUTE,
                                     onSaveSensitivity = model::setInsightSensitivity,
                                     recordedInsights = model.insightHistory.collectAsStateWithLifecycle(initialValue = emptyList()).value,
                                     onRecordInsights = model::recordInsightHistory,
