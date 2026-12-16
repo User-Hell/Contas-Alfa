@@ -75,7 +75,8 @@ internal fun ScenarioImpactChart(
         val contributions = remember(scenario, selection.month) {
             try { scenario.contributions(listOf(selection.month)) } catch (_: ArithmeticException) { null }
         }
-        ScenarioMonthBreakdown(selection, contributions?.map { it.description to it.cents })
+        ScenarioMonthBreakdown(selection.month, selection.originalCents, selection.simulatedCents,
+            selection.impactCents(), contributions?.map { it.description to it.cents })
         return
     }
     val thirdValues = remember(thirdMonths, accumulated) {
@@ -189,11 +190,15 @@ internal fun ScenarioImpactChart(
 private data class MarginStep(val label: String, val from: Long, val to: Long, val color: Color)
 
 @Composable
-private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pair<String, Long>>?) {
-    val original = month.originalCents
-    val simulated = month.simulatedCents
+internal fun ScenarioMonthBreakdown(
+    month: java.time.YearMonth,
+    original: Long?,
+    simulated: Long?,
+    impact: Long?,
+    contributions: List<Pair<String, Long>>?,
+) {
     if (original == null || simulated == null) {
-        Text("Margem indisponível para ${monthLabel(month.month)}.", style = MaterialTheme.typography.bodyMedium)
+        Text("Margem indisponível para ${monthLabel(month)}.", style = MaterialTheme.typography.bodyMedium)
         return
     }
     val colors = MaterialTheme.colorScheme
@@ -205,7 +210,7 @@ private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pai
         changes.runningFold(original) { balance, (_, cents) -> Math.addExact(balance, cents) }
     } catch (_: ArithmeticException) { emptyList() }
     val reconciled = contributions != null && totals.lastOrNull() == simulated
-    val effects = if (reconciled) changes else listOfNotNull(month.impactCents()?.let { "Impacto líquido" to it })
+    val effects = if (reconciled) changes else listOfNotNull(impact?.let { "Impacto líquido" to it })
     val steps = buildList {
         add(MarginStep("Referência", 0, original, colors.onSurfaceVariant))
         if (reconciled) {
@@ -224,7 +229,7 @@ private fun ScenarioMonthBreakdown(month: ScenarioMonth, contributions: List<Pai
         }
         Column {
             Text("Impacto no mês", style = MaterialTheme.typography.labelMedium)
-            Text(month.impactCents()?.let(::signedScenarioMoney) ?: "Indisponível",
+            Text(impact?.let(::signedScenarioMoney) ?: "Indisponível",
                 style = MaterialTheme.typography.titleMedium)
         }
     }

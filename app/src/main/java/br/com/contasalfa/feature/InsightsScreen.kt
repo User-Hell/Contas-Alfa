@@ -79,6 +79,12 @@ import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private data class InsightScreenData(
+    val insights: MonthlyInsights,
+    val comparison: RecordedSpendingComparison?,
+    val earlierDays: List<br.com.contasalfa.finance.InsightSpendingDay>,
+)
+
 @Composable
 internal fun InsightsScreen(
     summary: MonthlySummary,
@@ -110,12 +116,20 @@ internal fun InsightsScreen(
     val today = br.com.contasalfa.DemoEnvironment.today()
     val budget = calculateMonthlyBudget(summary, today)
     val result = remember(summary, transactions, previous, previousTransactions, today) {
-        mutableStateOf<Pair<MonthlyInsights, RecordedSpendingComparison?>?>(null)
+        mutableStateOf<InsightScreenData?>(null)
     }
     LaunchedEffect(result) {
         result.value = withContext(Dispatchers.Default) {
             val current = monthlyInsights(summary, transactions, previous)
-            current to recordedSpendingComparison(summary, current, previous, previousTransactions, today)
+            val earlierDays = if (previous != null && previousTransactions != null &&
+                previous.month == month.minusMonths(1) &&
+                previous.financialMonthStartDay == summary.financialMonthStartDay
+            ) monthlyInsights(previous, previousTransactions, null).dailySpending.takeLast(7) else emptyList()
+            InsightScreenData(
+                current,
+                recordedSpendingComparison(summary, current, previous, previousTransactions, today),
+                earlierDays,
+            )
         }
     }
     var configuringSensitivity by rememberSaveable { mutableStateOf(false) }
@@ -243,7 +257,7 @@ internal fun InsightsScreen(
         } else {
             TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }
         }
-        val insights = result.value?.first
+        val insights = result.value?.insights
         if (insights == null) {
             Text("Calculando análises…", style = MaterialTheme.typography.bodyMedium)
             return@FinanceScreen
@@ -549,9 +563,9 @@ internal fun InsightsScreen(
                 }
             }
         } else if (section == 1 && view == 1) {
-            WeeklySpendingPace(insights, today)
+            WeeklySpendingPace(insights, today, result.value?.earlierDays.orEmpty())
         } else if (section == 1) {
-            InsightSpendingPatterns(insights, result.value?.second, onOpenSpendingDay)
+            InsightSpendingPatterns(insights, result.value?.comparison, onOpenSpendingDay)
         }
         if (isOverview) {
             onOpenProjections?.let { open ->
@@ -748,7 +762,11 @@ private fun InsightCategoryRow(category: CategorySpending, greatest: Long, onOpe
 }
 
 @Composable
-private fun WeeklySpendingPace(insights: MonthlyInsights, today: LocalDate) {
+internal fun WeeklySpendingPace(
+    insights: MonthlyInsights,
+    today: LocalDate,
+    earlierDays: List<br.com.contasalfa.finance.InsightSpendingDay>,
+) {
     val weeks = insights.dailySpending.filter { it.date <= today }.chunked(7)
     if (weeks.isEmpty()) {
         FinanceCard { Text("Nenhuma semana registrada nesta competência.") }
@@ -759,7 +777,7 @@ private fun WeeklySpendingPace(insights: MonthlyInsights, today: LocalDate) {
     }
     val index = weekIndex.coerceIn(0, weeks.lastIndex)
     val week = weeks[index]
-    val previous = weeks.getOrNull(index - 1).orEmpty().take(week.size)
+    val previous = (weeks.getOrNull(index - 1) ?: earlierDays).take(week.size)
     val currentTotals = remember(week) { week.runningFold(0L) { sum, day -> sum + day.cents }.drop(1) }
     val priorTotals = remember(previous) { previous.runningFold(0L) { sum, day -> sum + day.cents }.drop(1) }
     var selected by rememberSaveable(week.first().date.toString()) { mutableIntStateOf(week.lastIndex) }
@@ -796,34 +814,48 @@ private fun WeeklySpendingPace(insights: MonthlyInsights, today: LocalDate) {
         val dayLabel = week[dayIndex].date.format(dateFormat)
         val chartDescription = "Gasto acumulado em $dayLabel: ${formatMoney(current)}" +
             (prior?.let { ". Semana anterior: ${formatMoney(it)}" } ?: "")
-        Canvas(Modifier.fillMaxWidth().height(142.dp)
-            .semantics { contentDescription = chartDescription }
-            .pointerInput(week) {
-                detectTapGestures { point -> selected = (point.x / size.width * week.size).toInt().coerceIn(0, week.lastIndex) }
-            }) {
-            val top = 8.dp.toPx()
-            val bottom = size.height - top
-            val step = size.width / week.size
-            val max = (currentTotals + priorTotals).max().coerceAtLeast(1L)
-            fun y(cents: Long) = bottom - (bottom - top) * (cents.toDouble() / max).toFloat()
-            repeat(4) { line ->
-                val level = top + (bottom - top) * line / 3
-                drawLine(grid, Offset(0f, level), Offset(size.width, level))
-            }
-            fun series(totals: List<Long>) = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f, bottom)
-                totals.forEachIndexed { day, total ->
-                    lineTo(day * step, y(total))
-                    lineTo((day + 1) * step, y(total))
+        val peak = (currentTotals + priorTotals).max().coerceAtLeast(300L)
+        val tickSize = peak / 3 + if (peak % 3 == 0L) 0 else 1
+        val max = tickSize * 3.0
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.height(142.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                for (tick in 3 downTo 0) {
+                    Text(formatMoney(if (tick == 3) max.toLong() else tickSize * tick), color = muted,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
-            val marker = (dayIndex + .5f) * step
-            drawRect(primary.copy(alpha = .08f), Offset(dayIndex * step, top),
-                androidx.compose.ui.geometry.Size(step, bottom - top))
-            if (priorTotals.isNotEmpty()) drawPath(series(priorTotals), muted, style = Stroke(2.dp.toPx(),
-                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
-            drawPath(series(currentTotals), primary, style = Stroke(2.dp.toPx()))
-            drawCircle(primary, 4.dp.toPx(), Offset(marker, y(current)))
+            Canvas(Modifier.weight(1f).height(142.dp)
+                .semantics { contentDescription = chartDescription }
+                .pointerInput(week) {
+                    detectTapGestures { point -> selected = (point.x / size.width * week.size).toInt().coerceIn(0, week.lastIndex) }
+                }) {
+                val top = 8.dp.toPx()
+                val bottom = size.height - top
+                val step = size.width / week.size
+                fun y(cents: Long) = bottom - (bottom - top) * (cents.toDouble() / max).toFloat()
+                repeat(4) { line ->
+                    val level = top + (bottom - top) * line / 3
+                    drawLine(grid, Offset(0f, level), Offset(size.width, level))
+                }
+                fun series(totals: List<Long>) = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, bottom)
+                    totals.forEachIndexed { day, total ->
+                        lineTo(day * step, y(total))
+                        lineTo((day + 1) * step, y(total))
+                    }
+                }
+                val marker = (dayIndex + .5f) * step
+                drawRect(primary.copy(alpha = .08f), Offset(dayIndex * step, top),
+                    androidx.compose.ui.geometry.Size(step, bottom - top))
+                if (priorTotals.isNotEmpty()) drawPath(series(priorTotals), muted, style = Stroke(2.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+                drawPath(series(currentTotals), primary, style = Stroke(2.dp.toPx()))
+                drawCircle(primary, 4.dp.toPx(), Offset(marker, y(current)))
+            }
         }
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             week.forEachIndexed { day, entry ->
@@ -844,7 +876,7 @@ private fun WeeklySpendingPace(insights: MonthlyInsights, today: LocalDate) {
         if (prior != null) {
             InsightAmount("Mesmo dia da semana anterior", previous[dayIndex].cents)
         } else {
-            Text("Comparação disponível a partir da segunda semana da competência.",
+            Text("Semana anterior sem dados para comparação.",
                 color = muted, style = MaterialTheme.typography.bodySmall)
         }
     }
