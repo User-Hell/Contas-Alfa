@@ -223,10 +223,25 @@ internal fun CalendarScreen(
             val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
             if (eventDays.isEmpty()) ArcanumEmptyMessage("Nenhum evento financeiro neste mês.")
             eventDays.forEach { eventDay ->
-                SectionCard {
-                    Text(eventDay.date.format(transactionDateFormat), style = MaterialTheme.typography.titleMedium)
-                    eventDay.events.filterNot { it.includedInInvoice }.forEach { CalendarEventRow(it, onOpenEvent) }
-                    TextButton(onClick = { onOpenDay(eventDay.date) }) { Text("Ver extrato do dia") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.width(42.dp).padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(eventDay.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
+                            Text(eventDay.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE",
+                                java.util.Locale.forLanguageTag("pt-BR"))).trimEnd('.'),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        eventDay.events.filterNot { it.includedInInvoice }.forEach { event ->
+                            androidx.compose.material3.HorizontalDivider()
+                            CalendarEventRow(event, onOpenEvent, compact = true)
+                        }
+                        androidx.compose.material3.OutlinedButton(onClick = { onOpenDay(eventDay.date) }) {
+                            Text("Ver extrato do dia")
+                        }
+                    }
                 }
             }
         } else if (!habits) SectionCard {
@@ -348,7 +363,11 @@ private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-internal fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (CalendarEventSource) -> Unit) {
+internal fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (CalendarEventSource) -> Unit) =
+    CalendarEventRow(event, onOpenEvent, compact = false)
+
+@Composable
+private fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (CalendarEventSource) -> Unit, compact: Boolean) {
     val type = when (event.type) {
         CalendarEventType.EXPECTED_INCOME -> "Entrada prevista"
         CalendarEventType.INCOME_RECEIVED -> "Entrada recebida"
@@ -377,6 +396,22 @@ internal fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (Calen
             event.includedInInvoice && source.item.transactionId != null -> "Detalhes da parcela"
             else -> "Detalhes e pagamentos"
         }
+    }
+    if (compact) {
+        Surface(onClick = { onOpenEvent(event.source) },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$action · ${event.title}" },
+            color = MaterialTheme.colorScheme.background) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(event.title, style = MaterialTheme.typography.titleSmall)
+                    Text(detail, style = MaterialTheme.typography.labelSmall,
+                        color = if (event.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(formatMoney(event.amountCents), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        return
     }
     OverviewLine(event.title, detail, formatMoney(event.amountCents))
     TextButton(

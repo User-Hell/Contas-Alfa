@@ -100,6 +100,11 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var months by rememberSaveable { mutableIntStateOf(0) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
+    var showMonthlyCosts by rememberSaveable { mutableStateOf(false) }
+    val periods = listOf(0, 3, 6, 12)
+    val periodLabels = listOf("Tudo", "3 meses", "6 meses", "12 meses")
+    val statusLabels = listOf("Todas", "Ativas", "Estornadas", "Só histórico")
     var query by rememberSaveable { mutableStateOf("") }
     val result by produceState<HistorySlice?>(null, data, filter, months, query) {
         value = withContext(Dispatchers.Default) {
@@ -122,11 +127,23 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             Text("Histórico de aquisições", style = MaterialTheme.typography.headlineMedium)
         }
         item {
-            OutlinedTextField(query, { query = it }, label = { Text("Buscar produto") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth())
-            val options = listOf(0, 3, 6, 12)
-            AlfaSegments(listOf("Tudo", "3 meses", "6 meses", "12 meses"), options.indexOf(months)) { months = options[it] }
-            AlfaSegments(listOf("Todas", "Ativas", "Estornadas", "Só histórico"), filter) { filter = it }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedTextField(query, { query = it }, placeholder = { Text("Buscar produto") },
+                        singleLine = true, modifier = Modifier.weight(1f))
+                    val activeCount = (if (months != 0) 1 else 0) + (if (filter != 0) 1 else 0)
+                    OutlinedButton(onClick = { filtersOpen = true },
+                        contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text(if (activeCount == 0) "Filtros" else "Filtros ($activeCount)")
+                    }
+                }
+                if (months != 0 || filter != 0) {
+                    Text(listOfNotNull(periodLabels[periods.indexOf(months)].takeIf { months != 0 },
+                        statusLabels[filter].takeIf { filter != 0 }).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         item {
             val omitted = data?.incompatible ?: 0
@@ -134,25 +151,70 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             val slice = result
             if (slice == null) CircularProgressIndicator()
             else if (slice.entries.isEmpty()) Text("Nenhuma aquisição neste recorte.")
-            else if (slice.months.isNotEmpty()) FinanceCard {
+            else if (slice.months.isNotEmpty()) {
+                OutlinedButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
+                    Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
+                }
+                if (showMonthlyCosts) FinanceCard {
                 Text("Custo de aquisições não estornadas por mês", style = MaterialTheme.typography.titleMedium)
                 val max = slice.months.maxOf { it.second }.coerceAtLeast(1)
                 slice.months.forEach { (month, cents) ->
                     OverviewLine(month.toString(), "", formatMoney(cents))
                     LinearProgressIndicator(progress = { (cents.toDouble() / max).toFloat() }, modifier = Modifier.fillMaxWidth())
                 }
-            }
-        }
-        items(result?.entries.orEmpty(), key = { it.id }) { entry ->
-            FinanceCard {
-                val status = if (entry.reversed) "Estornada" else if (entry.recorded) "Registrada nas finanças" else "Somente histórico"
-                OverviewLine(entry.title, "${entry.date} · $status", formatMoney(entry.total))
-                TextButton(onClick = { expanded = entry.id.takeUnless { it == expanded } }) {
-                    Text(if (expanded == entry.id) "Recolher" else "Detalhar aquisição")
                 }
-                if (expanded == entry.id) entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
             }
         }
+        result?.entries.orEmpty().groupBy { YearMonth.from(it.date) }.forEach { (month, entries) ->
+            item(key = "month-$month") {
+                OverviewLine(monthLabel(month), "", formatMoney(entries.filterNot { it.reversed }.sumOf { it.total }))
+            }
+            items(entries, key = { it.id }) { entry ->
+                val colors = MaterialTheme.colorScheme
+                val status = if (entry.reversed) "Estornada" else if (entry.recorded) "Registrada nas finanças" else "Somente histórico"
+                val open = expanded == entry.id
+                Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                    Column {
+                        Surface(onClick = { expanded = entry.id.takeUnless { open } },
+                            color = colors.surfaceContainer) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title, style = MaterialTheme.typography.titleSmall)
+                                    val store = entry.productCosts.mapNotNull { it.store }.distinct().singleOrNull()
+                                    Text(listOfNotNull(entry.date.format(transactionDateFormat), store, status).joinToString(" · "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (entry.reversed) colors.error else colors.onSurfaceVariant)
+                                }
+                                Text(formatMoney(entry.total), style = MaterialTheme.typography.labelLarge)
+                                Text(if (open) "⌃" else "›", color = colors.onSurfaceVariant)
+                            }
+                        }
+                        if (open) Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            HorizontalDivider()
+                            entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (filtersOpen) {
+        var draftMonths by rememberSaveable { mutableIntStateOf(months) }
+        var draftStatus by rememberSaveable { mutableIntStateOf(filter) }
+        ArcanumSheet(onDismissRequest = { filtersOpen = false }, title = { Text("Filtros de aquisições") },
+            text = {
+                Text("Período", style = MaterialTheme.typography.titleSmall)
+                FilterChipRow(periodLabels, setOf(periods.indexOf(draftMonths))) { draftMonths = periods[it] }
+                Text("Situação", style = MaterialTheme.typography.titleSmall)
+                FilterChipRow(statusLabels, setOf(draftStatus)) { draftStatus = it }
+                OutlinedButton(onClick = { draftMonths = 0; draftStatus = 0 }) { Text("Limpar seleção") }
+            },
+            confirmButton = { SheetButton(onClick = {
+                months = draftMonths
+                filter = draftStatus
+                filtersOpen = false
+            }) { Text("Aplicar filtros") } })
     }
 }
 

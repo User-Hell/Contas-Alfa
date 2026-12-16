@@ -248,24 +248,33 @@ internal fun PlanningScreen(
             }
             if (onGoals != null && onReserve != null) SectionCard {
                 Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onGoals) { Text("Ver metas") }
-                    TextButton(onClick = onReserve) { Text("Reserva de emergência") }
-                }
-                if (objectives.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(objectives, key = { it.account.id }) { (account, saved) ->
-                        Surface(onClick = { onObjective(account.id) }, modifier = Modifier.width(212.dp).heightIn(min = 138.dp),
-                            shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(if (account.id == EMERGENCY_RESERVE_ID) "Reserva" else "Meta",
-                                    style = MaterialTheme.typography.labelMedium)
-                                Text(account.name, maxLines = 2, style = MaterialTheme.typography.titleSmall)
-                                Text("${formatMoney(saved)} / ${formatMoney(account.targetCents)}")
-                                LinearProgressIndicator(progress = { limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth())
+                objectives.forEach { (account, saved) ->
+                    val reserve = account.id == EMERGENCY_RESERVE_ID
+                    val ratio = limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f)
+                    HorizontalDivider()
+                    Surface(onClick = { onObjective(account.id) }, modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(account.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                if (!reserve && account.targetCents > 0)
+                                    Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Text(formatMoney(saved), style = MaterialTheme.typography.titleLarge)
+                            if (!reserve && account.targetCents > 0) {
+                                Text("de ${formatMoney(account.targetCents)}", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                LinearProgressIndicator(progress = { ratio },
+                                    modifier = Modifier.fillMaxWidth().height(5.dp))
                             }
                         }
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onGoals, modifier = Modifier.weight(1f)) { Text("Ver metas") }
+                    OutlinedButton(onClick = onReserve, modifier = Modifier.weight(1f)) { Text("Ver reserva") }
                 }
             }
             if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
