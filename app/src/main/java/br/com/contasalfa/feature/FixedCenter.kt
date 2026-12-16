@@ -77,12 +77,13 @@ internal fun FixedCenter(
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ArcanumBackButton(onClick = onBack)
-            Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             if (items.isNotEmpty()) TextButton(onClick = { adding = true }) { Text("+ Novo") }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { MonthPill(month, onMonth) }
-            androidx.compose.material3.OutlinedButton(onClick = onHistory) { Text("Histórico") }
+            TextButton(onClick = onHistory,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Histórico") }
         }
         if (items.isEmpty() && subscriptions.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",

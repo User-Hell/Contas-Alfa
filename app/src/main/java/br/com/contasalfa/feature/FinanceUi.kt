@@ -33,6 +33,7 @@ import br.com.contasalfa.app.LocalBottomBarClearance
 import br.com.contasalfa.app.AlfaTokens
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -113,12 +114,14 @@ internal fun FinanceScreen(
     modifier: Modifier = Modifier,
     bottomSpace: Dp = 24.dp,
     referencePalette: ReferencePalette? = null,
+    scrollKey: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scroll = key(scrollKey) { rememberScrollState() }
     ReferenceTheme(referencePalette) {
         val canvas = if (referencePalette != null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier
         Column(
-            modifier = modifier.fillMaxSize().then(canvas).verticalScroll(rememberScrollState())
+            modifier = modifier.fillMaxSize().then(canvas).verticalScroll(scroll)
                 .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
                     top = AlfaTokens.ScreenPadding, bottom = bottomSpace + LocalBottomBarClearance.current)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
