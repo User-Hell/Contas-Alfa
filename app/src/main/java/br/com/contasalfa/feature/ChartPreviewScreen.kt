@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Path
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -18,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.MonthlyLedger
 import br.com.contasalfa.data.TransactionType
@@ -38,13 +43,17 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
     var ring by rememberSaveable { mutableStateOf<String?>(null) }
     val family = PreviewFamily.valueOf(selected)
     val today = br.com.contasalfa.DemoEnvironment.today()
-    FinanceScreen(title = "Gráficos e indicadores", modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
-        OutlinedButton(onClick = back) { Text("Voltar") }
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+    FinanceScreen(title = null, modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = back, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("‹") }
+            Text("Gráficos e indicadores", style = MaterialTheme.typography.titleLarge)
+        }
         FinanceCard {
             Text("Gráficos e indicadores", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PreviewFamily.entries.forEach { option ->
-                    FilterChip(family == option, { selected = option.name }, { Text(option.label) })
+                    PreviewChoice(option.label, family == option) { selected = option.name }
                 }
             }
             Text(family.label, style = MaterialTheme.typography.titleSmall)
@@ -116,9 +125,12 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                     IndicatorPreview(family, amounts, if (family == PreviewFamily.CASCADE) stage else -1)
                     when (family) {
                         PreviewFamily.CASCADE -> {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                                amounts.forEach { (label, _) -> Text(label, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelSmall) }
+                            }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 amounts.forEachIndexed { i, (label, _) ->
-                                    FilterChip(i == stage, { stage = i }, { Text(label) })
+                                    PreviewChoice(label, i == stage) { stage = i }
                                 }
                             }
                             OverviewLine(amounts[stage].first, "", formatMoney(amounts[stage].second))
@@ -129,6 +141,19 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                 }
             }
         }
+    }
+    }
+}
+
+@Composable
+private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilledTonalButton(onClick = onClick,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (selected) colors.primary else colors.surfaceContainerHigh,
+            contentColor = if (selected) colors.onPrimary else colors.onSurface,
+        ), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -171,6 +196,15 @@ private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, L
             else -> {
                 drawLine(colors.outlineVariant, Offset(pad, y(0.0)), Offset(size.width - pad, y(0.0)))
                 val step = width / values.size
+                if (family == PreviewFamily.CASCADE) {
+                    val area = Path().apply {
+                        moveTo(pad + step / 2f, y(0.0))
+                        values.forEachIndexed { index, value -> lineTo(pad + (index + .5f) * step, y(value)) }
+                        lineTo(pad + (values.size - .5f) * step, y(0.0))
+                        close()
+                    }
+                    drawPath(area, colors.primary.copy(alpha = .14f))
+                }
                 var previous: Offset? = null
                 values.forEachIndexed { index, value ->
                     val point = Offset(pad + (index + .5f) * step, y(value))

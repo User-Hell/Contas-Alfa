@@ -715,7 +715,10 @@ fun ContasAlfaApp(
                         val reduced = model.kyuReduceMotion.collectAsStateWithLifecycle().value || !ValueAnimator.areAnimatorsEnabled()
                         if (config == null || media == null) Loading() else br.com.contasalfa.mascot.KyuExpressionEditor(
                             expression, config, media, reduced, { nav.popBackStack() },
-                            model::committedKyuMedia, { value, options, commit -> model.savePhrases(expression, value, options, commit) })
+                            model::committedKyuMedia, { value, options, commit -> model.savePhrases(expression, value, options, commit) },
+                            switchExpression = { next ->
+                                if (nav.popBackStack()) openDetail("kyu-expression/" + next.name)
+                            })
                     }
 
                     composable(PLAN_EDITOR_ROUTE) {

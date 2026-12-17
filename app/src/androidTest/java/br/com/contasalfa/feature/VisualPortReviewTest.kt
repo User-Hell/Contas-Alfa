@@ -78,14 +78,18 @@ class VisualPortReviewTest {
     }
 
     @Test fun kyu() {
+        compose.waitUntil(15000) { compose.onAllNodesWithText("Início").fetchSemanticsNodes().isNotEmpty() }
         val expression = MascotExpression.CONFIDENT
         compose.runOnUiThread { compose.activity.setContent {
             ContasAlfaTheme(dark = false) {
                 KyuExpressionEditor(expression, expression.defaultPhrases(), KyuMediaOptions(), false,
-                    {}, { null }, { _, _, _ -> })
+                    {}, { null }, { _, _, _ -> }, switchExpression = {})
             }
         } }
         compose.onNodeWithText("Testar outra fala").performScrollTo()
+        compose.onNodeWithText("Falas do Kyu").assertIsDisplayed()
+        compose.onNodeWithText("Adicionar do catálogo").assertIsDisplayed()
         capture("08-kyu")
+        compose.onNodeWithText("Falas do Kyu").assertIsDisplayed()
     }
 }
