@@ -90,6 +90,7 @@ internal fun SettingsScreen(
     onIconStyleChange: (ArcanumIconStyle) -> Unit = {},
     homeLayout: HomeLayout? = null,
     onHomeLayout: (HomeLayout) -> Unit = {},
+    onOpenCharts: (() -> Unit)? = null,
 ) {
     var appearanceMenu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -192,6 +193,12 @@ internal fun SettingsScreen(
                 ArcanumLineIcons.Calendar, blue) { appearanceMenu = false; sheet = "home" },
             SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { appearanceMenu = false; sheet = "kyu" },
             onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, open = { appearanceMenu = false; it() }) },
+            onOpenCharts?.let { open ->
+                SettingItem("Gráficos e indicadores", "Pré-visualização", ArcanumLineIcons.Sliders, cyan) {
+                    appearanceMenu = false
+                    open()
+                }
+            },
             SettingItem("Estilo dos ícones", iconStyle.label,
                 ArcanumLineIcons.Settings, violet) { appearanceMenu = false; sheet = "icons" },
             ).forEach { SettingsItemRow(it, foreground, muted, dark) }

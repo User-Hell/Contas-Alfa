@@ -653,6 +653,7 @@ fun ContasAlfaApp(
                             onIconStyleChange = model::setIconStyle,
                             homeLayout = model.homeLayout.collectAsStateWithLifecycle().value,
                             onHomeLayout = model::setHomeLayout,
+                            onOpenCharts = { openDetail("chart-preview") },
                             expressionEditor = if (br.com.contasalfa.DemoEnvironment.active) null else { expression ->
                                 openDetail("kyu-expression/" + expression.name)
                             },
@@ -671,6 +672,11 @@ fun ContasAlfaApp(
                             onOpenExports = if (br.com.contasalfa.DemoEnvironment.active) null else { { openExtract(overviewMonth, fromReport = true) } },
                             onAddCategory = { model.clearPaymentError(); openDetail("registration-category") },
                         )
+                    }
+
+                    composable("chart-preview") {
+                        val ledger = ledgerMonth(model, overviewMonth)
+                        br.com.contasalfa.feature.ChartPreviewScreen(ledger) { nav.popBackStack() }
                     }
 
                     composable("registration-category") {
