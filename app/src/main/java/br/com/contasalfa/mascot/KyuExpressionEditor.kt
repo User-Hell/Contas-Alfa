@@ -87,7 +87,16 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 }
                 Text(lines.getOrNull(preview) ?: "Usar comentário original", Modifier.weight(1f))
             }
-            if (lines.size > 1) TextButton(onClick = { preview = (preview + 1) % lines.size }) { Text("Testar outra frase") }
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (lines.size > 1) OutlinedButton(onClick = { preview = (preview + 1) % lines.size }) {
+                    Text("Testar outra fala")
+                }
+                OutlinedButton(onClick = {
+                    val existing = lines.toHashSet()
+                    lines = ArrayList(lines + expression.defaultPhrases().lines.filterNot(existing::contains))
+                }) { Text("Adicionar falas do catálogo") }
+            }
 
             if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
         }
@@ -157,10 +166,6 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             Text("${lines.size} falas disponíveis", style = MaterialTheme.typography.labelMedium)
             OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
                 Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true)
-            TextButton(onClick = {
-                val additions = expression.defaultPhrases().lines.filterNot(lines.toHashSet()::contains)
-                lines = ArrayList(lines + additions)
-            }) { Text("Adicionar falas do catálogo") }
             val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
             matches.take(visiblePhrases).forEach { (index, line) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

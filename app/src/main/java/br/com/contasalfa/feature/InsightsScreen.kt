@@ -502,7 +502,7 @@ internal fun InsightsScreen(
         }
         if (isOverview || (section == 1 && view == 0)) {
             FinanceCard {
-                InsightHeading("Distribuição dos gastos")
+                InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
                 if (insights.categories.isEmpty()) {
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -522,25 +522,41 @@ internal fun InsightsScreen(
                             SpendingDonut(chartCategories, total, selected, palette, select)
                         }
                         if (isOverview) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                donut()
-                                Column(Modifier.weight(1f)) {
-                                    chartCategories.take(5).forEachIndexed { index, category ->
-                                        Row(
-                                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                                                .clickable { select(category.category) }.padding(vertical = 6.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Box(Modifier.size(8.dp).background(palette[index], AlfaTokens.Pill))
-                                            Text(category.category.ifBlank { "Sem categoria" },
-                                                style = MaterialTheme.typography.labelMedium)
-                                        }
+                            val ranked = chartCategories.sortedByDescending { it.cents }
+                            val visible = ranked.take(10)
+                            val curve = visible.runningFold(0L) { sum, entry -> sum + entry.cents }.drop(1)
+                            Text("Participação acumulada", style = MaterialTheme.typography.labelMedium)
+                            Canvas(Modifier.fillMaxWidth().height(112.dp).semantics {
+                                contentDescription = "Curva acumulada de despesas por categoria"
+                            }) {
+                                val pad = 8.dp.toPx()
+                                val height = size.height - 2 * pad
+                                fun point(index: Int): Offset = Offset(
+                                    pad + index * (size.width - 2 * pad) / (curve.size - 1).coerceAtLeast(1),
+                                    pad + height * (1 - curve[index].toDouble() / total).toFloat(),
+                                )
+                                for (level in 0..4) {
+                                    val y = pad + height * level / 4
+                                    drawLine(colors.outlineVariant, Offset(pad, y), Offset(size.width - pad, y))
+                                }
+                                curve.indices.forEach { index ->
+                                    val point = point(index)
+                                    if (index > 0) {
+                                        val previous = point(index - 1)
+                                        val step = Offset(point.x, previous.y)
+                                        drawLine(colors.primary, previous, step, 2.dp.toPx())
+                                        drawLine(colors.primary, step, point, 2.dp.toPx())
                                     }
+                                    drawCircle(colors.primary, if (visible[index].category == selectedCategory) 6.dp.toPx() else 4.dp.toPx(), point)
+                                }
+                            }
+                            ranked.forEachIndexed { index, category ->
+                                val name = category.category.ifBlank { "Sem categoria" }
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { select(category.category) }, modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("${index + 1}. $name", Modifier.weight(1f))
+                                    Text(formatMoney(category.cents))
                                 }
                             }
                         } else {
