@@ -80,28 +80,65 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     FinanceScreen(title = mascotLabel(expression)) {
         TextButton(onClick = ::discard, enabled = !importing) { Text("‹ Voltar") }
         FinanceCard {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                key(revision) {
-                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(88.dp),
-                        style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
-                }
-                Text(lines.getOrNull(preview) ?: "Usar comentário original", Modifier.weight(1f))
+            Text("Falas do Kyu", style = MaterialTheme.typography.titleMedium)
+            Text("Expressão", style = MaterialTheme.typography.labelLarge)
+            Text(mascotLabel(expression))
+            Text("Alternância", style = MaterialTheme.typography.labelLarge)
+            AlfaSegments(PhraseMode.entries.map { it.label }, mode.ordinal) { mode = PhraseMode.entries[it] }
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(lines.getOrNull(preview) ?: "Usar comentário original",
+                    Modifier.fillMaxWidth().padding(12.dp))
             }
-            Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (lines.size > 1) OutlinedButton(onClick = { preview = (preview + 1) % lines.size }) {
-                    Text("Testar outra fala")
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { preview = (preview + 1) % lines.size },
+                    enabled = lines.size > 1, modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                    Text("Testar outra fala", style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(onClick = {
                     val existing = lines.toHashSet()
                     lines = ArrayList(lines + expression.defaultPhrases().lines.filterNot(existing::contains))
-                }) { Text("Adicionar falas do catálogo") }
+                }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                    Text("Adicionar do catálogo", style = MaterialTheme.typography.labelMedium)
+                }
             }
-
             if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+            OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
+                Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true)
+            Text("${lines.size} falas disponíveis", style = MaterialTheme.typography.labelMedium)
+            val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
+            matches.take(visiblePhrases).forEach { (index, line) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (mode == PhraseMode.FIXED) RadioButton(selected = fixed == index,
+                        onClick = { fixed = index; preview = index })
+                    OutlinedTextField(line, { value ->
+                        lines = ArrayList(lines).apply { set(index, value) }
+                    }, Modifier.weight(1f), label = { Text("Frase ${index + 1}") })
+                    TextButton(onClick = {
+                        lines = ArrayList(lines).apply { removeAt(index) }
+                        fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+                        preview = fixed
+                    }) { Text("Remover") }
+                }
+            }
+            if (matches.size > visiblePhrases) {
+                TextButton(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
+            }
+            if (matches.isEmpty() && phraseQuery.isNotBlank()) Text("Nenhuma fala encontrada.")
+            OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text("Nova frase") })
+            TextButton(enabled = newLine.isNotBlank(), onClick = {
+                lines = ArrayList(lines).apply { add(newLine.trim()) }
+                newLine = ""
+            }) { Text("Adicionar frase") }
+            if (lines.isEmpty()) Text("O Kyu usa o comentário original desta expressão.")
         }
         FinanceCard {
             Text("Imagens e GIFs", style = MaterialTheme.typography.titleMedium)
+            key(revision) {
+                MascotAvatar(MascotPresentation(expression, ""), Modifier.size(88.dp),
+                    style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
+            }
             AlfaSegments(PhraseMode.entries.map { it.label }, media.mode.ordinal) {
                 mediaDraft = media.copy(mode = PhraseMode.entries[it]).encode()
             }
@@ -160,38 +197,6 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 removing = false
             }) { Text("Remover mídia") } },
             dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancelar") } })
-        FinanceCard {
-            Text("Frases da expressão", style = MaterialTheme.typography.titleMedium)
-            AlfaSegments(PhraseMode.entries.map { it.label }, mode.ordinal) { mode = PhraseMode.entries[it] }
-            Text("${lines.size} falas disponíveis", style = MaterialTheme.typography.labelMedium)
-            OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
-                Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true)
-            val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
-            matches.take(visiblePhrases).forEach { (index, line) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (mode == PhraseMode.FIXED) RadioButton(selected = fixed == index,
-                        onClick = { fixed = index; preview = index })
-                    OutlinedTextField(line, { value ->
-                        lines = ArrayList(lines).apply { set(index, value) }
-                    }, Modifier.weight(1f), label = { Text("Frase ${index + 1}") })
-                    TextButton(onClick = {
-                        lines = ArrayList(lines).apply { removeAt(index) }
-                        fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-                        preview = fixed
-                    }) { Text("Remover") }
-                }
-            }
-            if (matches.size > visiblePhrases) {
-                TextButton(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
-            }
-            if (matches.isEmpty() && phraseQuery.isNotBlank()) Text("Nenhuma fala encontrada.")
-            OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text("Nova frase") })
-            TextButton(enabled = newLine.isNotBlank(), onClick = {
-                lines = ArrayList(lines).apply { add(newLine.trim()) }
-                newLine = ""
-            }) { Text("Adicionar frase") }
-            if (lines.isEmpty()) Text("O Kyu usa o comentário original desta expressão.")
-        }
         Button(enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
             val phrases = KyuPhrases(mode, lines.map(String::trim), fixed)
             val options = media.copy(crops = media.crops.toMap())
