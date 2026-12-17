@@ -252,7 +252,7 @@ internal fun InsightsScreen(
                     if (budget.reservedCents > 0L) InsightAmount("Guardado", budget.reservedCents)
                 }
                 InsightAmount("Disponível agora", budget.availability.nowCents)
-                TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
+                androidx.compose.material3.OutlinedButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
             }
         } else {
             TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }

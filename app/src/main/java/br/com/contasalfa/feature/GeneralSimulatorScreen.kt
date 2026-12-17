@@ -1,6 +1,11 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -28,6 +33,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: ScenarioReference?, cards: CardSnapshot = CardSnapshot()) {
     val scenarios by store.scenarios.collectAsStateWithLifecycle(emptyList())
@@ -53,8 +59,11 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
     var sourceIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var shownRevision by rememberSaveable(selected) { mutableStateOf<Int?>(null) }
     var revisionsExpanded by rememberSaveable(selected) { mutableStateOf(false) }
+    val editTarget = remember { BringIntoViewRequester() }
+    var removalIndex by rememberSaveable(selected) { mutableStateOf<Int?>(null) }
     val active = scenarios.find { it.id == selected }
     fun resetHypothesis() {
+        addingHypothesis = false
         editingIndex = null
         purchaseIndex = null
         advanceIndex = null
@@ -234,11 +243,20 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 ScenarioImpactChart(active, months)
             }
             if (months.isNotEmpty()) ScenarioBudgetPressure(months)
+            val editorOpen = editingIndex != null || purchaseIndex != null || advanceIndex != null || sourceIndex != null
+            if (editorOpen) {
+                LaunchedEffect(active.id, editingIndex, purchaseIndex, advanceIndex, sourceIndex) {
+                    withFrameNanos { }
+                    editTarget.bringIntoView()
+                }
+            }
             val hypothesisStatuses = remember(active) { active.changeStatuses() }
             val editing = editingIndex?.let(active.changes::getOrNull)
             val purchaseEditing = purchaseIndex
             val advanceEditing = advanceIndex
             val sourceEditing = sourceIndex
+            if (editorOpen) Text("Editar hipótese do cenário",
+                modifier = Modifier.bringIntoViewRequester(editTarget), style = MaterialTheme.typography.titleSmall)
             if (sourceEditing != null) {
                 val old = active.changes.getOrNull(sourceEditing)
                 val taken = active.changes.filterIndexed { index, _ ->
@@ -422,6 +440,23 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                 }
             }
+            if (active.changes.isNotEmpty()) Text("Gerenciar hipóteses", style = MaterialTheme.typography.titleMedium)
+            val pendingRemoval = removalIndex?.let(active.changes::getOrNull)
+            if (pendingRemoval != null) AlertDialog(
+                onDismissRequest = { removalIndex = null },
+                title = { Text("Remover hipótese?") },
+                text = { Text(pendingRemoval.description) },
+                confirmButton = {
+                    Button(enabled = !busy, onClick = {
+                        val index = removalIndex
+                        persist {
+                            store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index }))
+                            removalIndex = null
+                        }
+                    }) { Text("Remover hipótese") }
+                },
+                dismissButton = { TextButton(onClick = { removalIndex = null }) { Text("Cancelar") } },
+            )
             active.changes.forEachIndexed { index, item ->
                 SectionCard {
                     val period = when (item.lastMonth) {
@@ -436,22 +471,22 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         Text("${formatMoney(amountCents)} · $period")
                         Text(hypothesisStatuses[index].label)
                     }
-                    Row {
-                        TextButton(enabled = !busy && purchaseIndex == null && advanceIndex == null && sourceIndex == null, onClick = {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(enabled = !busy && !editorOpen, onClick = {
                             if (item.officialChange != null) {
                                 resetHypothesis()
                                 sourceIndex = index
-                                return@TextButton
+                                return@OutlinedButton
                             }
                             if (item.advance != null) {
                                 resetHypothesis()
                                 advanceIndex = index
-                                return@TextButton
+                                return@OutlinedButton
                             }
                             if (item.purchase != null) {
                                 resetHypothesis()
                                 purchaseIndex = index
-                                return@TextButton
+                                return@OutlinedButton
                             }
                             editingIndex = index
                             startMonth = item.month.toString()
@@ -476,10 +511,9 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             }
                             persist { store.save(active.copy(changes = changes)) }
                         }) { Text(if (item.enabled) "Desativar" else "Ativar") }
-                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null &&
-                            advanceIndex == null && sourceIndex == null, onClick = {
-                            persist { store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index })) }
-                        }) { Text("Remover") }
+                        OutlinedButton(enabled = !busy && !editorOpen, onClick = { removalIndex = index }) {
+                            Text("Remover", color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }

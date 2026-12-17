@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão a publicar, por exemplo v0.20.5'
+        description: 'Tag da versão a publicar, por exemplo v0.20.6'
         required: true
         type: string
       previous_tag:
         description: 'Tag oficial que servirá de base para testar a atualização'
-        default: 'v0.20.4'
+        default: 'v0.20.5'
         required: true
         type: string
 
@@ -19,7 +19,7 @@ permissions:
   contents: none
 
 concurrency:
-  group: arcanum-release-${{ inputs.tag || 'v0.20.5' }}
+  group: arcanum-release-${{ inputs.tag || 'v0.20.6' }}
   cancel-in-progress: false
 
 jobs:
@@ -28,11 +28,11 @@ jobs:
       contents: write
     if: >-
       github.ref == 'refs/heads/redesign/estados-vazios' &&
-      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.5]')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.tag == 'v0.20.5' && inputs.previous_tag == 'v0.20.4'))
+      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.6]')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag == 'v0.20.6' && inputs.previous_tag == 'v0.20.5'))
     env:
-      TAG: v0.20.5
-      PREVIOUS_TAG: v0.20.4
+      TAG: v0.20.6
+      PREVIOUS_TAG: v0.20.5
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

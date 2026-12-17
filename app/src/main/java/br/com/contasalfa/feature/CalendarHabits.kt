@@ -1,6 +1,13 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -177,6 +184,7 @@ internal fun CalendarHabits(
         if (limited && thresholdCents == null) Text("Informe o valor máximo para calcular a frequência de pequenos gastos.")
         if (habits != null) {
             HabitTotals(habits.total)
+            if (habits.days.isNotEmpty()) HabitWeekdayProfile(habits, metric)
             OverviewLine("Maior sequência no período", "", "${habits.streak} dia(s)")
         }
     }
@@ -214,4 +222,44 @@ private fun HabitTotals(day: HabitDay) {
     OverviewLine("Total", "", formatMoney(day.total))
     OverviewLine("Aquisições", "", day.count.toString())
     OverviewLine("Média", "", day.average?.let(::formatMoney) ?: "Sem aquisições")
+}
+
+@Composable
+private fun HabitWeekdayProfile(period: HabitsPeriod, metric: HabitMetric) {
+    val labels = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+    val values = LongArray(labels.size)
+    period.days.forEach { (date, day) -> values[date.dayOfWeek.value - 1] += day.intensity(metric) }
+    val peak = values.maxOrNull()?.coerceAtLeast(1) ?: 1L
+    val accent = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Text(if (metric == HabitMetric.VALUE) "Valor por dia da semana" else "Compras por dia da semana",
+        style = MaterialTheme.typography.titleSmall)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        labels.forEachIndexed { index, day ->
+            val value = values[index]
+            val measured = if (metric == HabitMetric.VALUE) formatMoney(value) else "$value compra(s)"
+            Column(
+                Modifier.weight(1f).semantics { contentDescription = "$day, $measured" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Canvas(Modifier.fillMaxWidth().height(74.dp)) {
+                    val x = size.width / 2
+                    val inset = 5.dp.toPx()
+                    val base = size.height - inset
+                    drawLine(track, Offset(x, inset), Offset(x, base), strokeWidth = 1.dp.toPx())
+                    if (value > 0L) {
+                        val y = base - (value.toDouble() / peak).toFloat() * (base - inset)
+                        drawLine(accent, Offset(x, base), Offset(x, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(accent, radius = 4.dp.toPx(), center = Offset(x, y))
+                    }
+                }
+                Text(day, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+    val leaders = labels.filterIndexed { index, _ -> values[index] == peak }
+    if (leaders.isNotEmpty()) {
+        val highest = if (metric == HabitMetric.VALUE) formatMoney(peak) else "$peak compra(s)"
+        Text("${leaders.joinToString(" / ")} · $highest", style = MaterialTheme.typography.labelMedium)
+    }
 }

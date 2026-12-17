@@ -6,6 +6,7 @@ import br.com.contasalfa.mascot.decodeKyuMedia
 import br.com.contasalfa.mascot.mediaKey
 import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.phraseKey
+import br.com.contasalfa.mascot.defaultPhrases
 import android.content.Context
 import br.com.contasalfa.app.SemanticColors
 import br.com.contasalfa.app.decodeRoles
@@ -47,7 +48,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
     private val phraseKeys = MascotExpression.entries.associateWith { stringPreferencesKey(it.phraseKey) }
     internal val kyuPhrases = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-        .map { stored -> phraseKeys.mapValues { (_, key) -> stored[key]?.let(KyuPhrases::decode) ?: KyuPhrases() } }
+        .map { stored -> phraseKeys.mapValues { (expression, key) -> stored[key]?.let(KyuPhrases::decode) ?: expression.defaultPhrases() } }
 
     private val kyuCommitKey = stringPreferencesKey("kyu_media_commit")
     internal suspend fun committedKyuMedia(): String? = preferences.data.first()[kyuCommitKey]

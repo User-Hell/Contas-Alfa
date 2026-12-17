@@ -33,6 +33,8 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     var fixed by rememberSaveable(expression) { mutableIntStateOf(initial.fixed) }
     var mode by rememberSaveable(expression) { mutableStateOf(initial.mode) }
     var newLine by rememberSaveable(expression) { mutableStateOf("") }
+    var phraseQuery by rememberSaveable(expression) { mutableStateOf("") }
+    var visiblePhrases by rememberSaveable(expression) { mutableIntStateOf(8) }
     var preview by rememberSaveable(expression) { mutableIntStateOf(initial.fixed) }
     var revision by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf(false) }
@@ -152,7 +154,15 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
         FinanceCard {
             Text("Frases da expressão", style = MaterialTheme.typography.titleMedium)
             AlfaSegments(PhraseMode.entries.map { it.label }, mode.ordinal) { mode = PhraseMode.entries[it] }
-            lines.forEachIndexed { index, line ->
+            Text("${lines.size} falas disponíveis", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
+                Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true)
+            TextButton(onClick = {
+                val additions = expression.defaultPhrases().lines.filterNot(lines.toHashSet()::contains)
+                lines = ArrayList(lines + additions)
+            }) { Text("Adicionar falas do catálogo") }
+            val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
+            matches.take(visiblePhrases).forEach { (index, line) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (mode == PhraseMode.FIXED) RadioButton(selected = fixed == index,
                         onClick = { fixed = index; preview = index })
@@ -166,6 +176,10 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                     }) { Text("Remover") }
                 }
             }
+            if (matches.size > visiblePhrases) {
+                TextButton(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
+            }
+            if (matches.isEmpty() && phraseQuery.isNotBlank()) Text("Nenhuma fala encontrada.")
             OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text("Nova frase") })
             TextButton(enabled = newLine.isNotBlank(), onClick = {
                 lines = ArrayList(lines).apply { add(newLine.trim()) }

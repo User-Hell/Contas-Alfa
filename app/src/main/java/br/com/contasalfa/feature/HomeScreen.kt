@@ -273,8 +273,14 @@ internal fun HomeScreen(
         var showForecastDetails by rememberSaveable { mutableStateOf(false) }
         SectionCard(Modifier.testTag("home-forecast")) {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
-            HomeForecastChart(status)
-            if (status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
+            if (layout == HomeLayout.BENTO) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BentoForecastValue("Saldo real", status.realBalanceCents, Modifier.weight(1f))
+                    BentoForecastValue("A receber", status.futureIncomeCents, Modifier.weight(1f))
+                    BentoForecastValue("A pagar", status.committedCents, Modifier.weight(1f))
+                }
+            } else HomeForecastChart(status)
+            if (layout != HomeLayout.BENTO && status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
                 formatMoney(status.committedCents))
             androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -614,6 +620,16 @@ internal fun HomeModuleGrid(
     }
 }
 
+
+@Composable
+private fun BentoForecastValue(label: String, cents: Long, modifier: Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatMoney(cents), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
 
 @Composable
 private fun HomeForecastAction(label: String, indicator: String = "›", onClick: () -> Unit) {
