@@ -15,6 +15,7 @@ import br.com.contasalfa.data.MonthlyLedger
 import br.com.contasalfa.data.TransactionEntity
 import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.MonthlySummary
+import br.com.contasalfa.finance.formatMoney
 import br.com.contasalfa.mascot.KyuExpressionEditor
 import br.com.contasalfa.mascot.KyuMediaOptions
 import br.com.contasalfa.mascot.MascotExpression
@@ -50,15 +51,15 @@ class VisualPortReviewTest {
             ContasAlfaTheme { ChartPreviewScreen(MonthlyLedger(tx, emptyList(), summary)) {} }
         } }
         compose.onNodeWithText("Em aberto").performClick()
-        compose.onNodeWithText("R$ 2.824,20").assertIsDisplayed()
+        compose.onNodeWithText(formatMoney(282420)).assertIsDisplayed()
         compose.onNodeWithText("Previsto").performClick()
         capture("01-cascata")
         listOf("Linhas", "Colunas", "Anéis", "Divergentes", "Mapa de calor").forEachIndexed { index, label ->
             compose.onAllNodesWithText(label)[0].performClick()
             if (label == "Anéis") {
-                compose.onNodeWithText("Lazer · R$ 185,00").performClick()
+                compose.onNodeWithText("Lazer · ${formatMoney(18500)}").performClick()
                 compose.onNodeWithText("13%\ndo total").assertIsDisplayed()
-                compose.onNodeWithText("Despesas fixas · R$ 810,00").performClick()
+                compose.onNodeWithText("Despesas fixas · ${formatMoney(81000)}").performClick()
             }
             capture("0${index + 2}-grafico")
         }
