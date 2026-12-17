@@ -1,15 +1,13 @@
 package br.com.contasalfa.feature
 
 import android.graphics.Bitmap
-import androidx.activity.compose.setContent
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import br.com.contasalfa.MainActivity
 import br.com.contasalfa.app.ContasAlfaTheme
 import br.com.contasalfa.data.MonthlyLedger
 import br.com.contasalfa.data.TransactionEntity
@@ -27,7 +25,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 class VisualPortReviewTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createComposeRule()
     private val today = LocalDate.now()
     private val month = YearMonth.from(today)
     private val tx = listOf(
@@ -41,15 +39,15 @@ class VisualPortReviewTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         val image = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-        File(compose.activity.cacheDir, "$name.png").outputStream().use {
+        File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "$name.png").outputStream().use {
             check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     }
 
     @Test fun graphFamilies() {
-        compose.runOnUiThread { compose.activity.setContent {
+        compose.setContent {
             ContasAlfaTheme { ChartPreviewScreen(MonthlyLedger(tx, emptyList(), summary)) {} }
-        } }
+        }
         compose.onNodeWithText("Em aberto").performClick()
         compose.onNodeWithText(formatMoney(282420)).assertIsDisplayed()
         compose.onNodeWithText("Previsto").performClick()
@@ -66,9 +64,9 @@ class VisualPortReviewTest {
     }
 
     @Test fun spending() {
-        compose.runOnUiThread { compose.activity.setContent {
+        compose.setContent {
             ContasAlfaTheme { InsightsScreen(summary, tx, null, {}, month, {}, {}) }
-        } }
+        }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Participação acumulada").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("3. Lazer").performScrollTo()
         compose.onNodeWithText("3. Lazer").performClick()
@@ -78,14 +76,13 @@ class VisualPortReviewTest {
     }
 
     @Test fun kyu() {
-        compose.waitUntil(15000) { compose.onAllNodesWithText("Início").fetchSemanticsNodes().isNotEmpty() }
         val expression = MascotExpression.CONFIDENT
-        compose.runOnUiThread { compose.activity.setContent {
+        compose.setContent {
             ContasAlfaTheme(dark = false) {
                 KyuExpressionEditor(expression, expression.defaultPhrases(), KyuMediaOptions(), false,
                     {}, { null }, { _, _, _ -> }, switchExpression = {})
             }
-        } }
+        }
         compose.onNodeWithText("Testar outra fala").performScrollTo()
         compose.onNodeWithText("Falas do Kyu").assertIsDisplayed()
         compose.onNodeWithText("Adicionar do catálogo").assertIsDisplayed()
