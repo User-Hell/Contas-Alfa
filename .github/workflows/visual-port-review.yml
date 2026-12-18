@@ -1,7 +1,6 @@
 name: Conferência visual do redesign integral
 on:
-  push:
-    branches: [review/aparencia-arcanum-93]
+  workflow_call:
 permissions:
   contents: read
 jobs:

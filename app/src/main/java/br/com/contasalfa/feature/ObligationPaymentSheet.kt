@@ -78,12 +78,16 @@ internal fun ObligationPaymentSheet(
                     else "O reajuste preserva os valores já realizados.", style = MaterialTheme.typography.bodySmall)
             }
         } else if (!settled || editingPayment) {
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1, enabled = !busy) {
+                closeObligation = it == 0
+                focus.clearFocus()
+            }
             SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
             AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy && !editingPayment, singleLine = true)
             if (allowPaymentNote) AlfaField(paymentNote, { paymentNote = it.take(500) },
                 label = { Text("Observação do movimento · opcional") }, modifier = Modifier.fillMaxWidth())
-            AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1) { closeObligation = it == 0 }
             if (fixedIncome != null && closeObligation && amount != null && date != null) {
                 val replaced = payments.firstOrNull { it.date == date }?.cents ?: 0L
                 val difference = br.com.contasalfa.data.fixedSettlementDifference(plannedCents, paidCents, replaced, amount)

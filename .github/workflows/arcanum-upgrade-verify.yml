@@ -1,14 +1,16 @@
-name: Validar atualização oficial do Arcanum
+name: Arcanum · visual e atualização oficial
 on:
   push:
     branches: [review/aparencia-arcanum-93]
 permissions:
   contents: read
-concurrency:
-  group: arcanum-upgrade-0.20.8
-  cancel-in-progress: false
 jobs:
+  visual:
+    uses: ./.github/workflows/visual-port-review.yml
   upgrade:
+    concurrency:
+      group: arcanum-upgrade-0.20.8
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/review/aparencia-arcanum-93' && contains(github.event.head_commit.message, '[verify-upgrade-0.20.8]')
     env:
       TAG: v0.20.8

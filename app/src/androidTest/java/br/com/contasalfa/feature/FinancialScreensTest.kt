@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
@@ -512,10 +514,18 @@ class FinancialScreensTest {
             compose.onNodeWithText("Detalhes de contas e cartões").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Detalhes de $fixedName").performScrollTo().performClick()
             awaitText("Previsto originalmente")
-            compose.onNode(hasText("Valor efetivo") and hasSetTextAction()).performScrollTo()
-                .performTextReplacement("300,00")
-            compose.onNodeWithText("Parcial").performScrollTo().performClick()
-            compose.onNodeWithText("Registrar parcial").performScrollTo().performClick()
+            val partial = compose.onNode(hasText("Parcial") and
+                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            // Choose the mode before bringing up the IME. Changing the amount must preserve it.
+            partial.performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+            awaitText("Registrar parcial")
+            partial.assertIsSelected()
+            val effective = compose.onNode(hasText("Valor efetivo") and hasSetTextAction())
+            effective.performScrollTo().assertIsDisplayed().performTextReplacement("300,00")
+            assertEquals("300,00", effective.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            partial.assertIsSelected()
+            compose.onNodeWithText("Registrar parcial").performScrollTo()
+                .assertIsDisplayed().assertIsEnabled().performClick()
             waitForDial(70).performScrollTo().assertIsDisplayed()
             awaitAmount(50_000L)
             awaitAmount(160_000L)
