@@ -23,7 +23,8 @@ import br.com.contasalfa.data.ListKind
 import br.com.contasalfa.data.ListPriority
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -47,7 +48,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 class VisualPortReviewTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<br.com.contasalfa.MainActivity>()
+
+    private fun showContent(content: @androidx.compose.runtime.Composable () -> Unit) {
+        val activity = compose.activity
+        compose.runOnIdle { activity.setContent { content() } }
+    }
     private val today = LocalDate.now()
     private val month = YearMonth.from(today)
     private val tx = listOf(
@@ -67,7 +73,7 @@ class VisualPortReviewTest {
     }
 
     @Test fun graphFamilies() {
-        compose.setContent {
+        showContent {
             ContasAlfaTheme { ChartPreviewScreen(MonthlyLedger(tx, emptyList(), summary)) {} }
         }
         compose.onNodeWithText("Em aberto").performClick()
@@ -86,7 +92,7 @@ class VisualPortReviewTest {
     }
 
     @Test fun spending() {
-        compose.setContent {
+        showContent {
             ContasAlfaTheme { InsightsScreen(summary, tx, null, {}, month, {}, {}) }
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Participação acumulada").fetchSemanticsNodes().isNotEmpty() }
@@ -100,7 +106,7 @@ class VisualPortReviewTest {
 
     @Test fun kyu() {
         val expression = MascotExpression.CONFIDENT
-        compose.setContent {
+        showContent {
             ContasAlfaTheme(dark = false) {
                 KyuExpressionEditor(expression, expression.defaultPhrases(), KyuMediaOptions(), false,
                     {}, { null }, { _, _, _ -> }, switchExpression = {})
@@ -114,7 +120,7 @@ class VisualPortReviewTest {
     }
 
     @Test fun homeBento() {
-        compose.setContent {
+        showContent {
             ContasAlfaTheme { Scaffold(bottomBar = {
                 AppBottomBar(AppTab.HOME, NavigationOptions(), onSelect = {})
             }) { padding ->
@@ -140,7 +146,7 @@ class VisualPortReviewTest {
             FixedCommitment("internet", "Internet", 56000, false, month, false, due = month.atDay(18)),
             FixedCommitment("freela", "Freela", 22000, true, month, false, due = month.atDay(28)),
         )
-        compose.setContent { ContasAlfaTheme {
+        showContent { ContasAlfaTheme {
             FixedCenter(month, entries, {}, {}, {}, onManage = {}, onPaid = { _, _ -> }, onLimits = {},
                 onHistory = {}, busy = false, error = null)
         } }
@@ -157,7 +163,7 @@ class VisualPortReviewTest {
             repository.items.first().first { it.name == name }
         }
         try {
-            compose.setContent { ContasAlfaTheme {
+            showContent { ContasAlfaTheme {
                 ShoppingScreen(repository, 300000, detailId = null, onProductDetailChanged = {}, onTools = {})
             } }
             compose.waitUntil(10000) { compose.onAllNodesWithText("Revisar carrinho").fetchSemanticsNodes().isNotEmpty() }
@@ -186,10 +192,10 @@ class VisualPortReviewTest {
     private val reference = MonthlySummary(december, 182180, 464000, null,
         fixedSpentCents = 81000, pendingFixedCents = 33490, pendingIncomeCents = 60000,
         fixedPaidCount = 2, pendingFixedCount = 4, expectedCreditCents = 99000,
-        statementOutstandingCents = 99000, overdrawnCategoryCount = 1)
+        cashExpenseCents = 182180, statementOutstandingCents = 99000, overdrawnCategoryCount = 1)
 
     private fun renderReference(tab: AppTab, content: @androidx.compose.runtime.Composable () -> Unit) {
-        compose.setContent {
+        showContent {
             ContasAlfaTheme(dark = false) {
                 Scaffold(bottomBar = { AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) { content() }
@@ -206,7 +212,7 @@ class VisualPortReviewTest {
                         layout = HomeLayout.ESSENTIAL, limits = emptyList(), onAdjustLimits = {},
                         onSaveLimit = { _, _ -> }, planningBusy = false, planningError = null, fixed = emptyList(),
                         onMonth = {}, onFixedPaid = { _, _ -> }, onCreateFixed = {}, onCreditPaid = {},
-                        onStatement = {}, onTools = {})
+                        onStatement = {}, onTools = {}, onToggleTheme = {})
         }
         compose.onAllNodesWithText(formatMoney(281820))[0].assertIsDisplayed()
         capture("13-r4-home")
@@ -223,11 +229,11 @@ class VisualPortReviewTest {
 
     @Test fun referenceShopping() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        org.junit.Assume.assumeTrue(context.packageName == "br.com.contasalfa.cadastros.test")
-        val repo = (context.applicationContext as ContasAlfaApplication).shoppingRepository
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context,
+            br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
+        val repo = br.com.contasalfa.data.ShoppingRepository(db)
         val groups = listOf("Áudio", "Escritório", "Casa", "Setup & Games")
         val keys = groups.map { java.util.UUID.randomUUID().toString() }
-        val ids = mutableListOf<Long>()
         fun product(name: String, price: Long?, group: Int, priority: ListPriority, store: String, cart: Boolean = false) =
             ShoppingItem(name, ListKind.WISH, price, groups[group], priority, store, "", "",
                 if (cart) br.com.contasalfa.data.ListStatus.CART else br.com.contasalfa.data.ListStatus.OPEN)
@@ -242,7 +248,7 @@ class VisualPortReviewTest {
         try {
             runBlocking {
                 groups.forEachIndexed { i, name -> repo.saveCollection(keys[i], name) }
-                products.asReversed().forEach { ids.add(repo.createProduct(it, keys[groups.indexOf(it.category)])) }
+                products.asReversed().forEach { repo.createProduct(it, keys[groups.indexOf(it.category)]) }
             }
             renderReference(AppTab.SHOPPING) {
                 ShoppingScreen(repo, 281820, detailId = null, onProductDetailChanged = {}, onTools = {})
@@ -251,10 +257,9 @@ class VisualPortReviewTest {
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
             capture("15-r4-compras")
         } finally {
-            runBlocking {
-                ids.forEach { repo.undoCreateProduct(it) }
-                repo.collections.first().filter { it.id in keys }.forEach { repo.deleteCollection(it) }
-            }
+            showContent {}
+            compose.waitForIdle()
+            db.close()
         }
     }
 }

@@ -42,7 +42,7 @@ class DemonstrationIsolationTest {
 
         val banner = waitForNode("Modo demonstração") { automation.rootInActiveWindow }
         assertNotNull("A home da demonstração deve abrir depois de preparar os dados", banner)
-        val lists = waitForNode("Listas") { automation.rootInActiveWindow }
+        val lists = waitForNode("Compras") { automation.rootInActiveWindow }
         assertTrue("A demonstração deve manter a navegação utilizável", click(lists))
         val exit = waitForNode("Sair e apagar") { automation.rootInActiveWindow }
         assertNotNull("A faixa da demonstração deve manter o botão de saída", exit)
