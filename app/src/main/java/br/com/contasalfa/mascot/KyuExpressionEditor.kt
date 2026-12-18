@@ -116,16 +116,16 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             }
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(lines.getOrNull(preview) ?: "Usar comentário original",
-                    Modifier.fillMaxWidth().padding(12.dp))
+                    Modifier.fillMaxWidth().padding(10.dp), style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { preview = (preview + 1) % lines.size },
+                FilledTonalButton(shape = MaterialTheme.shapes.medium, onClick = { preview = (preview + 1) % lines.size },
                     enabled = lines.size > 1, modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
                     Text("Testar outra fala", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(onClick = {
+                FilledTonalButton(shape = MaterialTheme.shapes.medium, onClick = {
                     val existing = lines.toHashSet()
                     lines = ArrayList(lines + expression.defaultPhrases().lines.filterNot(existing::contains))
                 }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
@@ -133,17 +133,27 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 }
             }
             if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
-            OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
-                Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true)
-            Text("${lines.size} falas disponíveis", style = MaterialTheme.typography.labelMedium)
+            Text("Buscar fala", style = MaterialTheme.typography.labelLarge)
+            TextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
+                Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Digite uma palavra") })
             val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
+            Text("${matches.size} de ${lines.size} falas", style = MaterialTheme.typography.labelMedium)
             matches.take(visiblePhrases).forEach { (index, line) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (mode == PhraseMode.FIXED) RadioButton(selected = fixed == index,
-                        onClick = { fixed = index; preview = index })
-                    OutlinedTextField(line, { value ->
-                        lines = ArrayList(lines).apply { set(index, value) }
-                    }, Modifier.weight(1f), label = { Text("Frase ${index + 1}") })
+                Text("Fala ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                TextField(line, { value ->
+                    lines = ArrayList(lines).apply { set(index, value) }
+                }, Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodySmall,
+                    shape = MaterialTheme.shapes.medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilledTonalButton(onClick = { preview = index }, enabled = line.isNotBlank(),
+                        shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text("Testar")
+                    }
+                    FilledTonalButton(onClick = { mode = PhraseMode.FIXED; fixed = index; preview = index },
+                        enabled = line.isNotBlank() && !(mode == PhraseMode.FIXED && fixed == index),
+                        shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text(if (mode == PhraseMode.FIXED && fixed == index) "Fixada" else "Fixar")
+                    }
                     TextButton(onClick = {
                         lines = ArrayList(lines).apply { removeAt(index) }
                         fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
@@ -264,7 +274,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
 
 @Composable
 private fun KyuDropdownButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), 
         shape = MaterialTheme.shapes.medium) {
         Text(label, Modifier.weight(1f))
         Text("⌄")

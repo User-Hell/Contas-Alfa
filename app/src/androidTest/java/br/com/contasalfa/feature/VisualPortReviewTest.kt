@@ -152,16 +152,17 @@ class VisualPortReviewTest {
         val repository = app.shoppingRepository
         val name = "Fone de ouvido"
         val item = runBlocking {
-            repository.save(ShoppingItem(name, ListKind.WISH, 42000, "Casa", ListPriority.HIGH, "", "", ""))
+            repository.save(ShoppingItem(name, ListKind.WISH, 42000, "Casa", ListPriority.HIGH, "", "", "", status = br.com.contasalfa.data.ListStatus.CART), updateStatus = true)
             repository.items.first().first { it.name == name }
         }
         try {
             compose.setContent { ContasAlfaTheme {
                 ShoppingScreen(repository, 300000, detailId = null, onProductDetailChanged = {}, onTools = {})
             } }
-            compose.waitUntil(10000) { compose.onAllNodesWithText("Compre com intenção").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10000) { compose.onAllNodesWithText("Revisar carrinho").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Compras"))
             capture("11-listas")
         } finally {
             runBlocking { repository.delete(item) }

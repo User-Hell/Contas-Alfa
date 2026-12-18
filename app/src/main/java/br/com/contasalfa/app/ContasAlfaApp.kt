@@ -108,8 +108,8 @@ fun ContasAlfaApp(
     model: FinanceViewModel = viewModel(),
     onStartDemo: () -> Unit = {},
     onExitDemo: () -> Unit = {},
+    nav: androidx.navigation.NavHostController = rememberNavController(),
 ) {
-    val nav = rememberNavController()
     val navigation by model.navigation.collectAsStateWithLifecycle()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route

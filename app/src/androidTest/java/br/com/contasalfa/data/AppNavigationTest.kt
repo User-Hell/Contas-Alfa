@@ -1,5 +1,6 @@
 package br.com.contasalfa.data
 
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -303,5 +304,55 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-lists").assertIsSelected()
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
+    }
+
+    @Test
+    fun visualRouteInventoryOnIsolatedBuild() {
+        val activity = compose.activity
+        org.junit.Assume.assumeTrue(activity.packageName == "br.com.contasalfa.cadastros.test")
+        val runner = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        lateinit var controller: androidx.navigation.NavHostController
+        compose.runOnIdle {
+            activity.setContent {
+                val nav = androidx.navigation.compose.rememberNavController()
+                androidx.compose.runtime.SideEffect { controller = nav }
+                br.com.contasalfa.app.ContasAlfaTheme {
+                    br.com.contasalfa.app.ContasAlfaApp(nav = nav)
+                }
+            }
+        }
+        compose.waitForIdle()
+        val routes = compose.runOnIdle { controller.graph.mapNotNull { it.route } }
+        val month = java.time.YearMonth.now().toString()
+        val destinations = routes.mapNotNull {
+            when {
+                it == "kyu-expression/{name}" -> "kyu-expression/CONFIDENT"
+                it.startsWith("planning-limits/") -> "planning-limits/$month"
+                it.startsWith("planning-records/") -> "planning-records/$month"
+                '{' in it -> null
+                else -> it
+            }
+        }.distinct()
+        check(destinations.size >= 10)
+        destinations.forEachIndexed { index, path ->
+            compose.runOnIdle {
+                controller.navigate(path) {
+                    popUpTo(controller.graph.startDestinationId)
+                    launchSingleTop = true
+                }
+            }
+            compose.waitForIdle()
+            runner.uiAutomation.waitForIdle(400, 4000)
+            val shot = checkNotNull(runner.uiAutomation.takeScreenshot())
+            val bytes = java.io.ByteArrayOutputStream()
+            check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes))
+            shot.recycle()
+            val data = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+            data.chunked(2600).forEachIndexed { part, content ->
+                runner.sendStatus(2, android.os.Bundle().apply {
+                    putString("ARC_ROUTE", "$index $path $part $content")
+                })
+            }
+        }
     }
 }

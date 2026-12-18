@@ -78,7 +78,6 @@ internal fun FixedCenter(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ArcanumBackButton(onClick = onBack)
             Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (items.isNotEmpty()) TextButton(onClick = { adding = true }) { Text("+ Novo") }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { MonthPill(month, onMonth) }
@@ -101,20 +100,22 @@ internal fun FixedCenter(
                 FixedSummaryValue("Em aberto", remaining, outstanding, Modifier.weight(1f))
                 FixedSummaryValue("Já pago", paid, positive, Modifier.weight(1f))
             }
-            FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
+            Surface(onClick = { kind = FixedKind.INCOME }, shape = MaterialTheme.shapes.medium) {
+                FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
+            }
         }
         val active = subscriptions.activeSubscriptions(month)
         val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FixedCenterLink("Filtrar receitas", "${formatMoney(income.sumOf { it.remainingCents })} a receber",
-                Modifier.width(156.dp)) { kind = FixedKind.INCOME }
-            FixedCenterLink("Assinaturas", "$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
-                Modifier.width(172.dp), onSubscriptions)
-            FixedCenterLink("Limites do mês", "Orçamento por categoria", Modifier.width(166.dp), onLimits)
+            androidx.compose.material3.Button(onClick = { adding = true }) { Text("Nova recorrência") }
+            androidx.compose.material3.FilledTonalButton(onClick = onSubscriptions) { Text("Assinaturas") }
+            androidx.compose.material3.OutlinedButton(onClick = onLimits) { Text("Limites do mês") }
         }
+        if (active.isNotEmpty()) Text("$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
+            style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         SectionCard {
-            Text("Recorrências", style = MaterialTheme.typography.titleMedium)
+            Text("Recorrências do mês", style = MaterialTheme.typography.titleMedium)
             var choosingFilters by rememberSaveable { mutableStateOf(false) }
             val labels = when (kind) {
                 FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
@@ -138,10 +139,7 @@ internal fun FixedCenter(
                 confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })
             if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
             visible.groupBy { it.due }.forEach { (day, group) ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(day?.format(transactionDateFormat) ?: "Sem data", style = MaterialTheme.typography.labelLarge)
-                    Text(group.size.toString(), style = MaterialTheme.typography.labelMedium)
-                }
+                if (day == null) Text("Sem data", style = MaterialTheme.typography.labelLarge)
                 group.forEachIndexed { index, item ->
                     key(item.id, item.competence) {
                         if (index > 0) androidx.compose.material3.HorizontalDivider()
@@ -207,7 +205,7 @@ private fun FixedAgendaRow(
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (due != null) Surface(Modifier.width(38.dp), shape = MaterialTheme.shapes.medium,
-                    color = colors.surfaceContainerLowest) {
+                    color = colors.secondaryContainer) {
                     Column(Modifier.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(due.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall)
                         Text(due.format(java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale.forLanguageTag("pt-BR")))
@@ -227,10 +225,11 @@ private fun FixedAgendaRow(
                 }
             }
         }
-        androidx.compose.material3.Checkbox(item.settled, onPaid, enabled = enabled,
+        TextButton(onClick = { onPaid(!item.settled) }, enabled = enabled,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp),
             modifier = Modifier.semantics {
                 contentDescription = if (item.settled) "Reabrir pagamento: ${item.name}" else "Marcar como pago: ${item.name}"
-            })
+            }) { Text(if (item.settled) "Reabrir" else if (item.income) "Receber" else "Pagar", style = MaterialTheme.typography.labelMedium) }
     }
 }
 

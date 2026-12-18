@@ -320,14 +320,25 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text("Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
                         style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
                     if (records.isNotEmpty()) {
+                        IconButton(enabled = visible.isNotEmpty(), onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
+                        }
+                        try {
+                            context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
+                        } catch (_: ActivityNotFoundException) {
+                            shareUnavailable = true
+                        }
+                    }) {
+                            Icon(Icons.Outlined.Share, contentDescription = "Compartilhar itens exibidos")
+                        }
                         Button(onClick = { editorId = 0 }, enabled = !busy,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            shape = AlfaTokens.Card) { Text("+ Novo item") }
+                            shape = AlfaTokens.Card) { Text("+ Novo") }
                     }
                     onTools?.let { ToolsButton(it) }
                 }
-                Text("Compre com intenção", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (loadedRecords == null) {
@@ -372,17 +383,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     sort = sort,
                     onSortChange = { sort = it },
                     visibleCount = visible.size,
-                    onShare = {
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
-                        }
-                        try {
-                            context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
-                        } catch (_: ActivityNotFoundException) {
-                            shareUnavailable = true
-                        }
-                    },
                 )
                 if (platforms.size >= 2) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,7 +396,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
-        item(key = "shopping-stages") {
+        if (showSummary || filter != null || activePlatform != null || collection != null || query.isNotBlank() || priorityFilter != null || activeCategory != null) item(key = "shopping-stages") {
             val total = visible.sumOf { item ->
                 if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price ?: 0L else item.price ?: 0L
             }
@@ -410,6 +410,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text(if (showSummary) "Ocultar resumo" else "Resumo do recorte")
                 }
             }
+        }
+        else item(key = "shopping-stages") {
+            TextButton(onClick = { showSummary = true }) { Text("Resumo do recorte") }
         }
         if (showSummary) item(key = "shopping-summary") {
             Column(Modifier.padding(bottom = 12.dp)) {
@@ -625,7 +628,6 @@ private fun ShoppingListControls(
     sort: ShoppingSort,
     onSortChange: (ShoppingSort) -> Unit,
     visibleCount: Int,
-    onShare: () -> Unit,
 ) {
     var showSort by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -636,7 +638,7 @@ private fun ShoppingListControls(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Buscar na lista", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                placeholder = { Text("Buscar produto ou loja", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -674,9 +676,6 @@ private fun ShoppingListControls(
                         )
                     }
                 }
-            }
-            IconButton(onClick = onShare, enabled = visibleCount > 0) {
-                Icon(Icons.Outlined.Share, contentDescription = "Compartilhar itens exibidos")
             }
         }
     }

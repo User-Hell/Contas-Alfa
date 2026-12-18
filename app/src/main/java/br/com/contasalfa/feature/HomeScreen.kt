@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Settings
 import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -214,6 +215,7 @@ internal fun HomeScreen(
                 BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
             }
             Spacer(Modifier.height(4.dp))
+            val linha = br.com.contasalfa.app.LocalLinha.current
             val supportingText = buildList {
                 if (!negative && status.receivedIncomeCents > 0L) {
                     add("de ${formatMoney(status.receivedIncomeCents)}")
@@ -221,23 +223,33 @@ internal fun HomeScreen(
                 if (status.daysLeft > 0) add(if (status.daysLeft == 1) "1 dia" else "${status.daysLeft} dias")
             }.joinToString(" · ")
             Text(
-                status.amountLabel,
+                if (linha && !negative && status.amountLabel == "Saldo real") "Saldo real disponível" else status.amountLabel,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (negative) colors.error else colors.onSurfaceVariant,
             )
             HomeAmount(status.amountCents, negative)
-            if (supportingText.isNotEmpty()) Text(
+            if (!linha && supportingText.isNotEmpty()) Text(
                 supportingText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (linha) 2.dp else 12.dp))
             val statusColor = when {
                 status.alert -> colors.error
                 status.neutral -> colors.onSurfaceVariant
                 else -> incomeAccent()
             }
-            Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
+            if (linha) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
+                        Text(if (status.neutral || negative) status.label else "${status.label} · ${(status.arc * 100).toInt()}%",
+                            Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall, color = statusColor)
+                    }
+                    Text("Previsto ${formatMoney(projectedBalance)}", style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant)
+                }
+            } else Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
                 Row(
                     Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -275,7 +287,10 @@ internal fun HomeScreen(
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             when (layout) {
                 HomeLayout.BENTO -> {
-                    OverviewLine("Saldo real", "", formatMoney(status.realBalanceCents))
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        Text("Saldo real", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        Text(formatMoney(status.realBalanceCents), style = MaterialTheme.typography.titleLarge)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BentoForecastValue("A receber", status.futureIncomeCents, Modifier.weight(1f))
                         BentoForecastValue("A pagar", -status.periodOpenObligationsCents, Modifier.weight(1f))
@@ -492,7 +507,7 @@ private fun GojoBubble(message: String) {
 private fun HomeAmount(cents: Long, alert: Boolean) {
     val amount = formatMoney(cents)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val size = minOf(42f, maxWidth.value / (amount.length * .62f))
+        val size = minOf(if (br.com.contasalfa.app.LocalLinha.current) 34f else 42f, maxWidth.value / (amount.length * .62f))
         Text(amount,
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
@@ -508,21 +523,22 @@ private enum class HomeAction { Expense, Income, Calendar, Fixed, Limits }
 @Composable
 private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val linha = br.com.contasalfa.app.LocalLinha.current
     val tint = when (action) {
         HomeAction.Expense -> colors.error
         HomeAction.Income -> incomeAccent()
-        HomeAction.Calendar, HomeAction.Fixed, HomeAction.Limits -> colors.primary
+        HomeAction.Calendar, HomeAction.Fixed, HomeAction.Limits -> if (linha) colors.onSurface else colors.primary
     }
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = label },
         shape = RoundedCornerShape(13.dp),
-        color = lerp(colors.surface, tint, .10f),
+        color = if (linha) colors.surface else lerp(colors.surface, tint, .10f),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val labelSize = if (maxWidth < 54.dp) 9.sp else MaterialTheme.typography.labelSmall.fontSize
             Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.size(28.dp)) {
+                Canvas(if (linha) Modifier.size(32.dp).background(lerp(colors.surface, tint, .10f), RoundedCornerShape(10.dp)).padding(5.dp) else Modifier.size(28.dp)) {
                     val unit = size.width / 24
                     val stroke = 1.8.dp.toPx()
                     fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
@@ -585,7 +601,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
+        val diameter = (maxWidth * .74f).coerceAtMost(232.dp)
         val linha = br.com.contasalfa.app.LocalLinha.current
         val avatarSize = diameter * if (linha) .46f else .78f
         Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {
