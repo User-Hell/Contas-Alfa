@@ -1,0 +1,63 @@
+name: Validar atualização oficial do Arcanum
+on:
+  push:
+    branches: [review/aparencia-arcanum-93]
+permissions:
+  contents: read
+concurrency:
+  group: arcanum-upgrade-0.20.8
+  cancel-in-progress: false
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/review/aparencia-arcanum-93' && contains(github.event.head_commit.message, '[verify-upgrade-0.20.8]')
+    env:
+      TAG: v0.20.8
+      PREVIOUS_TAG: v0.20.7
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Reserve local workspace for the signed upgrade test
+        run: |
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android/sdk/ndk
+          df -h "$RUNNER_TEMP"
+      - name: Test and build with the persistent certificate
+        env:
+          ARCANUM_P12_BASE64: ${{ secrets.ARCANUM_P12_BASE64 }}
+          ARCANUM_KEYSTORE_PASSWORD: ${{ secrets.ARCANUM_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ARCANUM_P12_BASE64"
+          test -n "$ARCANUM_KEYSTORE_PASSWORD"
+          umask 077
+          export ARCANUM_KEYSTORE="$RUNNER_TEMP/arcanum-official.p12"
+          trap 'rm -f "$ARCANUM_KEYSTORE"' EXIT
+          printf '%s' "$ARCANUM_P12_BASE64" | base64 --decode > "$ARCANUM_KEYSTORE"
+          unset ARCANUM_P12_BASE64
+          gradle -Parcanum.versionCode=40 -Parcanum.versionName=0.20.8 --no-daemon --no-build-cache -Parcanum.testBuildType=release :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest
+          cp app/build/outputs/apk/release/app-release.apk Arcanum.apk
+      - name: Download the previously published official APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$PREVIOUS_TAG" --pattern Arcanum.apk --output previous.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test the actual signed APK and upgrade
+        env:
+          ARCANUM_AVD_DATA_SIZE: 3G
+        run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$TAG"

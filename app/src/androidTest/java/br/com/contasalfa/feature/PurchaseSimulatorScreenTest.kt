@@ -82,8 +82,12 @@ class PurchaseSimulatorScreenTest {
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar carrinho"))
             compose.onNodeWithText("Revisar carrinho").performClick()
             await("Sua próxima compra")
+            compose.waitForIdle()
+            br.com.contasalfa.data.captureArcanumRoute(102, "checkout")
             compose.onNodeWithText("Continuar para pagamento").performScrollTo().performClick()
             await("Confirmação da compra")
+            compose.waitForIdle()
+            br.com.contasalfa.data.captureArcanumRoute(103, "checkout-confirm")
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             await("Sua próxima compra")
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
@@ -113,6 +117,8 @@ class PurchaseSimulatorScreenTest {
             }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onNodeWithText(name).performClick()
+            compose.waitForIdle()
+            br.com.contasalfa.data.captureArcanumRoute(104, "product-detail")
             compose.onNodeWithText("No carrinho").performScrollTo().performClick()
             compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.CART } } }
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })

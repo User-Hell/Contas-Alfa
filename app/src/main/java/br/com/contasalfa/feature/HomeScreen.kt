@@ -228,9 +228,9 @@ internal fun HomeScreen(
                 color = if (negative) colors.error else colors.onSurfaceVariant,
             )
             HomeAmount(status.amountCents, negative)
-            if (!linha && supportingText.isNotEmpty()) Text(
+            if (supportingText.isNotEmpty()) Text(
                 supportingText,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (linha) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(if (linha) 2.dp else 12.dp))

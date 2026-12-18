@@ -252,6 +252,8 @@ class AppNavigationTest {
         fun editor() {
             compose.onNodeWithText("Layout: Bento").performScrollTo().performClick()
             compose.onNodeWithText("Organizar componentes").performClick()
+            compose.waitForIdle()
+            captureArcanumRoute(100, "home-layout")
         }
         try {
             runBlocking {
@@ -299,6 +301,7 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()
         captureRegistration("c95-gaveta")
+        captureArcanumRoute(101, "tools-menu")
         compose.onNodeWithText("Vencimentos e lembretes").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Antecedência padrão · 3 dias").assertIsDisplayed()
         compose.onNodeWithTag("tab-lists").assertIsSelected()
@@ -310,7 +313,6 @@ class AppNavigationTest {
     fun visualRouteInventoryOnIsolatedBuild() {
         val activity = compose.activity
         org.junit.Assume.assumeTrue(activity.packageName == "br.com.contasalfa.cadastros.test")
-        val runner = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         lateinit var controller: androidx.navigation.NavHostController
         compose.runOnIdle {
             activity.setContent {
@@ -342,17 +344,39 @@ class AppNavigationTest {
                 }
             }
             compose.waitForIdle()
-            runner.uiAutomation.waitForIdle(400, 4000)
-            val shot = checkNotNull(runner.uiAutomation.takeScreenshot())
-            val bytes = java.io.ByteArrayOutputStream()
-            check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes))
-            shot.recycle()
-            val data = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
-            data.chunked(2600).forEachIndexed { part, content ->
-                runner.sendStatus(2, android.os.Bundle().apply {
-                    putString("ARC_ROUTE", "$index $path $part $content")
-                })
-            }
+            captureArcanumRoute(index, path)
         }
+        listOf("Tema e cores" to "appearance", "Kyu" to "kyu", "Estilo dos ícones" to "icons",
+            "Layout da Home" to "layout-options", "Mês financeiro" to "financial-month").forEachIndexed { i, (label, key) ->
+            compose.runOnIdle {
+                controller.navigate("settings") { popUpTo(controller.graph.startDestinationId) }
+            }
+            compose.waitForIdle()
+            if (key != "financial-month") {
+                compose.onNodeWithText("Editar aparência").performClick()
+                compose.waitForIdle()
+            }
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.waitForIdle()
+            captureArcanumRoute(110 + i, key)
+            compose.runOnIdle { controller.popBackStack() }
+            compose.waitForIdle()
+        }
+    }
+}
+
+internal fun captureArcanumRoute(index: Int, path: String) {
+    val runner = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+    if (runner.targetContext.packageName != "br.com.contasalfa.cadastros.test") return
+    runner.uiAutomation.waitForIdle(400, 4000)
+    val shot = checkNotNull(runner.uiAutomation.takeScreenshot())
+    val bytes = java.io.ByteArrayOutputStream()
+    check(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes))
+    shot.recycle()
+    val data = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+    data.chunked(2600).forEachIndexed { part, content ->
+        runner.sendStatus(2, android.os.Bundle().apply {
+            putString("ARC_ROUTE", "$index $path $part $content")
+        })
     }
 }
