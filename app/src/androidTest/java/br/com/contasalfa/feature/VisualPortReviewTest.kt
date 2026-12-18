@@ -90,6 +90,7 @@ class VisualPortReviewTest {
             ContasAlfaTheme { InsightsScreen(summary, tx, null, {}, month, {}, {}) }
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Participação acumulada").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Participação acumulada").performScrollTo().performClick()
         compose.onNodeWithText("3. Lazer").performScrollTo()
         compose.onNodeWithText("3. Lazer").performClick()
         compose.onNodeWithText("13% do total").performScrollTo().assertIsDisplayed()

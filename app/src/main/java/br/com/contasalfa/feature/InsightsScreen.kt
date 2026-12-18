@@ -157,6 +157,7 @@ internal fun InsightsScreen(
     var diagnosticFilter by rememberSaveable { mutableIntStateOf(0) }
     var expandedSignal by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var view by rememberSaveable { mutableIntStateOf(0) }
+    var accumulated by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
     var section by rememberSaveable(startsInDiagnostics, startsInSpending) {
@@ -466,6 +467,34 @@ internal fun InsightsScreen(
                         }
                         if (isOverview) {
                             val ranked = chartCategories.sortedByDescending { it.cents }
+                            if (!accumulated) {
+                                val focus = selected ?: ranked.first()
+                                TextButton(onClick = { section = 1 }) { Text("Analisar gastos") }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SpendingDonut(chartCategories, total, focus, palette, select, percentage = true)
+                                    Column(Modifier.weight(1f)) {
+                                        ranked.forEach { category ->
+                                            val index = chartCategories.indexOf(category)
+                                            val highlighted = category == focus
+                                            Row(Modifier.fillMaxWidth()
+                                                .background(if (highlighted) colors.primaryContainer else Color.Transparent,
+                                                    androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                                .clickable { select(category.category) }.padding(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Box(Modifier.size(7.dp).background(palette[index % palette.size],
+                                                    androidx.compose.foundation.shape.CircleShape))
+                                                Text(category.category.ifBlank { "Sem categoria" }, Modifier.weight(1f),
+                                                    style = MaterialTheme.typography.labelSmall)
+                                                Text(formatMoney(category.cents), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                                TextButton(onClick = { accumulated = true }) { Text("Participação acumulada") }
+                            } else {
+                            TextButton(onClick = { accumulated = false }) { Text("Voltar ao anel") }
                             val visible = ranked.take(10)
                             val curve = visible.runningFold(0L) { sum, entry -> sum + entry.cents }.drop(1)
                             val focus = selected ?: ranked.first()
@@ -515,6 +544,7 @@ internal fun InsightsScreen(
                                     Text("${index + 1}. $name", Modifier.weight(1f))
                                     Text(formatMoney(category.cents))
                                 }
+                            }
                             }
                         } else {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
@@ -585,6 +615,7 @@ private fun SpendingDonut(
     selected: CategorySpending?,
     palette: List<Color>,
     onSelect: (String) -> Unit,
+    percentage: Boolean = false,
 ) {
     val sweeps = remember(categories, total) {
         categories.map { (it.cents.toDouble() / total * 360).toFloat() }
@@ -628,9 +659,15 @@ private fun SpendingDonut(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (percentage && selected != null) {
+                Text("${kotlin.math.round(selected.cents.toDouble() / total * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleLarge)
+                Text("do total", style = MaterialTheme.typography.labelSmall)
+            } else {
             Text(formatMoney(selected?.cents ?: total), style = MaterialTheme.typography.labelLarge)
             Text(selected?.let { "${(it.cents.toDouble() / total * 100).toInt()}%" } ?: "Total",
                 style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

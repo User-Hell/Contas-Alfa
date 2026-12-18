@@ -136,7 +136,7 @@ class PreferencesRepository internal constructor(private val preferences: DataSt
     private val lightKey = booleanPreferencesKey("light_theme")
     val lightTheme: Flow<Boolean> = preferences.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
-        .map { it[lightKey] ?: false }
+        .map { it[lightKey] ?: true }
 
     private val financialMonthKey = intPreferencesKey("financial_month_start")
     val financialMonthStart = preferences.data
