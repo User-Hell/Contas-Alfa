@@ -195,6 +195,7 @@ internal fun InsightsScreen(
                 ReferenceBalanceTrace(daily)
                 Text("Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 androidx.compose.material3.OutlinedButton(onClick = { section = 2 }) { Text("Evolução") }
+                androidx.compose.material3.OutlinedButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
             }
         } else {
             TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }

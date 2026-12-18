@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -57,7 +60,7 @@ class VisualPortReviewTest {
 
     private fun capture(name: String) {
         compose.waitForIdle()
-        val image = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
         File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "$name.png").outputStream().use {
             check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
@@ -158,6 +161,7 @@ class VisualPortReviewTest {
             } }
             compose.waitUntil(10000) { compose.onAllNodesWithText("Compre com intenção").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
+            compose.onNodeWithText(name).assertIsDisplayed()
             capture("11-listas")
         } finally {
             runBlocking { repository.delete(item) }
