@@ -49,7 +49,7 @@ import br.com.contasalfa.feature.PLAN_RECORDS_ROUTE
 internal enum class AppTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Início", ArcanumLineIcons.Home),
     EXTRACT("transactions", "Extrato", ArcanumLineIcons.List),
-    SHOPPING("lists", "Listas", ArcanumLineIcons.Cart),
+    SHOPPING("lists", "Compras", ArcanumLineIcons.Cart),
     PLANNING("planning", "Planejar", ArcanumLineIcons.Target),
     ANALYSIS(OVERVIEW_ROUTE, "Análises", ArcanumLineIcons.Chart);
 
