@@ -95,15 +95,16 @@ internal data class NavigationOptions(
 internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: Boolean = false, onSelect: (AppTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val swatch = LocalReferenceSwatch.current
-    val bar = swatch?.night ?: colors.background
-    val activeFill = swatch?.signal ?: colors.primary
+    val day = swatch != null && !LocalAlfaDark.current
+    val bar = if (day) colors.surface else swatch?.night ?: colors.background
+    val activeFill = if (day) colors.primary else swatch?.signal ?: colors.primary
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
-            .padding(horizontal = if (options.floating) AlfaTokens.ScreenPadding else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
+            .padding(horizontal = if (!options.floating) 0.dp else if (day) 14.dp else AlfaTokens.ScreenPadding, vertical = if (options.floating) 6.dp else 0.dp),
         shape = if (options.floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
         color = bar,
         border = BorderStroke(.5.dp, colors.outlineVariant),
-        shadowElevation = 0.dp,
+        shadowElevation = if (day && options.floating) 6.dp else 0.dp,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 6.dp, vertical = 4.dp).selectableGroup(),
@@ -113,6 +114,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
             options.tabs.forEach { tab ->
                 val selected = tab == active
                 val tint = when {
+                    day -> if (selected) colors.onPrimary else colors.onSurface
                     swatch != null && selected -> androidx.compose.ui.graphics.Color(0xFF221E19)
                     swatch != null -> androidx.compose.ui.graphics.Color(0xFFFFF8E8)
                     selected -> colors.onPrimary

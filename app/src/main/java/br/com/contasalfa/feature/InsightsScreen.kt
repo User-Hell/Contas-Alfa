@@ -160,7 +160,7 @@ internal fun InsightsScreen(
     var diagnosticFilter by rememberSaveable { mutableIntStateOf(0) }
     var expandedSignal by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var view by rememberSaveable { mutableIntStateOf(0) }
-    var accumulated by rememberSaveable(month.toString()) { mutableStateOf(false) }
+    var accumulated by rememberSaveable(month.toString()) { mutableStateOf(true) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
     var section by rememberSaveable(startsInDiagnostics, startsInSpending) {
@@ -194,7 +194,10 @@ internal fun InsightsScreen(
         if (isOverview) {
             val colors = MaterialTheme.colorScheme
             FinanceCard {
-                InsightHeading("Situação financeira")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    InsightHeading("Situação financeira")
+                    androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
+                }
                 Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
                     color = if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
@@ -203,27 +206,12 @@ internal fun InsightsScreen(
                     br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
                         .runningFold(0L) { total, day -> total + day.incomeCents - day.expenseCents }.drop(1)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Entradas  ${formatMoney(budget.receivedIncomeCents)}", Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelMedium)
-                    Text("Saídas  ${formatMoney(budget.cashExpenseCents)}", Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelMedium)
-                }
                 ReferenceBalanceTrace(daily)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("INÍCIO", style = MaterialTheme.typography.labelSmall)
                     Text("FINAL", style = MaterialTheme.typography.labelSmall)
                 }
-                Text("Resultado diário acumulado", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1.3f), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp), onClick = { section = 2 }) {
-                        Text("Evolução e comparação", style = MaterialTheme.typography.labelMedium)
-                    }
-                    TextButton(modifier = Modifier.weight(.87f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp), onClick = { onOpenTransactions(null) }) {
-                        Text("Ver extrato do mês", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+                Text("━  Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         } else {
             TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }
@@ -473,7 +461,10 @@ internal fun InsightsScreen(
         }
         if (isOverview || (section == 1 && view == 0)) {
             FinanceCard {
-                InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
+                    if (isOverview) androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
+                }
                 if (insights.categories.isEmpty()) {
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -498,7 +489,7 @@ internal fun InsightsScreen(
                             val ranked = chartCategories.sortedByDescending { it.cents }
                             if (!accumulated) {
                                 val focus = selected ?: ranked.first()
-                                androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Analisar gastos") }
+
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     SpendingDonut(chartCategories, total, focus, palette, select, percentage = true)
@@ -523,12 +514,12 @@ internal fun InsightsScreen(
                                 }
                                 TextButton(onClick = { accumulated = true }) { Text("Participação acumulada") }
                             } else {
-                            TextButton(onClick = { accumulated = false }) { Text("Voltar ao anel") }
+
                             val visible = ranked.take(10)
                             val curve = visible.runningFold(0L) { sum, entry -> sum + entry.cents }.drop(1)
                             val focus = selected ?: ranked.first()
                             Text("Total de despesas", style = MaterialTheme.typography.labelMedium)
-                            Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+                            Text(formatMoney(total), style = MaterialTheme.typography.headlineLarge)
                             Text("Participação acumulada", style = MaterialTheme.typography.labelMedium)
                             Row {
                                 Column(Modifier.width(36.dp).height(112.dp).padding(vertical = 2.dp),
@@ -546,7 +537,7 @@ internal fun InsightsScreen(
                                 )
                                 for (level in 0..4) {
                                     val y = pad + height * level / 4
-                                    drawLine(colors.outlineVariant, Offset(pad, y), Offset(size.width - pad, y))
+                                    drawLine(colors.outline, Offset(pad, y), Offset(size.width - pad, y), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
                                 }
                                 curve.indices.forEach { index ->
                                     val point = point(index)
@@ -563,6 +554,7 @@ internal fun InsightsScreen(
                             Row(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 visible.indices.forEach { Text("${it + 1}", style = MaterialTheme.typography.labelSmall) }
                             }
+                            TextButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             OverviewLine(focus.category.ifBlank { "Sem categoria" }, "",
                                 "${kotlin.math.round(focus.cents.toDouble() / total * 100).toInt()}% do total")
                             ranked.forEachIndexed { index, category ->
@@ -588,6 +580,15 @@ internal fun InsightsScreen(
                             label = { Text(category.category) })
                         InsightCategoryRow(category, greatest) { onOpenTransactions(category.category) }
                     }
+                }
+                if (isOverview) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Entradas  ${formatMoney(budget.receivedIncomeCents)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium)
+                    Text("Saídas  ${formatMoney(budget.cashExpenseCents)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium)
+                }
+                    TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
                 }
                 if (insights.unitemizedCreditCents > 0L) {
                     HorizontalDivider()

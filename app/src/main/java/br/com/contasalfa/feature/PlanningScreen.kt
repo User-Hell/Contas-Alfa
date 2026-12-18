@@ -166,7 +166,7 @@ internal fun PlanningScreen(
                 "Dinheiro a guardar" to budget.plannedSavingsCents,
             )
             val planTint = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
-                else br.com.contasalfa.app.incomeAccent()
+                else MaterialTheme.colorScheme.onSurface
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {

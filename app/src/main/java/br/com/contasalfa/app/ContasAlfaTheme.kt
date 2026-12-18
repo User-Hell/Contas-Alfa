@@ -40,47 +40,48 @@ internal const val OriginalAccent: Int = -6588432
 internal const val DefaultAccent: Int = -14527671
 
 private data class LinhaColors(val canvas: Color, val panel: Color, val raised: Color, val ink: Color, val muted: Color, val accent: Color)
-// CSS computed in the unmodified Caderno 93 r4, including mode-specific overrides.
+// Day surfaces from the 14 clearMaterials entries in Arcanum-93-conferencia-visual.
 internal data class ReferenceSwatch(
     val name: String, val seed: Int,
     val paper: Color, val card: Color, val accent: Color,
     val night: Color, val nightCard: Color, val signal: Color,
+    val rail: Color, val dayOnAccent: Color,
 )
 internal val referenceSwatches = listOf(
     ReferenceSwatch("Linha", DefaultAccent,
-        Color(0xFFb9babb), Color(0xFFd2d3d2), Color(0xFF763c2d), Color(0xFF242620), Color(0xFF33352f), Color(0xFFebaa82)),
+        Color(0xFFd9e1de), Color(0xFFf0f2e9), Color(0xFF225349), Color(0xFF242620), Color(0xFF33352f), Color(0xFFebaa82), Color(0xFFbacdc3), Color(0xFFf8f9ee)),
     ReferenceSwatch("Original", OriginalAccent,
-        Color(0xFFaeb6c4), Color(0xFFc9d1de), Color(0xFF364b85), Color(0xFF0b0d10), Color(0xFF191c22), Color(0xFFaabeff)),
+        Color(0xFFdce2ea), Color(0xFFeff2f9), Color(0xFF354e87), Color(0xFF0b0d10), Color(0xFF191c22), Color(0xFFaabeff), Color(0xFFc1cce4), Color(0xFFffffff)),
     ReferenceSwatch("Carbon Gallery", 0xFF303541.toInt(),
-        Color(0xFFb7b8bc), Color(0xFFd1d2d6), Color(0xFF303541), Color(0xFF0e0f11), Color(0xFF1f2022), Color(0xFFeceef2)),
+        Color(0xFFdadedf), Color(0xFFedf0ef), Color(0xFF344452), Color(0xFF0e0f11), Color(0xFF1f2022), Color(0xFFeceef2), Color(0xFFc6d0d4), Color(0xFFffffff)),
     ReferenceSwatch("Gel", 0xFF245848.toInt(),
-        Color(0xFFabbab5), Color(0xFFc8d5d0), Color(0xFF245848), Color(0xFF142e2b), Color(0xFF243d3a), Color(0xFF9bd9c3)),
+        Color(0xFFd4e6df), Color(0xFFe5f2e7), Color(0xFF285947), Color(0xFF142e2b), Color(0xFF243d3a), Color(0xFF9bd9c3), Color(0xFFb4d4c5), Color(0xFFffffff)),
     ReferenceSwatch("Café", 0xFF62412e.toInt(),
-        Color(0xFFbab1a5), Color(0xFFd1c9bd), Color(0xFF62412e), Color(0xFF28221e), Color(0xFF37312c), Color(0xFFd4b095)),
+        Color(0xFFe8dfcd), Color(0xFFf5eddc), Color(0xFF683f32), Color(0xFF28221e), Color(0xFF37312c), Color(0xFFd4b095), Color(0xFFd8c4a8), Color(0xFFfff9ed)),
     ReferenceSwatch("Aro", 0xFF3f5832.toInt(),
-        Color(0xFFb0b8aa), Color(0xFFcad1c1), Color(0xFF3f5832), Color(0xFF25302b), Color(0xFF343f39), Color(0xFFb4ceb6)),
+        Color(0xFFe4e8d5), Color(0xFFf2f3e8), Color(0xFF425b35), Color(0xFF25302b), Color(0xFF343f39), Color(0xFFb4ceb6), Color(0xFFccd8be), Color(0xFFffffff)),
     ReferenceSwatch("Ameixa", 0xFF644060.toInt(),
-        Color(0xFFb9aab8), Color(0xFFd5c7d3), Color(0xFF644060), Color(0xFF2f2230), Color(0xFF3e313f), Color(0xFFd3a9c8)),
+        Color(0xFFe9dce5), Color(0xFFf4e9f1), Color(0xFF723454), Color(0xFF2f2230), Color(0xFF3e313f), Color(0xFFd3a9c8), Color(0xFFd7bccf), Color(0xFFffffff)),
     ReferenceSwatch("Pixel", 0xFF45551f.toInt(),
-        Color(0xFFb7bf9f), Color(0xFFd1d8bb), Color(0xFF45551f), Color(0xFF252b21), Color(0xFF343a2f), Color(0xFFc5d68e)),
+        Color(0xFFdee4c8), Color(0xFFf1f3dd), Color(0xFF48571f), Color(0xFF252b21), Color(0xFF343a2f), Color(0xFFc5d68e), Color(0xFFc5d292), Color(0xFFffffff)),
     ReferenceSwatch("Petróleo", 0xFF285361.toInt(),
-        Color(0xFFa4b9bf), Color(0xFFc2d1d6), Color(0xFF285361), Color(0xFF152a32), Color(0xFF243940), Color(0xFF93c1cd)),
+        Color(0xFFd2e4e8), Color(0xFFedf1f4), Color(0xFF1e5667), Color(0xFF152a32), Color(0xFF243940), Color(0xFF93c1cd), Color(0xFFafced6), Color(0xFFffffff)),
     ReferenceSwatch("Sumi-e", 0xFF454c42.toInt(),
-        Color(0xFFb5b6ad), Color(0xFFd0d1ca), Color(0xFF454c42), Color(0xFF222422), Color(0xFF323331), Color(0xFFbac6bc)),
+        Color(0xFFe4e3d7), Color(0xFFf2efe5), Color(0xFF3e4b47), Color(0xFF222422), Color(0xFF323331), Color(0xFFbac6bc), Color(0xFFd3d4c8), Color(0xFFffffff)),
     ReferenceSwatch("Ícones japoneses", 0xFF743d47.toInt(),
-        Color(0xFFc0adaf), Color(0xFFd8c8c8), Color(0xFF743d47), Color(0xFF2d2528), Color(0xFF3c3437), Color(0xFFdaa2a0)),
+        Color(0xFFe9dbd6), Color(0xFFf4ede7), Color(0xFF773c48), Color(0xFF2d2528), Color(0xFF3c3437), Color(0xFFdaa2a0), Color(0xFFdfc3b8), Color(0xFFffffff)),
     ReferenceSwatch("Aço", 0xFF3e527e.toInt(),
-        Color(0xFFa9b5c9), Color(0xFFc7cfdf), Color(0xFF3e527e), Color(0xFF262d3a), Color(0xFF353c49), Color(0xFFa8bde6)),
+        Color(0xFFdce6f2), Color(0xFFedf3fb), Color(0xFF345483), Color(0xFF262d3a), Color(0xFF353c49), Color(0xFFa8bde6), Color(0xFFbed0e9), Color(0xFFffffff)),
     ReferenceSwatch("Cobre", 0xFF753c27.toInt(),
-        Color(0xFFc2afa3), Color(0xFFd6c8bb), Color(0xFF753c27), Color(0xFF342825), Color(0xFF423632), Color(0xFFd7a88d)),
+        Color(0xFFeaded3), Color(0xFFf6eee3), Color(0xFF883d2b), Color(0xFF342825), Color(0xFF423632), Color(0xFFd7a88d), Color(0xFFe3c7ae), Color(0xFFffffff)),
     ReferenceSwatch("Musgo", 0xFF495733.toInt(),
-        Color(0xFFb0b6a0), Color(0xFFcbd0bd), Color(0xFF495733), Color(0xFF282e22), Color(0xFF373d30), Color(0xFFb1c49a)),
+        Color(0xFFdbe5d5), Color(0xFFeff3e6), Color(0xFF3e5c37), Color(0xFF282e22), Color(0xFF373d30), Color(0xFFb1c49a), Color(0xFFbdd2b2), Color(0xFFffffff)),
 )
 private fun ReferenceSwatch.colors(dark: Boolean): LinhaColors {
     val background = if (dark) night else paper
     val surface = if (dark) nightCard else card
     val ink = if (dark) Color(0xFFF5F6F8) else Color(0xFF14171F)
-    return LinhaColors(background, surface, androidx.compose.ui.graphics.lerp(surface, ink, .11f),
+    return LinhaColors(background, surface, if (dark) androidx.compose.ui.graphics.lerp(surface, ink, .11f) else rail,
         ink, androidx.compose.ui.graphics.lerp(ink, surface, .21f), if (dark) signal else accent)
 }
 internal val LocalReferenceSwatch = staticCompositionLocalOf<ReferenceSwatch?> { null }
@@ -133,7 +134,8 @@ internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
     )
     return approved?.let { p ->
         computed.copy(
-            primary = p.accent, onPrimary = readableOn(p.accent),
+            primary = p.accent, onPrimary = if (dark) readableOn(p.accent) else referenceSwatches.first { it.seed == seed }.dayOnAccent,
+            secondaryContainer = p.raised, onSecondaryContainer = p.ink,
             primaryContainer = p.raised, onPrimaryContainer = p.ink,
             background = p.canvas, onBackground = p.ink,
             surface = p.panel, onSurface = p.ink, onSurfaceVariant = p.muted,
@@ -142,7 +144,7 @@ internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
             surfaceContainerHigh = p.raised, surfaceContainerHighest = p.raised,
             surfaceDim = p.canvas, surfaceBright = p.panel,
             outline = p.muted.copy(alpha = if (dark) .49f else .62f),
-            outlineVariant = p.ink.copy(alpha = if (dark) .15f else .23f),
+            outlineVariant = p.ink.copy(alpha = if (dark) .15f else .10f),
         )
     } ?: computed
 }

@@ -163,7 +163,7 @@ internal fun HomeScreen(
         else -> MascotExpression.CONFIDENT
     }
     val message = if (mood == MascotExpression.HURT && exceeded != null)
-        "O limite de ${exceeded.first.name} passou do teto definido!" else status.mascot.message
+        "Uma categoria pediu pausa. Veja quais lançamentos puxaram a categoria para cima." else status.mascot.message
     val mascot = if (showMascot) MascotPresentation(mood, message) else null
     val allowance = status.plannedEverydayLimitCents
     val projectedBalance = status.plannedBalanceCents

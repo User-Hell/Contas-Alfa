@@ -1007,7 +1007,7 @@ internal fun GoalLedgerScreen(
         ReferenceHeader(back, tools) {
             TextButton(onClick = { selectMonth = !selectMonth }) {
                 Text("Metas de Economia", style = MaterialTheme.typography.titleMedium,
-                    color = androidx.compose.ui.graphics.Color(0xFFFFF8E8))
+                    color = androidx.compose.material3.LocalContentColor.current)
             }
         }
         if (selectMonth) MonthPill(month, true, changeMonth)

@@ -7,6 +7,7 @@ import androidx.compose.material3.Icon
 import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -88,9 +89,9 @@ internal fun monthLabel(month: YearMonth): String =
 internal enum class ReferencePalette(
     val canvas: Color, val panel: Color, val raised: Color, val foreground: Color, val muted: Color,
 ) {
-    SHOPPING(Color(0xFF0E0F11), Color(0xFF16171B), Color(0xFF24262D), Color(0xFFF5F6F8), Color(0xFFB9BDC7)),
+    SHOPPING(Color(0xFF0E0F11), Color(0xFF151619), Color(0xFF1D1E23), Color(0xFFF5F6F8), Color(0xFFB9BDC7)),
     SWISS(Color(0xFF09090B), Color(0xFF121215), Color(0xFF18181C), Color(0xFFFAFAFA), Color(0xFFA1A1AA)),
-    GOALS(Color(0xFF0E0E10), Color(0xFF18181B), Color(0xFF25252C), Color(0xFFF6F6F8), Color(0xFFB7B7C3)),
+    GOALS(Color(0xFF0E0E10), Color(0xFF161619), Color(0xFF1E1E23), Color(0xFFF6F6F8), Color(0xFFB7B7C3)),
     VIOLET(Color(0xFF121015), Color(0xFF1B1820), Color(0xFF24202B), Color(0xFFF5F3F7), Color(0xFFA199AD)),
     CALENDAR(Color(0xFF0B0B0F), Color(0xFF13131A), Color(0xFF1A1A24), Color(0xFFF8FAFC), Color(0xFF94A3B8)),
 }
@@ -145,7 +146,7 @@ internal fun FinanceScreen(
         Column(
             modifier = modifier.fillMaxSize().then(canvas).verticalScroll(scroll)
                 .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
-                    top = 12.dp, bottom = bottomSpace + LocalBottomBarClearance.current)),
+                    top = if (title == null) 0.dp else 12.dp, bottom = bottomSpace + LocalBottomBarClearance.current)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (title != null) Text(title, style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
@@ -227,18 +228,26 @@ internal fun ReferenceHeader(
 ) {
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalAlfaDark.current
-    val tone = swatch?.night ?: Color(0xFF242620)
-    val ink = Color(0xFFFFF8E8)
+    val day = !dark && swatch != null
+    val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
+    val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)
+    val controlTint = if (day) swatch!!.accent else ink
+    val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
-        Surface(shape = RoundedCornerShape(13.dp), color = ink.copy(alpha = .07f),
-            border = BorderStroke(1.dp, ink.copy(alpha = .16f))) {
+        Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
+            border = BorderStroke(1.dp, edge)) {
             IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
                 Icon(if (arrow) ArcanumLineIcons.Back else ArcanumLineIcons.Menu, label,
-                    Modifier.size(20.dp), tint = ink)
+                    Modifier.size(20.dp), tint = controlTint)
             }
         }
     }
-    Row(Modifier.fillMaxWidth().background(tone, RoundedCornerShape(17.dp)).padding(8.dp),
+    Row(Modifier.fillMaxWidth().layout { measurable, constraints ->
+        val inset = AlfaTokens.ScreenPadding.roundToPx()
+        val width = constraints.maxWidth + 2 * inset
+        val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(constraints.maxWidth, child.height) { child.placeRelative(-inset, 0) }
+    }.background(tone).padding(horizontal = AlfaTokens.ScreenPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (back != null) control(back, "Voltar", true)
         else if (tools != null) control(tools, "Abrir menu Ferramentas", false)
@@ -246,13 +255,13 @@ internal fun ReferenceHeader(
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
         if (toggle != null) {
-            Surface(shape = RoundedCornerShape(13.dp), color = ink.copy(alpha = .07f),
-                border = BorderStroke(1.dp, ink.copy(alpha = .16f))) {
+            Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
+                border = BorderStroke(1.dp, edge)) {
                 IconButton(onClick = toggle) {
                     androidx.compose.foundation.Canvas(Modifier.size(19.dp).then(
                         Modifier.semantics { contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro" }
                     )) {
-                        val tint = swatch?.signal ?: ink
+                        val tint = if (day) controlTint else swatch?.signal ?: ink
                         drawCircle(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                         if (!dark) drawArc(tint, 90f, 180f, true) else drawCircle(tint, size.width * .27f)
                     }

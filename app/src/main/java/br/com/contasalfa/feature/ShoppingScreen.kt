@@ -313,7 +313,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("shopping-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
-            top = 12.dp, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
+            top = if (onTools == null) 12.dp else 0.dp, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
         ),
         verticalArrangement = Arrangement.spacedBy(AlfaTokens.Gap),
     ) {
@@ -453,14 +453,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Surface(onClick = {
                         collapsedStages = ArrayList(if (collapsed) collapsedStages - stage.name else collapsedStages + stage.name)
                     }, modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
-                        color = androidx.compose.ui.graphics.Color.Transparent) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(horizontal = 4.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(6.dp).background(androidx.compose.ui.graphics.Color(0xFF78B7FF), CircleShape))
-                            Text(if (stage == ListStatus.OPEN) "Na lista" else stage.label,
-                                style = MaterialTheme.typography.labelMedium)
+                            Text(if (stage == ListStatus.OPEN) "Na lista" else stage.label, Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelLarge)
                             Text("· ${stageItems.size}", style = MaterialTheme.typography.labelMedium)
-                            Icon(if (collapsed) Icons.Default.ArrowDropDown else br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,
+                            Icon(if (!collapsed) Icons.Default.ArrowDropDown else br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,
                                 if (collapsed) "Expandir" else "Recolher", Modifier.size(18.dp))
                         }
                     }
@@ -752,7 +751,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
             verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable(enabled = enabled, onClick = onOpen),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShoppingThumbnail(bitmap, entry.name, 56.dp)
+                ShoppingThumbnail(bitmap, entry.name, 60.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(entry.name, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     listOf(entry.platform, entry.category).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotBlank)
@@ -760,14 +759,14 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                     goal?.let { Text("Meta: ${it.account.name}", style = MaterialTheme.typography.labelSmall, color = colors.primary) }
                 }
             }
-            if (compact) IconButton(onClick = { showActions = !showActions }) {
+            if (compact) IconButton(onClick = { showActions = !showActions }, modifier = Modifier.width(26.dp)) {
                 Icon(Icons.Default.ArrowDropDown,
                     if (showActions) "Recolher opções de ${entry.name}" else "Opções de ${entry.name}")
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelLarge)
+                Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelMedium)
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(if (compact) androidx.compose.ui.graphics.Color(0xFF78B7FF) else colors.primary)
+                    Modifier.size(36.dp).clip(CircleShape).background(if (compact) androidx.compose.ui.graphics.Color(0xFF78B7FF) else colors.primary)
                         .combinedClickable(enabled = enabled, onClickLabel = label,
                             onClick = { onStatus(if (entry.status == ListStatus.CART) ListStatus.BOUGHT else ListStatus.CART) },
                             onDoubleClick = when (entry.status) {
@@ -900,9 +899,11 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
                 contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar carrinho", style = MaterialTheme.typography.labelSmall) }
         }
         if (available != null && remaining != null) {
-            Text("Disponível  ${formatMoney(available)}", style = MaterialTheme.typography.labelMedium)
-            Text("Após compra  ${formatMoney(remaining)}", color = if (remaining < 0L) colors.error else colors.onSurface,
-                style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Disponível ${formatMoney(available)}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                Text("Após compra ${formatMoney(remaining)}", Modifier.weight(1f), color = if (remaining < 0L) colors.error else colors.onSurface,
+                    style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
             if (available > 0) LinearProgressIndicator(
                 progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(4.dp),

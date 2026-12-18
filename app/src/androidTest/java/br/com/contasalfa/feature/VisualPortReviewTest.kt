@@ -100,6 +100,7 @@ class VisualPortReviewTest {
             ContasAlfaTheme { InsightsScreen(summary, tx, null, {}, month, {}, {}) }
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Participação acumulada").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("Participação acumulada").performScrollTo().performClick()
         compose.onNodeWithText("3. Lazer").performScrollTo()
         compose.onNodeWithText("3. Lazer").performClick()
@@ -228,7 +229,7 @@ class VisualPortReviewTest {
                         onStatement = {}, onTools = {}, onToggleTheme = {})
         }
         compose.onAllNodesWithText(formatMoney(281820))[0].assertIsDisplayed()
-        capture("13-r4-home")
+        capture("13-r5-home")
     }
 
     @Test fun referenceAnalysis() {
@@ -236,7 +237,9 @@ class VisualPortReviewTest {
             InsightsScreen(reference, entries, null, {}, december, {}, {}, limitUsage = usage, onBackToSummary = {}, onTools = {})
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
-        capture("14-r4-analises")
+        capture("14-r5-analises")
+        compose.onNodeWithText("Participação acumulada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
     }
 
@@ -268,12 +271,12 @@ class VisualPortReviewTest {
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
-            capture("15-r4-compras")
+            capture("15-r5-compras")
             val view = compose.onNodeWithTag("shopping-view")
             view.assertIsOff().performClick()
             view.assertIsOn()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(products.first().name))
-            capture("18-r4-grade")
+            capture("18-r5-grade")
             compose.onNodeWithTag("shopping-list").performScrollToNode(androidx.compose.ui.test.hasTestTag("shopping-view"))
             view.performClick()
             view.assertIsOff()
@@ -302,7 +305,7 @@ class VisualPortReviewTest {
         listOf(70510L, 524000L, 453490L).forEach {
             compose.onAllNodesWithText(formatMoney(it))[0].assertIsDisplayed()
         }
-        capture("16-r4-planejar")
+        capture("16-r5-planejar")
         compose.onNodeWithText("Ajustar plano").performClick()
         compose.runOnIdle { check(adjusted) }
         listOf(114490L, 99000L, 130000L, 110000L).forEach {
@@ -350,7 +353,7 @@ class VisualPortReviewTest {
             awaitValue(612000)
             awaitValue(110000)
             compose.onAllNodesWithText(formatMoney(873000))[0].assertIsDisplayed()
-            capture("17-r4-metas")
+            capture("17-r5-metas")
             compose.onAllNodesWithText("Notebook Trabalho")[0].performScrollTo().performClick()
             compose.onNodeWithText("Ver geral").performScrollTo().assertIsDisplayed()
             awaitValue(185000)
