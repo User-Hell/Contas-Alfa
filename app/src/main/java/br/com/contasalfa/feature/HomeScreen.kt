@@ -586,16 +586,30 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         contentAlignment = Alignment.TopCenter,
     ) {
         val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
-        val avatarSize = diameter * if (br.com.contasalfa.app.LocalLinha.current) .49f else .78f
+        val linha = br.com.contasalfa.app.LocalLinha.current
+        val avatarSize = diameter * if (linha) .46f else .78f
         Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
-                val stroke = 11.dp.toPx()
+                val unit = size.width / 232f
+                val stroke = if (linha) 12f * unit else 11.dp.toPx()
+                val start = if (linha) 135f else 150f
+                val sweep = if (linha) 270f else 240f
+                if (linha) {
+                    val origin = Offset(size.width / 2f, size.width / 2f)
+                    drawCircle(accent.copy(alpha = .12f), 60f * unit, origin)
+                    repeat(13) { index ->
+                        val angle = Math.toRadians(135.0 + 22.5 * index)
+                        val direction = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
+                        drawLine(accent.copy(alpha = .5f), origin + direction * (93f * unit),
+                            origin + direction * (97f * unit), strokeWidth = unit, cap = StrokeCap.Round)
+                    }
+                }
                 val inset = stroke / 2
                 val area = Size(size.width - stroke, size.width - stroke)
                 val style = Stroke(width = stroke, cap = StrokeCap.Round)
-                drawArc(track, 150f, 240f, false, Offset(inset, inset), area, style = style)
+                drawArc(track, start, sweep, false, Offset(inset, inset), area, style = style)
                 if (!negative && progress.value > 0f) {
-                    drawArc(accent, 150f, 240f * progress.value, false,
+                    drawArc(accent, start, sweep * progress.value, false,
                         Offset(inset, inset), area, style = style)
                 }
             }
