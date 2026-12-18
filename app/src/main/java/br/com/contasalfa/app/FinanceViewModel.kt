@@ -59,7 +59,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             preferences.applyAppearance(system, light, lightSeed, darkSeed, semantic)
         }
 
-    val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val lightTheme = preferences.lightTheme.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     // Wait for DataStore before drawing the home screen, avoiding a flash of values on launch.
     internal val drawerGroups = preferences.drawerGroups.stateIn(viewModelScope, SharingStarted.Eagerly, true to true)
     internal fun setDrawerGroup(organization: Boolean, expanded: Boolean) =

@@ -94,11 +94,14 @@ internal data class NavigationOptions(
 @Composable
 internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: Boolean = false, onSelect: (AppTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val swatch = LocalReferenceSwatch.current
+    val bar = swatch?.night ?: colors.background
+    val activeFill = swatch?.signal ?: colors.primary
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
             .padding(horizontal = if (options.floating) AlfaTokens.ScreenPadding else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
         shape = if (options.floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
-        color = colors.background,
+        color = bar,
         border = BorderStroke(.5.dp, colors.outlineVariant),
         shadowElevation = 0.dp,
     ) {
@@ -109,11 +112,16 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
         ) {
             options.tabs.forEach { tab ->
                 val selected = tab == active
-                val tint = if (selected) colors.onPrimary else colors.onBackground
+                val tint = when {
+                    swatch != null && selected -> androidx.compose.ui.graphics.Color(0xFF221E19)
+                    swatch != null -> androidx.compose.ui.graphics.Color(0xFFFFF8E8)
+                    selected -> colors.onPrimary
+                    else -> colors.onBackground
+                }
                 Column(
                     Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(AlfaTokens.Pill)
-                        .background(if (selected) colors.primary else androidx.compose.ui.graphics.Color.Transparent)
+                        .background(if (selected) activeFill else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
                         .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })

@@ -380,7 +380,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         if (previewLight) dayRoles = next.encodeRoles() else nightRoles = next.encodeRoles()
     }
     fun choose(value: Int) { if (previewLight) day = value else night = value }
-    val palettes = listOf("Linha" to DefaultAccent, "Original" to br.com.contasalfa.app.OriginalAccent, "Oceano" to 0xFF126E92.toInt(),
+    val palettes = br.com.contasalfa.app.referenceSwatches.map { it.name to it.seed } + listOf("Oceano" to 0xFF126E92.toInt(),
         "Ametista" to 0xFF9253AC.toInt(), "Floresta" to 0xFF228064.toInt(),
         "Grafite" to 0xFF626673.toInt(), "Âmbar" to 0xFFB17620.toInt())
     ArcanumSheet(onDismissRequest = close, title = { Text("Aparência") }, text = {

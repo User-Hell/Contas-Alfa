@@ -40,12 +40,50 @@ internal const val OriginalAccent: Int = -6588432
 internal const val DefaultAccent: Int = -14527671
 
 private data class LinhaColors(val canvas: Color, val panel: Color, val raised: Color, val ink: Color, val muted: Color, val accent: Color)
-private fun linha(dark: Boolean) = if (dark) LinhaColors(
-    Color(0xFF23251E), Color(0xFF30322B), Color(0xFF41433B), Color(0xFFF5F1E8), Color(0xFFBDBFB3), Color(0xFFEBAA82),
-) else LinhaColors(
-    Color(0xFFD9E1DE), Color(0xFFF0F2E9), Color(0xFFBACDC3), Color(0xFF172326), Color(0xFF4C605B), Color(0xFF225349),
+// CSS computed in the unmodified Caderno 93 r4, including mode-specific overrides.
+internal data class ReferenceSwatch(
+    val name: String, val seed: Int,
+    val paper: Color, val card: Color, val accent: Color,
+    val night: Color, val nightCard: Color, val signal: Color,
 )
-
+internal val referenceSwatches = listOf(
+    ReferenceSwatch("Linha", DefaultAccent,
+        Color(0xFFb9babb), Color(0xFFd2d3d2), Color(0xFF763c2d), Color(0xFF242620), Color(0xFF33352f), Color(0xFFebaa82)),
+    ReferenceSwatch("Original", OriginalAccent,
+        Color(0xFFaeb6c4), Color(0xFFc9d1de), Color(0xFF364b85), Color(0xFF0b0d10), Color(0xFF191c22), Color(0xFFaabeff)),
+    ReferenceSwatch("Carbon Gallery", 0xFF303541.toInt(),
+        Color(0xFFb7b8bc), Color(0xFFd1d2d6), Color(0xFF303541), Color(0xFF0e0f11), Color(0xFF1f2022), Color(0xFFeceef2)),
+    ReferenceSwatch("Gel", 0xFF245848.toInt(),
+        Color(0xFFabbab5), Color(0xFFc8d5d0), Color(0xFF245848), Color(0xFF142e2b), Color(0xFF243d3a), Color(0xFF9bd9c3)),
+    ReferenceSwatch("Café", 0xFF62412e.toInt(),
+        Color(0xFFbab1a5), Color(0xFFd1c9bd), Color(0xFF62412e), Color(0xFF28221e), Color(0xFF37312c), Color(0xFFd4b095)),
+    ReferenceSwatch("Aro", 0xFF3f5832.toInt(),
+        Color(0xFFb0b8aa), Color(0xFFcad1c1), Color(0xFF3f5832), Color(0xFF25302b), Color(0xFF343f39), Color(0xFFb4ceb6)),
+    ReferenceSwatch("Ameixa", 0xFF644060.toInt(),
+        Color(0xFFb9aab8), Color(0xFFd5c7d3), Color(0xFF644060), Color(0xFF2f2230), Color(0xFF3e313f), Color(0xFFd3a9c8)),
+    ReferenceSwatch("Pixel", 0xFF45551f.toInt(),
+        Color(0xFFb7bf9f), Color(0xFFd1d8bb), Color(0xFF45551f), Color(0xFF252b21), Color(0xFF343a2f), Color(0xFFc5d68e)),
+    ReferenceSwatch("Petróleo", 0xFF285361.toInt(),
+        Color(0xFFa4b9bf), Color(0xFFc2d1d6), Color(0xFF285361), Color(0xFF152a32), Color(0xFF243940), Color(0xFF93c1cd)),
+    ReferenceSwatch("Sumi-e", 0xFF454c42.toInt(),
+        Color(0xFFb5b6ad), Color(0xFFd0d1ca), Color(0xFF454c42), Color(0xFF222422), Color(0xFF323331), Color(0xFFbac6bc)),
+    ReferenceSwatch("Ícones japoneses", 0xFF743d47.toInt(),
+        Color(0xFFc0adaf), Color(0xFFd8c8c8), Color(0xFF743d47), Color(0xFF2d2528), Color(0xFF3c3437), Color(0xFFdaa2a0)),
+    ReferenceSwatch("Aço", 0xFF3e527e.toInt(),
+        Color(0xFFa9b5c9), Color(0xFFc7cfdf), Color(0xFF3e527e), Color(0xFF262d3a), Color(0xFF353c49), Color(0xFFa8bde6)),
+    ReferenceSwatch("Cobre", 0xFF753c27.toInt(),
+        Color(0xFFc2afa3), Color(0xFFd6c8bb), Color(0xFF753c27), Color(0xFF342825), Color(0xFF423632), Color(0xFFd7a88d)),
+    ReferenceSwatch("Musgo", 0xFF495733.toInt(),
+        Color(0xFFb0b6a0), Color(0xFFcbd0bd), Color(0xFF495733), Color(0xFF282e22), Color(0xFF373d30), Color(0xFFb1c49a)),
+)
+private fun ReferenceSwatch.colors(dark: Boolean): LinhaColors {
+    val background = if (dark) night else paper
+    val surface = if (dark) nightCard else card
+    val ink = if (dark) Color(0xFFF5F6F8) else Color(0xFF14171F)
+    return LinhaColors(background, surface, androidx.compose.ui.graphics.lerp(surface, ink, .11f),
+        ink, androidx.compose.ui.graphics.lerp(ink, surface, .21f), if (dark) signal else accent)
+}
+internal val LocalReferenceSwatch = staticCompositionLocalOf<ReferenceSwatch?> { null }
 internal val LocalLinha = staticCompositionLocalOf { false }
 
 
@@ -58,7 +96,7 @@ internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
     val scheme = SchemeTonalSpot(Hct.fromInt(seed), dark, 0.0)
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val referenceDark = dark && seed == OriginalAccent
-    val approved = linha(dark).takeIf { seed == DefaultAccent }
+    val approved = referenceSwatches.firstOrNull { it.seed == seed }?.colors(dark)
     val primary = if (referenceDark) Color(0xFFAABEFF) else Color(scheme.primaryPalette.tone(if (dark) 80 else 40))
     fun secondary(light: Int, night: Int) = Color(scheme.secondaryPalette.tone(if (dark) night else light))
     fun neutral(light: Int, night: Int) = Color(scheme.neutralPalette.tone(if (dark) night else light))
@@ -139,6 +177,7 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
     )
     CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
         LocalReferenceTheme provides (dark && seed == OriginalAccent && overrides.isEmpty()),
+        LocalReferenceSwatch provides referenceSwatches.firstOrNull { it.seed == seed && overrides.isEmpty() },
         LocalLinha provides (seed == DefaultAccent)) {
         MaterialTheme(
             colorScheme = scheme,
