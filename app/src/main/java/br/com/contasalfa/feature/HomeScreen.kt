@@ -165,11 +165,19 @@ internal fun HomeScreen(
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes") }
-            }
+            onTools?.let { ToolsButton(it) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
-            if (onTools != null) ToolsButton(onTools)
+            if (onToggleTheme != null) {
+                val dark = LocalAlfaDark.current
+                Surface(onClick = onToggleTheme, modifier = Modifier.size(46.dp).semantics {
+                    contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
+                }, shape = RoundedCornerShape(13.dp), color = colors.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (dark) "☼" else "◐", color = colors.primary, fontSize = 21.sp)
+                    }
+                }
+            } else IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes") }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }
@@ -346,13 +354,6 @@ internal fun HomeScreen(
             Box {
                 TextButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
                 DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
-                    onToggleTheme?.let { toggle ->
-                        val dark = LocalAlfaDark.current
-                        DropdownMenuItem(text = { Text(if (dark) "Ativar tema claro" else "Ativar tema escuro") }, onClick = {
-                            layoutMenuOpen = false
-                            toggle()
-                        })
-                    }
                     DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
                         layoutMenuOpen = false
                         organizing = true
@@ -475,8 +476,9 @@ private fun GojoBubble(message: String) {
     Surface(
         onClick = { expanded = !expanded },
         modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(.9f),
-        shape = AlfaTokens.Pill,
+        shape = RoundedCornerShape(15.dp),
         color = colors.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Text(message, Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
@@ -571,7 +573,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
     val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
-    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, incomeAccent())
+    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, if (br.com.contasalfa.app.LocalLinha.current) colors.primary else incomeAccent())
     val track = lerp(colors.surface, accent, if (negative) .30f else .18f)
     BoxWithConstraints(
         Modifier.fillMaxWidth().semantics {
@@ -584,10 +586,10 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         contentAlignment = Alignment.TopCenter,
     ) {
         val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
-        val avatarSize = diameter * .78f
+        val avatarSize = diameter * if (br.com.contasalfa.app.LocalLinha.current) .49f else .78f
         Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
-                val stroke = 8.dp.toPx()
+                val stroke = 11.dp.toPx()
                 val inset = stroke / 2
                 val area = Size(size.width - stroke, size.width - stroke)
                 val style = Stroke(width = stroke, cap = StrokeCap.Round)

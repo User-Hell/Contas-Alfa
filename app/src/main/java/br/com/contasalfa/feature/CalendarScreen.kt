@@ -133,8 +133,8 @@ internal fun CalendarScreen(
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        CalendarModePicker(view) { view = it }
         if (view == 0) CalendarAgendaPanorama(calendar)
+        CalendarModePicker(view) { view = it }
         contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (view == 0) {
             AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
@@ -342,20 +342,24 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
 private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val modes = listOf("Agenda", "Fluxo financeiro", "Hábitos", "Projeções")
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        modes.forEachIndexed { index, label ->
-            val active = index == selectedMode
-            Surface(
-                modifier = Modifier.weight(when (index) { 1 -> 1.38f; 3 -> 1.22f; else -> 1f }).heightIn(min = 42.dp)
-                    .testTag("calendar-mode-$index")
-                    .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
-                shape = MaterialTheme.shapes.extraSmall,
-                color = if (active) colors.primaryContainer else colors.surfaceContainer,
-                border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null,
-            ) {
-                Box(Modifier.padding(horizontal = 3.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
-                        color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        modes.chunked(2).forEachIndexed { row, labels ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                labels.forEachIndexed { cell, label ->
+                    val index = row * 2 + cell
+                    val active = index == selectedMode
+                    Surface(
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("calendar-mode-$index")
+                            .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
+                        shape = br.com.contasalfa.app.AlfaTokens.Pill,
+                        color = if (active) colors.primary else colors.surfaceContainerHigh,
+                        contentColor = if (active) colors.onPrimary else colors.onSurface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
+                    ) {
+                        Box(Modifier.padding(horizontal = 7.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
             }
         }

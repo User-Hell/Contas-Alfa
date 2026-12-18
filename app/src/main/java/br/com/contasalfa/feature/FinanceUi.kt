@@ -112,7 +112,13 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             primaryContainer = if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
             onPrimaryContainer = if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),
-        content = content,
+        content = {
+            CompositionLocalProvider(
+                LocalContentColor provides palette.foreground,
+                br.com.contasalfa.app.LocalAlfaDark provides true,
+                content = content,
+            )
+        },
     )
 }
 

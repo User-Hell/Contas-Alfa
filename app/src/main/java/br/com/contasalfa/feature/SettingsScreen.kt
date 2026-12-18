@@ -120,16 +120,16 @@ internal fun SettingsScreen(
         ),
     )
     val colors = MaterialTheme.colorScheme
-    val background = if (dark) Color(0xFF121015) else colors.background
-    val surface = if (dark) Color(0xFF1B1820) else colors.surface
-    val muted = if (dark) Color(0xFF9C95A6) else colors.onSurfaceVariant
-    val foreground = if (dark) Color(0xFFF5F3F7) else colors.onSurface
-    val border = if (dark) Color.White.copy(alpha = .06f) else colors.outlineVariant
+    val background = colors.background
+    val surface = colors.surface
+    val muted = colors.onSurfaceVariant
+    val foreground = colors.onSurface
+    val border = colors.outlineVariant
     val search = query.trim()
     FinanceScreen(title = null, modifier = Modifier.background(background)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Ajustes", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = foreground)
+            Text("Ajustes", style = br.com.contasalfa.app.AlfaTokens.Title, color = foreground)
             Surface(shape = CircleShape, color = violet.copy(alpha = .16f), border = BorderStroke(1.dp, violet.copy(alpha = .25f))) {
                 Text("Offline", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     fontSize = 11.sp, color = if (dark) violet else Color(0xFF5B21B6))
@@ -141,10 +141,10 @@ internal fun SettingsScreen(
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = surface,
-                unfocusedContainerColor = if (dark) Color(0xFF1F1B24) else surface,
+                unfocusedContainerColor = surface,
                 unfocusedBorderColor = border,
             ))
-        if (search.isEmpty()) SettingsIdentity(financialMonthStart, theme)
+        if (search.isEmpty()) SettingsIdentity()
         var hasMatches = false
         groups.forEach { (name, items) ->
             val visible = items.filter {
@@ -324,33 +324,18 @@ private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, 
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsIdentity(startDay: Int, theme: String) {
-    val shape = RoundedCornerShape(22.dp)
-    Surface(shape = shape, border = BorderStroke(1.dp, Color(0x2EC4B5FD))) {
-        Column(Modifier.fillMaxWidth().background(
-            Brush.linearGradient(listOf(Color(0xFF4C2A6B), Color(0xFF361D4E), Color(0xFF27153A)))
-        ).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).background(Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center) {
-                    Icon(ArcanumLineIcons.Settings, null, Modifier.size(26.dp), tint = Color(0xFFF3E8FF))
-                }
-                Column {
-                    Text("Arcanum", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Organização financeira", color = Color(0xFFDDD6FE), fontSize = 13.sp)
-                }
+private fun SettingsIdentity() {
+    val colors = MaterialTheme.colorScheme
+    FinanceCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).background(colors.primary, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(ArcanumLineIcons.Mark, null, Modifier.size(23.dp), tint = colors.onPrimary)
             }
-            HorizontalDivider(color = Color.White.copy(alpha = .1f))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Dados locais", "Ciclo: Dia $startDay", "Tema: $theme").forEachIndexed { index, label ->
-                    Row(Modifier.background(Color(0x59121015), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (index == 0) Box(Modifier.size(6.dp).background(Color(0xFF34D399), CircleShape))
-                        Text(label, color = Color(0xFFEDE9FE), fontSize = 11.5.sp)
-                    }
-                }
+            Column {
+                Text("Arcanum", style = MaterialTheme.typography.titleMedium)
+                Text("Dados armazenados neste aparelho", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
     }
