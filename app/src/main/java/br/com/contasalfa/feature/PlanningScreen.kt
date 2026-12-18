@@ -102,6 +102,7 @@ internal fun PlanningScreen(
     onOpenLimits: (() -> Unit)? = null,
     onBackFromLimits: (() -> Unit)? = null,
     onBackFromRecords: (() -> Unit)? = null,
+    onBackToHome: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val budget = calculateMonthlyBudget(summary, br.com.contasalfa.DemoEnvironment.today())
@@ -154,13 +155,9 @@ internal fun PlanningScreen(
             Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
         }
         if (!limitsOnly && !recordsOnly) {
-            onTools?.let { open ->
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    ToolsButton(open)
-                    Text("Planejar", style = br.com.contasalfa.app.AlfaTokens.Title)
-                }
-            }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
+            if (onTools != null) ReferenceHeader(onBackToHome, onTools) {
+                MonthPill(month, true, onMonth)
+            } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
             val distributed = budget.plannedIncomeCents - budget.freeMarginCents
             val distribution = listOf(
                 "Contas fixas" to budget.plannedFixedCents,
@@ -173,7 +170,7 @@ internal fun PlanningScreen(
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                    if (onTools == null || budget.plannedIncomeCents == 0L) Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
                     if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
                         Text(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
                             style = MaterialTheme.typography.labelSmall,
@@ -187,22 +184,25 @@ internal fun PlanningScreen(
                         Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
                         Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
                             color = planTint)
-                        TextButton(onClick = {
+                        androidx.compose.material3.Button(onClick = {
                             if (onAdjustPlan != null) onAdjustPlan()
                             else scrollScope.launch { planPosition.bringIntoView() }
                         }) { Text("Ajustar plano") }
                     }
                     if (budget.plannedIncomeCents > 0) {
                         val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
-                        Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(
                                 progress = { fraction.coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxSize().padding(4.dp),
-                                color = planTint,
+                                color = MaterialTheme.colorScheme.primary,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 strokeWidth = 7.dp,
                             )
-                            Text("${(fraction * 100).toInt()}%")
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${kotlin.math.round(fraction * 100).toInt()}%")
+                                Text("distribuído", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
@@ -227,7 +227,9 @@ internal fun PlanningScreen(
                 }
                 distribution.forEachIndexed { index, (label, cents) ->
                     val colors = MaterialTheme.colorScheme
-                    val tint = listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
+                    val tint = if (br.com.contasalfa.app.LocalLinha.current)
+                        listOf(0xFFE7B0D5, 0xFFAE96FC, 0xFFE9C77D, 0xFF79C9AD).map { androidx.compose.ui.graphics.Color(it) }[index]
+                    else listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
                     val open = when (index) {
                         0 -> onAdjustPlan
                         1 -> onCards

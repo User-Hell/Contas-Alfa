@@ -296,24 +296,31 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
         }
         label to cents
     }
-    val levels = amounts.dropLast(1).runningFold(0L) { running, (_, delta) -> running + delta }
+    // In Essencial the open bills start at the actual balance, independently of the daily spending bar.
+    val levels = if (essential) listOf(0L, budget.receivedIncomeCents,
+        budget.receivedIncomeCents - budget.realizedFixedCents, budget.realBalanceCents,
+        budget.realBalanceCents - budget.periodOpenObligationsCents)
+    else amounts.dropLast(1).runningFold(0L) { running, (_, delta) -> running + delta }
     val lower = minOf(0L, levels.min(), budget.plannedBalanceCents)
     val upper = maxOf(1L, levels.max(), budget.plannedBalanceCents)
     val colors = MaterialTheme.colorScheme
     var focused by rememberSaveable(essential) { mutableStateOf(amounts.lastIndex) }
-    Box(Modifier.fillMaxWidth().height(116.dp)) {
+    Box(Modifier.fillMaxWidth().height(if (essential) 86.dp else 116.dp)) {
         Canvas(Modifier.matchParentSize()) {
             val slot = size.width / amounts.size
             fun y(cents: Long) = size.height * ((upper.toDouble() - cents) / (upper.toDouble() - lower)).toFloat()
             drawLine(colors.outlineVariant, Offset(0f, y(0)), Offset(size.width, y(0)))
             amounts.forEachIndexed { index, (_, delta) ->
                 val total = index == amounts.lastIndex
-                val start = if (total) 0L else levels[index]
-                val end = if (total) budget.plannedBalanceCents else levels[index + 1]
+                val step = if (essential && index in 2..3) 5 - index else index
+                val start = if (total) 0L else levels[step]
+                val end = if (total) budget.plannedBalanceCents else levels[step + 1]
                 val left = slot * (index + .2f)
                 val tint = when {
                     total -> colors.primary
-                    essential && index == 2 -> colors.tertiary
+                    essential && index == 2 -> androidx.compose.ui.graphics.Color(0xFFB58641)
+                    essential && index == 0 -> incomeAccent()
+                    essential -> androidx.compose.ui.graphics.Color(0xFFAA4A72)
                     delta < 0 -> colors.error
                     else -> colors.secondary
                 }
@@ -326,14 +333,14 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
                     size = Size(barWidth, barHeight),
                     cornerRadius = CornerRadius(radius),
                 )
-                if (!total) drawLine(colors.outline,
+                if (!total && (!essential || index == 0)) drawLine(colors.outline,
                     Offset(left + slot * .6f, y(end)), Offset(left + slot, y(end)),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)))
             }
         }
         Row(Modifier.matchParentSize()) {
             amounts.forEachIndexed { index, (label, cents) ->
-                Box(Modifier.weight(1f).height(116.dp).clickable { focused = index }.semantics {
+                Box(Modifier.weight(1f).height(if (essential) 86.dp else 116.dp).clickable { focused = index }.semantics {
                     contentDescription = "$label, ${formatMoney(cents)}"
                     selected = index == focused
                 })

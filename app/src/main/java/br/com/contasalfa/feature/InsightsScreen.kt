@@ -114,6 +114,8 @@ internal fun InsightsScreen(
     startsInSpending: Boolean = false,
     calendar: br.com.contasalfa.finance.FinancialCalendar? = null,
     limitUsage: List<Pair<br.com.contasalfa.data.CategoryLimit, Long>> = emptyList(),
+    onBackToSummary: (() -> Unit)? = null,
+    onTools: (() -> Unit)? = null,
 ) {
     val month = summary.month
     val today = br.com.contasalfa.DemoEnvironment.today()
@@ -181,13 +183,11 @@ internal fun InsightsScreen(
         scrollKey = section,
     ) {
         if (isOverview) {
-            val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
-            Row(Modifier.fillMaxWidth().background(swatch?.night ?: MaterialTheme.colorScheme.surface,
-                androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Análises", style = MaterialTheme.typography.titleMedium,
-                    color = if (swatch != null) Color(0xFFF5F6F8) else MaterialTheme.colorScheme.onSurface)
-                Box(Modifier.weight(1f)) { InsightMonthPicker(month, maxMonth, onMonthChange) }
+            ReferenceHeader(onBackToSummary, onTools) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Análises", style = MaterialTheme.typography.labelSmall)
+                    InsightMonthPicker(month, maxMonth, onMonthChange)
+                }
             }
         } else InsightMonthPicker(month, maxMonth, onMonthChange)
         if (isOverview) {
@@ -209,6 +209,10 @@ internal fun InsightsScreen(
                         style = MaterialTheme.typography.labelMedium)
                 }
                 ReferenceBalanceTrace(daily)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("INÍCIO", style = MaterialTheme.typography.labelSmall)
+                    Text("FINAL", style = MaterialTheme.typography.labelSmall)
+                }
                 Text("Resultado diário acumulado", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -493,7 +497,7 @@ internal fun InsightsScreen(
                             val ranked = chartCategories.sortedByDescending { it.cents }
                             if (!accumulated) {
                                 val focus = selected ?: ranked.first()
-                                TextButton(onClick = { section = 1 }) { Text("Analisar gastos") }
+                                androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Analisar gastos") }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SpendingDonut(chartCategories, total, focus, palette, select, percentage = true)
@@ -795,7 +799,7 @@ private fun InsightMonthPicker(month: YearMonth, maxMonth: YearMonth, onChange: 
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mês anterior")
             }
             Text(monthLabel(month).replace(" de ", " "), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium)
+                style = MaterialTheme.typography.labelLarge)
             IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < maxMonth) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Próximo mês")
             }

@@ -1,6 +1,10 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,6 +17,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,6 +90,7 @@ internal enum class ReferencePalette(
 ) {
     SHOPPING(Color(0xFF0E0F11), Color(0xFF16171B), Color(0xFF24262D), Color(0xFFF5F6F8), Color(0xFFB9BDC7)),
     SWISS(Color(0xFF09090B), Color(0xFF121215), Color(0xFF18181C), Color(0xFFFAFAFA), Color(0xFFA1A1AA)),
+    GOALS(Color(0xFF0E0E10), Color(0xFF18181B), Color(0xFF25252C), Color(0xFFF6F6F8), Color(0xFFB7B7C3)),
     VIOLET(Color(0xFF121015), Color(0xFF1B1820), Color(0xFF24202B), Color(0xFFF5F3F7), Color(0xFFA199AD)),
     CALENDAR(Color(0xFF0B0B0F), Color(0xFF13131A), Color(0xFF1A1A24), Color(0xFFF8FAFC), Color(0xFF94A3B8)),
 }
@@ -91,7 +98,7 @@ internal enum class ReferencePalette(
 @Composable
 internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () -> Unit) {
     val current = MaterialTheme.colorScheme
-    if (palette == null || (palette != ReferencePalette.SHOPPING && !br.com.contasalfa.app.LocalReferenceTheme.current)) {
+    if (palette == null || (palette != ReferencePalette.SHOPPING && palette != ReferencePalette.GOALS && !br.com.contasalfa.app.LocalReferenceTheme.current)) {
         content()
         return
     }
@@ -105,12 +112,13 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             outlineVariant = palette.foreground.copy(alpha = .08f),
             primary = when (palette) {
                 ReferencePalette.SHOPPING -> Color(0xFFECEEF2)
+                ReferencePalette.GOALS -> Color(0xFFAABEFF)
                 ReferencePalette.VIOLET -> Color(0xFFE9D5FF)
                 else -> current.primary
             },
-            onPrimary = if (palette == ReferencePalette.SHOPPING) Color(0xFF14171F) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
-            primaryContainer = if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
-            onPrimaryContainer = if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
+            onPrimary = if (palette == ReferencePalette.GOALS) Color(0xFF101830) else if (palette == ReferencePalette.SHOPPING) Color(0xFF14171F) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
+            primaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFF26304B) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
+            onPrimaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFFD5DDFF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),
         content = {
             CompositionLocalProvider(
@@ -137,8 +145,8 @@ internal fun FinanceScreen(
         Column(
             modifier = modifier.fillMaxSize().then(canvas).verticalScroll(scroll)
                 .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
-                    top = AlfaTokens.ScreenPadding, bottom = bottomSpace + LocalBottomBarClearance.current)),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                    top = 12.dp, bottom = bottomSpace + LocalBottomBarClearance.current)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (title != null) Text(title, style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
             val column = this
@@ -208,4 +216,48 @@ internal fun SheetMoneyField(value: String, onChange: (String) -> Unit, label: S
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         prefix = { Text("R$ ") }, textStyle = MaterialTheme.typography.headlineMedium,
     )
+}
+
+@Composable
+internal fun ReferenceHeader(
+    back: (() -> Unit)?,
+    tools: (() -> Unit)?,
+    toggle: (() -> Unit)? = null,
+    center: @Composable () -> Unit,
+) {
+    val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
+    val dark = br.com.contasalfa.app.LocalAlfaDark.current
+    val tone = swatch?.night ?: Color(0xFF242620)
+    val ink = Color(0xFFFFF8E8)
+    @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
+        Surface(shape = RoundedCornerShape(13.dp), color = ink.copy(alpha = .07f),
+            border = BorderStroke(1.dp, ink.copy(alpha = .16f))) {
+            IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
+                Icon(if (arrow) ArcanumLineIcons.Back else ArcanumLineIcons.Menu, label,
+                    Modifier.size(20.dp), tint = ink)
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().background(tone, RoundedCornerShape(17.dp)).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (back != null) control(back, "Voltar", true)
+        else if (tools != null) control(tools, "Abrir menu Ferramentas", false)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides ink) { center() }
+        }
+        if (toggle != null) {
+            Surface(shape = RoundedCornerShape(13.dp), color = ink.copy(alpha = .07f),
+                border = BorderStroke(1.dp, ink.copy(alpha = .16f))) {
+                IconButton(onClick = toggle) {
+                    androidx.compose.foundation.Canvas(Modifier.size(19.dp).then(
+                        Modifier.semantics { contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro" }
+                    )) {
+                        val tint = swatch?.signal ?: ink
+                        drawCircle(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                        if (!dark) drawArc(tint, 90f, 180f, true) else drawCircle(tint, size.width * .27f)
+                    }
+                }
+            }
+        } else if (tools != null && back != null) control(tools, "Abrir menu Ferramentas", false)
+    }
 }

@@ -112,11 +112,11 @@ internal fun ReferenceBalanceTrace(values: List<Long>) {
     val colors = MaterialTheme.colorScheme
     Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = "Saldo acumulado por dia" }) {
         val floor = minOf(values.min(), 0L).toDouble()
-        val ceiling = maxOf(values.max(), 1L).toDouble()
+        val ceiling = maxOf(values.max().toDouble(), floor + 1.0)
         val extent = size.height - 12.dp.toPx()
         fun y(value: Long) = size.height - 6.dp.toPx() - ((value - floor) / (ceiling - floor)).toFloat() * extent
-        for (ratio in listOf(.22f, .5f, .78f))
-            drawLine(colors.outlineVariant, Offset(0f, ratio * size.height), Offset(size.width, ratio * size.height))
+        for (ratio in listOf(.2f, .4f, .6f, .8f))
+            drawLine(colors.outlineVariant.copy(alpha = .10f), Offset(0f, ratio * size.height), Offset(size.width, ratio * size.height))
         val line = Path().apply {
             values.forEachIndexed { index, amount ->
                 val x = size.width * index / (values.size - 1).coerceAtLeast(1)

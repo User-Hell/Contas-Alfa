@@ -176,23 +176,14 @@ internal fun HomeScreen(
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
-        val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
-        val header = if (swatch == null) Modifier else Modifier
-            .background(swatch.night, RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 10.dp)
-        Row(Modifier.fillMaxWidth().then(header), verticalAlignment = Alignment.CenterVertically) {
-            onTools?.let { ToolsButton(it) }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, true, onMonth) }
-            if (onToggleTheme != null) {
-                val dark = LocalAlfaDark.current
-                Surface(onClick = onToggleTheme, modifier = Modifier.size(46.dp).semantics {
-                    contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
-                }, shape = RoundedCornerShape(13.dp), color = colors.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(if (dark) "☼" else "◐", color = colors.primary, fontSize = 21.sp)
-                    }
-                }
-            } else IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes") }
+        if (onToggleTheme != null) {
+            ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                onTools?.let { ToolsButton(it) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, true, onMonth) }
+                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes") }
+            }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }
@@ -249,6 +240,7 @@ internal fun HomeScreen(
             )
             Spacer(Modifier.height(if (linha) 2.dp else 12.dp))
             val statusColor = when {
+                linha && mood == MascotExpression.HURT && !LocalAlfaDark.current -> androidx.compose.ui.graphics.Color(0xFF815308)
                 status.alert -> colors.error
                 status.neutral -> colors.onSurfaceVariant
                 else -> incomeAccent()
@@ -631,7 +623,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val diameter = (maxWidth * .70f).coerceAtMost(220.dp)
+        val diameter = (maxWidth * .68f).coerceAtMost(212.dp)
         val linha = br.com.contasalfa.app.LocalLinha.current
         val avatarSize = diameter * if (linha) .46f else .78f
         Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {

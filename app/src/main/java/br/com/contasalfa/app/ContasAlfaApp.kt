@@ -544,6 +544,8 @@ fun ContasAlfaApp(
                                 } else null
                                 InsightsScreen(
                                     calendar = insightCalendar,
+                                    onBackToSummary = { if (!nav.popBackStack()) openTab(AppTab.HOME) },
+                                    onTools = showTools,
                                     limitUsage = data.homeLimitUsage,
                                     sensitivity = sensitivity,
                                     startsInDiagnostics = analysisRoute == DIAGNOSTICS_ROUTE,
@@ -611,7 +613,7 @@ fun ContasAlfaApp(
                             model.projection.collectAsStateWithLifecycle().value
                         } else null
                         ShoppingScreen(model.shopping, currentBudget?.availability?.nowCents, projection, showTools,
-                            detailId = shoppingDetailId, onProductDetailChanged = { shoppingDetailId = it })
+                            onBackToHome = { openTab(AppTab.HOME) }, detailId = shoppingDetailId, onProductDetailChanged = { shoppingDetailId = it })
                     }
 
                     composable(CARDS_ROUTE) {
@@ -810,10 +812,13 @@ fun ContasAlfaApp(
                             val financialMonthStart by model.financialMonthStart.collectAsStateWithLifecycle()
                             if (data == null) Loading() else {
                                 val emergency = destination == "emergency-reserve"
-                                FinanceScreen(title = null) {
-                                    br.com.contasalfa.feature.ArcanumInternalHeader(
-                                        if (emergency) "Reserva de emergência" else "Metas", { nav.popBackStack() },
-                                    )
+                                if (!emergency) {
+                                    br.com.contasalfa.feature.GoalLedgerScreen(model.reserveLedger,
+                                        calculateMonthlyBudget(data.summary, br.com.contasalfa.DemoEnvironment.today()),
+                                        overviewMonth, financialMonthStart, changeMonth, { nav.popBackStack() }, showTools,
+                                        onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
+                                } else FinanceScreen(title = null) {
+                                    br.com.contasalfa.feature.ArcanumInternalHeader("Reserva de emergência", { nav.popBackStack() })
                                     br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
                                     val essentialSources = if (emergency) {
                                         key(overviewMonth) {
@@ -876,6 +881,7 @@ fun ContasAlfaApp(
                                     showLimits = false,
                                     onOpenLimits = { openDetail("planning-limits/$planningPeriod") },
                                     onBackFromLimits = if (limitsOnly) ({ nav.popBackStack() }) else null,
+                                    onBackToHome = { openTab(AppTab.HOME) },
                                     onBackFromRecords = if (recordsOnly) ({ nav.popBackStack() }) else null,
                                     onStatementPaid = { model.setStatementPaid(planningPeriod, it) },
                                     onSaveSavings = { target, saved -> model.saveSavings(planningPeriod, target, saved) },

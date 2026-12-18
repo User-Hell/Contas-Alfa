@@ -85,7 +85,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     var goalSort by rememberSaveable { mutableIntStateOf(0) }
     var goalOrdering by rememberSaveable { mutableStateOf(false) }
     var distribute by rememberSaveable { mutableStateOf(false) }
-    var goalFilter by rememberSaveable { mutableIntStateOf(0) }
+    var goalFilter by rememberSaveable { mutableIntStateOf(1) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -141,6 +141,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         when (goalFilter) {
             0 -> it.account.status == GoalStatus.ACTIVE.name
             2 -> it.account.status == GoalStatus.COMPLETED.name
+            3 -> it.account.status == GoalStatus.PAUSED.name
             else -> true
         }
     }
@@ -244,6 +245,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
 
+    if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Metas", style = MaterialTheme.typography.headlineLarge)
+                Text("${activeGoals.size} ativas · Livre ${formatMoney(freeReserveCash(budget))}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = { error = null; editorId = UUID.randomUUID().toString() }) { Text("Nova meta") }
+        }
+    }
     var selectedGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) SectionCard {
         val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
@@ -282,7 +293,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         if (activeGoals.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            activeGoals.forEach { goal ->
+            activeGoals.forEachIndexed { goalIndex, goal ->
                 val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
                 val colors = MaterialTheme.colorScheme
                 Column(Modifier.width(94.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
@@ -292,14 +303,15 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         .background(colors.surfaceVariant)
                         .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(19.dp)) else Modifier),
                         contentAlignment = Alignment.Center) {
-                        val fill = roleColor(ColorRole.GOAL, if (goal == selectedGoal) colors.tertiary else colors.primary)
+                        val fill = roleColor(ColorRole.GOAL, listOf(colors.primary,
+                            androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
                         if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
                             .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
                             Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Outlined.Star, null, Modifier.size(22.dp), tint = colors.onSurface)
-                            Text("${(progress * 100).toInt()}%", color = colors.onSurface,
+                            Text("${kotlin.math.round(progress * 100).toInt()}%", color = colors.onSurface,
                                 style = MaterialTheme.typography.titleMedium)
                         }
                     }
@@ -329,7 +341,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         })
     }
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
-        FilterChipRow(listOf("Ativas", "Todas", "Concluídas"), setOf(goalFilter)) { goalFilter = it }
+        val tabs = listOf("Todas" to 1, "Ativas" to 0, "Pausadas" to 3, "Concluídas" to 2)
+        FilterChipRow(tabs.map { it.first }, setOf(tabs.indexOfFirst { it.second == goalFilter })) { goalFilter = tabs[it].second }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text(if (goalFilter == 2) "Metas concluídas" else "Seus objetivos", style = MaterialTheme.typography.titleMedium)
@@ -346,8 +359,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         }
         if (visibleGoals.isEmpty()) FinanceCard { Text("Nenhuma meta neste recorte.") }
-        OutlinedButton(onClick = { error = null; editorId = UUID.randomUUID().toString() },
-            modifier = Modifier.fillMaxWidth()) { Text("Nova meta") }
+
     }
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
         orderedGoals.forEach { balance ->
@@ -961,4 +973,22 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
         SheetButton(enabled = !busy && !invalid && amounts.isNotEmpty(),
             onClick = { confirm(operation, amounts) }) { Text("Confirmar distribuição") }
     })
+}
+
+@Composable
+internal fun GoalLedgerScreen(
+    repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int,
+    changeMonth: (YearMonth) -> Unit, back: () -> Unit, tools: () -> Unit, onGoalDetails: (String) -> Unit,
+) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS) {
+        var selectMonth by rememberSaveable { mutableStateOf(false) }
+        ReferenceHeader(back, tools) {
+            TextButton(onClick = { selectMonth = !selectMonth }) {
+                Text("Metas de Economia", style = MaterialTheme.typography.titleMedium,
+                    color = androidx.compose.ui.graphics.Color(0xFFFFF8E8))
+            }
+        }
+        if (selectMonth) MonthPill(month, true, changeMonth)
+        ReserveLedgerPanel(repository, budget, month, financialMonthStart, onGoalDetails = onGoalDetails)
+    }
 }

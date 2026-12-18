@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -64,7 +65,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null,
-    detailId: Long?, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.SHOPPING) {
+    detailId: Long?, onBackToHome: (() -> Unit)? = null, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.SHOPPING) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
@@ -77,6 +78,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var collapsedStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    var grid by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf(ShoppingSort.RECENT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -309,15 +311,14 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("shopping-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
-            top = AlfaTokens.ScreenPadding, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
+            top = 12.dp, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
         ),
         verticalArrangement = Arrangement.spacedBy(AlfaTokens.Gap),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onTools != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Compras e Coleções", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    ToolsButton(onTools)
+                if (onTools != null) ReferenceHeader(onBackToHome, onTools) {
+                    Text("Compras e Coleções", style = MaterialTheme.typography.titleMedium)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val titleModifier = Modifier.weight(1f)
@@ -385,7 +386,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size,
                     sort = sort,
                     onSortChange = { sort = it },
-                    visibleCount = visible.size,
+                    visibleCount = visible.size, grid = grid, onGrid = { grid = it },
                 )
             }
         }
@@ -455,13 +456,37 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(if (stage == ListStatus.OPEN) "Na lista" else stage.label,
                                 Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            Text(stageItems.size.toString(), style = MaterialTheme.typography.labelMedium)
+                            Text("· ${stageItems.size}", style = MaterialTheme.typography.labelMedium)
                             Icon(if (collapsed) Icons.Default.ArrowDropDown else br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,
                                 if (collapsed) "Expandir" else "Recolher", Modifier.size(18.dp))
                         }
                     }
                 }
-                if (!collapsed) {
+                if (!collapsed && grid) {
+                    items(stageItems.chunked(2), key = { "pair-${it.first().id}" }) { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { entry ->
+                                key(entry.id) {
+                                    val photo by remember(repository, entry.id) {
+                                        repository.observeProductPhoto(entry.id)
+                                    }.collectAsStateWithLifecycle(null)
+                                    Surface(onClick = { onProductDetailChanged(entry.id) }, enabled = !busy,
+                                        modifier = Modifier.weight(1f), shape = AlfaTokens.Card,
+                                        color = MaterialTheme.colorScheme.surface) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            ShoppingThumbnail(rememberProductBitmap(photo?.jpeg), entry.name, 56.dp)
+                                            Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                                style = MaterialTheme.typography.titleSmall)
+                                            Text(entry.price?.let(::formatMoney) ?: "Sem preço",
+                                                style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else if (!collapsed) {
                 items(stageItems, key = { it.id }) { entry ->
             ShoppingRow(repository, entry, enabled = !busy, projection = projection, onOpen = { onProductDetailChanged(entry.id) },
                 onSimulate = { simulationItemId = entry.id },
@@ -634,7 +659,7 @@ private fun ShoppingListControls(
     activeFilters: Int,
     sort: ShoppingSort,
     onSortChange: (ShoppingSort) -> Unit,
-    visibleCount: Int,
+    visibleCount: Int, grid: Boolean, onGrid: (Boolean) -> Unit,
 ) {
     var showSort by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -659,21 +684,30 @@ private fun ShoppingListControls(
                     }
                 } else null,
             )
-            OutlinedButton(onClick = onFilters, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Text(if (activeFilters > 0) "Filtros ($activeFilters)" else "Filtros")
+            IconButton(onClick = onFilters, modifier = Modifier.background(MaterialTheme.colorScheme.surface, AlfaTokens.Card)) {
+                androidx.compose.foundation.Canvas(Modifier.size(21.dp).semantics {
+                    contentDescription = if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)"
+                }) {
+                    val tint = if (activeFilters > 0) androidx.compose.ui.graphics.Color(0xFF78B7FF)
+                        else androidx.compose.ui.graphics.Color(0xFFECEEF2)
+                    repeat(3) { i ->
+                        val y = size.height * (.2f + .3f * i)
+                        drawLine(tint, androidx.compose.ui.geometry.Offset(0f, y),
+                            androidx.compose.ui.geometry.Offset(size.width, y), 1.5.dp.toPx())
+                        drawCircle(tint, 2.5.dp.toPx(), androidx.compose.ui.geometry.Offset(
+                            size.width * (if (i == 1) .3f else .7f), y))
+                    }
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (visibleCount == 1) "1 item" else "$visibleCount itens",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            IconToggleButton(checked = grid, onCheckedChange = onGrid, modifier = Modifier.background(
+                MaterialTheme.colorScheme.surface, AlfaTokens.Card).testTag("shopping-view")) {
+                Text(if (grid) "☰" else "▦", Modifier.semantics {
+                    contentDescription = if (grid) "Exibir lista" else "Exibir grade"
+                }, fontSize = 22.sp)
+            }
             Box {
-                OutlinedButton(onClick = { showSort = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                    Text(sort.label)
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Ordenar lista")
+                IconButton(onClick = { showSort = true }) {
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Ordenar lista", modifier = Modifier.semantics { stateDescription = "$visibleCount itens · ${sort.label}" })
                 }
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                     ShoppingSort.entries.forEach { option ->
@@ -712,7 +746,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ShoppingThumbnail(bitmap, entry.name, 48.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Text(entry.name, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     listOf(entry.platform, entry.category).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotBlank)
                         ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
                     goal?.let { Text("Meta: ${it.account.name}", style = MaterialTheme.typography.labelSmall, color = colors.primary) }
@@ -725,7 +759,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelLarge)
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(colors.primary)
+                    Modifier.size(44.dp).clip(CircleShape).background(if (compact) androidx.compose.ui.graphics.Color(0xFF78B7FF) else colors.primary)
                         .combinedClickable(enabled = enabled, onClickLabel = label,
                             onClick = { onStatus(if (entry.status == ListStatus.CART) ListStatus.BOUGHT else ListStatus.CART) },
                             onDoubleClick = when (entry.status) {
@@ -915,7 +949,7 @@ private fun ShoppingSelectionSheet(
 @Composable
 private fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?, name: String, size: androidx.compose.ui.unit.Dp) {
     Surface(modifier = Modifier.size(size), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.primaryContainer) {
+        color = androidx.compose.ui.graphics.Color(0xFF2B2C44), contentColor = androidx.compose.ui.graphics.Color(0xFFB8BAFF)) {
         if (bitmap != null) Image(bitmap, "Foto de $name", contentScale = ContentScale.Crop)
         else Box(contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.ShoppingCart, null, Modifier.size(size * .42f))
