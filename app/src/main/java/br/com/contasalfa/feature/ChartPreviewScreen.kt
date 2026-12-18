@@ -5,9 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Path
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -16,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.MonthlyLedger
 import br.com.contasalfa.data.TransactionType
@@ -32,15 +39,21 @@ private enum class PreviewFamily(val label: String) {
 @Composable
 internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(PreviewFamily.CASCADE.name) }
+    var stage by rememberSaveable { mutableIntStateOf(3) }
+    var ring by rememberSaveable { mutableStateOf<String?>(null) }
     val family = PreviewFamily.valueOf(selected)
     val today = br.com.contasalfa.DemoEnvironment.today()
-    FinanceScreen(title = "Gráficos e indicadores") {
-        OutlinedButton(onClick = back) { Text("Voltar") }
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+    FinanceScreen(title = null, modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = back, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("‹") }
+            Text("Gráficos e indicadores", style = MaterialTheme.typography.titleLarge)
+        }
         FinanceCard {
-            Text("Prévia da competência", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Gráficos e indicadores", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PreviewFamily.entries.forEach { option ->
-                    FilterChip(family == option, { selected = option.name }, { Text(option.label) })
+                    PreviewChoice(option.label, family == option) { selected = option.name }
                 }
             }
             Text(family.label, style = MaterialTheme.typography.titleSmall)
@@ -59,9 +72,12 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                             }
                         }.toList()
                     when (family) {
-                        PreviewFamily.CASCADE -> listOf("Saldo real" to budget.realBalanceCents,
-                            "Após entradas pendentes" to budget.realBalanceCents + budget.futureIncomeCents,
-                            "Saldo previsto" to budget.plannedBalanceCents)
+                        PreviewFamily.CASCADE -> listOf(
+                            "Real" to budget.realBalanceCents,
+                            "A receber" to budget.realBalanceCents + budget.futureIncomeCents,
+                            "Em aberto" to budget.plannedBalanceCents,
+                            "Previsto" to budget.plannedBalanceCents,
+                        )
                         PreviewFamily.DIVERGING -> listOf("A receber" to budget.futureIncomeCents,
                             "A pagar na competência" to -budget.periodOpenObligationsCents)
                         PreviewFamily.LINE -> {
@@ -80,24 +96,69 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                 } else if (family == PreviewFamily.HEAT) {
                     val max = amounts.maxOf { kotlin.math.abs(it.second.toDouble()) }.coerceAtLeast(1.0)
                     val colors = MaterialTheme.colorScheme
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        amounts.forEach { (day, value) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { amounts.chunked(7).forEach { week ->
+                      Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { week.forEach { (day, value) ->
                             val alpha = (.12 + .58 * kotlin.math.abs(value.toDouble()) / max).toFloat()
-                            Text(day, Modifier.background(colors.primary.copy(alpha = alpha), RoundedCornerShape(6.dp))
-                                .semantics { contentDescription = "Dia $day, ${formatMoney(value)}" }.padding(9.dp))
+                            Text(day, Modifier.weight(1f).background(colors.primary.copy(alpha = alpha), RoundedCornerShape(6.dp))
+                                .semantics { contentDescription = "Dia $day, ${formatMoney(value)}" }.padding(vertical = 7.dp), textAlign = TextAlign.Center)
+                        }
+                        repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                      } }
+                    }
+                } else if (family == PreviewFamily.RING) {
+                    val index = amounts.indexOfFirst { it.first == ring }.coerceAtLeast(0)
+                    val percent = kotlin.math.round(amounts[index].second.toDouble() / amounts.sumOf { it.second } * 100).toInt()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(.8f), contentAlignment = Alignment.Center) {
+                            IndicatorPreview(family, amounts, index)
+                            Text("$percent%\ndo total", textAlign = TextAlign.Center)
+                        }
+                        Column(Modifier.weight(1.4f)) {
+                            amounts.forEachIndexed { i, (label, amount) ->
+                                FilterChip(i == index, { ring = label }, {
+                                    Text("$label · ${formatMoney(amount)}")
+                                })
+                            }
                         }
                     }
                 } else {
-                    IndicatorPreview(family, amounts)
-                    amounts.forEach { (label, amount) -> OverviewLine(label, "", formatMoney(amount)) }
+                    IndicatorPreview(family, amounts, if (family == PreviewFamily.CASCADE) stage else -1)
+                    when (family) {
+                        PreviewFamily.CASCADE -> {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                                amounts.forEach { (label, _) -> Text(label, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelSmall) }
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                amounts.forEachIndexed { i, (label, _) ->
+                                    PreviewChoice(label, i == stage) { stage = i }
+                                }
+                            }
+                            OverviewLine(amounts[stage].first, "", formatMoney(amounts[stage].second))
+                        }
+                        PreviewFamily.LINE -> Text("Saldo acumulado por dia", style = MaterialTheme.typography.labelMedium)
+                        else -> amounts.forEach { (label, amount) -> OverviewLine(label, "", formatMoney(amount)) }
+                    }
                 }
             }
         }
     }
+    }
 }
 
 @Composable
-private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, Long>>) {
+private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FilledTonalButton(onClick = onClick,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (selected) colors.primary else colors.surfaceContainerHigh,
+            contentColor = if (selected) colors.onPrimary else colors.onSurface,
+        ), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, Long>>, selectedIndex: Int) {
     val colors = MaterialTheme.colorScheme
     val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
     Canvas(Modifier.fillMaxWidth().height(136.dp).semantics { contentDescription = family.label }) {
@@ -117,7 +178,7 @@ private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, L
                 values.forEachIndexed { index, value ->
                     val sweep = (360 * value / total).toFloat()
                     drawArc(palette[index % palette.size], start, sweep, false, origin, Size(diameter, diameter),
-                        style = Stroke(10.dp.toPx()))
+                        style = Stroke(if (index == selectedIndex) 11.dp.toPx() else 7.dp.toPx()))
                     start += sweep
                 }
             }
@@ -135,6 +196,15 @@ private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, L
             else -> {
                 drawLine(colors.outlineVariant, Offset(pad, y(0.0)), Offset(size.width - pad, y(0.0)))
                 val step = width / values.size
+                if (family == PreviewFamily.CASCADE) {
+                    val area = Path().apply {
+                        moveTo(pad + step / 2f, y(0.0))
+                        values.forEachIndexed { index, value -> lineTo(pad + (index + .5f) * step, y(value)) }
+                        lineTo(pad + (values.size - .5f) * step, y(0.0))
+                        close()
+                    }
+                    drawPath(area, colors.primary.copy(alpha = .14f))
+                }
                 var previous: Offset? = null
                 values.forEachIndexed { index, value ->
                     val point = Offset(pad + (index + .5f) * step, y(value))
@@ -143,13 +213,10 @@ private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, L
                             Size(step * .6f, y(0.0) - point.y))
                     } else {
                         previous?.let { from ->
-                            if (family == PreviewFamily.CASCADE) {
-                                val bend = Offset(point.x, from.y)
-                                drawLine(colors.primary, from, bend, 2.dp.toPx())
-                                drawLine(colors.primary, bend, point, 2.dp.toPx())
-                            } else drawLine(colors.primary, from, point, 2.dp.toPx())
+                            drawLine(colors.primary, from, point, 2.dp.toPx())
                         }
-                        drawCircle(colors.primary, 4.dp.toPx(), point)
+                        if (family == PreviewFamily.CASCADE)
+                            drawCircle(palette[index % palette.size], if (index == selectedIndex) 6.dp.toPx() else 4.dp.toPx(), point)
                     }
                     previous = point
                 }

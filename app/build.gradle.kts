@@ -58,8 +58,8 @@ android {
         }
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 38
-        versionName = providers.gradleProperty("arcanum.versionName").orNull ?: "0.20.6"
+        versionCode = providers.gradleProperty("arcanum.versionCode").orNull?.toInt() ?: 39
+        versionName = providers.gradleProperty("arcanum.versionName").orNull ?: "0.20.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

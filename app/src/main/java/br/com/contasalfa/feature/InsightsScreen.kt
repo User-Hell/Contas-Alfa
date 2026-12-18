@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.selection.selectableGroup
@@ -507,7 +508,7 @@ internal fun InsightsScreen(
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     val count = insights.recordedExpenses
-                    Text(if (count == 1) "1 saída registrada" else "$count saídas registradas",
+                    if (!isOverview) Text(if (count == 1) "1 saída registrada" else "$count saídas registradas",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val chartCategories = insights.categories.filter { it.cents > 0 }
                     val total = chartCategories.sumOf { it.cents }
@@ -525,8 +526,16 @@ internal fun InsightsScreen(
                             val ranked = chartCategories.sortedByDescending { it.cents }
                             val visible = ranked.take(10)
                             val curve = visible.runningFold(0L) { sum, entry -> sum + entry.cents }.drop(1)
+                            val focus = selected ?: ranked.first()
+                            Text("Total de despesas", style = MaterialTheme.typography.labelMedium)
+                            Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
                             Text("Participação acumulada", style = MaterialTheme.typography.labelMedium)
-                            Canvas(Modifier.fillMaxWidth().height(112.dp).semantics {
+                            Row {
+                                Column(Modifier.width(36.dp).height(112.dp).padding(vertical = 2.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween) {
+                                    listOf(100, 75, 50, 25, 0).forEach { Text("$it%", style = MaterialTheme.typography.labelSmall) }
+                                }
+                            Canvas(Modifier.weight(1f).height(112.dp).semantics {
                                 contentDescription = "Curva acumulada de despesas por categoria"
                             }) {
                                 val pad = 8.dp.toPx()
@@ -547,9 +556,15 @@ internal fun InsightsScreen(
                                         drawLine(colors.primary, previous, step, 2.dp.toPx())
                                         drawLine(colors.primary, step, point, 2.dp.toPx())
                                     }
-                                    drawCircle(colors.primary, if (visible[index].category == selectedCategory) 6.dp.toPx() else 4.dp.toPx(), point)
+                                    drawCircle(colors.primary, if (visible[index].category == focus.category) 6.dp.toPx() else 4.dp.toPx(), point)
                                 }
                             }
+                            }
+                            Row(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                visible.indices.forEach { Text("${it + 1}", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            OverviewLine(focus.category.ifBlank { "Sem categoria" }, "",
+                                "${kotlin.math.round(focus.cents.toDouble() / total * 100).toInt()}% do total")
                             ranked.forEachIndexed { index, category ->
                                 val name = category.category.ifBlank { "Sem categoria" }
                                 androidx.compose.material3.OutlinedButton(
@@ -562,11 +577,11 @@ internal fun InsightsScreen(
                         } else {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
                         }
-                        if (selected != null) TextButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
+                        if (!isOverview && selected != null) TextButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
                     }
                     val greatest = insights.categories.first().cents
                     val listed = if (isOverview && selected != null) listOf(selected) else insights.categories
-                    listed.forEach { category ->
+                    if (!isOverview) listed.forEach { category ->
                         if (!isOverview || chartCategories.indexOf(category) >= 5) FilterChip(selected = selectedCategory == category.category,
                             onClick = { selectedCategory = category.category.takeUnless { it == selectedCategory } },
                             label = { Text(category.category) })
