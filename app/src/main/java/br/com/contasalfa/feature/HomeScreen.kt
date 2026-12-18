@@ -153,7 +153,18 @@ internal fun HomeScreen(
     // The old manual statement and the card wallet are separate ledger sources.
     val displayedInvoiceTotal = status.statementCents + (summary.cardInvoiceCents ?: summary.cardBookedCents)
     val displayedInvoiceOutstanding = status.statementOutstandingCents + cardInvoicesOutstandingCents
-    val mascot = status.mascot.takeIf { showMascot }
+    val exceeded = limitUsage?.firstOrNull { (limit, used) -> used > limit.cents }
+    // The avatar reflects the reference thresholds. Budget alerts and real balances are independent.
+    val mood = when {
+        status.realBalanceCents < 0 -> MascotExpression.DISAPPOINTED
+        exceeded != null || summary.overdrawnCategoryCount > 0 -> MascotExpression.HURT
+        status.receivedIncomeCents > 0 && status.arc >= .55f -> MascotExpression.SIX_EYES
+        status.receivedIncomeCents > 0 && status.arc < .25f -> MascotExpression.SERIOUS
+        else -> MascotExpression.CONFIDENT
+    }
+    val message = if (mood == MascotExpression.HURT && exceeded != null)
+        "O limite de ${exceeded.first.name} passou do teto definido!" else status.mascot.message
+    val mascot = if (showMascot) MascotPresentation(mood, message) else null
     val allowance = status.plannedEverydayLimitCents
     val projectedBalance = status.plannedBalanceCents
     val obligations = status.paymentCount
@@ -165,7 +176,10 @@ internal fun HomeScreen(
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
+        val header = if (swatch == null) Modifier else Modifier
+            .background(swatch.night, RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 10.dp)
+        Row(Modifier.fillMaxWidth().then(header), verticalAlignment = Alignment.CenterVertically) {
             onTools?.let { ToolsButton(it) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
             if (onToggleTheme != null) {
@@ -242,7 +256,7 @@ internal fun HomeScreen(
             if (linha) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
-                        Text(if (status.neutral || negative) status.label else "${status.label} · ${kotlin.math.round(status.arc * 100).toInt()}%",
+                        Text(if (status.neutral || negative) status.label else "${mascot?.let { br.com.contasalfa.mascot.mascotLabel(it.expression) } ?: status.label} · ${kotlin.math.round(status.arc * 100).toInt()}%",
                             Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall, color = statusColor)
                     }
@@ -287,10 +301,25 @@ internal fun HomeScreen(
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
             when (layout) {
                 HomeLayout.BENTO -> {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        Text("Saldo real", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                        Text(formatMoney(status.realBalanceCents), style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Saldo previsto", style = MaterialTheme.typography.labelMedium)
+                            Text(formatMoney(projectedBalance), style = MaterialTheme.typography.titleLarge)
+                            TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
+                        }
+                        Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.matchParentSize()) {
+                                val line = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
+                                val inset = Offset(line.width / 2, line.width / 2)
+                                val area = Size(size.width - line.width, size.height - line.width)
+                                drawArc(colors.outlineVariant, -90f, 360f, false, inset, area, style = line)
+                                drawArc(colors.primary, -90f, status.arc * 360f, false, inset, area, style = line)
+                            }
+                            Text("${kotlin.math.round(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                        }
                     }
+                    OverviewLine("Saldo real", "", formatMoney(status.realBalanceCents))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BentoForecastValue("A receber", status.futureIncomeCents, Modifier.weight(1f))
                         BentoForecastValue("A pagar", -status.periodOpenObligationsCents, Modifier.weight(1f))
@@ -319,7 +348,7 @@ internal fun HomeScreen(
                 }
                 else -> HomeForecastChart(status, essential = layout == HomeLayout.ESSENTIAL)
             }
-            if (layout == HomeLayout.BENTO || layout == HomeLayout.AGENDA) {
+            if (layout == HomeLayout.AGENDA) {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                     color = colors.primary, contentColor = colors.onPrimary) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -328,13 +357,13 @@ internal fun HomeScreen(
                         Text(formatMoney(projectedBalance), style = AlfaTokens.ResultAmount.copy(fontSize = 24.sp, lineHeight = 28.sp))
                     }
                 }
-            } else {
+            } else if (layout != HomeLayout.BENTO) {
                 if (status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
                     formatMoney(status.committedCents))
                 androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant)
                 OverviewLine("Saldo previsto", "Inclui entradas previstas e obrigações do mês", formatMoney(projectedBalance))
             }
-            HomeForecastAction("Quanto posso gastar?") { showSpending = true }
+            if (layout != HomeLayout.BENTO) HomeForecastAction("Quanto posso gastar?") { showSpending = true }
             HomeForecastAction(if (showForecastDetails) "Recolher previsão" else "Detalhar previsão",
                 if (showForecastDetails) "⌃" else "⌄") { showForecastDetails = !showForecastDetails }
             if (showForecastDetails) {

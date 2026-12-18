@@ -591,6 +591,34 @@ internal fun InsightsScreen(
             }
             FinanceCard {
                 InsightHeading("Saúde do orçamento")
+                val limits = limitUsage.filter { it.first.cents > 0L }
+                if (limits.isNotEmpty()) {
+                    val ceiling = limits.sumOf { it.first.cents }
+                    val consumed = limits.sumOf { it.second }
+                    val ratio = consumed.toDouble() / ceiling
+                    val colors = MaterialTheme.colorScheme
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(124.dp).height(76.dp), contentAlignment = Alignment.BottomCenter) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val line = Stroke(10.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                val diameter = size.width - line.width
+                                val start = Offset(line.width / 2, line.width / 2)
+                                val area = androidx.compose.ui.geometry.Size(diameter, diameter)
+                                drawArc(colors.outlineVariant, 180f, 180f, false, start, area, style = line)
+                                drawArc(if (ratio > 1) colors.error else colors.primary, 180f,
+                                    ratio.coerceIn(0.0, 1.0).toFloat() * 180f, false, start, area, style = line)
+                            }
+                            Text("${kotlin.math.round(ratio * 100).toLong()}%", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Consumido", style = MaterialTheme.typography.labelSmall)
+                            Text(formatMoney(consumed))
+                            Text("Limite", style = MaterialTheme.typography.labelSmall)
+                            Text(formatMoney(ceiling))
+                        }
+                    }
+                }
                 ReferenceBudgetAxes(limitUsage)
                 androidx.compose.material3.OutlinedButton(onClick = { section = 3 }) { Text("Diagnóstico") }
             }

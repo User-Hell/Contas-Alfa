@@ -189,6 +189,15 @@ class VisualPortReviewTest {
         TransactionEntity(25000, "Luminária de Mesa", TransactionType.EXPENSE, december.atDay(4).toEpochDay(), "Casa"),
         TransactionEntity(11000, "Energia Elétrica", TransactionType.EXPENSE, december.atDay(3).toEpochDay(), "Moradia")
     )
+    private val usage = listOf(
+        Triple("Alimentação", 65000L, 38690L),
+        Triple("Transporte", 25000L, 14000L),
+        Triple("Lazer", 15000L, 18500L),
+        Triple("Casa & Saúde", 25000L, 6490L)
+    ).map { (name, ceiling, spent) ->
+        br.com.contasalfa.data.CategoryLimit(december.toString(), name, ceiling,
+            br.com.contasalfa.data.LimitIcon.GENERAL.name) to spent
+    }
     private val reference = MonthlySummary(december, 182180, 464000, null,
         fixedSpentCents = 81000, pendingFixedCents = 33490, pendingIncomeCents = 60000,
         fixedPaidCount = 2, pendingFixedCount = 4, expectedCreditCents = 99000,
@@ -209,7 +218,7 @@ class VisualPortReviewTest {
                     HomeScreen(summary = reference, month = december, onBudget = {}, onSettings = {}, recent = entries,
                         onViewTransactions = {}, onViewOverview = {}, onEditTransaction = {}, onAddExpense = {},
                         onAddIncome = {}, showMascot = true, privateHome = false, onPrivateHomeChange = {},
-                        layout = HomeLayout.ESSENTIAL, limits = emptyList(), onAdjustLimits = {},
+                        layout = HomeLayout.ESSENTIAL, limits = usage.map { it.first }, limitUsage = usage, onAdjustLimits = {},
                         onSaveLimit = { _, _ -> }, planningBusy = false, planningError = null, fixed = emptyList(),
                         onMonth = {}, onFixedPaid = { _, _ -> }, onCreateFixed = {}, onCreditPaid = {},
                         onStatement = {}, onTools = {}, onToggleTheme = {})
@@ -220,7 +229,7 @@ class VisualPortReviewTest {
 
     @Test fun referenceAnalysis() {
         renderReference(AppTab.ANALYSIS) {
-            InsightsScreen(reference, entries, null, {}, december, {}, {})
+            InsightsScreen(reference, entries, null, {}, december, {}, {}, limitUsage = usage)
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
         capture("14-r4-analises")
