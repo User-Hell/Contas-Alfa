@@ -169,4 +169,92 @@ class VisualPortReviewTest {
             runBlocking { repository.delete(item) }
         }
     }
+
+    // Original HTML 93 r4 · ba5f970f4c4dfe2f5cb787c2b87cf22388912de0504214cf61b5c9354605c301
+    private val december = YearMonth.of(2026, 12)
+    private val entries = listOf(
+        TransactionEntity(21850, "Supermercado Estação", TransactionType.EXPENSE, december.atDay(16).toEpochDay(), "Alimentação"),
+        TransactionEntity(2840, "Padaria Artesanal", TransactionType.EXPENSE, december.atDay(16).toEpochDay(), "Alimentação"),
+        TransactionEntity(14000, "Combustível Posto Sol", TransactionType.EXPENSE, december.atDay(14).toEpochDay(), "Transporte"),
+        TransactionEntity(31000, "Teclado Mecânico Key", TransactionType.EXPENSE, december.atDay(12).toEpochDay(), "Compras"),
+        TransactionEntity(70000, "Aluguel Apartamento", TransactionType.EXPENSE, december.atDay(10).toEpochDay(), "Moradia"),
+        TransactionEntity(6490, "Farmácia Central", TransactionType.EXPENSE, december.atDay(8).toEpochDay(), "Saúde"),
+        TransactionEntity(464000, "Salário Mensal", TransactionType.INCOME, december.atDay(5).toEpochDay(), "Renda"),
+        TransactionEntity(25000, "Luminária de Mesa", TransactionType.EXPENSE, december.atDay(4).toEpochDay(), "Casa"),
+        TransactionEntity(11000, "Energia Elétrica", TransactionType.EXPENSE, december.atDay(3).toEpochDay(), "Moradia")
+    )
+    private val reference = MonthlySummary(december, 182180, 464000, null,
+        fixedSpentCents = 81000, pendingFixedCents = 33490, pendingIncomeCents = 60000,
+        fixedPaidCount = 2, pendingFixedCount = 4, expectedCreditCents = 99000,
+        statementOutstandingCents = 99000, overdrawnCategoryCount = 1)
+
+    private fun renderReference(tab: AppTab, content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent {
+            ContasAlfaTheme(dark = false) {
+                Scaffold(bottomBar = { AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) { content() }
+                }
+            }
+        }
+    }
+
+    @Test fun referenceHome() {
+        renderReference(AppTab.HOME) {
+                    HomeScreen(summary = reference, month = december, onBudget = {}, onSettings = {}, recent = entries,
+                        onViewTransactions = {}, onViewOverview = {}, onEditTransaction = {}, onAddExpense = {},
+                        onAddIncome = {}, showMascot = true, privateHome = false, onPrivateHomeChange = {},
+                        layout = HomeLayout.ESSENTIAL, limits = emptyList(), onAdjustLimits = {},
+                        onSaveLimit = { _, _ -> }, planningBusy = false, planningError = null, fixed = emptyList(),
+                        onMonth = {}, onFixedPaid = { _, _ -> }, onCreateFixed = {}, onCreditPaid = {},
+                        onStatement = {}, onTools = {})
+        }
+        compose.onAllNodesWithText(formatMoney(281820))[0].assertIsDisplayed()
+        capture("13-r4-home")
+    }
+
+    @Test fun referenceAnalysis() {
+        renderReference(AppTab.ANALYSIS) {
+            InsightsScreen(reference, entries, null, {}, december, {}, {})
+        }
+        compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
+        capture("14-r4-analises")
+        compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun referenceShopping() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.packageName == "br.com.contasalfa.cadastros.test")
+        val repo = (context.applicationContext as ContasAlfaApplication).shoppingRepository
+        val groups = listOf("Áudio", "Escritório", "Casa", "Setup & Games")
+        val keys = groups.map { java.util.UUID.randomUUID().toString() }
+        val ids = mutableListOf<Long>()
+        fun product(name: String, price: Long?, group: Int, priority: ListPriority, store: String, cart: Boolean = false) =
+            ShoppingItem(name, ListKind.WISH, price, groups[group], priority, store, "", "",
+                if (cart) br.com.contasalfa.data.ListStatus.CART else br.com.contasalfa.data.ListStatus.OPEN)
+        val products = listOf(
+            product("Fone Referência Studio", 42000, 0, ListPriority.HIGH, "Loja Som", true),
+            product("Suporte Articulado a Gás", 18000, 1, ListPriority.MEDIUM, "TechShop", true),
+            product("Monitor Ultrawide 29\"", 129900, 1, ListPriority.HIGH, "TechShop"),
+            product("Cafeteira Italiana Inox", 16500, 2, ListPriority.LOW, "Casa & Cia"),
+            product("Controle Sem Fio Pro", 34990, 3, ListPriority.MEDIUM, ""),
+            product("Cabo XLR Trançado 3m", null, 0, ListPriority.LOW, "")
+        )
+        try {
+            runBlocking {
+                groups.forEachIndexed { i, name -> repo.saveCollection(keys[i], name) }
+                products.asReversed().forEach { ids.add(repo.createProduct(it, keys[groups.indexOf(it.category)])) }
+            }
+            renderReference(AppTab.SHOPPING) {
+                ShoppingScreen(repo, 281820, detailId = null, onProductDetailChanged = {}, onTools = {})
+            }
+            compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
+            capture("15-r4-compras")
+        } finally {
+            runBlocking {
+                ids.forEach { repo.undoCreateProduct(it) }
+                repo.collections.first().filter { it.id in keys }.forEach { repo.deleteCollection(it) }
+            }
+        }
+    }
 }
