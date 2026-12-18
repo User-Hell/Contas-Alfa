@@ -650,7 +650,9 @@ private fun ShoppingListControls(
                     }
                 } else null,
             )
-            if (activeFilters > 0) OutlinedButton(onClick = onFilters) { Text("$activeFilters ativos") }
+            OutlinedButton(onClick = onFilters, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Text(if (activeFilters > 0) "Filtros ($activeFilters)" else "Filtros")
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
