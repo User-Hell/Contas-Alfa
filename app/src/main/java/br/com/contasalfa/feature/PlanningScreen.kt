@@ -170,7 +170,9 @@ internal fun PlanningScreen(
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (onTools == null || budget.plannedIncomeCents == 0L) Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                    if (onTools == null || budget.plannedIncomeCents == 0L || budget.freeMarginCents < 0L) {
+                        Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                    }
                     if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
                         Text(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
                             style = MaterialTheme.typography.labelSmall,
