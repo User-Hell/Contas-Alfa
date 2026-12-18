@@ -195,12 +195,13 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                             Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
                             ReferenceItemGlyph(item.name, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
                             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                Text(item.name, style = MaterialTheme.typography.titleSmall)
-                                if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall)
+                                Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                            if (selected[item.id] == true) Box(Modifier.width(108.dp)) {
+                                CheckoutField("Preço", prices[item.id].orEmpty(), !busy) { prices[item.id] = it }
                             }
                         }
-                        if (selected[item.id] == true)
-                            CheckoutField("Preço", prices[item.id].orEmpty(), !busy) { prices[item.id] = it }
                     }
                 }
             }

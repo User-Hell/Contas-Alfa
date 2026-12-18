@@ -81,7 +81,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Revisar carrinho").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar carrinho"))
             compose.onNodeWithText("Revisar carrinho").performClick()
-            await("Sua próxima compra")
+            await("Resumo do carrinho")
             compose.waitForIdle()
             br.com.contasalfa.data.captureArcanumRoute(102, "checkout")
             compose.onNodeWithText("Continuar para pagamento").performScrollTo().performClick()
@@ -89,7 +89,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitForIdle()
             br.com.contasalfa.data.captureArcanumRoute(103, "checkout-confirm")
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
-            await("Sua próxima compra")
+            await("Resumo do carrinho")
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             await("Revisar carrinho")
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
@@ -123,7 +123,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.CART } } }
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             compose.activityRule.scenario.recreate()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Detalhes do item").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Detalhes do Produto").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("tab-lists").assertIsSelected()
             compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.CART } } }
             compose.onNodeWithText("A comprar").performScrollTo().performClick()

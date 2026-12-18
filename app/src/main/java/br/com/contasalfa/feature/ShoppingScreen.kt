@@ -210,11 +210,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
-            if (onTools != null) ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
+            ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
                 Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ArcanumInternalHeader(detail.name, { onProductDetailChanged(null) }) }
+                Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
             Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp))
@@ -761,7 +761,13 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                     Text(entry.name, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     listOf(entry.platform, entry.category).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotBlank)
                         ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
-                    goal?.let { Text("Meta: ${it.account.name}", style = MaterialTheme.typography.labelSmall, color = colors.primary) }
+                    goal?.let {
+                        if (it.account.targetCents > 0) LinearProgressIndicator(progress = {
+                            (it.savedCents.toFloat() / it.account.targetCents.toFloat()).coerceIn(0f, 1f)
+                        }, modifier = Modifier.fillMaxWidth().height(3.dp), color = androidx.compose.ui.graphics.Color(0xFFAA94FF))
+                        Text("Meta: ${formatMoney(it.savedCents)} / ${formatMoney(it.account.targetCents)}", Modifier.semantics { contentDescription = "Meta: ${it.account.name}" },
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    }
                 }
             }
             if (compact) IconButton(onClick = { showActions = !showActions }, modifier = Modifier.width(26.dp)) {
@@ -1033,6 +1039,23 @@ internal fun ReferenceItemGlyph(name: String, modifier: Modifier, tint: androidx
             drawLine(tint, pt(a,b), pt(c,d), 1.7f*u, androidx.compose.ui.graphics.StrokeCap.Round)
         val stroke = Stroke(1.7f*u)
         when {
+            "cartões" in label -> {
+                drawRoundRect(tint,pt(2,5),androidx.compose.ui.geometry.Size(20*u,14*u),androidx.compose.ui.geometry.CornerRadius(3*u),style=stroke)
+                line(2,10,22,10); line(5,15,10,15)
+            }
+            "contas fixas" in label -> {
+                drawArc(tint, 20f, 130f, false,pt(3,3),androidx.compose.ui.geometry.Size(18*u,18*u),style=stroke)
+                drawArc(tint, 200f, 130f, false,pt(3,3),androidx.compose.ui.geometry.Size(18*u,18*u),style=stroke)
+                line(20,4,20,9); line(20,9,15,9); line(4,20,4,15); line(4,15,9,15)
+            }
+            "limites" in label -> {
+                line(12,2,12,10); line(2,12,10,12); line(12,14,12,22); line(14,12,22,12)
+                line(5,5,9,9); line(15,15,19,19); line(5,19,9,15); line(15,9,19,5)
+            }
+            "dinheiro a guardar" in label -> {
+                val star = listOf(12 to 2,15 to 9,22 to 9,17 to 14,19 to 21,12 to 17,5 to 21,7 to 14,2 to 9,9 to 9,12 to 2)
+                star.zipWithNext().forEach { (a,b) -> line(a.first,a.second,b.first,b.second) }
+            }
             "fone" in label || "áudio" in label || "headset" in label -> {
                 drawArc(tint, 180f, 180f, false, pt(3,3), androidx.compose.ui.geometry.Size(18*u,18*u), style = stroke)
                 for (x in listOf(3,17)) drawRoundRect(tint, pt(x,12), androidx.compose.ui.geometry.Size(4*u,8*u),
