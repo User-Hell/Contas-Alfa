@@ -304,6 +304,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
     val lower = minOf(0L, levels.min(), budget.plannedBalanceCents)
     val upper = maxOf(1L, levels.max(), budget.plannedBalanceCents)
     val colors = MaterialTheme.colorScheme
+    val incomeTint = incomeAccent()
     var focused by rememberSaveable(essential) { mutableStateOf(amounts.lastIndex) }
     Box(Modifier.fillMaxWidth().height(if (essential) 86.dp else 116.dp)) {
         Canvas(Modifier.matchParentSize()) {
@@ -319,7 +320,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
                 val tint = when {
                     total -> colors.primary
                     essential && index == 2 -> androidx.compose.ui.graphics.Color(0xFFB58641)
-                    essential && index == 0 -> incomeAccent()
+                    essential && index == 0 -> incomeTint
                     essential -> androidx.compose.ui.graphics.Color(0xFFAA4A72)
                     delta < 0 -> colors.error
                     else -> colors.secondary
