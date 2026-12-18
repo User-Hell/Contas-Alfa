@@ -317,18 +317,17 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val titleModifier = Modifier.weight(1f)
-                    Text("Listas", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
+                    Text("Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
                         style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
+                    if (records.isNotEmpty()) {
+                        Button(onClick = { editorId = 0 }, enabled = !busy,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            shape = AlfaTokens.Card) { Text("+ Novo item") }
+                    }
                     onTools?.let { ToolsButton(it) }
                 }
                 Text("Compre com intenção", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (records.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { editorId = 0 }, enabled = !busy, modifier = Modifier.weight(1f),
-                        shape = AlfaTokens.Card) { Text("+ Novo item") }
-                    OutlinedButton(onClick = { showingFilters = true }, modifier = Modifier.weight(1f),
-                        shape = AlfaTokens.Card) { Text("Filtros") }
-                }
             }
         }
         if (loadedRecords == null) {
