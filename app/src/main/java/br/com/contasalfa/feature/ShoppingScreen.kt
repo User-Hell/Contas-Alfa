@@ -3,6 +3,8 @@ package br.com.contasalfa.feature
 import androidx.compose.ui.graphics.lerp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -451,11 +453,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Surface(onClick = {
                         collapsedStages = ArrayList(if (collapsed) collapsedStages - stage.name else collapsedStages + stage.name)
                     }, modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 12.dp),
+                        color = androidx.compose.ui.graphics.Color.Transparent) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(6.dp).background(androidx.compose.ui.graphics.Color(0xFF78B7FF), CircleShape))
                             Text(if (stage == ListStatus.OPEN) "Na lista" else stage.label,
-                                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                style = MaterialTheme.typography.labelMedium)
                             Text("· ${stageItems.size}", style = MaterialTheme.typography.labelMedium)
                             Icon(if (collapsed) Icons.Default.ArrowDropDown else br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,
                                 if (collapsed) "Expandir" else "Recolher", Modifier.size(18.dp))
@@ -665,12 +668,12 @@ private fun ShoppingListControls(
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Buscar produto ou loja", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                placeholder = { Text("Buscar produto ou loja", maxLines = 1, fontSize = 10.sp) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -699,14 +702,19 @@ private fun ShoppingListControls(
                     }
                 }
             }
-            IconToggleButton(checked = grid, onCheckedChange = onGrid, modifier = Modifier.background(
+            IconToggleButton(checked = grid, onCheckedChange = onGrid, modifier = Modifier.width(72.dp).background(
                 MaterialTheme.colorScheme.surface, AlfaTokens.Card).testTag("shopping-view")) {
-                Text(if (grid) "☰" else "▦", Modifier.semantics {
+                Row(Modifier.semantics {
                     contentDescription = if (grid) "Exibir lista" else "Exibir grade"
-                }, fontSize = 22.sp)
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    listOf("☰", "▦").forEachIndexed { index, symbol ->
+                        val active = grid == (index == 1)
+                        Text(symbol, Modifier.background(if (active) MaterialTheme.colorScheme.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(8.dp)).padding(5.dp), fontSize = 16.sp)
+                    }
+                }
             }
             Box {
-                IconButton(onClick = { showSort = true }) {
+                IconButton(onClick = { showSort = true }, modifier = Modifier.width(32.dp)) {
                     Icon(Icons.Default.ArrowDropDown, contentDescription = "Ordenar lista", modifier = Modifier.semantics { stateDescription = "$visibleCount itens · ${sort.label}" })
                 }
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
@@ -744,7 +752,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
             verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable(enabled = enabled, onClick = onOpen),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShoppingThumbnail(bitmap, entry.name, 48.dp)
+                ShoppingThumbnail(bitmap, entry.name, 56.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(entry.name, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     listOf(entry.platform, entry.category).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotBlank)
@@ -878,7 +886,8 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
     FinanceCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", style = MaterialTheme.typography.labelSmall)
+            Box(Modifier.size(7.dp).background(androidx.compose.ui.graphics.Color(0xFF78B7FF), CircleShape))
+            Text("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.labelSmall)
             if (remaining != null) Text(if (remaining >= 0) "CABE AGORA" else "ACIMA DO SALDO",
                 color = if (remaining >= 0) br.com.contasalfa.app.incomeAccent() else colors.error,
                 style = MaterialTheme.typography.labelSmall)
@@ -888,7 +897,7 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
             Text(formatMoney(total), Modifier.weight(1f),
                 style = AlfaTokens.ResultAmount.copy(fontSize = 25.sp, lineHeight = 30.sp))
             Button(onClick = review, enabled = !busy, shape = AlfaTokens.Card,
-                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar carrinho") }
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar carrinho", style = MaterialTheme.typography.labelSmall) }
         }
         if (available != null && remaining != null) {
             Text("Disponível  ${formatMoney(available)}", style = MaterialTheme.typography.labelMedium)
@@ -952,7 +961,7 @@ private fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?,
         color = androidx.compose.ui.graphics.Color(0xFF2B2C44), contentColor = androidx.compose.ui.graphics.Color(0xFFB8BAFF)) {
         if (bitmap != null) Image(bitmap, "Foto de $name", contentScale = ContentScale.Crop)
         else Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.ShoppingCart, null, Modifier.size(size * .42f))
+            ReferenceItemGlyph(name, Modifier.size(size * .48f), LocalContentColor.current)
         }
     }
 }
@@ -993,6 +1002,43 @@ private fun ShoppingShortcut(label: String, icon: androidx.compose.ui.graphics.v
             Icon(icon, null, Modifier.size(18.dp), tint = colors.primary)
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text("›", color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun ReferenceItemGlyph(name: String, modifier: Modifier, tint: androidx.compose.ui.graphics.Color) {
+    val label = name.lowercase()
+    androidx.compose.foundation.Canvas(modifier) {
+        val u = size.minDimension / 24f
+        fun pt(x: Int, y: Int) = Offset(x * u, y * u)
+        fun line(a: Int, b: Int, c: Int, d: Int) =
+            drawLine(tint, pt(a,b), pt(c,d), 1.7f*u, androidx.compose.ui.graphics.StrokeCap.Round)
+        val stroke = Stroke(1.7f*u)
+        when {
+            "fone" in label || "áudio" in label || "headset" in label -> {
+                drawArc(tint, 180f, 180f, false, pt(3,3), androidx.compose.ui.geometry.Size(18*u,18*u), style = stroke)
+                for (x in listOf(3,17)) drawRoundRect(tint, pt(x,12), androidx.compose.ui.geometry.Size(4*u,8*u),
+                    androidx.compose.ui.geometry.CornerRadius(2*u), style = stroke)
+            }
+            "viagem" in label || "voo" in label -> {
+                line(2,21,22,21); line(3,12,7,16); line(7,16,21,6); line(21,6,19,4)
+                line(19,4,13,8); line(13,8,5,6); line(5,6,10,11)
+            }
+            "monitor" in label || "notebook" in label || "escritório" in label || "computador" in label -> {
+                drawRoundRect(tint,pt(4,4),androidx.compose.ui.geometry.Size(16*u,13*u),
+                    androidx.compose.ui.geometry.CornerRadius(2*u),style=stroke)
+                line(2,20,22,20)
+            }
+            "suporte" in label || "ferramenta" in label -> {
+                line(3,19,13,9); line(5,21,15,11); line(3,19,5,21)
+                drawArc(tint,0f,270f,false,pt(12,2),androidx.compose.ui.geometry.Size(10*u,10*u),style=stroke)
+            }
+            else -> {
+                drawCircle(tint,9*u,style=stroke)
+                drawCircle(tint,5*u,style=stroke)
+                drawCircle(tint,1.5f*u)
+            }
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -216,10 +217,10 @@ internal fun InsightsScreen(
                 Text("Resultado diário acumulado", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    androidx.compose.material3.OutlinedButton(modifier = Modifier.weight(1f), onClick = { section = 2 }) {
+                    androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1.3f), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp), onClick = { section = 2 }) {
                         Text("Evolução e comparação", style = MaterialTheme.typography.labelMedium)
                     }
-                    TextButton(modifier = Modifier.weight(.8f), onClick = { onOpenTransactions(null) }) {
+                    TextButton(modifier = Modifier.weight(.87f), contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp), onClick = { onOpenTransactions(null) }) {
                         Text("Ver extrato do mês", style = MaterialTheme.typography.labelMedium)
                     }
                 }
@@ -485,7 +486,7 @@ internal fun InsightsScreen(
                     if (total > 0) {
                         val colors = MaterialTheme.colorScheme
                         val palette = if (isOverview && br.com.contasalfa.app.LocalReferenceSwatch.current != null) listOf(
-                            colors.primary, Color(0xFF338D76), Color(0xFF367DB4), Color(0xFF604ED1), Color(0xFF956D22), Color(0xFFAF5685)
+                            colors.primary, Color(0xFF319975), Color(0xFF3B82F6), Color(0xFF7354F5), Color(0xFFA17927), Color(0xFFC55078)
                         ) else listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
                         val select: (String) -> Unit = { name ->
                             selectedCategory = name.takeUnless { it == selectedCategory }
@@ -499,16 +500,16 @@ internal fun InsightsScreen(
                                 val focus = selected ?: ranked.first()
                                 androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Analisar gastos") }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     SpendingDonut(chartCategories, total, focus, palette, select, percentage = true)
                                     Column(Modifier.weight(1f)) {
                                         ranked.forEach { category ->
                                             val index = chartCategories.indexOf(category)
                                             val highlighted = category == focus
                                             Row(Modifier.fillMaxWidth()
-                                                .background(if (highlighted) colors.primaryContainer else Color.Transparent,
+                                                .border(1.dp, if (highlighted) colors.primary else Color.Transparent,
                                                     androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                                                .clickable { select(category.category) }.padding(6.dp),
+                                                .clickable { select(category.category) }.padding(horizontal = 6.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Box(Modifier.size(7.dp).background(palette[index % palette.size],
@@ -678,7 +679,7 @@ private fun SpendingDonut(
     }
     val currentSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
     Box(contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(132.dp).pointerInput(categories, sweeps) {
+        Canvas(Modifier.size(if (percentage) 100.dp else 132.dp).pointerInput(categories, sweeps) {
             detectTapGestures { point ->
                 val x = point.x - size.width / 2f
                 val y = point.y - size.height / 2f
@@ -697,12 +698,12 @@ private fun SpendingDonut(
             }
         }) {
             var start = -90f
-            val stroke = Stroke(16.dp.toPx())
+            val stroke = Stroke(if (percentage) 9.dp.toPx() else 16.dp.toPx())
             sweeps.forEachIndexed { index, sweep ->
                 val gap = minOf(2f, sweep / 4f)
                 drawArc(
                     color = palette[index % palette.size].copy(
-                        alpha = if (selected == null || categories[index] == selected) 1f else if (percentage) .85f else .26f,
+                        alpha = if (selected == null || categories[index] == selected) 1f else if (percentage) 1f else .26f,
                     ),
                     startAngle = start + gap / 2,
                     sweepAngle = sweep - gap,

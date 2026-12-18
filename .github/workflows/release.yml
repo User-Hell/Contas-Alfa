@@ -2,16 +2,16 @@ name: Publicar APK oficial
 
 on:
   push:
-    branches: [redesign/estados-vazios]
+    branches: [review/aparencia-arcanum-93]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag da versão a publicar, por exemplo v0.20.7'
+        description: 'Tag da versão a publicar, por exemplo v0.20.8'
         required: true
         type: string
       previous_tag:
         description: 'Tag oficial que servirá de base para testar a atualização'
-        default: 'v0.20.6'
+        default: 'v0.20.7'
         required: true
         type: string
 
@@ -19,7 +19,7 @@ permissions:
   contents: none
 
 concurrency:
-  group: arcanum-release-${{ inputs.tag || 'v0.20.7' }}
+  group: arcanum-release-${{ inputs.tag || 'v0.20.8' }}
   cancel-in-progress: false
 
 jobs:
@@ -27,12 +27,12 @@ jobs:
     permissions:
       contents: write
     if: >-
-      github.ref == 'refs/heads/redesign/estados-vazios' &&
-      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.7]')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.tag == 'v0.20.7' && inputs.previous_tag == 'v0.20.6'))
+      github.ref == 'refs/heads/review/aparencia-arcanum-93' &&
+      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-arcanum-0.20.8]')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag == 'v0.20.8' && inputs.previous_tag == 'v0.20.7'))
     env:
-      TAG: v0.20.7
-      PREVIOUS_TAG: v0.20.6
+      TAG: v0.20.8
+      PREVIOUS_TAG: v0.20.7
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -71,7 +71,7 @@ jobs:
           trap 'rm -f "$ARCANUM_KEYSTORE"' EXIT
           printf '%s' "$ARCANUM_P12_BASE64" | base64 --decode > "$ARCANUM_KEYSTORE"
           unset ARCANUM_P12_BASE64
-          gradle --no-daemon --no-build-cache -Parcanum.testBuildType=release :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest
+          gradle -Parcanum.versionCode=40 -Parcanum.versionName=0.20.8 --no-daemon --no-build-cache -Parcanum.testBuildType=release :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest
           cp app/build/outputs/apk/release/app-release.apk Arcanum.apk
       - name: Download the previously published official APK
         env:

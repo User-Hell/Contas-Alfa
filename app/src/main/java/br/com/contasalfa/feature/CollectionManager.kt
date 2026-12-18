@@ -21,12 +21,14 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
     selected: String?, select: (String?) -> Unit, manage: () -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        FilterChip(selected == null, { select(null) }, { Text("Todas  $total") })
-        collections.forEach { group ->
+        FilterChip(selected == null, { select(null) }, { Text("Todas  $total") },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.onSurface, selectedLabelColor = MaterialTheme.colorScheme.surface))
+        collections.sortedBy { java.text.Normalizer.normalize(it.name.lowercase(), java.text.Normalizer.Form.NFD) }.forEach { group ->
             key(group.id) {
                 FilterChip(selected == group.id, { select(group.id) }, {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(18.dp), group.tint?.let { Color(it) } ?: MaterialTheme.colorScheme.primary)
                         Text("${group.icon?.plus(" ") ?: ""}${group.name}", maxLines = 1,
                             color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
                         Text("${counts[group.id] ?: 0}", style = MaterialTheme.typography.labelSmall)

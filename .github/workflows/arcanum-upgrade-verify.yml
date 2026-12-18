@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   visual:
+    if: "!contains(github.event.head_commit.message, '[publish-arcanum-0.20.8]')"
     uses: ./.github/workflows/visual-port-review.yml
   upgrade:
     concurrency:

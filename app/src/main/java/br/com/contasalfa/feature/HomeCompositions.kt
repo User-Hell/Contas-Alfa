@@ -306,7 +306,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
     val colors = MaterialTheme.colorScheme
     val incomeTint = incomeAccent()
     var focused by rememberSaveable(essential) { mutableStateOf(amounts.lastIndex) }
-    Box(Modifier.fillMaxWidth().height(if (essential) 86.dp else 116.dp)) {
+    Box(Modifier.fillMaxWidth().height(if (essential) 72.dp else 116.dp)) {
         Canvas(Modifier.matchParentSize()) {
             val slot = size.width / amounts.size
             fun y(cents: Long) = size.height * ((upper.toDouble() - cents) / (upper.toDouble() - lower)).toFloat()
@@ -316,7 +316,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
                 val step = if (essential && index in 2..3) 5 - index else index
                 val start = if (total) 0L else levels[step]
                 val end = if (total) budget.plannedBalanceCents else levels[step + 1]
-                val left = slot * (index + .2f)
+                val left = slot * (index + if (essential) .17f else .2f)
                 val tint = when {
                     total -> colors.primary
                     essential && index == 2 -> androidx.compose.ui.graphics.Color(0xFFB58641)
@@ -325,7 +325,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
                     delta < 0 -> colors.error
                     else -> colors.secondary
                 }
-                val barWidth = slot * .6f
+                val barWidth = slot * (if (essential) .66f else .6f)
                 val barHeight = kotlin.math.abs(y(end) - y(start)).coerceAtLeast(2.dp.toPx())
                 val radius = minOf(5.dp.toPx(), barWidth / 2, barHeight / 2)
                 drawRoundRect(
@@ -334,6 +334,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
                     size = Size(barWidth, barHeight),
                     cornerRadius = CornerRadius(radius),
                 )
+                if (essential && total) drawRoundRect(colors.onSurface, Offset(left, minOf(y(start), y(end)).coerceAtMost(size.height - barHeight)), Size(barWidth, barHeight), CornerRadius(radius), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                 if (!total && (!essential || index == 0)) drawLine(colors.outline,
                     Offset(left + slot * .6f, y(end)), Offset(left + slot, y(end)),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)))
@@ -341,7 +342,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
         }
         Row(Modifier.matchParentSize()) {
             amounts.forEachIndexed { index, (label, cents) ->
-                Box(Modifier.weight(1f).height(if (essential) 86.dp else 116.dp).clickable { focused = index }.semantics {
+                Box(Modifier.weight(1f).height(if (essential) 72.dp else 116.dp).clickable { focused = index }.semantics {
                     contentDescription = "$label, ${formatMoney(cents)}"
                     selected = index == focused
                 })

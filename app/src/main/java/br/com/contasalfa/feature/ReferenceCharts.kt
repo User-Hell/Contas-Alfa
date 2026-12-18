@@ -110,7 +110,7 @@ internal fun ReferenceCommitmentClock(calendar: FinancialCalendar?) {
 internal fun ReferenceBalanceTrace(values: List<Long>) {
     if (values.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = "Saldo acumulado por dia" }) {
+    Canvas(Modifier.fillMaxWidth().height(116.dp).semantics { contentDescription = "Saldo acumulado por dia" }) {
         val floor = minOf(values.min(), 0L).toDouble()
         val ceiling = maxOf(values.max().toDouble(), floor + 1.0)
         val extent = size.height - 12.dp.toPx()
@@ -119,11 +119,11 @@ internal fun ReferenceBalanceTrace(values: List<Long>) {
             drawLine(colors.outlineVariant.copy(alpha = .10f), Offset(0f, ratio * size.height), Offset(size.width, ratio * size.height))
         val line = Path().apply {
             values.forEachIndexed { index, amount ->
-                val x = size.width * index / (values.size - 1).coerceAtLeast(1)
+                val x = size.width * index.toFloat() / (values.size - 1).coerceAtLeast(1)
                 if (index == 0) moveTo(x, y(amount)) else lineTo(x, y(amount))
             }
         }
-        drawPath(line, colors.primary, style = Stroke(width = 2.dp.toPx()))
+        drawPath(line, colors.primary, style = Stroke(width = 2.4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 
