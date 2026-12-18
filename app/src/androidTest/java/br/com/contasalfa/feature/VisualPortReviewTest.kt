@@ -125,8 +125,8 @@ class VisualPortReviewTest {
                 }
             } }
         }
-        compose.onNodeWithText("O mês em uma conta").performScrollTo()
-        compose.onNodeWithText("Saldo previsto").assertIsDisplayed()
+        capture("12-inicio")
+        compose.onNodeWithText("Saldo previsto").performScrollTo().assertIsDisplayed()
         capture("09-home")
     }
 
