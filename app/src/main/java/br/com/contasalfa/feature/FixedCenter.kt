@@ -73,7 +73,7 @@ internal fun FixedCenter(
     val visible = items.filter { item ->
         (kind == FixedKind.ALL || item.income == (kind == FixedKind.INCOME)) &&
             (status == FixedStatus.ALL || item.settled == (status == FixedStatus.SETTLED))
-    }.sortedWith(compareBy<FixedCommitment> { it.settled }.thenBy { it.due == null }.thenBy { it.due })
+    }.sortedWith(compareBy<FixedCommitment> { it.due == null }.thenBy { it.due }.thenBy { it.name })
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ArcanumBackButton(onClick = onBack)
@@ -94,34 +94,14 @@ internal fun FixedCenter(
         val colors = MaterialTheme.colorScheme
         val positive = incomeAccent()
         val outstanding = colors.error
-        Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainer,
-            shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Total do mês", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant)
-                    Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineSmall)
-                }
-                Text("${expenses.count { it.settled }} de ${expenses.size} pagas",
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth().height(5.dp).clip(MaterialTheme.shapes.small)
-                    .background(colors.surfaceContainerHighest),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (paid > 0L) Box(Modifier.weight(paid.toFloat()).height(7.dp).background(positive))
-                    if (remaining > 0L) Box(Modifier.weight(remaining.toFloat()).height(7.dp).background(outstanding))
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Pago", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(paid), style = MaterialTheme.typography.labelLarge, color = positive)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Em aberto", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(remaining), style = MaterialTheme.typography.labelLarge, color = outstanding)
-                    }
-                }
+        FinanceCard {
+            Text("Total comprometido em despesas", style = MaterialTheme.typography.labelMedium)
+            Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FixedSummaryValue("Em aberto", remaining, outstanding, Modifier.weight(1f))
+                FixedSummaryValue("Já pago", paid, positive, Modifier.weight(1f))
             }
+            FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
         }
         val active = subscriptions.activeSubscriptions(month)
         val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
@@ -135,7 +115,7 @@ internal fun FixedCenter(
         }
         SectionCard {
             Text("Recorrências", style = MaterialTheme.typography.titleMedium)
-            var choosingStatus by rememberSaveable { mutableStateOf(false) }
+            var choosingFilters by rememberSaveable { mutableStateOf(false) }
             val labels = when (kind) {
                 FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
                 FixedKind.EXPENSES -> listOf("Em aberto", "Todas", "Pagas")
@@ -143,31 +123,23 @@ internal fun FixedCenter(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FixedKind.entries.forEach { option ->
-                        androidx.compose.material3.FilterChip(kind == option, { kind = option },
-                            { Text(option.label, maxLines = 1) })
-                    }
-                }
-                Box {
-                    androidx.compose.material3.OutlinedButton(onClick = { choosingStatus = true }) {
-                        Text("${labels[status.ordinal]} ▾")
-                    }
-                    androidx.compose.material3.DropdownMenu(choosingStatus, { choosingStatus = false }) {
-                        labels.forEachIndexed { index, label ->
-                            androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = {
-                                status = FixedStatus.entries[index]
-                                choosingStatus = false
-                            })
-                        }
-                    }
-                }
+                Text("${kind.label} · ${labels[status.ordinal]}", Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium)
+                androidx.compose.material3.OutlinedButton(onClick = { choosingFilters = true }) { Text("Filtrar") }
             }
+            if (choosingFilters) ArcanumSheet(onDismissRequest = { choosingFilters = false },
+                title = { Text("Filtros de recorrências") },
+                text = {
+                    Text("Tipo")
+                    AlfaSegments(FixedKind.entries.map { it.label }, kind.ordinal) { kind = FixedKind.entries[it] }
+                    Text("Situação")
+                    AlfaSegments(labels, status.ordinal) { status = FixedStatus.entries[it] }
+                },
+                confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })
             if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
-            visible.groupBy { it.income }.forEach { (receipt, group) ->
+            visible.groupBy { it.due }.forEach { (day, group) ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (receipt) "Receitas" else "Despesas", style = MaterialTheme.typography.labelLarge)
+                    Text(day?.format(transactionDateFormat) ?: "Sem data", style = MaterialTheme.typography.labelLarge)
                     Text(group.size.toString(), style = MaterialTheme.typography.labelMedium)
                 }
                 group.forEachIndexed { index, item ->
@@ -259,5 +231,17 @@ private fun FixedAgendaRow(
             modifier = Modifier.semantics {
                 contentDescription = if (item.settled) "Reabrir pagamento: ${item.name}" else "Marcar como pago: ${item.name}"
             })
+    }
+}
+
+
+@Composable
+private fun FixedSummaryValue(label: String, cents: Long, tint: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall, color = tint)
+        }
     }
 }

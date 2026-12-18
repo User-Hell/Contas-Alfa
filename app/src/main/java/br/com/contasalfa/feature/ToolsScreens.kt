@@ -63,8 +63,12 @@ internal enum class ToolPage(val route: String, val title: String, val subtitle:
 
 @Composable
 internal fun ToolsButton(open: () -> Unit) {
-    IconButton(onClick = open, modifier = Modifier.size(48.dp)) {
-        Icon(ArcanumLineIcons.Menu, contentDescription = "Abrir menu Ferramentas")
+    Surface(onClick = open, modifier = Modifier.size(46.dp),
+        shape = RoundedCornerShape(13.dp), color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(ArcanumLineIcons.Menu, contentDescription = "Abrir menu Ferramentas", modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -77,17 +81,16 @@ internal fun ToolsDrawer(
     openDestination: (String) -> Unit, close: () -> Unit, select: (ToolPage) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dark = br.com.contasalfa.app.LocalAlfaDark.current
-    val surface = if (dark) Color(0xFF171A20) else colors.surfaceContainer
-    val field = if (dark) Color(0xFF22262E) else colors.surfaceContainerHigh
-    val muted = if (dark) Color(0xFF9AA1AE) else colors.onSurfaceVariant
+    val surface = colors.surfaceContainer
+    val field = colors.surfaceContainerHigh
+    val muted = colors.onSurfaceVariant
     val icons = ArcanumLineIcons
     val green = incomeAccent()
     val warning = roleColor(ColorRole.WARNING, colors.tertiary)
     ModalDrawerSheet(
         modifier = Modifier.fillMaxWidth(.86f),
         drawerShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp),
-        drawerContainerColor = if (dark) Color(0xFF101318) else colors.surface,
+        drawerContainerColor = colors.background,
         drawerContentColor = colors.onSurface,
     ) {
         val drawerSemantics = if (exposed) Modifier else Modifier.clearAndSetSemantics {}

@@ -1,6 +1,7 @@
 package br.com.contasalfa.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -96,22 +97,23 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
             .padding(horizontal = if (options.floating) AlfaTokens.ScreenPadding else 0.dp, vertical = if (options.floating) 6.dp else 0.dp),
-        shape = RoundedCornerShape(if (options.floating) 22.dp else 0.dp),
-        color = colors.surfaceContainer,
+        shape = if (options.floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
+        color = colors.background,
         border = BorderStroke(.5.dp, colors.outlineVariant),
-        shadowElevation = if (options.floating) 3.dp else 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 4.dp).selectableGroup(),
+            Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 6.dp, vertical = 4.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.tabs.forEach { tab ->
                 val selected = tab == active
-                val tint = if (selected) colors.primary else colors.onSurfaceVariant
+                val tint = if (selected) colors.onPrimary else colors.onBackground
                 Column(
                     Modifier.weight(1f).heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(AlfaTokens.Pill)
+                        .background(if (selected) colors.primary else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
                         .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
@@ -119,7 +121,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArcanumGlassIcon(tab.icon, 30.dp, accent = if (selected) tint else androidx.compose.ui.graphics.Color.Unspecified)
+                    Icon(tab.icon, null, Modifier.size(21.dp), tint = tint)
                     if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         letterSpacing = 0.sp, maxLines = 1,

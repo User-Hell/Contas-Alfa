@@ -494,7 +494,7 @@ private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
     val foreground = if (background.luminance() > .4f) Color.Black else Color.White
     Surface(
         onClick = choose,
-        modifier = Modifier.width(208.dp).height(124.dp).semantics { selected = active },
+        modifier = Modifier.width(258.dp).height(144.dp).semantics { selected = active },
         shape = AlfaTokens.Card,
         color = background,
         contentColor = foreground,
@@ -519,7 +519,7 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
         Column {
             Text("Limite total", style = MaterialTheme.typography.labelSmall)
             Text(limitCents?.let(::formatMoney) ?: "Sem limite cadastrado",
-                style = MaterialTheme.typography.titleMedium)
+                style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
@@ -530,7 +530,7 @@ private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, bu
         InvoiceSummary(invoice, amountModifier = Modifier.testTag("card-current-invoice-total"))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         CreditExposure(exposure, invoice.card.idealUsagePercent)
-        FilledTonalButton(onClick = manage, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = manage, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card) {
             Text("Gerenciar fatura")
         }
     }

@@ -77,8 +77,13 @@ internal fun ArcanumInternalHeader(title: String, onBack: () -> Unit, onAdd: (()
 
 @Composable
 internal fun ArcanumBackButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-        Icon(ArcanumLineIcons.Back, "Voltar")
+    androidx.compose.material3.Surface(onClick = onClick, modifier = modifier.size(46.dp), enabled = enabled,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Icon(ArcanumLineIcons.Back, "Voltar", Modifier.size(20.dp))
+        }
     }
 }
 

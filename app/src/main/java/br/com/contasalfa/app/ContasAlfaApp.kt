@@ -538,7 +538,13 @@ fun ContasAlfaApp(
                                 val sensitivity by model.insightSensitivity.collectAsStateWithLifecycle(
                                     initialValue = br.com.contasalfa.finance.InsightSensitivity(),
                                 )
+                                val insightCalendar = if (analysisRoute == OVERVIEW_ROUTE) {
+                                    remember(model, month) { model.monthCalendar(month) }
+                                        .collectAsStateWithLifecycle(initialValue = null).value
+                                } else null
                                 InsightsScreen(
+                                    calendar = insightCalendar,
+                                    limitUsage = data.homeLimitUsage,
                                     sensitivity = sensitivity,
                                     startsInDiagnostics = analysisRoute == DIAGNOSTICS_ROUTE,
                                     startsInSpending = analysisRoute == SPENDING_ANALYSIS_ROUTE,

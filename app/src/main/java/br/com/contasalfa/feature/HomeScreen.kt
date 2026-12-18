@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Settings
 import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Box
@@ -163,24 +165,11 @@ internal fun HomeScreen(
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            onTools?.let { ToolsButton(it) }
+            Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes") }
+            }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
-            onToggleTheme?.let { toggle ->
-                val dark = LocalAlfaDark.current
-                IconButton(onClick = toggle, modifier = Modifier.semantics {
-                    contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro"
-                }) {
-                    Canvas(Modifier.size(24.dp)) {
-                        val stroke = 2.dp.toPx()
-                        val inset = stroke / 2
-                        val bounds = Size(size.width - stroke, size.height - stroke)
-                        val tint = colors.onSurfaceVariant
-                        drawArc(tint, -90f, if (dark) 180f else -180f, true,
-                            Offset(inset, inset), bounds)
-                        drawCircle(tint, size.minDimension / 2 - inset, style = Stroke(stroke))
-                    }
-                }
-            } ?: IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Ajustes", Modifier.size(24.dp)) }
+            if (onTools != null) ToolsButton(onTools)
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
         var organizing by rememberSaveable { mutableStateOf(false) }
@@ -270,28 +259,57 @@ internal fun HomeScreen(
         if (!privateHome) {
             onPlanTool?.let { PlanNotice(status.planOverrunCents, it, compact = true) }
         }
+        if (layout == HomeLayout.AGENDA && HomeModule.AGENDA in modules) {
+            HomeAgenda(calendar, false, onCalendar, onCalendarDay, agendaList, onAgendaList)
+        }
         var showForecastDetails by rememberSaveable { mutableStateOf(false) }
         SectionCard(Modifier.testTag("home-forecast")) {
             SectionHeading("O mês em uma conta", Icons.Default.List, "Análises", onViewOverview)
-            if (layout == HomeLayout.BENTO) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BentoForecastValue("Saldo real", status.realBalanceCents, Modifier.weight(1f))
-                    BentoForecastValue("A receber", status.futureIncomeCents, Modifier.weight(1f))
-                    BentoForecastValue("A pagar", status.committedCents, Modifier.weight(1f))
+            when (layout) {
+                HomeLayout.BENTO -> {
+                    OverviewLine("Saldo real", "", formatMoney(status.realBalanceCents))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BentoForecastValue("A receber", status.futureIncomeCents, Modifier.weight(1f))
+                        BentoForecastValue("A pagar", -status.periodOpenObligationsCents, Modifier.weight(1f))
+                    }
                 }
-            } else HomeForecastChart(status)
-            if (layout != HomeLayout.BENTO && status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
-                formatMoney(status.committedCents))
-            androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Saldo previsto", style = MaterialTheme.typography.titleSmall)
-                    Text("Inclui entradas previstas e obrigações do mês",
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                HomeLayout.AGENDA -> {
+                    OverviewLine("Saldo real", "", formatMoney(status.realBalanceCents))
+                    val dates = agendaPreviewEvents(calendar).groupBy { it.date }.keys.sorted()
+                    if (dates.isNotEmpty()) {
+                        Text("Datas com valores em aberto", style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            dates.forEach { day ->
+                                Surface(onClick = { onCalendarDay(day) }, shape = RoundedCornerShape(10.dp),
+                                    color = colors.surfaceContainerHigh) {
+                                    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall)
+                                        Text(day.format(java.time.format.DateTimeFormatter.ofPattern("MMM", brazil)),
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                Text(formatMoney(projectedBalance), style = MaterialTheme.typography.titleMedium,
-                    color = if (projectedBalance < 0) colors.error else colors.onSurface)
+                else -> HomeForecastChart(status)
+            }
+            if (layout == HomeLayout.BENTO || layout == HomeLayout.AGENDA) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    color = colors.primary, contentColor = colors.onPrimary) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Saldo previsto", style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(projectedBalance), style = AlfaTokens.ResultAmount.copy(fontSize = 24.sp, lineHeight = 28.sp))
+                    }
+                }
+            } else {
+                if (status.committedCents > 0L) OverviewLine("Valor comprometido", "Obrigações em aberto",
+                    formatMoney(status.committedCents))
+                androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant)
+                OverviewLine("Saldo previsto", "Inclui entradas previstas e obrigações do mês", formatMoney(projectedBalance))
             }
             HomeForecastAction("Quanto posso gastar?") { showSpending = true }
             HomeForecastAction(if (showForecastDetails) "Recolher previsão" else "Detalhar previsão",
@@ -328,6 +346,13 @@ internal fun HomeScreen(
             Box {
                 TextButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
                 DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
+                    onToggleTheme?.let { toggle ->
+                        val dark = LocalAlfaDark.current
+                        DropdownMenuItem(text = { Text(if (dark) "Ativar tema claro" else "Ativar tema escuro") }, onClick = {
+                            layoutMenuOpen = false
+                            toggle()
+                        })
+                    }
                     DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
                         layoutMenuOpen = false
                         organizing = true
@@ -369,7 +394,9 @@ internal fun HomeScreen(
             HomeDensity.BALANCED -> 16.dp
             HomeDensity.SPACIOUS -> 24.dp
         }
-        val visibleModules = modules.filter { it != HomeModule.DUE || onDueTool != null }
+        val visibleModules = modules.filter {
+            (it != HomeModule.DUE || onDueTool != null) && (it != HomeModule.AGENDA || layout != HomeLayout.AGENDA)
+        }
         HomeModuleGrid(visibleModules, display.halfWidth, spacing, renderModule)
         var showDetails by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showDetails = !showDetails }) {

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.app.LocalBottomBarClearance
@@ -56,7 +57,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null,
-    detailId: Long?, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.VIOLET) {
+    detailId: Long?, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.SHOPPING) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
@@ -175,7 +176,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     androidx.activity.compose.BackHandler(enabled = detailId != null) { onProductDetailChanged(null) }
     if (detailId != null && detail == null) {
-        FinanceScreen(title = null, referencePalette = ReferencePalette.VIOLET) {
+        FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             ArcanumInternalHeader("Detalhes do produto", { onProductDetailChanged(null) })
             if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
         }
@@ -196,7 +197,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 update { repository.setProductPhoto(detail.id, null) }
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
-        FinanceScreen(title = null, referencePalette = ReferencePalette.VIOLET) {
+        FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { ArcanumInternalHeader("Detalhes do item", { onProductDetailChanged(null) }) }
                 OutlinedButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
@@ -305,12 +306,21 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         verticalArrangement = Arrangement.spacedBy(AlfaTokens.Gap),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                onTools?.let { ToolsButton(it) }
-                val titleModifier = Modifier.weight(1f)
-                Text("Listas", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
-                    style = AlfaTokens.Title)
-                if (records.isNotEmpty()) Button(onClick = { editorId = 0 }, enabled = !busy) { Text("+ Novo item") }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val titleModifier = Modifier.weight(1f)
+                    Text("Listas", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
+                        style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
+                    onTools?.let { ToolsButton(it) }
+                }
+                Text("Compre com intenção", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (records.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { editorId = 0 }, enabled = !busy, modifier = Modifier.weight(1f),
+                        shape = AlfaTokens.Card) { Text("+ Novo item") }
+                    OutlinedButton(onClick = { showingFilters = true }, modifier = Modifier.weight(1f),
+                        shape = AlfaTokens.Card) { Text("Filtros") }
+                }
             }
         }
         if (loadedRecords == null) {
@@ -324,64 +334,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     primaryLabel = "Novo item", onPrimary = { editorId = 0 })
             }
             return@LazyColumn
-        }
-        item {
-            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
-            val scopedCart = visible.filter { it.status == ListStatus.CART }
-            if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
-                OutlinedButton(enabled = !busy, onClick = {
-                    scopedCartIds = scopedCart.map { it.id }.toLongArray()
-                    purchaseId = SCOPED_CART_DRAFT_ID
-                }) { Text("Revisar itens do recorte") }
-                Text(
-                    "Total no recorte: ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-
-        item {
-            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
-                { collectionId = it }, { managingCollections = true })
-            if (collection != null) Text("Filtrando: ${collection.name}")
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShoppingShortcut("Histórico de aquisições", br.com.contasalfa.app.ArcanumLineIcons.List) {
-                    acquisitionHistory = true
-                }
-                ShoppingShortcut(if (showSummary) "Ocultar resumo" else "Resumo do recorte",
-                    br.com.contasalfa.app.ArcanumLineIcons.Chart) { showSummary = !showSummary }
-            }
-        }
-        if (showSummary) item(key = "shopping-summary") {
-            Column(Modifier.padding(bottom = 12.dp)) {
-                val costs = visible.associate { item ->
-                    item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
-                }
-                val sections = ListStatus.entries.map { status ->
-                    status to visible.filter { it.status == status }.sumOf { costs[it.id] ?: 0L }
-                }
-                val known = sections.sumOf { it.second }
-                val colors = MaterialTheme.colorScheme
-                FinanceCard {
-                    SectionHeading("Resumo de compras", Icons.Outlined.ShoppingCart)
-                    Text(formatMoney(known), style = AlfaTokens.Title)
-                    Text("Total conhecido no recorte", style = MaterialTheme.typography.labelMedium)
-                    if (known > 0) Row(Modifier.fillMaxWidth().height(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        sections.forEach { (status, amount) ->
-                            if (amount > 0) Box(Modifier.weight(amount.toFloat()).fillMaxHeight()
-                                .background(when (status) {
-                                    ListStatus.BOUGHT -> colors.tertiary
-                                    ListStatus.CART -> colors.primary
-                                    else -> colors.secondary
-                                }))
-                        }
-                    }
-                    sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
-                    if (costs.values.any { it == null }) Text("Itens sem preço ficam fora do total.",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
         }
         item(key = "shopping-filters") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,6 +369,54 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
+        item(key = "shopping-stages") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AlfaSegments(listOf("Todos") + ListStatus.entries.map { it.label }, filter?.let { it.ordinal + 1 } ?: 0) {
+                    filter = ListStatus.entries.getOrNull(it - 1)
+                }
+                FinanceCard {
+                    Text("Resumo do recorte", style = MaterialTheme.typography.labelMedium)
+                    val total = visible.sumOf { item ->
+                        if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price ?: 0L else item.price ?: 0L
+                    }
+                    Text(formatMoney(total), style = AlfaTokens.ResultAmount.copy(fontSize = 24.sp, lineHeight = 28.sp))
+                    TextButton(onClick = { showSummary = !showSummary }) {
+                        Text(if (showSummary) "Ocultar resumo" else "Detalhar resumo")
+                    }
+                }
+            }
+        }
+        if (showSummary) item(key = "shopping-summary") {
+            Column(Modifier.padding(bottom = 12.dp)) {
+                val costs = visible.associate { item ->
+                    item.id to (if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price else item.price)
+                }
+                val sections = ListStatus.entries.map { status ->
+                    status to visible.filter { it.status == status }.sumOf { costs[it.id] ?: 0L }
+                }
+                val known = sections.sumOf { it.second }
+                val colors = MaterialTheme.colorScheme
+                FinanceCard {
+                    SectionHeading("Resumo de compras", Icons.Outlined.ShoppingCart)
+                    Text(formatMoney(known), style = AlfaTokens.Title)
+                    Text("Total conhecido no recorte", style = MaterialTheme.typography.labelMedium)
+                    if (known > 0) Row(Modifier.fillMaxWidth().height(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        sections.forEach { (status, amount) ->
+                            if (amount > 0) Box(Modifier.weight(amount.toFloat()).fillMaxHeight()
+                                .background(when (status) {
+                                    ListStatus.BOUGHT -> colors.tertiary
+                                    ListStatus.CART -> colors.primary
+                                    else -> colors.secondary
+                                }))
+                        }
+                    }
+                    sections.forEach { (status, amount) -> OverviewLine(status.label, "", formatMoney(amount)) }
+                    if (costs.values.any { it == null }) Text("Itens sem preço ficam fora do total.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         if (visible.isEmpty()) item {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Nenhum item com esses filtros",
                 "Amplie a busca para ver mais itens da lista.", secondaryLabel = "Limpar busca e filtros",
@@ -426,6 +426,31 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             ShoppingRow(repository, entry, enabled = !busy, projection = projection, onOpen = { onProductDetailChanged(entry.id) },
                 onSimulate = { simulationItemId = entry.id },
                 onPriority = { priority -> update { repository.save(entry.copy(priority = priority)) } }) { status -> changeStatus(entry, status) }
+        }
+        item {
+            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
+            val scopedCart = visible.filter { it.status == ListStatus.CART }
+            if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
+                OutlinedButton(enabled = !busy, onClick = {
+                    scopedCartIds = scopedCart.map { it.id }.toLongArray()
+                    purchaseId = SCOPED_CART_DRAFT_ID
+                }) { Text("Revisar itens do recorte") }
+                Text(
+                    "Total no recorte: ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+
+        item {
+            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
+                { collectionId = it }, { managingCollections = true })
+            if (collection != null) Text("Filtrando: ${collection.name}")
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShoppingShortcut("Histórico de aquisições", br.com.contasalfa.app.ArcanumLineIcons.List) {
+                    acquisitionHistory = true
+                }
+            }
         }
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }
     }
@@ -596,7 +621,7 @@ private fun ShoppingListControls(
                     }
                 } else null,
             )
-            OutlinedButton(onClick = onFilters) { Text(if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)") }
+            if (activeFilters > 0) OutlinedButton(onClick = onFilters) { Text("$activeFilters ativos") }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(

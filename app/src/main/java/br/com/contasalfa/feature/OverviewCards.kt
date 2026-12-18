@@ -43,8 +43,9 @@ internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable Col
         modifier = modifier.fillMaxWidth(),
         shape = AlfaTokens.Card,
         color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
@@ -52,19 +53,23 @@ internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable Col
 internal fun SectionHeading(title: String, icon: ImageVector, action: String? = null, onAction: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!br.com.contasalfa.app.LocalLinha.current) Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (action != null) TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 2.dp)) {
-            Text(action, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Icon(Icons.Default.KeyboardArrowRight, null, Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurface)
+        if (action != null) androidx.compose.material3.FilledTonalButton(onClick = onAction,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+            Text(action, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 @Composable
 internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
-    Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
+    Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { change(month.minusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")

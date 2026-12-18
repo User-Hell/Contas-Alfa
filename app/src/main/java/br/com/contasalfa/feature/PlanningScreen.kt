@@ -629,12 +629,15 @@ internal fun PlanningScreen(
 private fun PlanningTool(title: String, detail: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
     onOpen: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, modifier = modifier.heightIn(min = 86.dp),
-        shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(icon, null, Modifier.size(24.dp), tint = colors.primary)
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(detail, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+    Surface(onClick = onOpen, modifier = modifier.heightIn(min = 64.dp),
+        shape = RoundedCornerShape(12.dp), color = colors.surfaceContainerHigh) {
+        Row(Modifier.padding(horizontal = 9.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(17.dp), tint = colors.primary)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(detail, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            }
         }
     }
 }

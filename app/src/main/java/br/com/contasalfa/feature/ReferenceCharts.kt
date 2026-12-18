@@ -1,0 +1,167 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.incomeAccent
+import br.com.contasalfa.data.CategoryLimit
+import br.com.contasalfa.finance.CalendarEventType
+import br.com.contasalfa.finance.FinancialCalendar
+import br.com.contasalfa.finance.formatMoney
+import java.time.LocalDate
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal data class AgendaPreviewEvent(val date: LocalDate, val band: Int, val title: String, val cents: Long)
+
+internal fun agendaPreviewEvents(calendar: FinancialCalendar?): List<AgendaPreviewEvent> =
+    calendar?.weeks.orEmpty().flatten().filterNotNull().flatMap { day ->
+        day.events.mapNotNull { event ->
+            val band = when (event.type) {
+                CalendarEventType.EXPECTED_INCOME -> 0
+                CalendarEventType.FIXED_DUE, CalendarEventType.INSTALLMENT_DUE -> 1
+                CalendarEventType.INVOICE_DUE -> 2
+                else -> return@mapNotNull null
+            }
+            val remaining = event.remainingCents ?: return@mapNotNull null
+            if (event.includedInInvoice || remaining <= 0) return@mapNotNull null
+            AgendaPreviewEvent(day.date, band, event.title, remaining)
+        }
+    }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReferenceCommitmentClock(calendar: FinancialCalendar?) {
+    val events = agendaPreviewEvents(calendar)
+    if (calendar == null) {
+        Text("Carregando vencimentos…", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    if (events.isEmpty()) {
+        Text("Nenhum compromisso em aberto com data nesta competência.", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val groups = events.groupBy { it.date to it.band }.values.toList()
+    var chosen by rememberSaveable(calendar.period.competence.toString()) { mutableIntStateOf(0) }
+    val selected = chosen.coerceIn(groups.indices)
+    val colors = MaterialTheme.colorScheme
+    val hues = listOf(incomeAccent(), colors.tertiary, colors.primary)
+    val names = listOf("Receber", "Fixos a pagar", "Faturas a pagar")
+    val first = calendar.period.start.toEpochDay()
+    val days = calendar.period.endExclusive.toEpochDay() - first
+    Canvas(Modifier.fillMaxWidth().height(184.dp).semantics { contentDescription = "Relógio de vencimentos da competência" }) {
+        val outer = size.minDimension * .45f
+        val radii = listOf(.56f, .77f, 1f)
+        radii.forEach { fraction ->
+            drawCircle(colors.outline, radius = outer * fraction,
+                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))))
+        }
+        groups.forEachIndexed { index, group ->
+            val event = group.first()
+            val theta = 2 * PI * (event.date.toEpochDay() - first) / days - PI / 2
+            val radius = outer * radii[event.band]
+            val dot = center + Offset(radius * cos(theta).toFloat(), radius * sin(theta).toFloat())
+            drawCircle(hues[event.band], (if (index == selected) 6 else 4).dp.toPx(), dot)
+            if (index == selected) drawCircle(colors.onSurface, 6.dp.toPx(), dot, style = Stroke(1.dp.toPx()))
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEachIndexed { i, name ->
+            Text(name, color = hues[i], style = MaterialTheme.typography.labelSmall)
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        groups.forEachIndexed { i, group ->
+            val event = group.first()
+            FilterChip(i == selected, { chosen = i }, {
+                Text(event.date.dayOfMonth.toString(), Modifier.semantics {
+                    contentDescription = "${event.date.format(transactionDateFormat)} · ${names[event.band]}"
+                })
+            })
+        }
+    }
+    val group = groups[selected]
+    OverviewLine(group.joinToString(", ") { it.title }, group.first().date.format(transactionDateFormat),
+        formatMoney(group.sumOf { it.cents }))
+}
+
+@Composable
+internal fun ReferenceBalanceTrace(values: List<Long>) {
+    if (values.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = "Saldo acumulado por dia" }) {
+        val floor = minOf(values.min(), 0L).toDouble()
+        val ceiling = maxOf(values.max(), 1L).toDouble()
+        val extent = size.height - 12.dp.toPx()
+        fun y(value: Long) = size.height - 6.dp.toPx() - ((value - floor) / (ceiling - floor)).toFloat() * extent
+        for (ratio in listOf(.22f, .5f, .78f))
+            drawLine(colors.outlineVariant, Offset(0f, ratio * size.height), Offset(size.width, ratio * size.height))
+        val line = Path().apply {
+            values.forEachIndexed { index, amount ->
+                val x = size.width * index / (values.size - 1).coerceAtLeast(1)
+                if (index == 0) moveTo(x, y(amount)) else lineTo(x, y(amount))
+            }
+        }
+        drawPath(line, colors.primary, style = Stroke(width = 2.dp.toPx()))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReferenceBudgetAxes(limits: List<Pair<CategoryLimit, Long>>) {
+    val rows = limits.filter { it.first.cents > 0 }
+    if (rows.isEmpty()) {
+        Text("Cadastre um limite para comparar teto, gasto e margem.", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    val focus = chosen.coerceIn(rows.indices)
+    val colors = MaterialTheme.colorScheme
+    val series = rows.map { (limit, spent) -> listOf(limit.cents, spent, limit.cents - spent) }
+    val low = minOf(0L, series.minOf { it.min() }).toDouble()
+    val high = maxOf(1L, series.maxOf { it.max() }).toDouble()
+    Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = "Teto, gasto e margem por categoria" }) {
+        val x = listOf(size.width * .15f, size.width * .50f, size.width * .85f)
+        val pad = 7.dp.toPx()
+        fun y(v: Long) = size.height - pad - ((v - low) / (high - low)).toFloat() * (size.height - pad * 2)
+        x.forEach { drawLine(colors.outlineVariant, Offset(it, 0f), Offset(it, size.height)) }
+        drawLine(colors.outline, Offset(0f, y(0)), Offset(size.width, y(0)))
+        (series.indices.filter { it != focus } + focus).forEach { index ->
+            val values = series[index]
+            val color = if (index != focus) colors.onSurfaceVariant.copy(alpha = .38f)
+                else if (values.last() < 0) colors.error else colors.primary
+            val width = if (index == focus) 3.dp.toPx() else 1.dp.toPx()
+            (0..1).forEach { drawLine(color, Offset(x[it], y(values[it])), Offset(x[it + 1], y(values[it + 1])), width) }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+        listOf("Teto", "Gasto", "Margem").forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        rows.forEachIndexed { index, (limit, _) ->
+            FilterChip(index == focus, { chosen = index }, { Text(limit.name) })
+        }
+    }
+    OverviewLine(rows[focus].first.name, "Margem restante", formatMoney(series[focus].last()))
+}

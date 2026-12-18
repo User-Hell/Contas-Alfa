@@ -22,21 +22,32 @@ import androidx.compose.ui.unit.sp
 
 internal object AlfaTokens {
     val Income = Color(0xFF2FB36D)
-    val ScreenPadding = 22.dp
+    val ScreenPadding = 20.dp
     val Gap = 8.dp
-    val Card = RoundedCornerShape(16.dp)
+    val Card = RoundedCornerShape(18.dp)
     val Sheet = RoundedCornerShape(26.dp)
     val Pill = CircleShape
     private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
     val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
         fontFamily = Display, fontFeatureSettings = "tnum")
-    val Title = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-.35).sp,
+    val Title = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-.35).sp,
         fontWeight = FontWeight.SemiBold)
     val ResultAmount = TextStyle(fontSize = 32.sp, lineHeight = 38.sp,
         fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 }
 
-internal const val DefaultAccent: Int = -6588432
+internal const val OriginalAccent: Int = -6588432
+internal const val DefaultAccent: Int = -14527671
+
+private data class LinhaColors(val canvas: Color, val panel: Color, val raised: Color, val ink: Color, val muted: Color, val accent: Color)
+private fun linha(dark: Boolean) = if (dark) LinhaColors(
+    Color(0xFF23251E), Color(0xFF30322B), Color(0xFF41433B), Color(0xFFF5F1E8), Color(0xFFBDBFB3), Color(0xFFEBAA82),
+) else LinhaColors(
+    Color(0xFFD9E1DE), Color(0xFFF0F2E9), Color(0xFFBACDC3), Color(0xFF172326), Color(0xFF4C605B), Color(0xFF225349),
+)
+
+internal val LocalLinha = staticCompositionLocalOf { false }
+
 
 internal fun readableOn(color: Color): Color {
     val luminance = color.luminance()
@@ -46,12 +57,13 @@ internal fun readableOn(color: Color): Color {
 internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
     val scheme = SchemeTonalSpot(Hct.fromInt(seed), dark, 0.0)
     val base = if (dark) darkColorScheme() else lightColorScheme()
-    val referenceDark = dark && seed == DefaultAccent
+    val referenceDark = dark && seed == OriginalAccent
+    val approved = linha(dark).takeIf { seed == DefaultAccent }
     val primary = if (referenceDark) Color(0xFFAABEFF) else Color(scheme.primaryPalette.tone(if (dark) 80 else 40))
     fun secondary(light: Int, night: Int) = Color(scheme.secondaryPalette.tone(if (dark) night else light))
     fun neutral(light: Int, night: Int) = Color(scheme.neutralPalette.tone(if (dark) night else light))
     fun variant(light: Int, night: Int) = Color(scheme.neutralVariantPalette.tone(if (dark) night else light))
-    return base.copy(
+    val computed = base.copy(
         primary = primary, onPrimary = readableOn(primary),
         primaryContainer = Color(scheme.primaryPalette.tone(if (dark) 30 else 90)),
         onPrimaryContainer = Color(scheme.primaryPalette.tone(if (dark) 90 else 10)),
@@ -81,6 +93,20 @@ internal fun appColorScheme(seed: Int, dark: Boolean): ColorScheme {
         errorContainer = if (dark) Color(0xFF482338) else Color(0xFFFFDCE6),
         onErrorContainer = if (dark) Color(0xFFFFDCE6) else Color(0xFF531126),
     )
+    return approved?.let { p ->
+        computed.copy(
+            primary = p.accent, onPrimary = readableOn(p.accent),
+            primaryContainer = p.raised, onPrimaryContainer = p.ink,
+            background = p.canvas, onBackground = p.ink,
+            surface = p.panel, onSurface = p.ink, onSurfaceVariant = p.muted,
+            surfaceVariant = p.raised, surfaceTint = p.accent,
+            surfaceContainerLowest = p.canvas, surfaceContainerLow = p.panel, surfaceContainer = p.panel,
+            surfaceContainerHigh = p.raised, surfaceContainerHighest = p.raised,
+            surfaceDim = p.canvas, surfaceBright = p.panel,
+            outline = p.muted.copy(alpha = if (dark) .49f else .62f),
+            outlineVariant = p.ink.copy(alpha = if (dark) .15f else .23f),
+        )
+    } ?: computed
 }
 
 internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }
@@ -104,10 +130,19 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
                 readableRoleColor(color, scheme.surface) else color
         }
     }
+    val baseTypography = Typography()
+    val typography = baseTypography.copy(
+        headlineLarge = baseTypography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.65).sp),
+        headlineMedium = baseTypography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.5).sp),
+        titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
+        titleMedium = baseTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.2).sp),
+    )
     CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
-        LocalReferenceTheme provides (dark && seed == DefaultAccent && overrides.isEmpty())) {
+        LocalReferenceTheme provides (dark && seed == OriginalAccent && overrides.isEmpty()),
+        LocalLinha provides (seed == DefaultAccent)) {
         MaterialTheme(
             colorScheme = scheme,
+            typography = typography,
             shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,
                 medium = AlfaTokens.Card, large = AlfaTokens.Card, extraLarge = AlfaTokens.Sheet),
             content = content,
