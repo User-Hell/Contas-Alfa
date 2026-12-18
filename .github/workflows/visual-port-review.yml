@@ -47,9 +47,9 @@ jobs:
           adb shell wm size 390x844
           adb shell wm density 160
           adb shell am instrument -w -r -e class br.com.contasalfa.feature.VisualPortReviewTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
-          grep -F 'OK (9 tests)' results.txt
+          grep -F 'OK (11 tests)' results.txt
           mkdir -p visual-review
-          for name in 01-cascata 02-grafico 03-grafico 04-grafico 05-grafico 06-grafico 07-composicao 08-kyu 09-home 10-fixos 11-listas 12-inicio 13-r4-home 14-r4-analises 15-r4-compras; do
+          for name in 01-cascata 02-grafico 03-grafico 04-grafico 05-grafico 06-grafico 07-composicao 08-kyu 09-home 10-fixos 11-listas 12-inicio 13-r4-home 14-r4-analises 15-r4-compras 16-r4-planejar 17-r4-metas 18-r4-grade; do
             adb exec-out run-as br.com.contasalfa.cadastros.test cat "cache/$name.png" > "visual-review/$name.png"
             test -s "visual-review/$name.png"
             base64 -w 160 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /"

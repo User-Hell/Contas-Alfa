@@ -26,6 +26,10 @@ import kotlinx.coroutines.flow.first
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import br.com.contasalfa.data.ReserveAccount
+import br.com.contasalfa.data.ReserveMovement
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -229,7 +233,7 @@ class VisualPortReviewTest {
 
     @Test fun referenceAnalysis() {
         renderReference(AppTab.ANALYSIS) {
-            InsightsScreen(reference, entries, null, {}, december, {}, {}, limitUsage = usage)
+            InsightsScreen(reference, entries, null, {}, december, {}, {}, limitUsage = usage, onBackToSummary = {}, onTools = {})
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
         capture("14-r4-analises")
@@ -260,11 +264,100 @@ class VisualPortReviewTest {
                 products.asReversed().forEach { repo.createProduct(it, keys[groups.indexOf(it.category)]) }
             }
             renderReference(AppTab.SHOPPING) {
-                ShoppingScreen(repo, 281820, detailId = null, onProductDetailChanged = {}, onTools = {})
+                ShoppingScreen(repo, 281820, detailId = null, onBackToHome = {}, onProductDetailChanged = {}, onTools = {})
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
             capture("15-r4-compras")
+            val view = compose.onNodeWithTag("shopping-view")
+            view.assertIsOff().performClick()
+            view.assertIsOn()
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(products.first().name))
+            capture("18-r4-grade")
+            compose.onNodeWithTag("shopping-list").performScrollToNode(androidx.compose.ui.test.hasTestTag("shopping-view"))
+            view.performClick()
+            view.assertIsOff()
+            val saved = runBlocking { repo.items.first() }
+            check(saved.size == 6 && saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
+                .sumOf { it.price ?: 0L } == 60000L)
+        } finally {
+            showContent {}
+            compose.waitForIdle()
+            db.close()
+        }
+    }
+
+    @Test fun referencePlan() {
+        val plan = reference.copy(categoryLimitBaseCents = 130000, savingsTargetCents = 110000)
+        val budget = br.com.contasalfa.finance.calculateMonthlyBudget(plan, december.atDay(16))
+        check(budget.plannedIncomeCents == 524000L && budget.freeMarginCents == 70510L)
+        var adjusted = false
+        renderReference(AppTab.PLANNING) {
+            PlanningScreen(plan, usage.map { it.first }, entries, emptyList(), usage.map { it.first.name },
+                onMonth = {}, onSaveLimit = { _, _ -> }, showLimits = false, onStatementPaid = {},
+                onSaveSavings = { _, _ -> }, onFixedPaid = { _, _ -> }, onEndFixed = {}, onCreateFixed = {},
+                saving = false, error = null, onBackToHome = {}, onTools = {}, onOpenLimits = {},
+                onAdjustPlan = { adjusted = true })
+        }
+        listOf(70510L, 524000L, 453490L).forEach {
+            compose.onAllNodesWithText(formatMoney(it))[0].assertIsDisplayed()
+        }
+        capture("16-r4-planejar")
+        compose.onNodeWithText("Ajustar plano").performClick()
+        compose.runOnIdle { check(adjusted) }
+        listOf(114490L, 99000L, 130000L, 110000L).forEach {
+            compose.onAllNodesWithText(formatMoney(it))[0].performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test fun referenceGoals() {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity.applicationContext,
+            br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
+        val repo = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
+        val goals = listOf(
+            ReserveAccount("g1", "Notebook Trabalho", 420000, 45000, "HIGH", "ACTIVE", null, desiredMonth = "2027-06"),
+            ReserveAccount("g2", "Viagem Serra Gaúcha", 250000, 30000, "MEDIUM", "ACTIVE", null, desiredMonth = "2027-05"),
+            ReserveAccount("g3", "Fone Referência Studio", 45000, 10000, "HIGH", "ACTIVE", null, desiredMonth = "2027-02"),
+            ReserveAccount("g4", "Reserva Móveis Casa", 300000, 25000, "LOW", "PAUSED", null, desiredMonth = "2027-10"),
+            ReserveAccount("g5", "Curso Arquitetura Web", 120000, 0, "MEDIUM", "COMPLETED", null, desiredMonth = "2026-12"),
+            ReserveAccount("g6", "Console Nova Geração", 350000, 20000, "LOW", "PAUSED", null)
+        )
+        val saved = listOf(185000L, 140000L, 32000L, 90000L, 120000L, 45000L)
+        val deposits = listOf(45000L, 30000L, 15000L, 0L, 20000L, 0L)
+        val days = listOf(14, 12, 12, 1, 5, 1)
+        try {
+            runBlocking {
+                val dao = db.reserveLedgerDao()
+                goals.forEachIndexed { index, account ->
+                    dao.save(account)
+                    val opening = ReserveMovement("opening", account.id, december.atDay(1).minusDays(1).toEpochDay(),
+                        saved[index] - deposits[index])
+                    dao.insert(listOf(opening))
+                    if (deposits[index] > 0L) dao.insert(listOf(ReserveMovement("dec-$index", account.id,
+                        december.atDay(days[index]).toEpochDay(), deposits[index])))
+                }
+            }
+            // The goals module has its own free balance in the HTML.
+            val summary = MonthlySummary(december, 0, 255000, null, netReserveMovementCents = deposits.sum())
+            val budget = br.com.contasalfa.finance.calculateMonthlyBudget(summary, december.atDay(16))
+            check(br.com.contasalfa.data.freeReserveCash(budget) == 145000L)
+            renderReference(AppTab.PLANNING) {
+                GoalLedgerScreen(repo, budget, december, 1, {}, {}, {}, {})
+            }
+            fun awaitValue(value: Long) {
+                compose.waitUntil(15000) { compose.onAllNodesWithText(formatMoney(value)).fetchSemanticsNodes().isNotEmpty() }
+            }
+            awaitValue(612000)
+            awaitValue(110000)
+            compose.onAllNodesWithText(formatMoney(873000))[0].assertIsDisplayed()
+            capture("17-r4-metas")
+            compose.onAllNodesWithText("Notebook Trabalho")[0].performScrollTo().performClick()
+            compose.onNodeWithText("Ver geral").performScrollTo().assertIsDisplayed()
+            awaitValue(185000)
+            compose.onNodeWithText("Ver geral").performClick()
+            awaitValue(612000)
+            compose.onNodeWithText("Pausadas").performScrollTo().performClick()
+            compose.onAllNodesWithText("Console Nova Geração")[0].performScrollTo().assertIsDisplayed()
         } finally {
             showContent {}
             compose.waitForIdle()
