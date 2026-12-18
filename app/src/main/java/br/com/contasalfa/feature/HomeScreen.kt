@@ -242,7 +242,7 @@ internal fun HomeScreen(
             if (linha) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
-                        Text(if (status.neutral || negative) status.label else "${status.label} · ${(status.arc * 100).toInt()}%",
+                        Text(if (status.neutral || negative) status.label else "${status.label} · ${kotlin.math.round(status.arc * 100).toInt()}%",
                             Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall, color = statusColor)
                     }
@@ -317,7 +317,7 @@ internal fun HomeScreen(
                         }
                     }
                 }
-                else -> HomeForecastChart(status)
+                else -> HomeForecastChart(status, essential = layout == HomeLayout.ESSENTIAL)
             }
             if (layout == HomeLayout.BENTO || layout == HomeLayout.AGENDA) {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
@@ -507,7 +507,7 @@ private fun GojoBubble(message: String) {
 private fun HomeAmount(cents: Long, alert: Boolean) {
     val amount = formatMoney(cents)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val size = minOf(if (br.com.contasalfa.app.LocalLinha.current) 34f else 42f, maxWidth.value / (amount.length * .62f))
+        val size = minOf(if (br.com.contasalfa.app.LocalLinha.current) 32f else 42f, maxWidth.value / (amount.length * .62f))
         Text(amount,
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
@@ -532,7 +532,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = label },
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(if (linha) 16.dp else 13.dp),
         color = if (linha) colors.surface else lerp(colors.surface, tint, .10f),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -596,7 +596,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
             stateDescription = when {
                 negative -> "Arco em alerta, sem sobra disponível"
                 status.neutral -> "Arco neutro"
-                else -> "${(status.arc * 100).toInt()}% da sobra disponível"
+                else -> "${kotlin.math.round(status.arc * 100).toInt()}% da sobra disponível"
             }
         },
         contentAlignment = Alignment.TopCenter,
@@ -635,7 +635,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
             ) {
                 if (mascot != null) MascotAvatar(mascot, Modifier.matchParentSize(), framed = false, style = avatar)
                 else if (!negative && !status.neutral) {
-                    Text("${(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
+                    Text("${kotlin.math.round(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
                 } else if (negative) {
                     Text("!", style = MaterialTheme.typography.titleLarge, color = accent)
                 }

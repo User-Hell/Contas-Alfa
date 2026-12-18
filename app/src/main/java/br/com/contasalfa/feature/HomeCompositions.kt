@@ -277,8 +277,14 @@ internal fun HomeAgenda(
 }
 
 @Composable
-internal fun HomeForecastChart(budget: MonthlyBudget) {
-    val amounts = budget.forecastComponents().map { (component, cents) ->
+internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false) {
+    val amounts = if (essential) listOf(
+        "Entradas" to budget.receivedIncomeCents,
+        "Fixos" to -budget.realizedFixedCents,
+        "Aberto" to -budget.periodOpenObligationsCents,
+        "Dia a dia" to -(budget.cashExpenseCents - budget.realizedFixedCents),
+        "Previsto" to budget.plannedBalanceCents,
+    ) else budget.forecastComponents().map { (component, cents) ->
         val label = when (component) {
             ForecastComponent.RECEIVED -> "Entradas recebidas"
             ForecastComponent.EXPECTED -> "Entradas previstas"
@@ -291,10 +297,10 @@ internal fun HomeForecastChart(budget: MonthlyBudget) {
         label to cents
     }
     val levels = amounts.dropLast(1).runningFold(0L) { running, (_, delta) -> running + delta }
-    val lower = minOf(0L, levels.min())
-    val upper = maxOf(1L, levels.max())
+    val lower = minOf(0L, levels.min(), budget.plannedBalanceCents)
+    val upper = maxOf(1L, levels.max(), budget.plannedBalanceCents)
     val colors = MaterialTheme.colorScheme
-    var focused by rememberSaveable { mutableStateOf(amounts.lastIndex) }
+    var focused by rememberSaveable(essential) { mutableStateOf(amounts.lastIndex) }
     Box(Modifier.fillMaxWidth().height(116.dp)) {
         Canvas(Modifier.matchParentSize()) {
             val slot = size.width / amounts.size
@@ -305,7 +311,12 @@ internal fun HomeForecastChart(budget: MonthlyBudget) {
                 val start = if (total) 0L else levels[index]
                 val end = if (total) budget.plannedBalanceCents else levels[index + 1]
                 val left = slot * (index + .2f)
-                val tint = if (delta < 0) colors.error else if (total) colors.tertiary else colors.primary
+                val tint = when {
+                    total -> colors.primary
+                    essential && index == 2 -> colors.tertiary
+                    delta < 0 -> colors.error
+                    else -> colors.secondary
+                }
                 val barWidth = slot * .6f
                 val barHeight = kotlin.math.abs(y(end) - y(start)).coerceAtLeast(2.dp.toPx())
                 val radius = minOf(5.dp.toPx(), barWidth / 2, barHeight / 2)
@@ -327,6 +338,13 @@ internal fun HomeForecastChart(budget: MonthlyBudget) {
                     selected = index == focused
                 })
             }
+        }
+    }
+    if (essential) Row(Modifier.fillMaxWidth()) {
+        amounts.forEachIndexed { index, (label, _) ->
+            Text(label, Modifier.weight(1f).clickable { focused = index },
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall)
         }
     }
     val (label, cents) = amounts[focused]

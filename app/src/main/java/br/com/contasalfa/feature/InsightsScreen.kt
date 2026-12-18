@@ -193,9 +193,15 @@ internal fun InsightsScreen(
                     br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
                         .runningFold(0L) { total, day -> total + day.incomeCents - day.expenseCents }.drop(1)
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Entradas  ${formatMoney(budget.receivedIncomeCents)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium)
+                    Text("Saídas  ${formatMoney(budget.cashExpenseCents)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium)
+                }
                 ReferenceBalanceTrace(daily)
-                Text("Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                androidx.compose.material3.OutlinedButton(onClick = { section = 2 }) { Text("Evolução") }
+                Text("Resultado diário acumulado", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                androidx.compose.material3.OutlinedButton(onClick = { section = 2 }) { Text("Evolução e comparação") }
                 androidx.compose.material3.OutlinedButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
             }
         } else {
