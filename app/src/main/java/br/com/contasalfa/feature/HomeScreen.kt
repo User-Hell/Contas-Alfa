@@ -181,7 +181,7 @@ internal fun HomeScreen(
             .background(swatch.night, RoundedCornerShape(18.dp)).padding(horizontal = 8.dp, vertical = 10.dp)
         Row(Modifier.fillMaxWidth().then(header), verticalAlignment = Alignment.CenterVertically) {
             onTools?.let { ToolsButton(it) }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { MonthPill(month, true, onMonth) }
             if (onToggleTheme != null) {
                 val dark = LocalAlfaDark.current
                 Surface(onClick = onToggleTheme, modifier = Modifier.size(46.dp).semantics {

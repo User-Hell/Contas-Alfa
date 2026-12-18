@@ -318,7 +318,7 @@ class AppNavigationTest {
             activity.setContent {
                 val nav = androidx.navigation.compose.rememberNavController()
                 androidx.compose.runtime.SideEffect { controller = nav }
-                br.com.contasalfa.app.ContasAlfaTheme {
+                br.com.contasalfa.app.ContasAlfaTheme(dark = false) {
                     br.com.contasalfa.app.ContasAlfaApp(nav = nav)
                 }
             }

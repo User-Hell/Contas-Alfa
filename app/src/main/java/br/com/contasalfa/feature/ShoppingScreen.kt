@@ -698,6 +698,8 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
     val goal = goals.firstOrNull { it.account.id == linkedGoal?.goalId }
     val colors = MaterialTheme.colorScheme
+    var showActions by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val compact = entry.status == ListStatus.CART
     val label = when (entry.status) {
         ListStatus.OPEN -> "Adicionar ao carrinho"
         ListStatus.CART -> "Confirmar compra"
@@ -715,6 +717,10 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                         ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
                     goal?.let { Text("Meta: ${it.account.name}", style = MaterialTheme.typography.labelSmall, color = colors.primary) }
                 }
+            }
+            if (compact) IconButton(onClick = { showActions = !showActions }) {
+                Icon(Icons.Default.ArrowDropDown,
+                    if (showActions) "Recolher opções de ${entry.name}" else "Opções de ${entry.name}")
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelLarge)
@@ -737,7 +743,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        if (!compact || showActions) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             ShoppingPriority(entry.priority, enabled, onPriority)
             if (entry.status != ListStatus.BOUGHT) {

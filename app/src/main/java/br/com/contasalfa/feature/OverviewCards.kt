@@ -67,7 +67,10 @@ internal fun SectionHeading(title: String, icon: ImageVector, action: String? = 
 }
 
 @Composable
-internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
+internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) = MonthPill(month, false, change)
+
+@Composable
+internal fun MonthPill(month: YearMonth, showYear: Boolean, change: (YearMonth) -> Unit) {
     Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -75,7 +78,11 @@ internal fun MonthPill(month: YearMonth, change: (YearMonth) -> Unit) {
                 Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
             }
             val monthName = monthLabel(month)
-            val label = monthName.replace(" de ", " ")
+            val label = when {
+                showYear -> monthName.replace(" de ", " ")
+                month.year == br.com.contasalfa.DemoEnvironment.month().year -> monthName.substringBefore(" de ")
+                else -> monthName
+            }
             Text(label, modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

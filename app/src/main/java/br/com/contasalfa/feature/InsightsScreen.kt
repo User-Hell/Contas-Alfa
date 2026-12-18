@@ -174,13 +174,22 @@ internal fun InsightsScreen(
             1 -> "Análise de gastos"
             2 -> "Evolução financeira"
             3 -> "Diagnóstico"
-            else -> "Análises"
+            else -> null
         },
         modifier = modifier,
         referencePalette = if (section == 3) ReferencePalette.CALENDAR else ReferencePalette.SWISS,
         scrollKey = section,
     ) {
-        InsightMonthPicker(month, maxMonth, onMonthChange)
+        if (isOverview) {
+            val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
+            Row(Modifier.fillMaxWidth().background(swatch?.night ?: MaterialTheme.colorScheme.surface,
+                androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Análises", style = MaterialTheme.typography.titleMedium,
+                    color = if (swatch != null) Color(0xFFF5F6F8) else MaterialTheme.colorScheme.onSurface)
+                Box(Modifier.weight(1f)) { InsightMonthPicker(month, maxMonth, onMonthChange) }
+            }
+        } else InsightMonthPicker(month, maxMonth, onMonthChange)
         if (isOverview) {
             val colors = MaterialTheme.colorScheme
             FinanceCard {
@@ -785,7 +794,7 @@ private fun InsightMonthPicker(month: YearMonth, maxMonth: YearMonth, onChange: 
             IconButton(onClick = { onChange(month.minusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mês anterior")
             }
-            Text(monthLabel(month), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+            Text(monthLabel(month).replace(" de ", " "), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium)
             IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < maxMonth) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Próximo mês")
