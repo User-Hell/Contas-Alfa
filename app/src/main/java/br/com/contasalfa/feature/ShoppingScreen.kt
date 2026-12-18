@@ -12,6 +12,11 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -23,6 +28,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShoppingCart
@@ -682,43 +689,59 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
     val bitmap = rememberProductBitmap(photo?.jpeg)
     val linkedGoal by remember(repository, entry.id) { repository.observeProductGoal(entry.id) }.collectAsStateWithLifecycle(null)
     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
-    val estimate = projection.takeUnless { entry.status == ListStatus.BOUGHT }
-    val price = entry.price
+    val goal = goals.firstOrNull { it.account.id == linkedGoal?.goalId }
+    val colors = MaterialTheme.colorScheme
+    val label = when (entry.status) {
+        ListStatus.OPEN -> "Adicionar ao carrinho"
+        ListStatus.CART -> "Confirmar compra"
+        ListStatus.BOUGHT -> "Desmarcar compra"
+    }
     FinanceCard {
-        Row(
-            Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onOpen).padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShoppingThumbnail(bitmap, entry.name, 64.dp)
-            Column(Modifier.weight(1f)) {
-                Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                if (entry.platform.isNotBlank()) Text(entry.platform, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable(enabled = enabled, onClick = onOpen),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShoppingThumbnail(bitmap, entry.name, 48.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    listOf(entry.platform, entry.category).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotBlank)
+                        ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                    goal?.let { Text("Meta: ${it.account.name}", style = MaterialTheme.typography.labelSmall, color = colors.primary) }
+                }
             }
-            Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelLarge)
-        }
-        ShoppingPriority(entry.priority, enabled, onPriority)
-        val metadata = listOfNotNull(entry.platform.takeIf { it.isNotBlank() },
-            entry.category.takeIf { it.isNotBlank() },
-            goals.firstOrNull { it.account.id == linkedGoal?.goalId }?.account?.name?.let { "Meta: $it" })
-        if (metadata.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            metadata.forEach { label ->
-                Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Text(label, Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelLarge)
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(colors.primary)
+                        .combinedClickable(enabled = enabled, onClickLabel = label,
+                            onClick = { onStatus(if (entry.status == ListStatus.CART) ListStatus.BOUGHT else ListStatus.CART) },
+                            onDoubleClick = when (entry.status) {
+                                ListStatus.OPEN -> ({ onStatus(ListStatus.BOUGHT) })
+                                ListStatus.CART -> ({ onStatus(ListStatus.OPEN) })
+                                ListStatus.BOUGHT -> null
+                            })
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (entry.status == ListStatus.OPEN) br.com.contasalfa.app.ArcanumLineIcons.Cart
+                        else if (entry.status == ListStatus.CART) androidx.compose.material.icons.Icons.Default.Check
+                        else br.com.contasalfa.app.ArcanumLineIcons.Back, null,
+                        tint = colors.onPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         }
-        ShoppingStatusSegments(entry.status, enabled, onStatus)
-        if (entry.status != ListStatus.BOUGHT) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(if (estimate != null && price != null) estimate.label(price) else "Estimativa de compra",
-                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onSimulate, enabled = enabled && price != null) { Text("Simular compra") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            ShoppingPriority(entry.priority, enabled, onPriority)
+            if (entry.status != ListStatus.BOUGHT) {
+                OutlinedButton(onClick = onSimulate, enabled = enabled && entry.price != null,
+                    shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Simular compra", style = MaterialTheme.typography.labelSmall)
+                }
             }
+        }
+        if (entry.status != ListStatus.BOUGHT && entry.price != null && projection != null) {
+            Text(projection.label(entry.price), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -804,38 +827,40 @@ internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.
 @Composable
 private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy: Boolean, review: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val income = br.com.contasalfa.app.incomeAccent()
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = lerp(colors.surfaceContainer, colors.primary, .09f)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Seu carrinho", style = MaterialTheme.typography.titleMedium)
-            Text(formatMoney(total), style = AlfaTokens.ResultAmount)
-            Text(if (count == 0) "Nenhum produto no carrinho" else "$count produtos",
-                style = MaterialTheme.typography.bodySmall)
-            if (count > 0 && available != null) {
-                val remaining = available - total
-                Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surfaceContainer) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Disponível agora", style = MaterialTheme.typography.labelMedium)
-                                Text(formatMoney(available))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text("Após a compra", style = MaterialTheme.typography.labelMedium)
-                                Text(formatMoney(remaining), color = if (remaining < 0L) colors.error else colors.onSurface)
-                            }
-                        }
-                        if (available > 0L) LinearProgressIndicator(
-                            progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = if (remaining < 0L) colors.error else colors.primary,
-                            trackColor = income,
-                        )
-                        Text("Estimativa dos preços conhecidos", style = MaterialTheme.typography.bodySmall)
-                    }
+    val remaining = available?.minus(total)
+    FinanceCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", style = MaterialTheme.typography.labelSmall)
+            if (remaining != null) Text(if (remaining >= 0) "CABE AGORA" else "ACIMA DO SALDO",
+                color = if (remaining >= 0) br.com.contasalfa.app.incomeAccent() else colors.error,
+                style = MaterialTheme.typography.labelSmall)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(formatMoney(total), Modifier.weight(1f),
+                style = AlfaTokens.ResultAmount.copy(fontSize = 25.sp, lineHeight = 30.sp))
+            Button(onClick = review, enabled = !busy, shape = AlfaTokens.Card,
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar carrinho") }
+        }
+        if (available != null && remaining != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Disponível agora", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(available), style = MaterialTheme.typography.labelMedium)
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("Após a compra", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(remaining), color = if (remaining < 0L) colors.error else colors.onSurface,
+                        style = MaterialTheme.typography.labelMedium)
                 }
             }
-            if (count > 0) Button(review, Modifier.fillMaxWidth(), enabled = !busy) { Text("Revisar carrinho") }
+            if (available > 0) LinearProgressIndicator(
+                progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = if (remaining < 0) colors.error else colors.primary,
+                trackColor = colors.surfaceContainerHigh,
+            )
         }
     }
 }

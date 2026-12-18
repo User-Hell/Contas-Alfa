@@ -39,7 +39,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Capturar as três telas
+      - name: Capturar as telas revisadas
         run: |
           set -euo pipefail
           source .github/scripts/start-offline-emulator.sh
@@ -55,3 +55,8 @@ jobs:
             test -s "visual-review/$name.png"
             base64 -w 160 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /"
           done
+      - name: Validar navegação e operações de compras
+        run: |
+          set -euo pipefail
+          adb shell am instrument -w -r -e class br.com.contasalfa.data.AppNavigationTest,br.com.contasalfa.feature.PurchaseSimulatorScreenTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee features.txt
+          grep -E 'OK \([1-9][0-9]* tests?\)' features.txt
