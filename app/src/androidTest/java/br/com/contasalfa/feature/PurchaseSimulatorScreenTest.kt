@@ -108,7 +108,8 @@ class PurchaseSimulatorScreenTest {
         try {
             compose.onNodeWithTag("tab-lists").performClick()
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithText("Listas").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().size == 1 &&
+                    compose.onAllNodesWithText("Compras").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onNodeWithText(name).performClick()
