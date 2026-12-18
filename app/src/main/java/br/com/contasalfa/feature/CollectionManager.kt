@@ -17,15 +17,11 @@ import br.com.contasalfa.data.CollectionProduct
 import br.com.contasalfa.data.ShoppingCollection
 
 @Composable
-internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Map<String, Int>,
+internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Map<String, Int>, total: Int,
     selected: String?, select: (String?) -> Unit, manage: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text("Coleções", style = MaterialTheme.typography.titleMedium)
-        androidx.compose.material3.OutlinedButton(onClick = manage) { Text("Gerenciar") }
-    }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected == null, { select(null) }, { Text("Todos") })
+        FilterChip(selected == null, { select(null) }, { Text("Todas  $total") })
         collections.forEach { group ->
             key(group.id) {
                 FilterChip(selected == group.id, { select(group.id) }, {
@@ -38,6 +34,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
                 })
             }
         }
+        OutlinedButton(onClick = manage) { Text("Gerenciar coleções") }
     }
 }
 

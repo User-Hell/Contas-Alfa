@@ -274,10 +274,7 @@ internal fun HomeScreen(
                     Text(status.label, style = MaterialTheme.typography.labelLarge, color = statusColor)
                 }
             }
-            if (obligations > 0) {
-                Text("$paid de $obligations compromissos pagos", Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            }
+
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
@@ -366,6 +363,10 @@ internal fun HomeScreen(
             if (layout != HomeLayout.BENTO) HomeForecastAction("Quanto posso gastar?") { showSpending = true }
             HomeForecastAction(if (showForecastDetails) "Recolher previsão" else "Detalhar previsão",
                 if (showForecastDetails) "⌃" else "⌄") { showForecastDetails = !showForecastDetails }
+            if (obligations > 0) {
+                Text("$paid de $obligations compromissos pagos", Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
             if (showForecastDetails) {
                 OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
                 if (status.futureIncomeCents > 0) {
@@ -630,7 +631,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val diameter = (maxWidth * .74f).coerceAtMost(232.dp)
+        val diameter = (maxWidth * .70f).coerceAtMost(220.dp)
         val linha = br.com.contasalfa.app.LocalLinha.current
         val avatarSize = diameter * if (linha) .46f else .78f
         Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {

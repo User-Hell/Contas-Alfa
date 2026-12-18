@@ -201,8 +201,15 @@ internal fun InsightsScreen(
                 }
                 ReferenceBalanceTrace(daily)
                 Text("Resultado diário acumulado", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                androidx.compose.material3.OutlinedButton(onClick = { section = 2 }) { Text("Evolução e comparação") }
-                androidx.compose.material3.OutlinedButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.material3.OutlinedButton(modifier = Modifier.weight(1f), onClick = { section = 2 }) {
+                        Text("Evolução e comparação", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(modifier = Modifier.weight(.8f), onClick = { onOpenTransactions(null) }) {
+                        Text("Ver extrato do mês", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         } else {
             TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }
@@ -464,7 +471,9 @@ internal fun InsightsScreen(
                     val selected = chartCategories.firstOrNull { it.category == selectedCategory }
                     if (total > 0) {
                         val colors = MaterialTheme.colorScheme
-                        val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
+                        val palette = if (isOverview && br.com.contasalfa.app.LocalReferenceSwatch.current != null) listOf(
+                            colors.primary, Color(0xFF338D76), Color(0xFF367DB4), Color(0xFF604ED1), Color(0xFF956D22), Color(0xFFAF5685)
+                        ) else listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
                         val select: (String) -> Unit = { name ->
                             selectedCategory = name.takeUnless { it == selectedCategory }
                         }
@@ -680,7 +689,7 @@ private fun SpendingDonut(
                 val gap = minOf(2f, sweep / 4f)
                 drawArc(
                     color = palette[index % palette.size].copy(
-                        alpha = if (selected == null || categories[index] == selected) 1f else .26f,
+                        alpha = if (selected == null || categories[index] == selected) 1f else if (percentage) .85f else .26f,
                     ),
                     startAngle = start + gap / 2,
                     sweepAngle = sweep - gap,

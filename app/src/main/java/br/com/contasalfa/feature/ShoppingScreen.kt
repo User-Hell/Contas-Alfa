@@ -100,7 +100,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val categories = remember(list) { list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted() }
     val activeCategory = category?.takeIf { it in categories }
     val platforms = remember(list) {
-        list.map { shoppingStoreLabel(it.platform) }
+        list.map { shoppingStoreLabel(it.platform) }.filter { it.isNotBlank() }
             .distinctBy(::shoppingStoreKey).sortedBy(::shoppingStoreKey)
     }
     val activePlatform = platform?.let(::shoppingStoreKey)
@@ -315,6 +315,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (onTools != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Compras e Coleções", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    ToolsButton(onTools)
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val titleModifier = Modifier.weight(1f)
                     Text("Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
@@ -337,7 +341,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             shape = AlfaTokens.Card) { Text("+ Novo") }
                     }
-                    onTools?.let { ToolsButton(it) }
                 }
             }
         }
@@ -369,7 +372,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
 
         item {
-            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, collection?.id,
+            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, records.size, collection?.id,
                 { collectionId = it }, { managingCollections = true })
             if (collection != null) Text("Filtrando: ${collection.name}")
         }
@@ -384,16 +387,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     onSortChange = { sort = it },
                     visibleCount = visible.size,
                 )
-                if (platforms.size >= 2) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(activePlatform == null, { platform = null }, { Text("Todas as lojas") })
-                        platforms.forEach { store ->
-                            val key = shoppingStoreKey(store)
-                            FilterChip(activePlatform == key, { platform = key.takeUnless { it == activePlatform } },
-                                { Text(store) }, modifier = Modifier.testTag("shopping-store-$store"))
-                        }
-                    }
-                }
             }
         }
         if (showSummary || filter != null || activePlatform != null || collection != null || query.isNotBlank() || priorityFilter != null || activeCategory != null) item(key = "shopping-stages") {
@@ -411,9 +404,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
-        else item(key = "shopping-stages") {
-            TextButton(onClick = { showSummary = true }) { Text("Resumo do recorte") }
-        }
+
         if (showSummary) item(key = "shopping-summary") {
             Column(Modifier.padding(bottom = 12.dp)) {
                 val costs = visible.associate { item ->
@@ -478,6 +469,22 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
                 }
             }
+        }
+        if (!showSummary && filter == null && activePlatform == null && collection == null &&
+            query.isBlank() && priorityFilter == null && activeCategory == null) item(key = "shopping-stages") {
+            TextButton(onClick = { showSummary = true }) { Text("Resumo do recorte") }
+        }
+        item(key = "shopping-stores") {
+                if (platforms.size >= 2) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(activePlatform == null, { platform = null }, { Text("Todas as lojas") })
+                        platforms.forEach { store ->
+                            val key = shoppingStoreKey(store)
+                            FilterChip(activePlatform == key, { platform = key.takeUnless { it == activePlatform } },
+                                { Text(store) }, modifier = Modifier.testTag("shopping-store-$store"))
+                        }
+                    }
+                }
         }
         item {
             ShoppingShortcut("Histórico de aquisições", br.com.contasalfa.app.ArcanumLineIcons.List) {
@@ -844,21 +851,13 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
                 contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar carrinho") }
         }
         if (available != null && remaining != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Disponível agora", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(available), style = MaterialTheme.typography.labelMedium)
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("Após a compra", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(remaining), color = if (remaining < 0L) colors.error else colors.onSurface,
-                        style = MaterialTheme.typography.labelMedium)
-                }
-            }
+            Text("Disponível  ${formatMoney(available)}", style = MaterialTheme.typography.labelMedium)
+            Text("Após compra  ${formatMoney(remaining)}", color = if (remaining < 0L) colors.error else colors.onSurface,
+                style = MaterialTheme.typography.labelMedium)
             if (available > 0) LinearProgressIndicator(
                 progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(4.dp),
-                color = if (remaining < 0) colors.error else colors.primary,
+                color = if (remaining < 0) colors.error else androidx.compose.ui.graphics.Color(0xFF78B7FF),
                 trackColor = colors.surfaceContainerHigh,
             )
         }
