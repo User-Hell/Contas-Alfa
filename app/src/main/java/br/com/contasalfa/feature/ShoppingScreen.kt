@@ -155,7 +155,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     if (showingFilters) {
         ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
-            onClose = { showingFilters = false }) { status, priority, selectedCategory, selectedPlatform ->
+            initialSort = sort, onSort = { sort = it }, onClose = { showingFilters = false }) { status, priority, selectedCategory, selectedPlatform ->
             filter = status
             priorityFilter = priority
             category = selectedCategory
@@ -210,29 +210,33 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ArcanumInternalHeader("Detalhes do item", { onProductDetailChanged(null) }) }
-                OutlinedButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
+            if (onTools != null) ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
+                Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
             }
-            FinanceCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ShoppingThumbnail(bitmap, detail.name, 76.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(detail.name, style = MaterialTheme.typography.titleLarge)
-                        Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineSmall)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ArcanumInternalHeader(detail.name, { onProductDetailChanged(null) }) }
+                TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
+            }
+            Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp))
+                .background(androidx.compose.ui.graphics.Color(0xFF302D40)), contentAlignment = Alignment.Center) {
+                if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else ReferenceItemGlyph(detail.name, Modifier.size(60.dp), androidx.compose.ui.graphics.Color(0xFFAA94FF))
+                Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
+                    FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                        Text(if (photo == null) "Adicionar foto" else "Trocar foto")
                     }
                 }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(detail.name, style = MaterialTheme.typography.titleLarge)
+                val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
+                if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineMedium)
                 ShoppingPriority(detail.priority, !busy) { priority ->
                     update { repository.save(detail.copy(priority = priority)) }
                 }
                 ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                        Text(if (photo == null) "Adicionar foto" else "Trocar foto")
-                    }
-                    if (photo != null) OutlinedButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-                }
                 val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                 if (uri != null) TextButton(onClick = {
                     try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -386,9 +390,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     onQueryChange = { query = it },
                     onFilters = { showingFilters = true },
                     activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size,
-                    sort = sort,
-                    onSortChange = { sort = it },
-                    visibleCount = visible.size, grid = grid, onGrid = { grid = it },
+                    grid = grid, onGrid = { grid = it },
                 )
             }
         }
@@ -450,9 +452,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             if (stageItems.isNotEmpty()) {
                 val collapsed = stage.name in collapsedStages
                 item(key = "shopping-stage-${stage.name}") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Surface(onClick = {
                         collapsedStages = ArrayList(if (collapsed) collapsedStages - stage.name else collapsedStages + stage.name)
-                    }, modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
+                    }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -462,6 +465,23 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             Icon(if (!collapsed) Icons.Default.ArrowDropDown else br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,
                                 if (collapsed) "Expandir" else "Recolher", Modifier.size(18.dp))
                         }
+                    }
+                    if (stage == ListStatus.OPEN) {
+                        var showSort by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { showSort = true }, modifier = Modifier.semantics { contentDescription = "Ordenar lista" }) {
+                        Text(if (sort == ShoppingSort.RECENT) "Padrão ↕" else sort.label, style = MaterialTheme.typography.labelMedium)
+                    }
+                DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                    ShoppingSort.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            onClick = { sort = option; showSort = false },
+                        )
+                    }
+                }
+            }
+                    }
                     }
                 }
                 if (!collapsed && grid) {
@@ -659,11 +679,8 @@ private fun ShoppingListControls(
     onQueryChange: (String) -> Unit,
     onFilters: () -> Unit,
     activeFilters: Int,
-    sort: ShoppingSort,
-    onSortChange: (ShoppingSort) -> Unit,
-    visibleCount: Int, grid: Boolean, onGrid: (Boolean) -> Unit,
+    grid: Boolean, onGrid: (Boolean) -> Unit,
 ) {
-    var showSort by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -712,19 +729,7 @@ private fun ShoppingListControls(
                     }
                 }
             }
-            Box {
-                IconButton(onClick = { showSort = true }, modifier = Modifier.width(32.dp)) {
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Ordenar lista", modifier = Modifier.semantics { stateDescription = "$visibleCount itens · ${sort.label}" })
-                }
-                DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
-                    ShoppingSort.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option.label) },
-                            onClick = { onSortChange(option); showSort = false },
-                        )
-                    }
-                }
-            }
+
         }
     }
 }
@@ -918,15 +923,26 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
 private fun ShoppingSelectionSheet(
     initialStatus: ListStatus?, initialPriority: ListPriority?,
     categories: List<String>, initialCategory: String?, platforms: List<String>, initialPlatform: String?,
+    initialSort: ShoppingSort, onSort: (ShoppingSort) -> Unit,
     onClose: () -> Unit, apply: (ListStatus?, ListPriority?, String?, String?) -> Unit,
 ) {
+    var order by rememberSaveable { mutableStateOf(initialSort) }
     var status by rememberSaveable { mutableStateOf(initialStatus) }
     var priority by rememberSaveable { mutableStateOf(initialPriority) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var platform by rememberSaveable { mutableStateOf(initialPlatform) }
     val statuses = ListStatus.entries
     val priorities = ListPriority.entries
-    ArcanumSheet(onDismissRequest = onClose, title = { Text("Filtros") }, text = {
+    ArcanumSheet(onDismissRequest = onClose, title = { Text("Filtros e ordenação") }, text = {
+        Text("ORDENAR POR", style = MaterialTheme.typography.labelSmall)
+        FinanceCard {
+            ShoppingSort.entries.forEach { option ->
+                Row(Modifier.fillMaxWidth().clickable { order = option }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    RadioButton(selected = order == option, onClick = { order = option })
+                }
+            }
+        }
         Text("Status", style = MaterialTheme.typography.titleMedium)
         FilterChipRow(statuses.map { it.label }, setOf(statuses.indexOfFirst { it == status })) {
             status = statuses[it].takeUnless { selected -> status == selected }
@@ -947,11 +963,11 @@ private fun ShoppingSelectionSheet(
                 platform = shoppingStoreKey(platforms[it]).takeUnless { choice -> choice == platform }
             }
         }
-        OutlinedButton(onClick = { status = null; priority = null; category = null; platform = null }) {
+        OutlinedButton(onClick = { order = ShoppingSort.RECENT; status = null; priority = null; category = null; platform = null }) {
             Text("Limpar seleção")
         }
     }, confirmButton = {
-        SheetButton(onClick = { apply(status, priority, category, platform) }) { Text("Aplicar filtros") }
+        SheetButton(onClick = { onSort(order); apply(status, priority, category, platform) }) { Text("Aplicar filtros") }
     })
 }
 

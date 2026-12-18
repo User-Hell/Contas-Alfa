@@ -329,7 +329,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = income, containerColor = income.copy(alpha = .10f)),
                 enabled = currentMonth && movableGoals.isNotEmpty()) { Text("+  "); Text("Aportar") }
             OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.tertiary, containerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = .10f)),
+                shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color(0xFFE7B0D5), containerColor = androidx.compose.ui.graphics.Color(0xFF30272F)),
                 enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { Text("−  "); Text("Retirar") }
         }
         TextButton(enabled = currentMonth && activeGoals.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
@@ -1007,7 +1007,7 @@ internal fun GoalLedgerScreen(
         ReferenceHeader(back, tools) {
             TextButton(onClick = { selectMonth = !selectMonth }) {
                 Text("Metas de Economia", style = MaterialTheme.typography.titleMedium,
-                    color = androidx.compose.material3.LocalContentColor.current)
+                    color = if (br.com.contasalfa.app.LocalShellDark.current) androidx.compose.ui.graphics.Color(0xFFFFF8E8) else androidx.compose.ui.graphics.Color(0xFF14171F))
             }
         }
         if (selectMonth) MonthPill(month, true, changeMonth)

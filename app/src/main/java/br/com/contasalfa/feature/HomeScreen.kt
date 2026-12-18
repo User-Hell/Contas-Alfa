@@ -518,9 +518,9 @@ private fun GojoBubble(message: String) {
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Text(message, Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurface, style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center, minLines = 1,
-            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

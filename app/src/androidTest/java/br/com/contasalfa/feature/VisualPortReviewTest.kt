@@ -266,8 +266,9 @@ class VisualPortReviewTest {
                 groups.forEachIndexed { i, name -> repo.saveCollection(keys[i], name) }
                 products.asReversed().forEach { repo.createProduct(it, keys[groups.indexOf(it.category)]) }
             }
+            val selectedId = androidx.compose.runtime.mutableStateOf<Long?>(null)
             renderReference(AppTab.SHOPPING) {
-                ShoppingScreen(repo, 281820, detailId = null, onBackToHome = {}, onProductDetailChanged = {}, onTools = {})
+                ShoppingScreen(repo, 281820, detailId = selectedId.value, onBackToHome = {}, onProductDetailChanged = { selectedId.value = it }, onTools = {})
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
@@ -280,6 +281,16 @@ class VisualPortReviewTest {
             compose.onNodeWithTag("shopping-list").performScrollToNode(androidx.compose.ui.test.hasTestTag("shopping-view"))
             view.performClick()
             view.assertIsOff()
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(products.first().name))
+            compose.onNodeWithText(products.first().name).performClick()
+            compose.onNodeWithText("Detalhes do Produto").assertIsDisplayed()
+            capture("19-r5-produto")
+            compose.runOnIdle { selectedId.value = null }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar carrinho"))
+            compose.onNodeWithText("Revisar carrinho").performClick()
+            compose.waitUntil(15000) { compose.onAllNodesWithText("Resumo do carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("2 de 2 produtos selecionados").assertIsDisplayed()
+            capture("20-r5-carrinho")
             val saved = runBlocking { repo.items.first() }
             check(saved.size == 6 && saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
                 .sumOf { it.price ?: 0L } == 60000L)

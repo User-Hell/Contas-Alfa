@@ -239,7 +239,11 @@ internal fun PlanningScreen(
                         else -> onAdjustPlan
                     }
                     Box(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))) {
-                        OverviewLine(label, "", formatMoney(cents))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ReferenceItemGlyph(label, Modifier.size(16.dp), tint)
+                            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall)
+                        }
                     }
                     val share = if (budget.plannedIncomeCents > 0L)
                         limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f) else 0f

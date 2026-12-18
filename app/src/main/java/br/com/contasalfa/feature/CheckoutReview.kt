@@ -167,16 +167,19 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val selectedCount = selectedProducts.size
     val productsReady = selectedCount > 0 && products.size == selectedCount
     BackHandler { back() }
-    FinanceScreen(title = if (reviewingPayment) "Confirmação da compra" else "Revisar compra") {
-        ArcanumBackButton(onClick = ::back, enabled = !busy)
+    FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
+        ReferenceHeader(::back, null) {
+            Text(if (reviewingPayment) "Confirmação da compra" else "Revisar compra", style = MaterialTheme.typography.titleMedium)
+        }
         if (!reviewingPayment) {
             CheckoutSummary(
-                title = "Sua próxima compra", total = productQuote?.principalCents,
+                title = "Resumo do carrinho", total = productQuote?.principalCents,
                 detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
             ) {
                 productQuote?.let { product ->
                     CheckoutMoneyLine("Subtotal", product.subtotalCents)
-                    CheckoutMoneyLine("Frete e desconto", product.adjustmentCents)
+                    CheckoutMoneyLine("Frete", freight.zeroOrMoney())
+                    CheckoutMoneyLine("Desconto", -discount.zeroOrMoney())
                 }
                 TextButton(enabled = !busy, onClick = {
                     items.forEach { selected[it.id] = selectedCount != items.size }
@@ -184,14 +187,16 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     Text(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos")
                 }
             }
-            items.forEach { item ->
-                key(item.id) {
-                    FinanceCard {
+            FinanceCard {
+                Text("Itens no carrinho · $selectedCount", style = MaterialTheme.typography.titleSmall)
+                items.forEach { item ->
+                    key(item.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
-                            Column(Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.titleMedium)
-                                if (item.platform.isNotBlank()) Text(item.platform)
+                            ReferenceItemGlyph(item.name, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                                Text(item.name, style = MaterialTheme.typography.titleSmall)
+                                if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         if (selected[item.id] == true)
@@ -200,9 +205,10 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 }
             }
             FinanceCard {
-                Text("Ajustes da compra", style = MaterialTheme.typography.titleMedium)
-                CheckoutField("Frete", freight, !busy) { freight = it }
-                CheckoutField("Desconto", discount, !busy) { discount = it }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) { CheckoutField("Frete", freight, !busy) { freight = it } }
+                    Box(Modifier.weight(1f)) { CheckoutField("Desconto", discount, !busy) { discount = it } }
+                }
             }
             SheetButton(enabled = productsReady && !busy, onClick = { reviewingPayment = true }) {
                 Text("Continuar para pagamento")
@@ -325,7 +331,7 @@ private fun CheckoutSummary(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-        color = lerp(colors.surfaceContainerHigh, colors.primary, .12f)) {
+        color = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge)
             Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineMedium,

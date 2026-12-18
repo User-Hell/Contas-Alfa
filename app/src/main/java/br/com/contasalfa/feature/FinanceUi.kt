@@ -227,7 +227,7 @@ internal fun ReferenceHeader(
     center: @Composable () -> Unit,
 ) {
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
-    val dark = br.com.contasalfa.app.LocalAlfaDark.current
+    val dark = br.com.contasalfa.app.LocalShellDark.current
     val day = !dark && swatch != null
     val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
     val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)

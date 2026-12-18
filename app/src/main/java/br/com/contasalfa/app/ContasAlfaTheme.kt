@@ -153,6 +153,7 @@ internal val LocalBottomBarClearance = staticCompositionLocalOf { 0.dp }
 
 internal val LocalReferenceTheme = staticCompositionLocalOf { false }
 
+internal val LocalShellDark = staticCompositionLocalOf { true }
 internal val LocalAlfaDark = staticCompositionLocalOf { true }
 
 @Composable
@@ -177,7 +178,7 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
         titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
         titleMedium = baseTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.2).sp),
     )
-    CompositionLocalProvider(LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
+    CompositionLocalProvider(LocalShellDark provides dark, LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
         LocalReferenceTheme provides (dark && seed == OriginalAccent && overrides.isEmpty()),
         LocalReferenceSwatch provides referenceSwatches.firstOrNull { it.seed == seed && overrides.isEmpty() },
         LocalLinha provides (seed == DefaultAccent)) {
