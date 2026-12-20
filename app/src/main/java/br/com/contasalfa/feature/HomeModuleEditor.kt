@@ -46,8 +46,8 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
             true
         }
     })
-    ArcanumSheet(onDismissRequest = close, title = { Text("Organizar ${layout.label}") }, text = {
-        Text("Componentes ativos", style = MaterialTheme.typography.titleMedium)
+    ArcanumSheet(onDismissRequest = close, title = { Text("Organizar módulos") }, text = {
+        Text("Início · ${layout.label}", style = MaterialTheme.typography.labelMedium)
         if (order.isEmpty()) ArcanumEmptyMessage("Nenhum componente selecionado.")
         order.forEachIndexed { index, module ->
             key(module) {
@@ -117,7 +117,7 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         TextButton(onClick = {
             update(layout.originalModules)
             displayDraft = layout.originalDisplay.encode()
-        }) { Text("Restaurar organização original") }
+        }) { Text("Restaurar esta tela") }
     }, confirmButton = { SheetButton(onClick = { apply(order, display) }) { Text("Aplicar") } },
         dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
 }

@@ -188,7 +188,11 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 }
             }
             FinanceCard {
-                Text("Itens no carrinho · $selectedCount", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Itens no carrinho", style = MaterialTheme.typography.titleSmall)
+                    Text(selectedCount.toString(), style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp))
+                }
                 items.forEach { item ->
                     key(item.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -333,9 +337,9 @@ private fun CheckoutSummary(
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
         color = colors.surface) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
-            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineMedium,
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
             Text(detail, style = MaterialTheme.typography.bodySmall)
             scopeLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

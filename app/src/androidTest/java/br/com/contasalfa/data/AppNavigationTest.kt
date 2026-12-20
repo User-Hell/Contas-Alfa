@@ -275,7 +275,7 @@ class AppNavigationTest {
             compose.activityRule.scenario.recreate()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
             editor()
-            compose.onNodeWithText("Restaurar organização original").performScrollTo().performClick()
+            compose.onNodeWithText("Restaurar esta tela").performScrollTo().performClick()
             compose.onNodeWithText("Aplicar").performScrollTo().performClick()
             compose.waitUntil(10_000) {
                 runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO) == HomeLayout.BENTO.originalModules }
@@ -307,6 +307,41 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-lists").assertIsSelected()
         compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
+    }
+
+    @Test
+    fun shoppingUsesThePaletteSelectedInSettings() {
+        org.junit.Assume.assumeTrue(compose.activity.packageName == "br.com.contasalfa.cadastros.test")
+        val prefs = (compose.activity.application as ContasAlfaApplication).preferencesRepository
+        val saved = runBlocking { prefs.backupPreferences() }
+        fun choose(label: String, seed: Int, background: Int, index: Int) {
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(15000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("Abrir menu Ferramentas").performClick()
+            compose.onNodeWithText("Ajustes").performScrollTo().performClick()
+            compose.onNodeWithText("Editar aparência").performScrollTo().performClick()
+            compose.onNodeWithText("Tema e cores").performScrollTo().performClick()
+            compose.onNodeWithText("Claro").performScrollTo().performClick()
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            captureArcanumRoute(index, "seletor-$seed")
+            compose.onNodeWithText("Aplicar aparência").performScrollTo().performClick()
+            compose.waitUntil(15000) { runBlocking { prefs.themeSeeds.first().first == seed } }
+            compose.onNodeWithTag("tab-lists").performClick()
+            compose.waitUntil(15000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
+            val bitmap = compose.onNodeWithTag("shopping-list").captureToImage().asAndroidBitmap()
+            val count = (0 until bitmap.height step 8).sumOf { y ->
+                (0 until bitmap.width step 8).count { x -> bitmap.getPixel(x, y) == background }
+            }
+            check(count > 100) { "Fundo de Compras divergente para $label ($count amostras)" }
+            captureArcanumRoute(index + 1, "compras-$seed")
+        }
+        try {
+            choose("Carbon Gallery", br.com.contasalfa.app.CarbonAccent, 0xFF0E0F11.toInt(), 120)
+            choose("Linha", br.com.contasalfa.app.DefaultAccent, 0xFFD9E1DE.toInt(), 122)
+        } finally {
+            runBlocking { prefs.restorePreferences(saved, true) }
+        }
     }
 
     @Test

@@ -100,14 +100,14 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
     val activeFill = if (day) colors.primary else swatch?.signal ?: colors.primary
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
-            .padding(horizontal = if (!options.floating) 0.dp else if (day) 14.dp else AlfaTokens.ScreenPadding, vertical = if (options.floating) 6.dp else 0.dp),
+            .padding(horizontal = if (!options.floating) 0.dp else 14.dp, vertical = if (options.floating) 6.dp else 0.dp),
         shape = if (options.floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
         color = bar,
         border = BorderStroke(.5.dp, colors.outlineVariant),
         shadowElevation = if (day && options.floating) 6.dp else 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 6.dp, vertical = 4.dp).selectableGroup(),
+            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(6.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -128,15 +128,15 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                         .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
                         .padding(horizontal = 1.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.icon, null, Modifier.size(21.dp), tint = tint)
+                    Icon(tab.icon, null, Modifier.size(20.dp), tint = tint)
                     if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        letterSpacing = 0.sp, maxLines = 1,
+                        fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold)
                 }
             }
         }

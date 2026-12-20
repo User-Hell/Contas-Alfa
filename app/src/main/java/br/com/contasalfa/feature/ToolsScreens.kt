@@ -88,25 +88,30 @@ internal fun ToolsDrawer(
     val green = incomeAccent()
     val warning = roleColor(ColorRole.WARNING, colors.tertiary)
     ModalDrawerSheet(
-        modifier = Modifier.fillMaxWidth(.86f),
-        drawerShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp),
+        modifier = Modifier.widthIn(max = 318.dp).fillMaxWidth(.84f),
+        drawerShape = RoundedCornerShape(0.dp),
         drawerContainerColor = colors.background,
         drawerContentColor = colors.onSurface,
     ) {
         val drawerSemantics = if (exposed) Modifier else Modifier.clearAndSetSemantics {}
-        Column(drawerSemantics.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 18.dp),
+        Column(drawerSemantics.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(42.dp).background(colors.primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Icon(icons.Mark, null, Modifier.size(24.dp), tint = colors.onPrimary)
-                }
-                Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Icon(icons.Shield, null, Modifier.size(22.dp), tint = colors.primary)
+                Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }
             }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = surface) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    Text("Disponível no mês", style = MaterialTheme.typography.labelMedium, color = muted)
-                    Text(available?.let(::formatMoney) ?: "—", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = green)
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = surface) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Disponível real", style = MaterialTheme.typography.labelSmall, color = muted)
+                        Text(available?.let(::formatMoney) ?: "—", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (budget != null && !budget.neutral && budget.realBalanceCents >= 0L) {
+                        Text("${kotlin.math.round(budget.arc * 100).toInt()}% livre",
+                            Modifier.background(field, RoundedCornerShape(14.dp)).padding(8.dp),
+                            style = MaterialTheme.typography.labelSmall, color = green)
+                    }
                 }
             }
             listOf(AppTab.HOME to "Home", AppTab.EXTRACT to "Extrato", AppTab.PLANNING to "Planejar", AppTab.SHOPPING to "Compras")
@@ -117,10 +122,9 @@ internal fun ToolsDrawer(
                             Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
                                 shape = RoundedCornerShape(16.dp), color = if (active) field else surface,
                                 contentColor = if (active) colors.primary else colors.onSurface) {
-                                Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                                    Icon(tab.icon, null, Modifier.size(24.dp), tint = if (active) colors.primary else muted)
-                                    Text(label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(tab.icon, null, Modifier.size(20.dp), tint = if (active) colors.primary else muted)
+                                    Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -193,10 +197,10 @@ private fun DrawerDestination(entry: DrawerEntry, active: Boolean, surface: Colo
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { selected = active },
         shape = RoundedCornerShape(16.dp), color = if (active) surface else Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface) {
-        Row(Modifier.heightIn(min = 54.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            br.com.contasalfa.app.ArcanumGlassIcon(entry.icon, 40.dp, accent = if (active) entry.tint else Color.Unspecified)
-            Text(entry.title, Modifier.weight(1f), fontSize = 16.sp)
+            Icon(entry.icon, null, Modifier.size(18.dp), tint = if (active) entry.tint else MaterialTheme.colorScheme.onSurface)
+            Text(entry.title, Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             entry.summary?.let { Text(it, fontSize = 12.sp, color = muted) }
         }
     }

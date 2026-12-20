@@ -450,6 +450,7 @@ fun ContasAlfaApp(
                         val month = extractMonth?.let(YearMonth::parse) ?: currentMonth
                         ExtractRoute(
                             model, month, filterRequest, categoryFocus, expensesOnly,
+                            onBack = { openTab(AppTab.HOME) },
                             onMonthChange = { extractMonth = it.toString() },
                             onViewOverview = { openReport(month, OVERVIEW_ROUTE) },
                             onViewHistory = { openReport(month, HISTORY_ROUTE) },

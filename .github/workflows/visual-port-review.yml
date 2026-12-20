@@ -63,13 +63,14 @@ jobs:
         run: |
           set -euo pipefail
           adb shell am instrument -w -r -e class br.com.contasalfa.data.AppNavigationTest,br.com.contasalfa.feature.PurchaseSimulatorScreenTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee features.txt
+          grep "ARC_ROUTE=" features.txt > visual-review/routes.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' features.txt
 
       - uses: actions/upload-artifact@v4
         if: always() && github.ref == 'refs/heads/fix/arcanum-r4-paletas'
         with:
           name: Arcanum-Conferencia-Visual-teste
-          retention-days: 1
+          retention-days: 14
           path: |
             Arcanum-Estados-Vazios-Teste.apk
             SHA256SUMS.txt

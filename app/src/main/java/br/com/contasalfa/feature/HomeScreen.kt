@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -178,12 +179,19 @@ internal fun HomeScreen(
     FinanceScreen(title = null) {
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
-            TextButton(onClick = { organizing = true }, modifier = Modifier.fillMaxWidth()
-                .background(colors.surfaceVariant), shape = RoundedCornerShape(0.dp)) {
-                Text("Organizar esta tela", Modifier.fillMaxWidth(), textAlign = TextAlign.End,
-                    color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.fillMaxWidth()) {
+                TextButton(onClick = { organizing = true }, modifier = Modifier.fillMaxWidth()
+                    .layout { measurable, constraints ->
+                        val inset = AlfaTokens.ScreenPadding.roundToPx()
+                        val width = constraints.maxWidth + 2 * inset
+                        val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                        layout(constraints.maxWidth, child.height) { child.placeRelative(-inset, 0) }
+                    }.background(colors.surfaceVariant), shape = RoundedCornerShape(0.dp)) {
+                    Text("Organizar esta tela", Modifier.fillMaxWidth().padding(end = 8.dp), textAlign = TextAlign.End,
+                        color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
             }
-            ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 onTools?.let { ToolsButton(it) }
@@ -221,9 +229,11 @@ internal fun HomeScreen(
                 privacyAction()
             }
         } else Column(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().then(if (!LocalAlfaDark.current) Modifier.background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.surfaceVariant, colors.background))
+            ) else Modifier).padding(bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             AnimatedContent(mascot?.let(phraseFor), label = "Comentário do Kyu") { message ->
                 if (message != null) GojoBubble(message)
@@ -273,7 +283,7 @@ internal fun HomeScreen(
             }
 
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
             QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
             QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1f))
@@ -567,9 +577,9 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
         color = if (linha) colors.surface else lerp(colors.surface, tint, .10f),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labelSize = if (maxWidth < 54.dp) 9.sp else MaterialTheme.typography.labelSmall.fontSize
-            Column(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(if (linha) Modifier.size(32.dp).background(lerp(colors.surface, tint, .10f), RoundedCornerShape(10.dp)).padding(5.dp) else Modifier.size(28.dp)) {
+            val labelSize = if (maxWidth < 54.dp) 9.sp else 10.5.sp
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(if (linha) Modifier.size(34.dp).background(lerp(colors.surface, tint, .10f), RoundedCornerShape(12.dp)).padding(5.dp) else Modifier.size(28.dp)) {
                     val unit = size.width / 24
                     val stroke = 1.8.dp.toPx()
                     fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {

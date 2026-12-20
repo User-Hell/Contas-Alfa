@@ -167,7 +167,6 @@ fun TransactionsScreen(
     val categories = remember(transactions) { transactions.map { it.category }.filter { it != "Sem categoria" }.distinct().sorted() }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
-    var showSearch by rememberSaveable { mutableStateOf(false) }
     val activeCategory = category
     val today = br.com.contasalfa.DemoEnvironment.today()
     val firstDate = firstDay?.takeIf { it in 1..dayCount }?.let { period.start.plusDays(it.toLong() - 1) }
@@ -247,22 +246,52 @@ fun TransactionsScreen(
         modifier = Modifier.fillMaxSize().testTag("ledger-list"),
         contentPadding = PaddingValues(
             start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
-            top = 12.dp, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
+            top = if (onTools == null) 12.dp else 0.dp, bottom = AlfaTokens.ScreenPadding + LocalBottomBarClearance.current,
         ),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                onBack?.let { back ->
-                    ArcanumBackButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail"))
+            if (onTools != null && onMonthChange != null) {
+                ReferenceHeader(onBack, onTools) {
+                    MonthPill(month, true) { target ->
+                        firstDay = null
+                        lastDay = null
+                        onMonthChange(target)
+                    }
                 }
-                Text("Extrato", Modifier.weight(1f), style = AlfaTokens.Title)
-                IconButton(onClick = {
-                    if (showSearch) search = ""
-                    showSearch = !showSearch
-                }) { Icon(if (showSearch) Icons.Default.Close else Icons.Default.Search,
-                    if (showSearch) "Fechar busca" else "Buscar lançamentos") }
-                onTools?.let { ToolsButton(it) }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    onBack?.let { back ->
+                        ArcanumBackButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail"))
+                    }
+                    if (onMonthChange != null) MonthPill(month, true) { target ->
+                        firstDay = null
+                        lastDay = null
+                        onMonthChange(target)
+                    } else Text("Extrato", style = AlfaTokens.Title)
+                    onTools?.let { ToolsButton(it) }
+                }
+            }
+        }
+        if (!loading) item {
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("Buscar lançamento ou categoria…", style = MaterialTheme.typography.bodySmall, maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Default.Search, "Buscar lançamentos") },
+                    trailingIcon = if (search.isNotEmpty()) {
+                        { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
+                    } else null,
+                    modifier = Modifier.weight(1f).testTag("ledger-search"),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                )
                 Box {
                     IconButton(onClick = { exportMenu = true }) {
                         Icon(Icons.Default.MoreVert, "Opções do extrato")
@@ -291,43 +320,6 @@ fun TransactionsScreen(
                 }
             }
         }
-        if (!loading && (showSearch || search.isNotEmpty())) item {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                label = { Text("Buscar lançamentos") },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = if (search.isNotEmpty()) {
-                    { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
-                } else null,
-                modifier = Modifier.fillMaxWidth().testTag("ledger-search"),
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            )
-        }
-        if (onMonthChange != null) item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    fun select(value: YearMonth) {
-                        firstDay = null
-                        lastDay = null
-                        onMonthChange(value)
-                    }
-                    IconButton(onClick = { select(month.minusMonths(1)) }) {
-                        Icon(Icons.Default.KeyboardArrowLeft, "Mês anterior")
-                    }
-                    Text(monthLabel(month), style = MaterialTheme.typography.titleSmall)
-                    IconButton(onClick = { select(month.plusMonths(1)) }) {
-                        Icon(Icons.Default.KeyboardArrowRight, "Próximo mês")
-                    }
-                }
-            }
-        }
         if (loading) {
             item {
                 Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
@@ -341,8 +333,8 @@ fun TransactionsScreen(
                 budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
                 scope = scope.joinToString(" · "),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
                     val tint = MaterialTheme.colorScheme.primary
                     Canvas(Modifier.size(18.dp)) {
                         listOf(.32f, .68f).forEachIndexed { index, fraction ->
@@ -354,6 +346,8 @@ fun TransactionsScreen(
                     Text("Filtros", Modifier.padding(start = 6.dp))
                 }
                 if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
             }
         }
         groups.forEach { (day, entries) ->
@@ -524,10 +518,10 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: Stri
             Text("Resultado das movimentações", style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
             Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
-                color = if (spare < 0) colors.error else colors.onSurface)
+                color = if (spare < 0) colors.error else positive)
             Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth().height(16.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
+            Row(Modifier.fillMaxWidth().height(10.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
                 .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" },
                 horizontalArrangement = Arrangement.Start) {
                 val remaining = spare.coerceAtLeast(0L)

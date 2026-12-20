@@ -217,22 +217,22 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
-            Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp))
+            Box(Modifier.fillMaxWidth().height(204.dp).clip(RoundedCornerShape(18.dp))
                 .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
                 if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else ReferenceItemGlyph(detail.name, Modifier.size(60.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
+                else ReferenceItemGlyph(detail.name, Modifier.size(48.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
                 Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
                     FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                        Text(if (photo == null) "Adicionar foto" else "Trocar foto")
+                        Text("Alterar foto/ícone", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(detail.name, style = MaterialTheme.typography.titleLarge)
+                Text(detail.name, style = MaterialTheme.typography.headlineSmall)
                 val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
                 if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineMedium)
+                Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
                 ShoppingPriority(detail.priority, !busy) { priority ->
                     update { repository.save(detail.copy(priority = priority)) }
                 }
@@ -241,7 +241,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 if (uri != null) TextButton(onClick = {
                     try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                     catch (_: ActivityNotFoundException) { error = "Nenhum aplicativo disponível para abrir o link." }
-                }) { Text("Ver produto") }
+                }) { Text("Ver link") }
             }
             if (detail.status != ListStatus.BOUGHT) FinanceCard {
                 Text("Quando dá para comprar?", style = MaterialTheme.typography.titleMedium)
