@@ -69,7 +69,8 @@ internal fun HistoryScreen(
     val today = br.com.contasalfa.DemoEnvironment.today()
     val budget = calculateMonthlyBudget(summary, today)
     val latestMonth = maxOf(br.com.contasalfa.DemoEnvironment.month(), recentMonths.maxOfOrNull { it.month } ?: month)
-    FinanceScreen(title = "Histórico", modifier = modifier) {
+    FinanceScreen(title = null, modifier = modifier) {
+        ReferenceHeader(LocalPageBack.current, null) { Text("Histórico", style = MaterialTheme.typography.titleMedium) }
         Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
         Row(
             modifier = Modifier.fillMaxWidth(),

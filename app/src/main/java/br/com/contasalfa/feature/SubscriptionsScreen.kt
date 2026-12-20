@@ -52,7 +52,10 @@ internal fun SubscriptionsScreen(
     }
     val next = active.mapNotNull { it.next }.filter { it.due != null }.minByOrNull { checkNotNull(it.due) }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
-        ArcanumInternalHeader("Assinaturas", onBack, if (services.isNotEmpty() && !busy) ({ adding = true }) else null)
+        val modules = rememberScreenModules("Custo das assinaturas", "Próxima cobrança", "Seus serviços")
+        modules.Header("Assinaturas") {
+            ArcanumInternalHeader("Assinaturas", onBack, if (services.isNotEmpty() && !busy) ({ adding = true }) else null)
+        }
         if (services.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Nenhuma assinatura",
                 "Cadastre streaming, apps e planos para ver quanto custam por mês.",
@@ -60,60 +63,75 @@ internal fun SubscriptionsScreen(
             return@FinanceScreen
         }
         val colors = MaterialTheme.colorScheme
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Custo das assinaturas", style = MaterialTheme.typography.titleMedium)
-                AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
-                val monthly = active.sumOf { it.monthlyCents }
-                val yearly = active.sumOf { it.annualCents }
-                Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
-                OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
-                    "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
-                SubscriptionCostBreakdown(active, annual)
-            }
-        }
-        next?.let { item ->
-            SectionCard {
-                OverviewLine("Próxima cobrança", checkNotNull(item.due).format(transactionDateFormat), formatMoney(item.remainingCents))
-                TextButton(onClick = { onManage(item) }) { Text(item.name) }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Seus serviços", style = MaterialTheme.typography.titleMedium)
-            Text(visible.size.toString(), style = MaterialTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant)
-        }
-        FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
-        if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma assinatura neste recorte.")
-        if (visible.isNotEmpty()) SectionCard {
-            visible.forEachIndexed { index, item ->
-                if (index != 0) HorizontalDivider()
-                val expanded = opened == item.id
-                val subtitle = listOfNotNull(item.category, when {
-                    item.endsBefore != null -> "Encerramento em ${monthLabel(item.endsBefore)}"
-                    item.intervalDays == 7 -> "Semanal"
-                    item.intervalDays == 14 -> "Quinzenal"
-                    item.intervalMonths == 1 -> "Mensal"
-                    else -> "A cada ${item.intervalMonths} meses"
-                }, item.next?.due?.takeIf { item in active }?.let { "Próxima: ${it.format(transactionDateFormat)}" })
-                    .joinToString(" · ")
-                OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents), total = false)
-                TextButton(onClick = { opened = item.id.takeUnless { expanded } }) {
-                    Text(if (expanded) "Recolher detalhes" else "Detalhes")
-                }
-                if (expanded) {
-                    OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
-                    TextButton(onClick = onHistory) { Text("Histórico") }
-                    item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
-                    if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
-                        Text("Encerrar assinatura")
-                    } else TextButton(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
+        modules.visible.forEach { index ->
+            androidx.compose.runtime.key(index) {
+                modules.Block(index) {
+                    when (index) {
+                        0 -> {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                color = colors.primaryContainer,
+                                contentColor = colors.onPrimaryContainer,
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Custo das assinaturas", style = MaterialTheme.typography.titleMedium)
+                                    AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
+                                    val monthly = active.sumOf { it.monthlyCents }
+                                    val yearly = active.sumOf { it.annualCents }
+                                    Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
+                                    OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
+                                        "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
+                                    SubscriptionCostBreakdown(active, annual)
+                                }
+                            }
+                        }
+                        1 -> {
+                            next?.let { item ->
+                                SectionCard {
+                                    OverviewLine("Próxima cobrança", checkNotNull(item.due).format(transactionDateFormat), formatMoney(item.remainingCents))
+                                    TextButton(onClick = { onManage(item) }) { Text(item.name) }
+                                }
+                            }
+                        }
+                        2 -> {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("Seus serviços", style = MaterialTheme.typography.titleMedium)
+                                Text(visible.size.toString(), style = MaterialTheme.typography.labelLarge,
+                                    color = colors.onSurfaceVariant)
+                            }
+                            FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
+                            if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma assinatura neste recorte.")
+                            if (visible.isNotEmpty()) SectionCard {
+                                visible.forEachIndexed { index, item ->
+                                    if (index != 0) HorizontalDivider()
+                                    val expanded = opened == item.id
+                                    val subtitle = listOfNotNull(item.category, when {
+                                        item.endsBefore != null -> "Encerramento em ${monthLabel(item.endsBefore)}"
+                                        item.intervalDays == 7 -> "Semanal"
+                                        item.intervalDays == 14 -> "Quinzenal"
+                                        item.intervalMonths == 1 -> "Mensal"
+                                        else -> "A cada ${item.intervalMonths} meses"
+                                    }, item.next?.due?.takeIf { item in active }?.let { "Próxima: ${it.format(transactionDateFormat)}" })
+                                        .joinToString(" · ")
+                                    OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents), total = false)
+                                    TextButton(onClick = { opened = item.id.takeUnless { expanded } }) {
+                                        Text(if (expanded) "Recolher detalhes" else "Detalhes")
+                                    }
+                                    if (expanded) {
+                                        OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
+                                        TextButton(onClick = onHistory) { Text("Histórico") }
+                                        item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
+                                        if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
+                                            Text("Encerrar assinatura")
+                                        } else TextButton(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
+                                    }
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
                 }
             }
         }

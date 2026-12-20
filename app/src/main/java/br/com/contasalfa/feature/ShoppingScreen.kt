@@ -143,6 +143,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
     }
 
+    val shoppingModules = rememberScreenModules("Carrinho", "Coleções", "Busca e filtros")
     val detail = records.firstOrNull { it.id == detailId }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     if (managingCollections) {
@@ -210,98 +211,118 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
-            ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
-                Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
+            val product = rememberScreenModules("Foto", "Produto", "Simulação", "Classificação e vínculos")
+            product.Header("Detalhes do Produto") {
+                ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
+                    Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
+                }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
-            Box(Modifier.fillMaxWidth().height(204.dp).clip(RoundedCornerShape(18.dp))
-                .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
-                if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else ReferenceItemGlyph(detail.name, Modifier.size(48.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
-                Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-                    FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                        Text("Alterar foto/ícone", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(detail.name, style = MaterialTheme.typography.headlineSmall)
-                val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
-                if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
-                ShoppingPriority(detail.priority, !busy) { priority ->
-                    update { repository.save(detail.copy(priority = priority)) }
-                }
-                ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
-                val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
-                if (uri != null) TextButton(onClick = {
-                    try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-                    catch (_: ActivityNotFoundException) { error = "Nenhum aplicativo disponível para abrir o link." }
-                }) { Text("Ver link") }
-            }
-            if (detail.status != ListStatus.BOUGHT) FinanceCard {
-                Text("Quando dá para comprar?", style = MaterialTheme.typography.titleMedium)
-                OverviewLine("Preço estimado", "", detail.price?.let(::formatMoney) ?: "Não informado")
-                monthlyBalance?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
-                detail.price?.let { price ->
-                    val available = monthlyBalance
-                    if (price > 0L && available != null) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            progress = { (available.toDouble() / price).coerceIn(0.0, 1.0).toFloat() },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    projection?.let { Text(it.label(price), style = MaterialTheme.typography.labelMedium) }
-                }
-                OutlinedButton(onClick = { simulationItemId = detail.id }, enabled = !busy && detail.price != null,
-                    modifier = Modifier.fillMaxWidth()) {
-                    Text("Simular compra completa")
-                }
-            }
-            FinanceCard {
-                Text("Classificação e vínculos", style = MaterialTheme.typography.titleMedium)
-                val linkedGoal by remember(repository, detail.id) { repository.observeProductGoal(detail.id) }
-                    .collectAsStateWithLifecycle(null)
-                val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
-                OverviewLine("Loja", "", detail.platform.ifBlank { "Sem loja" })
-                HorizontalDivider()
-                OverviewLine("Categoria", "", detail.category.ifBlank { "Sem categoria" })
-                HorizontalDivider()
-                Text("Meta vinculada", style = MaterialTheme.typography.labelLarge)
-                if (goals.isEmpty() && linkedGoal == null) {
-                    ArcanumEmptyMessage("Crie uma meta para vincular este item.", br.com.contasalfa.app.ArcanumLineIcons.Target)
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    goals.forEach { goal ->
-                        val id = goal.account.id
-                        val selected = linkedGoal?.goalId == id
-                        FilterChip(selected, { update { repository.setProductGoal(detail.id, id.takeUnless { selected }) } },
-                            { Text(goal.account.name) }, enabled = !busy)
-                    }
-                }
-                goals.firstOrNull { it.account.id == linkedGoal?.goalId }?.let {
-                    OverviewLine("Guardado na meta", "", formatMoney(it.savedCents))
-                }
-                if (linkedGoal != null) OutlinedButton(enabled = !busy, onClick = {
-                    update { repository.setProductGoal(detail.id, null) }
-                }) { Text("Remover vínculo com meta") }
-                if (collections.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text("Coleções", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        collections.forEach { group ->
-                            val included = membersByCollection[group.id].orEmpty().any { it.productId == detail.id }
-                            FilterChip(included, { update { repository.setCollectionProduct(group.id, detail.id, !included) } },
-                                { Text(group.name) }, enabled = !busy)
+            product.visible.forEach { index ->
+                androidx.compose.runtime.key(index) {
+                    product.Block(index) {
+                        when (index) {
+                            0 -> {
+                                Box(Modifier.fillMaxWidth().height(204.dp).clip(RoundedCornerShape(18.dp))
+                                    .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
+                                    if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else ReferenceItemGlyph(detail.name, Modifier.size(48.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
+                                    Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
+                                        FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                                            Text("Alterar foto", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                            1 -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(detail.name, style = MaterialTheme.typography.headlineSmall)
+                                    val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
+                                    if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
+                                    ShoppingPriority(detail.priority, !busy) { priority ->
+                                        update { repository.save(detail.copy(priority = priority)) }
+                                    }
+                                    ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
+                                    val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
+                                    if (uri != null) TextButton(onClick = {
+                                        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                        catch (_: ActivityNotFoundException) { error = "Nenhum aplicativo disponível para abrir o link." }
+                                    }) { Text("Ver link") }
+                                }
+                            }
+                            2 -> {
+                                if (detail.status != ListStatus.BOUGHT) FinanceCard {
+                                    Text("Quando dá para comprar?", style = MaterialTheme.typography.titleMedium)
+                                    OverviewLine("Preço estimado", "", detail.price?.let(::formatMoney) ?: "Não informado")
+                                    monthlyBalance?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
+                                    detail.price?.let { price ->
+                                        val available = monthlyBalance
+                                        if (price > 0L && available != null) {
+                                            androidx.compose.material3.LinearProgressIndicator(
+                                                progress = { (available.toDouble() / price).coerceIn(0.0, 1.0).toFloat() },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                        projection?.let { Text(it.label(price), style = MaterialTheme.typography.labelMedium) }
+                                    }
+                                    OutlinedButton(onClick = { simulationItemId = detail.id }, enabled = !busy && detail.price != null,
+                                        modifier = Modifier.fillMaxWidth()) {
+                                        Text("Simular compra completa")
+                                    }
+                                }
+                            }
+                            3 -> {
+                                FinanceCard {
+                                    Text("Classificação e vínculos", style = MaterialTheme.typography.titleMedium)
+                                    val linkedGoal by remember(repository, detail.id) { repository.observeProductGoal(detail.id) }
+                                        .collectAsStateWithLifecycle(null)
+                                    val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
+                                    OverviewLine("Loja", "", detail.platform.ifBlank { "Sem loja" })
+                                    HorizontalDivider()
+                                    OverviewLine("Categoria", "", detail.category.ifBlank { "Sem categoria" })
+                                    HorizontalDivider()
+                                    Text("Meta vinculada", style = MaterialTheme.typography.labelLarge)
+                                    if (goals.isEmpty() && linkedGoal == null) {
+                                        ArcanumEmptyMessage("Crie uma meta para vincular este item.", br.com.contasalfa.app.ArcanumLineIcons.Target)
+                                    }
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        goals.forEach { goal ->
+                                            val id = goal.account.id
+                                            val selected = linkedGoal?.goalId == id
+                                            FilterChip(selected, { update { repository.setProductGoal(detail.id, id.takeUnless { selected }) } },
+                                                { Text(goal.account.name) }, enabled = !busy)
+                                        }
+                                    }
+                                    goals.firstOrNull { it.account.id == linkedGoal?.goalId }?.let {
+                                        OverviewLine("Guardado na meta", "", formatMoney(it.savedCents))
+                                    }
+                                    if (linkedGoal != null) OutlinedButton(enabled = !busy, onClick = {
+                                        update { repository.setProductGoal(detail.id, null) }
+                                    }) { Text("Remover vínculo com meta") }
+                                    if (collections.isNotEmpty()) {
+                                        HorizontalDivider()
+                                        Text("Coleções", style = MaterialTheme.typography.labelLarge)
+                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            collections.forEach { group ->
+                                                val included = membersByCollection[group.id].orEmpty().any { it.productId == detail.id }
+                                                FilterChip(included, { update { repository.setCollectionProduct(group.id, detail.id, !included) } },
+                                                    { Text(group.name) }, enabled = !busy)
+                                            }
+                                        }
+                                    }
+                                    if (detail.notes.isNotBlank()) Text(detail.notes)
+                                    if (detail.expenseId != null) Text("Despesa vinculada")
+                                }
+                            }
+                            else -> Unit
                         }
                     }
                 }
-                if (detail.notes.isNotBlank()) Text(detail.notes)
-                if (detail.expenseId != null) Text("Despesa vinculada")
             }
             FinanceCard {
                 Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
@@ -323,8 +344,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onTools != null) ReferenceHeader(onBackToHome, onTools) {
-                    Text("Compras e Coleções", style = MaterialTheme.typography.titleMedium)
+                if (onTools != null) shoppingModules.Header("Compras e Coleções") {
+                    ReferenceHeader(onBackToHome, onTools) {
+                        Text("Compras e Coleções", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val titleModifier = Modifier.weight(1f)
@@ -363,35 +386,45 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
             return@LazyColumn
         }
-        item {
-            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
-            val scopedCart = visible.filter { it.status == ListStatus.CART }
-            if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
-                OutlinedButton(enabled = !busy, onClick = {
-                    scopedCartIds = scopedCart.map { it.id }.toLongArray()
-                    purchaseId = SCOPED_CART_DRAFT_ID
-                }) { Text("Revisar itens do recorte") }
-                Text(
-                    "Total no recorte: ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
+        shoppingModules.visible.forEach { index ->
+            item(key = "shop-module-$index") {
+                shoppingModules.Block(index) {
+                    when (index) {
+                        0 -> {
 
-        item {
-            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, records.size, collection?.id,
-                { collectionId = it }, { managingCollections = true })
-            if (collection != null) Text("Filtrando: ${collection.name}")
-        }
-        item(key = "shopping-filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShoppingListControls(
-                    query = query,
-                    onQueryChange = { query = it },
-                    onFilters = { showingFilters = true },
-                    activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size,
-                    grid = grid, onGrid = { grid = it },
-                )
+                            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
+                            val scopedCart = visible.filter { it.status == ListStatus.CART }
+                            if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    scopedCartIds = scopedCart.map { it.id }.toLongArray()
+                                    purchaseId = SCOPED_CART_DRAFT_ID
+                                }) { Text("Revisar itens do recorte") }
+                                Text(
+                                    "Total no recorte: ${formatMoney(scopedCart.sumOf { it.price ?: 0L })}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                        1 -> {
+
+                            CollectionGallery(collections, membersByCollection.mapValues { it.value.size }, records.size, collection?.id,
+                                { collectionId = it }, { managingCollections = true })
+                            if (collection != null) Text("Filtrando: ${collection.name}")
+                        }
+                        2 -> {
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ShoppingListControls(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    onFilters = { showingFilters = true },
+                                    activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size,
+                                    grid = grid, onGrid = { grid = it },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
         if (showSummary || filter != null || activePlatform != null || collection != null || query.isNotBlank() || priorityFilter != null || activeCategory != null) item(key = "shopping-stages") {

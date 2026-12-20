@@ -106,6 +106,46 @@ internal fun SettingsScreen(
     val cyan = Color(0xFF22D3EE)
     val green = Color(0xFF34D399)
     val amber = Color(0xFFFBBF24)
+    if (editing) {
+        androidx.activity.compose.BackHandler { editing = false }
+        AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, tools, { editing = false }) { system, light, day, night, semantic ->
+            applyAppearance(system, light, day, night, semantic)
+            editing = false
+        }
+        return
+    }
+    if (sheet == "home-layout") {
+        androidx.activity.compose.BackHandler { sheet = null }
+        FinanceScreen(title = null) {
+            ReferenceHeader({ sheet = null }, tools) {
+                Text("Tela Inicial", style = MaterialTheme.typography.titleMedium)
+            }
+            Text("Quatro presets de fábrica", style = MaterialTheme.typography.labelLarge)
+            HomeLayout.entries.forEach { option ->
+                val active = homeLayout == option
+                Surface(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onHomeLayout(option) },
+                    shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            if (active) Text("Ativo", Modifier.background(MaterialTheme.colorScheme.surfaceVariant,
+                                RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(when (option) {
+                            HomeLayout.ESSENTIAL -> "Saldo, previsão do mês e principais compromissos."
+                            HomeLayout.BENTO -> "Fatura, vencimentos e indicadores em blocos."
+                            HomeLayout.AGENDA -> "Calendário e compromissos do mês."
+                            HomeLayout.ANALYTICAL -> "Fluxo, limites e comparações financeiras."
+                        }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            SheetButton(onClick = { sheet = null }) { Text("Voltar aos ajustes") }
+        }
+        return
+    }
     val groups = listOf(
         "Personalização" to listOfNotNull(
             SettingItem("Aparência", "$theme · Tema e paletas completas", ArcanumLineIcons.Settings, violet) { editing = true },
@@ -142,18 +182,21 @@ internal fun SettingsScreen(
     val border = colors.outlineVariant
     val search = query.trim()
     FinanceScreen(title = null, modifier = Modifier.background(background)) {
-        ReferenceHeader(back, tools) {
-            Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium)
+        val panels = rememberScreenModules(*groups.map { it.first }.toTypedArray())
+        panels.Header("Central de Ajustes") {
+            ReferenceHeader(back, tools) { Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium) }
         }
         if (search.isEmpty()) SettingsIdentity()
         var hasMatches = false
-        groups.forEach { (name, items) ->
+        val order = if (search.isEmpty()) panels.visible else groups.indices.toList()
+        order.forEach { group ->
+            val (name, items) = groups[group]
             val visible = items.filter {
                 search.isEmpty() || "$name ${it.title} ${it.detail}".contains(search, ignoreCase = true)
             }
             if (visible.isNotEmpty()) {
                 hasMatches = true
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                panels.Block(group) {
                     Text(name, color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
                         Column(Modifier.fillMaxWidth()) {
@@ -183,13 +226,8 @@ internal fun SettingsScreen(
         } else if (!hasMatches) Text("Nenhum ajuste encontrado", color = muted)
         error?.let { Text(it, color = colors.error) }
     }
-    if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
-        applyAppearance(system, light, day, night, semantic)
-        editing = false
-    }
     if (sheet != null) {
         val title = when (sheet) {
-            "home-layout" -> "Layout da Home"
             "home" -> "Agenda da Home"
             "kyu" -> "Kyu"
             "icons" -> "Estilo dos ícones"
@@ -197,16 +235,6 @@ internal fun SettingsScreen(
         }
         ArcanumSheet(onDismissRequest = { sheet = null }, title = { Text(title) }, text = {
             when (sheet) {
-                "home-layout" -> Column {
-                    HomeLayout.entries.forEach { option ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(homeLayout == option, role = Role.RadioButton) { onHomeLayout(option) },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(option.label, Modifier.weight(1f))
-                            if (homeLayout == option) Icon(Icons.Default.Check, "Selecionado")
-                        }
-                    }
-                }
                 "home" -> AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) {
                     onAgendaList(it == 1)
                 }
@@ -335,7 +363,7 @@ internal fun SettingsDestination(title: String, supporting: String, onClick: () 
 }
 
 @Composable
-private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, Int>, semantic: SemanticColors, close: () -> Unit,
+private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, Int>, semantic: SemanticColors, tools: (() -> Unit)?, close: () -> Unit,
     apply: (Boolean, Boolean, Int, Int, SemanticColors) -> Unit) {
     val deviceLight = !androidx.compose.foundation.isSystemInDarkTheme()
     var mode by rememberSaveable { mutableIntStateOf(if (system) 2 else if (light) 0 else 1) }
@@ -357,7 +385,8 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
     val palettes = br.com.contasalfa.app.referenceSwatches.map { it.name to it.seed } + listOf("Oceano" to 0xFF126E92.toInt(),
         "Ametista" to 0xFF9253AC.toInt(), "Floresta" to 0xFF228064.toInt(),
         "Grafite" to 0xFF626673.toInt(), "Âmbar" to 0xFFB17620.toInt())
-    ArcanumSheet(onDismissRequest = close, title = { Text("Aparência") }, text = {
+    FinanceScreen(title = null) {
+        ReferenceHeader(close, tools) { Text("Aparência", style = MaterialTheme.typography.titleMedium) }
         AlfaSegments(listOf("Claro", "Escuro", "Sistema"), mode) { mode = it }
         if (mode == 2) {
             Text("Editar variante", style = MaterialTheme.typography.labelLarge)
@@ -366,25 +395,26 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             }
         }
         Text(if (previewLight) "Paleta do tema claro" else "Paleta do tema escuro")
-        palettes.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, color) ->
-                    ContasAlfaTheme(!previewLight, color) {
-                        val colors = MaterialTheme.colorScheme
+        val shell = MaterialTheme.colorScheme
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            palettes.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (name, color) ->
+                        val sample = remember(color, previewLight) { br.com.contasalfa.app.appColorScheme(color, !previewLight) }
                         Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
-                            shape = MaterialTheme.shapes.medium, color = colors.background,
-                            border = androidx.compose.foundation.BorderStroke(if (seed == color) 2.dp else 1.dp,
-                                if (seed == color) colors.primary else colors.outlineVariant)) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Surface(color = colors.surfaceContainerHighest, shape = MaterialTheme.shapes.small) {
-                                    Row(Modifier.fillMaxWidth().padding(8.dp)) {
-                                        Surface(color = colors.primary, shape = CircleShape, modifier = Modifier.size(18.dp)) {}
+                            shape = RoundedCornerShape(14.dp), color = shell.surface,
+                            border = BorderStroke(1.dp, if (seed == color) shell.primary else shell.outlineVariant)) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf(sample.background, sample.surfaceVariant, sample.primary).forEach { swatch ->
+                                        Surface(color = swatch, shape = RoundedCornerShape(5.dp), modifier = Modifier.size(16.dp)) {}
                                     }
                                 }
-                                Text(name)
+                                Text(name, Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -440,7 +470,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             dayRoles = ""
             nightRoles = ""
         }) { Text("Restaurar aparência original") }
-    }, confirmButton = {
         SheetButton(onClick = { apply(mode == 2, if (mode == 2) deviceLight else previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
-    }, dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
+        TextButton(onClick = close) { Text("Cancelar") }
+    }
 }

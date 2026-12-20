@@ -25,14 +25,17 @@ internal fun ArcanumEmptyState(
     onSecondary: (() -> Unit)? = null,
     suggestions: List<String> = emptyList(),
 ) {
+    Surface(modifier.fillMaxWidth(), shape = br.com.contasalfa.app.AlfaTokens.Card,
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     Column(
-        modifier.fillMaxWidth().heightIn(min = 360.dp).padding(top = 20.dp, bottom = 60.dp),
+        Modifier.fillMaxWidth().padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        EmptyIconPlate(icon, compact = false)
-        Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Text(description, Modifier.widthIn(max = 270.dp), fontSize = 15.sp, lineHeight = 20.sp,
+        EmptyIconPlate(icon)
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(description, Modifier.widthIn(max = 270.dp), fontSize = 12.sp, lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (primaryLabel != null && onPrimary != null) {
             Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = CircleShape) {
@@ -49,29 +52,31 @@ internal fun ArcanumEmptyState(
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    }
 }
 
 @Composable
 internal fun ArcanumEmptyMessage(message: String, icon: ImageVector = ArcanumLineIcons.Gauge) {
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        EmptyIconPlate(icon, compact = true)
+        EmptyIconPlate(icon)
         Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun EmptyIconPlate(icon: ImageVector, compact: Boolean) {
-    br.com.contasalfa.app.ArcanumGlassIcon(icon, if (compact) 34.dp else 84.dp)
+private fun EmptyIconPlate(icon: ImageVector) {
+    br.com.contasalfa.app.ArcanumGlassIcon(icon, 34.dp)
 }
 
 @Composable
 internal fun ArcanumInternalHeader(title: String, onBack: () -> Unit, onAdd: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ArcanumBackButton(onBack)
-        Text(title, Modifier.weight(1f), style = br.com.contasalfa.app.AlfaTokens.Title)
-        if (onAdd != null) IconButton(onClick = onAdd) { Icon(ArcanumLineIcons.Plus, "Adicionar") }
+    ReferenceHeader(onBack, null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            if (onAdd != null) IconButton(onClick = onAdd) { Icon(ArcanumLineIcons.Plus, "Adicionar") }
+        }
     }
 }
 

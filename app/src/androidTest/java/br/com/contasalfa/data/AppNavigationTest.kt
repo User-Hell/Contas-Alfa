@@ -325,6 +325,9 @@ class AppNavigationTest {
             captureArcanumRoute(index, "seletor-$seed")
             compose.onNodeWithText("Aplicar aparência").performScrollTo().performClick()
             compose.waitUntil(15000) { runBlocking { prefs.themeSeeds.first().first == seed } }
+            compose.onNodeWithText("Central de Ajustes").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithContentDescription("Voltar").performClick()
+            compose.waitForIdle()
             compose.onNodeWithTag("tab-lists").performClick()
             compose.waitUntil(15000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()

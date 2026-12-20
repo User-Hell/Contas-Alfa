@@ -180,7 +180,7 @@ internal fun FinanceCard(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(LocalModuleSpacing.current),
             content = content,
         )
     }
@@ -235,6 +235,7 @@ internal fun ReferenceHeader(
     toggle: (() -> Unit)? = null,
     center: @Composable () -> Unit,
 ) {
+    val menu = tools ?: LocalToolsMenu.current
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
     val day = !dark && swatch != null
@@ -259,7 +260,7 @@ internal fun ReferenceHeader(
     }.background(tone).padding(horizontal = AlfaTokens.ScreenPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (back != null) control(back, "Voltar", true)
-        else if (tools != null) control(tools, "Abrir menu Ferramentas", false)
+        else if (menu != null) control(menu, "Abrir menu Ferramentas", false)
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
@@ -276,6 +277,6 @@ internal fun ReferenceHeader(
                     }
                 }
             }
-        } else if (tools != null && back != null) control(tools, "Abrir menu Ferramentas", false)
+        } else if (menu != null && back != null) control(menu, "Abrir menu Ferramentas", false)
     }
 }

@@ -45,12 +45,8 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
     val today = br.com.contasalfa.DemoEnvironment.today()
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     FinanceScreen(title = null, modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = back, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("‹") }
-            Text("Gráficos e indicadores", style = MaterialTheme.typography.titleLarge)
-        }
+        ArcanumInternalHeader("Gráficos e indicadores", back)
         FinanceCard {
-            Text("Gráficos e indicadores", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PreviewFamily.entries.forEach { option ->
                     PreviewChoice(option.label, family == option) { selected = option.name }

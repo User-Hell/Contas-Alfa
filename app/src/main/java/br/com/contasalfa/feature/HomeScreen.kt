@@ -1,7 +1,6 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -180,16 +179,7 @@ internal fun HomeScreen(
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
             Column(Modifier.fillMaxWidth()) {
-                TextButton(onClick = { organizing = true }, modifier = Modifier.fillMaxWidth()
-                    .layout { measurable, constraints ->
-                        val inset = AlfaTokens.ScreenPadding.roundToPx()
-                        val width = constraints.maxWidth + 2 * inset
-                        val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                        layout(constraints.maxWidth, child.height) { child.placeRelative(-inset, 0) }
-                    }.background(colors.surfaceVariant), shape = RoundedCornerShape(0.dp)) {
-                    Text("Organizar esta tela", Modifier.fillMaxWidth().padding(end = 8.dp), textAlign = TextAlign.End,
-                        color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
+                ModuleTrigger { organizing = true }
                 ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
             }
         } else {

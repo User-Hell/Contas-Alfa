@@ -76,7 +76,10 @@ internal fun FixedCenter(
             (status == FixedStatus.ALL || item.settled == (status == FixedStatus.SETTLED))
     }.sortedWith(compareBy<FixedCommitment> { it.due == null }.thenBy { it.due }.thenBy { it.name })
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
-        ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
+        val modules = rememberScreenModules("Total comprometido", "Atalhos", "Recorrências do mês")
+        modules.Header("Fixos e recorrências") {
+            ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onHistory,
@@ -91,74 +94,89 @@ internal fun FixedCenter(
         val colors = MaterialTheme.colorScheme
         val positive = incomeAccent()
         val outstanding = colors.error
-        FinanceCard {
-            Text("Total comprometido em despesas", style = MaterialTheme.typography.labelMedium)
-            Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FixedSummaryValue("Em aberto", remaining, outstanding, Modifier.weight(1f))
-                FixedSummaryValue("Já pago", paid, positive, Modifier.weight(1f))
-            }
-            Surface(onClick = { kind = FixedKind.INCOME }, shape = MaterialTheme.shapes.medium) {
-                FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
-            }
-        }
-        val active = subscriptions.activeSubscriptions(month)
-        val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Button(onClick = { adding = true }) { Text("Nova recorrência") }
-            androidx.compose.material3.FilledTonalButton(onClick = onSubscriptions) { Text("Assinaturas") }
-            androidx.compose.material3.OutlinedButton(onClick = onLimits) { Text("Limites do mês") }
-        }
-        if (active.isNotEmpty()) Text("$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
-            style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        SectionCard {
-            Text("Recorrências do mês", style = MaterialTheme.typography.titleMedium)
-            var choosingFilters by rememberSaveable { mutableStateOf(false) }
-            val labels = when (kind) {
-                FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
-                FixedKind.EXPENSES -> listOf("Em aberto", "Todas", "Pagas")
-                FixedKind.INCOME -> listOf("A receber", "Todas", "Recebidas")
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${kind.label} · ${labels[status.ordinal]}", Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelMedium)
-                androidx.compose.material3.OutlinedButton(onClick = { choosingFilters = true }) { Text("Filtrar") }
-            }
-            if (choosingFilters) ArcanumSheet(onDismissRequest = { choosingFilters = false },
-                title = { Text("Filtros de recorrências") },
-                text = {
-                    Text("Tipo")
-                    AlfaSegments(FixedKind.entries.map { it.label }, kind.ordinal) { kind = FixedKind.entries[it] }
-                    Text("Situação")
-                    AlfaSegments(labels, status.ordinal) { status = FixedStatus.entries[it] }
-                },
-                confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })
-            if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
-            visible.groupBy { it.due }.forEach { (day, group) ->
-                if (day == null) Text("Sem data", style = MaterialTheme.typography.labelLarge)
-                group.forEachIndexed { index, item ->
-                    key(item.id, item.competence) {
-                        if (index > 0) androidx.compose.material3.HorizontalDivider()
-                        val key = "${item.id}:${item.competence}"
-                        val expanded = expandedId == key
-                        FixedAgendaRow(item, !busy, expanded, { expandedId = if (expanded) null else key },
-                            { checked -> onPaid(item, checked) })
-                        if (expanded) {
-                            OverviewLine("Competência", "", monthLabel(item.displayCompetence))
-                            OverviewLine(if (item.income) "Recebido" else "Pago", "", formatMoney(item.paidCents))
-                            OverviewLine(if (item.income) "A receber" else "Em aberto", "", formatMoney(item.remainingCents))
-                            OverviewLine("Previsto", "", formatMoney(item.plannedCents))
-                            item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
-                            TextButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
-                            if (!item.income && item.installment == null) {
-                                val classified = item.seriesId in subscriptionIds
-                                TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
-                                    Text(if (classified) "Remover classificação de assinatura" else "Classificar como assinatura")
+        modules.visible.forEach { index ->
+            androidx.compose.runtime.key(index) {
+                modules.Block(index) {
+                    when (index) {
+                        0 -> {
+                            FinanceCard {
+                                Text("Total comprometido em despesas", style = MaterialTheme.typography.labelMedium)
+                                Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineMedium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FixedSummaryValue("Em aberto", remaining, outstanding, Modifier.weight(1f))
+                                    FixedSummaryValue("Já pago", paid, positive, Modifier.weight(1f))
+                                }
+                                Surface(onClick = { kind = FixedKind.INCOME }, shape = MaterialTheme.shapes.medium) {
+                                    FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
                                 }
                             }
                         }
+                        1 -> {
+                            val active = subscriptions.activeSubscriptions(month)
+                            val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.Button(onClick = { adding = true }) { Text("Nova recorrência") }
+                                androidx.compose.material3.FilledTonalButton(onClick = onSubscriptions) { Text("Assinaturas") }
+                                androidx.compose.material3.OutlinedButton(onClick = onLimits) { Text("Limites do mês") }
+                            }
+                            if (active.isNotEmpty()) Text("$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
+                                style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
+                        2 -> {
+                            SectionCard {
+                                Text("Recorrências do mês", style = MaterialTheme.typography.titleMedium)
+                                var choosingFilters by rememberSaveable { mutableStateOf(false) }
+                                val labels = when (kind) {
+                                    FixedKind.ALL -> listOf("Em aberto", "Todas", "Concluídas")
+                                    FixedKind.EXPENSES -> listOf("Em aberto", "Todas", "Pagas")
+                                    FixedKind.INCOME -> listOf("A receber", "Todas", "Recebidas")
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("${kind.label} · ${labels[status.ordinal]}", Modifier.weight(1f),
+                                        style = MaterialTheme.typography.labelMedium)
+                                    androidx.compose.material3.OutlinedButton(onClick = { choosingFilters = true }) { Text("Filtrar") }
+                                }
+                                if (choosingFilters) ArcanumSheet(onDismissRequest = { choosingFilters = false },
+                                    title = { Text("Filtros de recorrências") },
+                                    text = {
+                                        Text("Tipo")
+                                        AlfaSegments(FixedKind.entries.map { it.label }, kind.ordinal) { kind = FixedKind.entries[it] }
+                                        Text("Situação")
+                                        AlfaSegments(labels, status.ordinal) { status = FixedStatus.entries[it] }
+                                    },
+                                    confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })
+                                if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
+                                visible.groupBy { it.due }.forEach { (day, group) ->
+                                    if (day == null) Text("Sem data", style = MaterialTheme.typography.labelLarge)
+                                    group.forEachIndexed { index, item ->
+                                        key(item.id, item.competence) {
+                                            if (index > 0) androidx.compose.material3.HorizontalDivider()
+                                            val key = "${item.id}:${item.competence}"
+                                            val expanded = expandedId == key
+                                            FixedAgendaRow(item, !busy, expanded, { expandedId = if (expanded) null else key },
+                                                { checked -> onPaid(item, checked) })
+                                            if (expanded) {
+                                                OverviewLine("Competência", "", monthLabel(item.displayCompetence))
+                                                OverviewLine(if (item.income) "Recebido" else "Pago", "", formatMoney(item.paidCents))
+                                                OverviewLine(if (item.income) "A receber" else "Em aberto", "", formatMoney(item.remainingCents))
+                                                OverviewLine("Previsto", "", formatMoney(item.plannedCents))
+                                                item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
+                                                TextButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
+                                                if (!item.income && item.installment == null) {
+                                                    val classified = item.seriesId in subscriptionIds
+                                                    TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
+                                                        Text(if (classified) "Remover classificação de assinatura" else "Classificar como assinatura")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        else -> Unit
                     }
                 }
             }

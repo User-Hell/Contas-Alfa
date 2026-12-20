@@ -2,6 +2,7 @@ package br.com.contasalfa.feature
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -169,7 +170,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     BackHandler { back() }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
         ReferenceHeader(::back, null) {
-            Text(if (reviewingPayment) "Confirmação da compra" else "Revisão do Carrinho", style = MaterialTheme.typography.titleMedium)
+            Text(if (reviewingPayment) "Confirmação Combinada" else "Revisão do Carrinho", style = MaterialTheme.typography.titleMedium)
         }
         if (!reviewingPayment) {
             CheckoutSummary(
@@ -219,17 +220,22 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 Text("Continuar para pagamento")
             }
         } else {
-          CheckoutSummary(
-              title = "Total efetivo", total = preview?.second?.totalCents,
-              detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
-          ) {
-              preview?.second?.let { quote ->
-                  CheckoutMoneyLine("Produtos com frete e desconto", quote.principalCents)
-                  CheckoutMoneyLine("Juros", quote.interestCents)
+          FinanceCard {
+              Text("Marcar como comprado?", style = MaterialTheme.typography.titleLarge)
+              Text(if (selectedCount == 1) "1 item selecionado" else "$selectedCount itens selecionados",
+                  style = MaterialTheme.typography.labelMedium)
+              Text("Quer lançar o gasto?", style = MaterialTheme.typography.bodySmall)
+              listOf(false to "Só marcar como comprado", true to "Marcar e lançar nas finanças").forEach { (value, label) ->
+                  Row(Modifier.fillMaxWidth().selectable(record == value, enabled = !busy,
+                      role = androidx.compose.ui.semantics.Role.RadioButton) { record = value }.heightIn(min = 48.dp),
+                      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                      RadioButton(selected = record == value, onClick = null, enabled = !busy)
+                      Text(label, style = MaterialTheme.typography.bodyMedium)
+                  }
               }
           }
           FinanceCard {
-            Text("Pagamento", style = MaterialTheme.typography.titleLarge)
+            Text("Como foi pago?", style = MaterialTheme.typography.titleMedium)
             if (components.isEmpty()) {
                 Text("À vista")
             } else {
@@ -278,10 +284,6 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 else -> null
             }
             dateError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row {
-                Checkbox(record, { record = it }, enabled = !busy)
-                Text("Registrar nas finanças")
-            }
             if (record) {
                 val linkedGoals = items.filter { selected[it.id] == true }.mapNotNull { goalLinks[it.id] }.toSet()
                 val eligible = goals.filter { it.account.id in linkedGoals }
@@ -320,6 +322,15 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     }
                 }
             }
+          }
+          CheckoutSummary(
+              title = "Total efetivo", total = preview?.second?.totalCents,
+              detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
+          ) {
+              preview?.second?.let { quote ->
+                  CheckoutMoneyLine("Produtos com frete e desconto", quote.principalCents)
+                  CheckoutMoneyLine("Juros", quote.interestCents)
+              }
           }
           SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent &&
               preview != null && limitError == null && blockedInvoice == null && !goalDateError,

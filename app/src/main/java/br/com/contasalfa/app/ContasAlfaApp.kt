@@ -350,7 +350,11 @@ fun ContasAlfaApp(
                 }
             },
         ) { padding ->
-            CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
+            CompositionLocalProvider(
+                LocalBottomBarClearance provides 0.dp,
+                br.com.contasalfa.feature.LocalToolsMenu provides showTools,
+                br.com.contasalfa.feature.LocalPageBack provides { nav.popBackStack(); Unit },
+            ) {
                 NavHost(
                     nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
                     enterTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeIn(tween(135)) else EnterTransition.None },
@@ -696,7 +700,10 @@ fun ContasAlfaApp(
                     }
 
                     composable("backup-settings") {
-                        FinanceScreen(title = "Backup e restauração") {
+                        FinanceScreen(title = null) {
+                            br.com.contasalfa.feature.ReferenceHeader({ nav.popBackStack() }, showTools) {
+                                Text("Backup e restauração", style = MaterialTheme.typography.titleMedium)
+                            }
                             if (br.com.contasalfa.DemoEnvironment.active) {
                                 br.com.contasalfa.feature.DemoDataUnavailable()
                             } else DataSettings(model.backups)
@@ -704,7 +711,10 @@ fun ContasAlfaApp(
                     }
 
                     composable("storage-settings") {
-                        FinanceScreen(title = "Dados e aplicativo") {
+                        FinanceScreen(title = null) {
+                            br.com.contasalfa.feature.ReferenceHeader({ nav.popBackStack() }, showTools) {
+                                Text("Dados e aplicativo", style = MaterialTheme.typography.titleMedium)
+                            }
                             br.com.contasalfa.feature.DemoModeSwitch(onStartDemo, onExitDemo)
                             if (br.com.contasalfa.DemoEnvironment.active) {
                                 br.com.contasalfa.feature.DemoDataUnavailable()

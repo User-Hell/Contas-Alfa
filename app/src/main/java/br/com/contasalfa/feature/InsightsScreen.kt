@@ -172,49 +172,34 @@ internal fun InsightsScreen(
     }
     val isOverview = section == 0
     BackHandler(enabled = !isOverview) { section = 0 }
+    val dashboard = rememberScreenModules("Situação financeira", "Composição das despesas", "Compromissos e saldo previsto",
+        "Saúde do orçamento", "O que merece sua atenção", "Explorar análises")
     FinanceScreen(
-        title = when (section) {
-            1 -> "Análise de gastos"
-            2 -> "Evolução financeira"
-            3 -> "Diagnóstico"
-            else -> null
-        },
+        title = null,
         modifier = modifier,
         referencePalette = if (section == 3) ReferencePalette.CALENDAR else ReferencePalette.SWISS,
         scrollKey = section,
     ) {
         if (isOverview) {
-            ReferenceHeader(onBackToSummary, onTools) {
+            dashboard.Header("Análises") {
+                ReferenceHeader(onBackToSummary, onTools) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Análises", style = MaterialTheme.typography.labelSmall)
+                        InsightMonthPicker(month, maxMonth, onMonthChange)
+                    }
+                }
+            }
+        } else {
+            ReferenceHeader({ section = 0 }, onTools) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Análises", style = MaterialTheme.typography.labelSmall)
+                    Text(when (section) {
+                        1 -> "Análise de gastos"
+                        2 -> "Evolução financeira"
+                        else -> "Diagnóstico"
+                    }, style = MaterialTheme.typography.labelSmall)
                     InsightMonthPicker(month, maxMonth, onMonthChange)
                 }
             }
-        } else InsightMonthPicker(month, maxMonth, onMonthChange)
-        if (isOverview) {
-            val colors = MaterialTheme.colorScheme
-            FinanceCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    InsightHeading("Situação financeira")
-                    androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
-                }
-                Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
-                    color = if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
-                val daily = remember(summary.financialMonthStartDay, month, transactions) {
-                    val period = br.com.contasalfa.finance.FinancialMonth(month, summary.financialMonthStartDay)
-                    br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
-                        .runningFold(0L) { total, day -> total + day.incomeCents - day.expenseCents }.drop(1)
-                }
-                ReferenceBalanceTrace(daily)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("INÍCIO", style = MaterialTheme.typography.labelSmall)
-                    Text("FINAL", style = MaterialTheme.typography.labelSmall)
-                }
-                Text("━  Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            }
-        } else {
-            TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }
         }
         val insights = result.value?.insights
         if (insights == null) {
@@ -459,7 +444,7 @@ internal fun InsightsScreen(
             AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
             onOpenCalendarHabits?.let { TextButton(onClick = it) { Text("Ver hábitos no Calendário") } }
         }
-        if (isOverview || (section == 1 && view == 0)) {
+        @Composable fun CompositionChart() {
             FinanceCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
@@ -595,73 +580,120 @@ internal fun InsightsScreen(
                     InsightAmount("Previsão da fatura sem detalhamento", insights.unitemizedCreditCents)
                 }
             }
+        }
+        if (section == 1 && view == 0) {
+            CompositionChart()
         } else if (section == 1 && view == 1) {
             WeeklySpendingPace(insights, today, result.value?.earlierDays.orEmpty())
         } else if (section == 1) {
             InsightSpendingPatterns(insights, result.value?.comparison, onOpenSpendingDay)
         }
         if (isOverview) {
-            FinanceCard {
-                InsightHeading("Compromissos e saldo previsto")
-                ReferenceCommitmentClock(calendar)
-                OverviewLine("Em aberto", "", formatMoney(budget.periodOpenObligationsCents))
-                OverviewLine("Saldo previsto", "", formatMoney(budget.plannedBalanceCents))
-                onOpenProjections?.let { open ->
-                    androidx.compose.material3.OutlinedButton(onClick = open) { Text("Projeções") }
-                }
-                onOpenCommitments?.let { open ->
-                    androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver calendário") }
-                }
-            }
-            FinanceCard {
-                InsightHeading("Saúde do orçamento")
-                val limits = limitUsage.filter { it.first.cents > 0L }
-                if (limits.isNotEmpty()) {
-                    val ceiling = limits.sumOf { it.first.cents }
-                    val consumed = limits.sumOf { it.second }
-                    val ratio = consumed.toDouble() / ceiling
-                    val colors = MaterialTheme.colorScheme
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(124.dp).height(76.dp), contentAlignment = Alignment.BottomCenter) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val line = Stroke(10.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                                val diameter = size.width - line.width
-                                val start = Offset(line.width / 2, line.width / 2)
-                                val area = androidx.compose.ui.geometry.Size(diameter, diameter)
-                                drawArc(colors.outlineVariant, 180f, 180f, false, start, area, style = line)
-                                drawArc(if (ratio > 1) colors.error else colors.primary, 180f,
-                                    ratio.coerceIn(0.0, 1.0).toFloat() * 180f, false, start, area, style = line)
+            dashboard.visible.forEach { index ->
+                androidx.compose.runtime.key(index) {
+                    dashboard.Block(index) {
+                        when (index) {
+                            0 -> {
+                                val colors = MaterialTheme.colorScheme
+                                FinanceCard {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        InsightHeading("Situação financeira")
+                                        androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
+                                    }
+                                    Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
+                                        color = if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
+                                    val daily = remember(summary.financialMonthStartDay, month, transactions) {
+                                        val period = br.com.contasalfa.finance.FinancialMonth(month, summary.financialMonthStartDay)
+                                        br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
+                                            .runningFold(0L) { total, day -> total + day.incomeCents - day.expenseCents }.drop(1)
+                                    }
+                                    ReferenceBalanceTrace(daily)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("INÍCIO", style = MaterialTheme.typography.labelSmall)
+                                        Text("FINAL", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("━  Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                }
                             }
-                            Text("${kotlin.math.round(ratio * 100).toLong()}%", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("Consumido", style = MaterialTheme.typography.labelSmall)
-                            Text(formatMoney(consumed))
-                            Text("Limite", style = MaterialTheme.typography.labelSmall)
-                            Text(formatMoney(ceiling))
+                            1 -> {
+                                CompositionChart()
+                            }
+                            2 -> {
+                                FinanceCard {
+                                    InsightHeading("Compromissos e saldo previsto")
+                                    ReferenceCommitmentClock(calendar)
+                                    OverviewLine("Em aberto", "", formatMoney(budget.periodOpenObligationsCents))
+                                    OverviewLine("Saldo previsto", "", formatMoney(budget.plannedBalanceCents))
+                                    onOpenProjections?.let { open ->
+                                        androidx.compose.material3.OutlinedButton(onClick = open) { Text("Projeções") }
+                                    }
+                                    onOpenCommitments?.let { open ->
+                                        androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver calendário") }
+                                    }
+                                }
+                            }
+                            3 -> {
+                                FinanceCard {
+                                    InsightHeading("Saúde do orçamento")
+                                    val limits = limitUsage.filter { it.first.cents > 0L }
+                                    if (limits.isNotEmpty()) {
+                                        val ceiling = limits.sumOf { it.first.cents }
+                                        val consumed = limits.sumOf { it.second }
+                                        val ratio = consumed.toDouble() / ceiling
+                                        val colors = MaterialTheme.colorScheme
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.width(124.dp).height(76.dp), contentAlignment = Alignment.BottomCenter) {
+                                                Canvas(Modifier.fillMaxSize()) {
+                                                    val line = Stroke(10.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                                    val diameter = size.width - line.width
+                                                    val start = Offset(line.width / 2, line.width / 2)
+                                                    val area = androidx.compose.ui.geometry.Size(diameter, diameter)
+                                                    drawArc(colors.outlineVariant, 180f, 180f, false, start, area, style = line)
+                                                    drawArc(if (ratio > 1) colors.error else colors.primary, 180f,
+                                                        ratio.coerceIn(0.0, 1.0).toFloat() * 180f, false, start, area, style = line)
+                                                }
+                                                Text("${kotlin.math.round(ratio * 100).toLong()}%", style = MaterialTheme.typography.titleMedium)
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Consumido", style = MaterialTheme.typography.labelSmall)
+                                                Text(formatMoney(consumed))
+                                                Text("Limite", style = MaterialTheme.typography.labelSmall)
+                                                Text(formatMoney(ceiling))
+                                            }
+                                        }
+                                    }
+                                    ReferenceBudgetAxes(limitUsage)
+                                    androidx.compose.material3.OutlinedButton(onClick = { section = 3 }) { Text("Diagnóstico") }
+                                }
+                            }
+                            4 -> {
+                                FinanceCard {
+                                    val signals = listOfNotNull(diagnostics.realizedDeficit, diagnostics.increaseInPaidSpending,
+                                        diagnostics.largestCategory).size + trendEvidence.size
+                                    InsightBanner("O que merece sua atenção", "Abrir diagnóstico", { section = 3 },
+                                        if (signals == 0) "Nenhum sinal neste recorte." else "$signals sinais neste recorte.")
+                                }
+                            }
+                            5 -> {
+                                FinanceCard {
+                                    InsightHeading("Explorar análises")
+                                    InsightLink("Análise de gastos", Modifier.fillMaxWidth()) { section = 1 }
+                                    HorizontalDivider()
+                                    InsightLink("Comparar períodos", Modifier.fillMaxWidth()) { section = 2 }
+                                    HorizontalDivider()
+                                    InsightLink("Simulador financeiro", Modifier.fillMaxWidth(), onOpenSimulator)
+                                    HorizontalDivider()
+                                    InsightLink("Diagnóstico", Modifier.fillMaxWidth()) { section = 3 }
+                                }
+                            }
+                            else -> Unit
                         }
                     }
                 }
-                ReferenceBudgetAxes(limitUsage)
-                androidx.compose.material3.OutlinedButton(onClick = { section = 3 }) { Text("Diagnóstico") }
             }
-            FinanceCard {
-                val signals = listOfNotNull(diagnostics.realizedDeficit, diagnostics.increaseInPaidSpending,
-                    diagnostics.largestCategory).size + trendEvidence.size
-                InsightBanner("O que merece sua atenção", "Abrir diagnóstico", { section = 3 },
-                    if (signals == 0) "Nenhum sinal neste recorte." else "$signals sinais neste recorte.")
-            }
-            FinanceCard {
-                InsightHeading("Explorar análises")
-                InsightLink("Análise de gastos", Modifier.fillMaxWidth()) { section = 1 }
-                HorizontalDivider()
-                InsightLink("Comparar períodos", Modifier.fillMaxWidth()) { section = 2 }
-                HorizontalDivider()
-                InsightLink("Simulador financeiro", Modifier.fillMaxWidth(), onOpenSimulator)
-                HorizontalDivider()
-                InsightLink("Diagnóstico", Modifier.fillMaxWidth()) { section = 3 }
-            }
+
         }
     }
 }

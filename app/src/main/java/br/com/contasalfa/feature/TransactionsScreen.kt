@@ -241,6 +241,7 @@ fun TransactionsScreen(
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         exportTo(uri) { writeTransactionPdf(it, period, scope, visible, today) }
     }
+    val ledgerModules = rememberScreenModules("Busca e opções", "Resultado das movimentações")
     Box(modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("ledger-list"),
@@ -252,12 +253,14 @@ fun TransactionsScreen(
     ) {
         item {
             if (onTools != null && onMonthChange != null) {
+                ledgerModules.Header("Extrato") {
                 ReferenceHeader(onBack, onTools) {
                     MonthPill(month, true) { target ->
                         firstDay = null
                         lastDay = null
                         onMonthChange(target)
                     }
+                }
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -273,53 +276,6 @@ fun TransactionsScreen(
                 }
             }
         }
-        if (!loading) item {
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = { Text("Buscar lançamento ou categoria…", style = MaterialTheme.typography.bodySmall, maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Default.Search, "Buscar lançamentos") },
-                    trailingIcon = if (search.isNotEmpty()) {
-                        { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
-                    } else null,
-                    modifier = Modifier.weight(1f).testTag("ledger-search"),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                )
-                Box {
-                    IconButton(onClick = { exportMenu = true }) {
-                        Icon(Icons.Default.MoreVert, "Opções do extrato")
-                    }
-                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
-                        onViewOverview?.let { open ->
-                            DropdownMenuItem(text = { Text("Análises do mês") }, onClick = { exportMenu = false; open() })
-                        }
-                        onViewHistory?.let { open ->
-                            DropdownMenuItem(text = { Text("Histórico e fatura") }, onClick = { exportMenu = false; open() })
-                        }
-                        onViewCalendar?.let { open ->
-                            DropdownMenuItem(text = { Text("Calendário") }, onClick = { exportMenu = false; open() })
-                        }
-                        if (!br.com.contasalfa.DemoEnvironment.active) DropdownMenuItem(text = { Text("Exportar CSV") },
-                            enabled = visible.isNotEmpty() && !exporting, onClick = {
-                                exportMenu = false
-                                exportCsv.launch("arcanum-extrato-$month.csv")
-                            })
-                        if (!br.com.contasalfa.DemoEnvironment.active) DropdownMenuItem(text = { Text("Exportar PDF") },
-                            enabled = visible.isNotEmpty() && !exporting, onClick = {
-                                exportMenu = false
-                                exportPdf.launch("arcanum-extrato-$month.pdf")
-                            })
-                    }
-                }
-            }
-        }
         if (loading) {
             item {
                 Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
@@ -328,26 +284,83 @@ fun TransactionsScreen(
             }
             return@LazyColumn
         }
-        item {
-            LedgerBalance(
-                budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
-                scope = scope.joinToString(" · "),
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilledTonalButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
-                    val tint = MaterialTheme.colorScheme.primary
-                    Canvas(Modifier.size(18.dp)) {
-                        listOf(.32f, .68f).forEachIndexed { index, fraction ->
-                            val y = size.height * fraction
-                            drawLine(tint, Offset(size.width * .1f, y), Offset(size.width * .9f, y), 1.5.dp.toPx(), StrokeCap.Round)
-                            drawCircle(tint, 2.dp.toPx(), Offset(size.width * if (index == 0) .35f else .65f, y))
+        ledgerModules.visible.forEach { index ->
+            item(key = "ledger-module-$index") {
+                ledgerModules.Block(index) {
+                    when (index) {
+                        0 -> {
+
+                            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = search,
+                                    onValueChange = { search = it },
+                                    placeholder = { Text("Buscar lançamento ou categoria…", style = MaterialTheme.typography.bodySmall, maxLines = 1) },
+                                    leadingIcon = { Icon(Icons.Default.Search, "Buscar lançamentos") },
+                                    trailingIcon = if (search.isNotEmpty()) {
+                                        { IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, "Limpar busca") } }
+                                    } else null,
+                                    modifier = Modifier.weight(1f).testTag("ledger-search"),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                )
+                                Box {
+                                    IconButton(onClick = { exportMenu = true }) {
+                                        Icon(Icons.Default.MoreVert, "Opções do extrato")
+                                    }
+                                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                                        onViewOverview?.let { open ->
+                                            DropdownMenuItem(text = { Text("Análises do mês") }, onClick = { exportMenu = false; open() })
+                                        }
+                                        onViewHistory?.let { open ->
+                                            DropdownMenuItem(text = { Text("Histórico e fatura") }, onClick = { exportMenu = false; open() })
+                                        }
+                                        onViewCalendar?.let { open ->
+                                            DropdownMenuItem(text = { Text("Calendário") }, onClick = { exportMenu = false; open() })
+                                        }
+                                        if (!br.com.contasalfa.DemoEnvironment.active) DropdownMenuItem(text = { Text("Exportar CSV") },
+                                            enabled = visible.isNotEmpty() && !exporting, onClick = {
+                                                exportMenu = false
+                                                exportCsv.launch("arcanum-extrato-$month.csv")
+                                            })
+                                        if (!br.com.contasalfa.DemoEnvironment.active) DropdownMenuItem(text = { Text("Exportar PDF") },
+                                            enabled = visible.isNotEmpty() && !exporting, onClick = {
+                                                exportMenu = false
+                                                exportPdf.launch("arcanum-extrato-$month.pdf")
+                                            })
+                                    }
+                                }
+                            }
+                        }
+                        1 -> {
+
+                            LedgerBalance(
+                                budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
+                                scope = scope.joinToString(" · "),
+                            )
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.FilledTonalButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
+                                    val tint = MaterialTheme.colorScheme.primary
+                                    Canvas(Modifier.size(18.dp)) {
+                                        listOf(.32f, .68f).forEachIndexed { index, fraction ->
+                                            val y = size.height * fraction
+                                            drawLine(tint, Offset(size.width * .1f, y), Offset(size.width * .9f, y), 1.5.dp.toPx(), StrokeCap.Round)
+                                            drawCircle(tint, 2.dp.toPx(), Offset(size.width * if (index == 0) .35f else .65f, y))
+                                        }
+                                    }
+                                    Text("Filtros", Modifier.padding(start = 6.dp))
+                                }
+                                if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
+                                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                                Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
+                            }
                         }
                     }
-                    Text("Filtros", Modifier.padding(start = 6.dp))
                 }
-                if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
             }
         }
         groups.forEach { (day, entries) ->

@@ -85,7 +85,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitForIdle()
             br.com.contasalfa.data.captureArcanumRoute(102, "checkout")
             compose.onNodeWithText("Continuar para pagamento").performScrollTo().performClick()
-            await("Confirmação da compra")
+            await("Confirmação Combinada")
             compose.waitForIdle()
             br.com.contasalfa.data.captureArcanumRoute(103, "checkout-confirm")
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()

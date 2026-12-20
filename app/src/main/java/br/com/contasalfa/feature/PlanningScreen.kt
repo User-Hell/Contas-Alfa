@@ -142,21 +142,21 @@ internal fun PlanningScreen(
     }
     FinanceScreen(title = screenTitle) {
         if (limitsOnly && back != null) {
+            ReferenceHeader(back, onTools) { MonthPill(month, true, onMonth) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ArcanumBackButton(onClick = back)
                 Text("Limites", Modifier.weight(1f), style = br.com.contasalfa.app.AlfaTokens.Title)
                 IconButton(onClick = { editing = "" }, enabled = !saving) {
                     Icon(Icons.Default.Add, "Adicionar limite")
                 }
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
         } else if (back != null) {
             ArcanumBackButton(onClick = back)
             Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
         }
         if (!limitsOnly && !recordsOnly) {
-            if (onTools != null) ReferenceHeader(onBackToHome, onTools) {
-                MonthPill(month, true, onMonth)
+            val panels = rememberScreenModules("Planejamento mensal", "Distribuição do mês", "Seus objetivos", "Ferramentas")
+            if (onTools != null) panels.Header("Planejar") {
+                ReferenceHeader(onBackToHome, onTools) { MonthPill(month, true, onMonth) }
             } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
             val distributed = budget.plannedIncomeCents - budget.freeMarginCents
             val distribution = listOf(
@@ -167,137 +167,153 @@ internal fun PlanningScreen(
             )
             val planTint = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurface
-            SectionCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (onTools == null || budget.plannedIncomeCents == 0L || budget.freeMarginCents < 0L) {
-                        Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
-                    }
-                    if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
-                        Text(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
-                                else br.com.contasalfa.app.incomeAccent())
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
-                        Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
-                            color = planTint)
-                        androidx.compose.material3.Button(onClick = {
-                            if (onAdjustPlan != null) onAdjustPlan()
-                            else scrollScope.launch { planPosition.bringIntoView() }
-                        }) { Text("Ajustar plano") }
-                    }
-                    if (budget.plannedIncomeCents > 0) {
-                        val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
-                        Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                progress = { fraction.coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxSize().padding(4.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                strokeWidth = 7.dp,
-                            )
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${kotlin.math.round(fraction * 100).toInt()}%")
-                                Text("distribuído", style = MaterialTheme.typography.labelSmall)
+            panels.visible.forEach { index ->
+                androidx.compose.runtime.key(index) {
+                    panels.Block(index) {
+                        when (index) {
+                            0 -> {
+                                SectionCard {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        if (onTools == null || budget.plannedIncomeCents == 0L || budget.freeMarginCents < 0L) {
+                                            Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
+                                            Text(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
+                                                    else br.com.contasalfa.app.incomeAccent())
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
+                                            Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
+                                                color = planTint)
+                                            androidx.compose.material3.Button(onClick = {
+                                                if (onAdjustPlan != null) onAdjustPlan()
+                                                else scrollScope.launch { planPosition.bringIntoView() }
+                                            }) { Text("Ajustar plano") }
+                                        }
+                                        if (budget.plannedIncomeCents > 0) {
+                                            val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
+                                            Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
+                                                CircularProgressIndicator(
+                                                    progress = { fraction.coerceIn(0f, 1f) },
+                                                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    strokeWidth = 11.dp,
+                                                )
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text("${kotlin.math.round(fraction * 100).toInt()}%")
+                                                    Text("distribuído", style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Entradas previstas", style = MaterialTheme.typography.labelMedium)
+                                            Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                            Text("Total planejado", style = MaterialTheme.typography.labelMedium)
+                                            Text(formatMoney(distributed), style = MaterialTheme.typography.titleSmall)
+                                        }
+                                    }
+                                }
+                                PlanNotice(budget.planOverrunCents, onPlanTool, compact = true)
+                            }
+                            1 -> {
+                                SectionCard {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
+                                        onAdjustPlan?.let { adjust -> TextButton(onClick = adjust) { Text("Ajustar") } }
+                                    }
+                                    distribution.forEachIndexed { index, (label, cents) ->
+                                        val colors = MaterialTheme.colorScheme
+                                        val tint = if (br.com.contasalfa.app.LocalLinha.current)
+                                            listOf(0xFFE7B0D5, 0xFFAE96FC, 0xFFE9C77D, 0xFF79C9AD).map { androidx.compose.ui.graphics.Color(it) }[index]
+                                        else listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
+                                        val open = when (index) {
+                                            0 -> onAdjustPlan
+                                            1 -> onCards
+                                            2 -> onOpenLimits
+                                            else -> onAdjustPlan
+                                        }
+                                        Box(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                ReferenceItemGlyph(label, Modifier.size(16.dp), tint)
+                                                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                                Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall)
+                                            }
+                                        }
+                                        val share = if (budget.plannedIncomeCents > 0L)
+                                            limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f) else 0f
+                                        Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                            if (share > 0f) Box(Modifier.fillMaxWidth(share).fillMaxHeight()
+                                                .background(tint, RoundedCornerShape(9.dp)))
+                                        }
+                                    }
+                                }
+                            }
+                            2 -> {
+                                if (onGoals != null && onReserve != null) SectionCard {
+                                    Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
+                                    objectives.forEach { (account, saved) ->
+                                        val reserve = account.id == EMERGENCY_RESERVE_ID
+                                        val ratio = limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f)
+                                        HorizontalDivider()
+                                        Surface(onClick = { onObjective(account.id) }, modifier = Modifier.fillMaxWidth(),
+                                            color = MaterialTheme.colorScheme.surface) {
+                                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(account.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                                    if (!reserve && account.targetCents > 0)
+                                                        Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                                                }
+                                                Text(formatMoney(saved), style = MaterialTheme.typography.titleLarge)
+                                                if (!reserve && account.targetCents > 0) {
+                                                    Text("de ${formatMoney(account.targetCents)}", style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    LinearProgressIndicator(progress = { ratio },
+                                                        modifier = Modifier.fillMaxWidth().height(5.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = onGoals, modifier = Modifier.weight(1f)) { Text("Ver metas") }
+                                        OutlinedButton(onClick = onReserve, modifier = Modifier.weight(1f)) { Text("Ver reserva") }
+                                    }
+                                }
+                            }
+                            3 -> {
+                                if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
+                                    SectionCard {
+                                        Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
+                                        val openLimits = onOpenLimits ?: { scrollScope.launch { limitsPosition.bringIntoView() }; Unit }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            PlanningTool("Limites", "Orçamento por categoria", Icons.Default.Settings, openLimits, Modifier.weight(1f))
+                                            PlanningTool("Metas", "Acompanhar objetivos", Icons.Default.Star, onGoals, Modifier.weight(1f))
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            PlanningTool("Simulador", "Testar hipóteses", Icons.Default.Info, onSimulator, Modifier.weight(1f))
+                                            PlanningTool("Projeções", "Ver próximos meses", Icons.Default.List, onProjections, Modifier.weight(1f))
+                                        }
+                                        PlanningTool("Calendário", "Vencimentos e eventos", Icons.Default.DateRange, onCalendar, Modifier.fillMaxWidth())
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Entradas previstas", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
-                    }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text("Total planejado", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(distributed), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            }
-            PlanNotice(budget.planOverrunCents, onPlanTool, compact = true)
-            SectionCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
-                    onAdjustPlan?.let { adjust -> TextButton(onClick = adjust) { Text("Ajustar") } }
-                }
-                distribution.forEachIndexed { index, (label, cents) ->
-                    val colors = MaterialTheme.colorScheme
-                    val tint = if (br.com.contasalfa.app.LocalLinha.current)
-                        listOf(0xFFE7B0D5, 0xFFAE96FC, 0xFFE9C77D, 0xFF79C9AD).map { androidx.compose.ui.graphics.Color(it) }[index]
-                    else listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary)[index]
-                    val open = when (index) {
-                        0 -> onAdjustPlan
-                        1 -> onCards
-                        2 -> onOpenLimits
-                        else -> onAdjustPlan
-                    }
-                    Box(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ReferenceItemGlyph(label, Modifier.size(16.dp), tint)
-                            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                            Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                    val share = if (budget.plannedIncomeCents > 0L)
-                        limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f) else 0f
-                    Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)) {
-                        if (share > 0f) Box(Modifier.fillMaxWidth(share).fillMaxHeight()
-                            .background(tint, RoundedCornerShape(9.dp)))
-                    }
-                }
-            }
-            if (onGoals != null && onReserve != null) SectionCard {
-                Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
-                objectives.forEach { (account, saved) ->
-                    val reserve = account.id == EMERGENCY_RESERVE_ID
-                    val ratio = limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f)
-                    HorizontalDivider()
-                    Surface(onClick = { onObjective(account.id) }, modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(account.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                if (!reserve && account.targetCents > 0)
-                                    Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-                            }
-                            Text(formatMoney(saved), style = MaterialTheme.typography.titleLarge)
-                            if (!reserve && account.targetCents > 0) {
-                                Text("de ${formatMoney(account.targetCents)}", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                LinearProgressIndicator(progress = { ratio },
-                                    modifier = Modifier.fillMaxWidth().height(5.dp))
-                            }
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onGoals, modifier = Modifier.weight(1f)) { Text("Ver metas") }
-                    OutlinedButton(onClick = onReserve, modifier = Modifier.weight(1f)) { Text("Ver reserva") }
-                }
-            }
-            if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
-                SectionCard {
-                    Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
-                    val openLimits = onOpenLimits ?: { scrollScope.launch { limitsPosition.bringIntoView() }; Unit }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlanningTool("Limites", "Orçamento por categoria", Icons.Default.Settings, openLimits, Modifier.weight(1f))
-                        PlanningTool("Metas", "Acompanhar objetivos", Icons.Default.Star, onGoals, Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PlanningTool("Simulador", "Testar hipóteses", Icons.Default.Info, onSimulator, Modifier.weight(1f))
-                        PlanningTool("Projeções", "Ver próximos meses", Icons.Default.List, onProjections, Modifier.weight(1f))
-                    }
-                    PlanningTool("Calendário", "Vencimentos e eventos", Icons.Default.DateRange, onCalendar, Modifier.fillMaxWidth())
                 }
             }
         }

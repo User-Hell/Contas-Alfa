@@ -86,7 +86,13 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             finally { busy = false }
         }
     }
-    FinanceScreen(title = if (active == null) "Meus cenários" else "Simulador financeiro") {
+    FinanceScreen(title = null) {
+        val back: (() -> Unit)? = if (active == null) LocalPageBack.current else {
+            { if (!busy) { resetHypothesis(); selected = null } }
+        }
+        ReferenceHeader(back, null) {
+            Text(if (active == null) "Meus cenários" else "Simulador financeiro", style = MaterialTheme.typography.titleMedium)
+        }
         if (active == null) {
             if (scenarios.isEmpty()) {
                 ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Chart, "Nenhum cenário",

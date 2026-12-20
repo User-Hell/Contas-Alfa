@@ -136,9 +136,12 @@ internal fun CardsScreen(
 
     Box(Modifier.fillMaxSize()) {
         FinanceScreen(title = null) {
-            ReferenceHeader({ if (tab == 0) back() else tab = 0 }, tools) {
-                if (tab == 3) Text("Histórico de faturas", style = MaterialTheme.typography.titleMedium)
-                else MonthPill(month, true, changeMonth)
+            val modules = rememberScreenModules("Cartões", "Fatura", "Atalhos", "Parcelamentos ativos", "Carteira")
+            modules.Header("Cartões") {
+                ReferenceHeader({ if (tab == 0) back() else tab = 0 }, tools) {
+                    if (tab == 3) Text("Histórico de faturas", style = MaterialTheme.typography.titleMedium)
+                    else MonthPill(month, true, changeMonth)
+                }
             }
             if (card != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(when (tab) { 1 -> "Parcelamentos"; 2 -> "Linha do tempo"; 3 -> "Histórico"; else -> "Cartões" },
@@ -170,55 +173,74 @@ internal fun CardsScreen(
                     primaryLabel = "Novo cartão", onPrimary = { form = "" })
             } else {
                 if (tab == 0) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ordered.forEach { entry -> WalletCard(entry.card, entry.card.id == card.id) { selected = entry.card.id } }
-                    }
-                    if (ordered.size > 1) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-                            ordered.forEach { entry ->
-                                val current = entry.card.id == card.id
-                                Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
-                                    .clip(AlfaTokens.Pill)
-                                    .background(if (current) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant))
-                            }
-                        }
-                    }
-                    InvoiceDetail(invoice, exposure, busy) {
-                        error = null
-                        invoicePanel = InvoicePanel.MANAGE
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (newPurchase != null) CardShortcut(Modifier.weight(1f), "Nova compra", Icons.Outlined.ShoppingCart) {
-                            newPurchase(card.id)
-                        }
-                        CardShortcut(Modifier.weight(1f), "Parcelamentos", Icons.Outlined.List) { tab = 1 }
-                        CardShortcut(Modifier.weight(1f), "Histórico", Icons.Outlined.DateRange) { tab = 3 }
-                    }
-                    val activePurchases = data.purchases.filter {
-                        it.cardId == card.id && it.count > 1 && it.stoppedAs == null && data.parts(it).any { part -> part.month > month }
-                    }.sortedBy { it.end }
-                    SectionHeading("Parcelamentos ativos", Icons.Outlined.List, "Ver todos") { tab = 1 }
-                    if (activePurchases.isEmpty()) {
-                        Text("Nenhum parcelamento ativo", style = MaterialTheme.typography.bodySmall)
-                    } else activePurchases.take(2).forEach { purchase ->
-                        InstallmentCard(data, card, purchase, month)
-                    }
-                    TextButton(onClick = { tab = 2 }) { Text("Linha do tempo") }
-                    FinanceCard {
-                        OverviewLine("Em aberto na carteira", "Inclui outras competências", formatMoney(wallet.outstandingCents))
-                        OverviewLine("Faturas no mês", monthLabel(month), formatMoney(wallet.invoiceRemainingCents))
-                        OverviewLine("Crédito disponível", "${wallet.configuredCards} de ${wallet.entries.size} cartões com limite",
-                            wallet.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
-                        TextButton(onClick = { showWallet = !showWallet }) {
-                            Text(if (showWallet) "Fechar detalhes da carteira" else "Detalhes da carteira")
-                        }
-                        if (showWallet) {
-                            AlfaSegments(listOf("Nome", "Em aberto", "Disponível"), walletOrder) { walletOrder = it }
-                            ordered.forEach { entry ->
-                                OverviewLine(entry.card.name, "Em aberto", formatMoney(entry.exposure.usedCents))
-                                OverviewLine("Disponível", "", entry.exposure.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
-                                TextButton(onClick = { selected = entry.card.id; tab = 0 }) { Text("Ver fatura de ${entry.card.name}") }
+                    modules.visible.forEach { index ->
+                        androidx.compose.runtime.key(index) {
+                            modules.Block(index) {
+                                when (index) {
+                                    0 -> {
+                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            ordered.forEach { entry -> WalletCard(entry.card, entry.card.id == card.id) { selected = entry.card.id } }
+                                        }
+                                        if (ordered.size > 1) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+                                                ordered.forEach { entry ->
+                                                    val current = entry.card.id == card.id
+                                                    Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
+                                                        .clip(AlfaTokens.Pill)
+                                                        .background(if (current) MaterialTheme.colorScheme.primary
+                                                            else MaterialTheme.colorScheme.outlineVariant))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    1 -> {
+                                        InvoiceDetail(invoice, exposure, busy) {
+                                            error = null
+                                            invoicePanel = InvoicePanel.MANAGE
+                                        }
+                                    }
+                                    2 -> {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (newPurchase != null) CardShortcut(Modifier.weight(1f), "Nova compra", Icons.Outlined.ShoppingCart) {
+                                                newPurchase(card.id)
+                                            }
+                                            CardShortcut(Modifier.weight(1f), "Parcelamentos", Icons.Outlined.List) { tab = 1 }
+                                            CardShortcut(Modifier.weight(1f), "Histórico", Icons.Outlined.DateRange) { tab = 3 }
+                                        }
+                                    }
+                                    3 -> {
+                                        val activePurchases = data.purchases.filter {
+                                            it.cardId == card.id && it.count > 1 && it.stoppedAs == null && data.parts(it).any { part -> part.month > month }
+                                        }.sortedBy { it.end }
+                                        SectionHeading("Parcelamentos ativos", Icons.Outlined.List, "Ver todos") { tab = 1 }
+                                        if (activePurchases.isEmpty()) {
+                                            Text("Nenhum parcelamento ativo", style = MaterialTheme.typography.bodySmall)
+                                        } else activePurchases.take(2).forEach { purchase ->
+                                            InstallmentCard(data, card, purchase, month)
+                                        }
+                                        TextButton(onClick = { tab = 2 }) { Text("Linha do tempo") }
+                                    }
+                                    4 -> {
+                                        FinanceCard {
+                                            OverviewLine("Em aberto na carteira", "Inclui outras competências", formatMoney(wallet.outstandingCents))
+                                            OverviewLine("Faturas no mês", monthLabel(month), formatMoney(wallet.invoiceRemainingCents))
+                                            OverviewLine("Crédito disponível", "${wallet.configuredCards} de ${wallet.entries.size} cartões com limite",
+                                                wallet.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
+                                            TextButton(onClick = { showWallet = !showWallet }) {
+                                                Text(if (showWallet) "Fechar detalhes da carteira" else "Detalhes da carteira")
+                                            }
+                                            if (showWallet) {
+                                                AlfaSegments(listOf("Nome", "Em aberto", "Disponível"), walletOrder) { walletOrder = it }
+                                                ordered.forEach { entry ->
+                                                    OverviewLine(entry.card.name, "Em aberto", formatMoney(entry.exposure.usedCents))
+                                                    OverviewLine("Disponível", "", entry.exposure.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
+                                                    TextButton(onClick = { selected = entry.card.id; tab = 0 }) { Text("Ver fatura de ${entry.card.name}") }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    else -> Unit
+                                }
                             }
                         }
                     }

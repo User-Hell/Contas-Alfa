@@ -309,12 +309,7 @@ internal fun ToolDetail(
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     FinanceScreen(null, referencePalette = if (page == ToolPage.PROJECTION) ReferencePalette.SWISS else null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Voltar")
-            }
-            Text(page.title, style = MaterialTheme.typography.headlineSmall)
-        }
+        ArcanumInternalHeader(page.title, back)
         val setting = when (page) {
             ToolPage.DUE -> ToolSetting.DUE
             ToolPage.PLAN -> ToolSetting.PLAN

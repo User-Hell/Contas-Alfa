@@ -114,7 +114,10 @@ internal fun CalendarScreen(
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
     FinanceScreen(title = null, referencePalette = ReferencePalette.CALENDAR) {
-        ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
+        val modules = rememberScreenModules("Panorama e filtros", "Calendário e eventos", "Próximos compromissos", "Sem dia de vencimento")
+        modules.Header("Calendário financeiro") {
+            ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f)) {
@@ -131,12 +134,6 @@ internal fun CalendarScreen(
                 androidx.compose.material3.OutlinedButton(onClick = { editingFilters = true },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
             }
-        }
-        if (view == 0) CalendarAgendaPanorama(calendar)
-        CalendarModePicker(view) { view = it }
-        contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (view == 0) {
-            AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
         }
         if (editingFilters && (view == 0 || projections)) {
             val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
@@ -167,129 +164,152 @@ internal fun CalendarScreen(
                 confirmButton = { TextButton(onClick = { editingFilters = false }) { Text("Fechar") } },
             )
         }
-        if (habits) {
-            if (shopping == null) Text("Histórico de aquisições indisponível.")
-            else habitState.SaveableStateProvider("calendar-habits") {
-                CalendarHabits(shopping, period.start, period.endExclusive, today, day.date, habitCategory, onHabitCategory,
-                    onOpenDiagnostics, store = context.store, onStore = { store -> onContext { it.copy(store = store) } }) { values, metric, observed ->
-                    SectionCard {
-                        CalendarGrid(weeks, day.date, today, realizedOnly = false, habitMetric = metric,
-                            habitValues = values, habitsObserved = observed) { selectedDate = it.toString() }
-                        CalendarLegend("Intensidade relativa no recorte", MaterialTheme.colorScheme.tertiary)
+        modules.visible.forEach { index ->
+            androidx.compose.runtime.key(index) {
+                modules.Block(index) {
+                    when (index) {
+                        0 -> {
+                            if (view == 0) CalendarAgendaPanorama(calendar)
+                            CalendarModePicker(view) { view = it }
+                            contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            if (view == 0) {
+                                AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
+                            }
+                        }
+                        1 -> {
+                            if (habits) {
+                                if (shopping == null) Text("Histórico de aquisições indisponível.")
+                                else habitState.SaveableStateProvider("calendar-habits") {
+                                    CalendarHabits(shopping, period.start, period.endExclusive, today, day.date, habitCategory, onHabitCategory,
+                                        onOpenDiagnostics, store = context.store, onStore = { store -> onContext { it.copy(store = store) } }) { values, metric, observed ->
+                                        SectionCard {
+                                            CalendarGrid(weeks, day.date, today, realizedOnly = false, habitMetric = metric,
+                                                habitValues = values, habitsObserved = observed) { selectedDate = it.toString() }
+                                            CalendarLegend("Intensidade relativa no recorte", MaterialTheme.colorScheme.tertiary)
+                                        }
+                                    }
+                                }
+                            } else if (!agenda) SectionCard {
+                                CalendarGrid(weeks, day.date, today, realizedOnly = flow, projections = projections) {
+                                    selectedDate = it.toString()
+                                }
+                                if (projections) {
+                                    CalendarLegend("Receitas previstas", AlfaTokens.Income)
+                                    CalendarLegend("Vencimentos em aberto", MaterialTheme.colorScheme.tertiary)
+                                } else if (!flow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        CalendarLegend("Entradas recebidas", AlfaTokens.Income)
+                                        CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary)
+                                        CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                            if (flow) {
+                                val points = remember(days, today) {
+                                    dailyCashFlow(days.map { it.ledger }, today)
+                                }
+                                CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
+                            }
+                            if (projections) {
+                                CalendarOpeningReference(calendar, canEdit = today < period.endExclusive) { cents ->
+                                    onContext { it.withOpening(period, cents) }
+                                }
+                                val trajectory = remember(calendar) { calendar.projectedTrajectory() }
+                                CalendarProjections(
+                                    filteredCalendar, day, trajectory,
+                                    onSelect = { selectedDate = it.toString() },
+                                    onOpenAgenda = {
+                                        selectedDate = it.toString()
+                                        chronological = false
+                                        view = 0
+                                    },
+                                    onOpenEvent = onOpenEvent,
+                                )
+                            } else if (agenda) {
+                                val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
+                                if (eventDays.isEmpty()) ArcanumEmptyMessage("Nenhum evento financeiro neste mês.")
+                                eventDays.forEach { eventDay ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                            Column(Modifier.width(42.dp).padding(vertical = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(eventDay.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
+                                                Text(eventDay.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE",
+                                                    java.util.Locale.forLanguageTag("pt-BR"))).trimEnd('.'),
+                                                    style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            eventDay.events.filterNot { it.includedInInvoice }.forEach { event ->
+                                                androidx.compose.material3.HorizontalDivider()
+                                                CalendarEventRow(event, onOpenEvent, compact = true)
+                                            }
+                                            androidx.compose.material3.OutlinedButton(onClick = { onOpenDay(eventDay.date) }) {
+                                                Text("Ver extrato do dia")
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (!habits) SectionCard {
+                                val label = day.date.format(transactionDateFormat)
+                                Text("Dia $label", Modifier.testTag("calendar-selected-date"),
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                val events = if (flow) day.events.filter {
+                                    day.date <= today && (it.type == CalendarEventType.INCOME_RECEIVED || it.type == CalendarEventType.PAYMENT)
+                                } else day.events
+                                if (!flow || day.date <= today) {
+                                    OverviewLine("Entradas recebidas", "", formatMoney(day.ledger.incomeCents))
+                                    OverviewLine("Pagamentos realizados", "", formatMoney(day.ledger.expenseCents))
+                                }
+                                if (events.isEmpty()) {
+                                    val message = when {
+                                        flow && day.date > today -> "Dia futuro sem movimentações observadas."
+                                        flow -> "Nenhuma movimentação realizada neste dia."
+                                        else -> "Nenhum evento financeiro neste dia."
+                                    }
+                                    ArcanumEmptyMessage(message, br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+                                } else {
+                                    events.forEach { CalendarEventRow(it, onOpenEvent) }
+                                }
+                                TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
+                            }
+                        }
+                        2 -> {
+                            if (view == 0 && !chronological) {
+                                val upcoming = days.asSequence().filter { it.date >= today }.flatMap { item ->
+                                    item.events.asSequence().filter { it.scheduleAmount().due > 0L }.map { item.date to it }
+                                }.take(4).toList()
+                                if (upcoming.isNotEmpty()) {
+                                    Text("Próximos compromissos", style = MaterialTheme.typography.titleMedium)
+                                    upcoming.forEach { (date, event) ->
+                                        Surface(onClick = { onOpenEvent(event.source) }, color = MaterialTheme.colorScheme.surface,
+                                            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 2.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically) {
+                                                Text(date.format(transactionDateFormat), style = MaterialTheme.typography.labelSmall)
+                                                Text(event.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                                Text(formatMoney(event.scheduleAmount().due), style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        3 -> {
+                            if (view == 0 && agendaCalendar.undated.isNotEmpty()) {
+                                SectionCard {
+                                    Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
+                                    agendaCalendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
+                                }
+                            }
+                        }
+                        else -> Unit
                     }
                 }
-            }
-        } else if (!agenda) SectionCard {
-            CalendarGrid(weeks, day.date, today, realizedOnly = flow, projections = projections) {
-                selectedDate = it.toString()
-            }
-            if (projections) {
-                CalendarLegend("Receitas previstas", AlfaTokens.Income)
-                CalendarLegend("Vencimentos em aberto", MaterialTheme.colorScheme.tertiary)
-            } else if (!flow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CalendarLegend("Entradas recebidas", AlfaTokens.Income)
-                    CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary)
-                    CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-        if (flow) {
-            val points = remember(days, today) {
-                dailyCashFlow(days.map { it.ledger }, today)
-            }
-            CalendarCashFlow(points, day.date) { selectedDate = it.toString() }
-        }
-        if (projections) {
-            CalendarOpeningReference(calendar, canEdit = today < period.endExclusive) { cents ->
-                onContext { it.withOpening(period, cents) }
-            }
-            val trajectory = remember(calendar) { calendar.projectedTrajectory() }
-            CalendarProjections(
-                filteredCalendar, day, trajectory,
-                onSelect = { selectedDate = it.toString() },
-                onOpenAgenda = {
-                    selectedDate = it.toString()
-                    chronological = false
-                    view = 0
-                },
-                onOpenEvent = onOpenEvent,
-            )
-        } else if (agenda) {
-            val eventDays = days.filter { it.events.any { event -> !event.includedInInvoice } }
-            if (eventDays.isEmpty()) ArcanumEmptyMessage("Nenhum evento financeiro neste mês.")
-            eventDays.forEach { eventDay ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Column(Modifier.width(42.dp).padding(vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(eventDay.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
-                            Text(eventDay.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE",
-                                java.util.Locale.forLanguageTag("pt-BR"))).trimEnd('.'),
-                                style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        eventDay.events.filterNot { it.includedInInvoice }.forEach { event ->
-                            androidx.compose.material3.HorizontalDivider()
-                            CalendarEventRow(event, onOpenEvent, compact = true)
-                        }
-                        androidx.compose.material3.OutlinedButton(onClick = { onOpenDay(eventDay.date) }) {
-                            Text("Ver extrato do dia")
-                        }
-                    }
-                }
-            }
-        } else if (!habits) SectionCard {
-            val label = day.date.format(transactionDateFormat)
-            Text("Dia $label", Modifier.testTag("calendar-selected-date"),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            val events = if (flow) day.events.filter {
-                day.date <= today && (it.type == CalendarEventType.INCOME_RECEIVED || it.type == CalendarEventType.PAYMENT)
-            } else day.events
-            if (!flow || day.date <= today) {
-                OverviewLine("Entradas recebidas", "", formatMoney(day.ledger.incomeCents))
-                OverviewLine("Pagamentos realizados", "", formatMoney(day.ledger.expenseCents))
-            }
-            if (events.isEmpty()) {
-                val message = when {
-                    flow && day.date > today -> "Dia futuro sem movimentações observadas."
-                    flow -> "Nenhuma movimentação realizada neste dia."
-                    else -> "Nenhum evento financeiro neste dia."
-                }
-                ArcanumEmptyMessage(message, br.com.contasalfa.app.ArcanumLineIcons.Calendar)
-            } else {
-                events.forEach { CalendarEventRow(it, onOpenEvent) }
-            }
-            TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
-        }
-        if (view == 0 && !chronological) {
-            val upcoming = days.asSequence().filter { it.date >= today }.flatMap { item ->
-                item.events.asSequence().filter { it.scheduleAmount().due > 0L }.map { item.date to it }
-            }.take(4).toList()
-            if (upcoming.isNotEmpty()) {
-                Text("Próximos compromissos", style = MaterialTheme.typography.titleMedium)
-                upcoming.forEach { (date, event) ->
-                    Surface(onClick = { onOpenEvent(event.source) }, color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(date.format(transactionDateFormat), style = MaterialTheme.typography.labelSmall)
-                            Text(event.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            Text(formatMoney(event.scheduleAmount().due), style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-            }
-        }
-        if (view == 0 && agendaCalendar.undated.isNotEmpty()) {
-            SectionCard {
-                Text("Sem dia de vencimento", style = MaterialTheme.typography.titleMedium)
-                agendaCalendar.undated.forEach { CalendarEventRow(it, onOpenEvent) }
             }
         }
     }
