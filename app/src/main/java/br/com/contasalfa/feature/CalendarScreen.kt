@@ -118,23 +118,6 @@ internal fun CalendarScreen(
         modules.Header("Calendário financeiro") {
             ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Calendário financeiro", style = MaterialTheme.typography.labelLarge)
-                if (view == 0 || projections) Text(
-                    cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            androidx.compose.material3.OutlinedButton(onClick = {
-                if (today in period) selectedDate = today.toString()
-                else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
-            }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Hoje") }
-            if (view == 0 || projections) {
-                androidx.compose.material3.OutlinedButton(onClick = { editingFilters = true },
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
-            }
-        }
         if (editingFilters && (view == 0 || projections)) {
             val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
                 listOf(CALENDAR_LEGACY_CARD to "Fatura legada")
@@ -172,9 +155,6 @@ internal fun CalendarScreen(
                             if (view == 0) CalendarAgendaPanorama(calendar)
                             CalendarModePicker(view) { view = it }
                             contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                            if (view == 0) {
-                                AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
-                            }
                         }
                         1 -> {
                             if (habits) {
@@ -196,15 +176,6 @@ internal fun CalendarScreen(
                                 if (projections) {
                                     CalendarLegend("Receitas previstas", AlfaTokens.Income)
                                     CalendarLegend("Vencimentos em aberto", MaterialTheme.colorScheme.tertiary)
-                                } else if (!flow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        CalendarLegend("Entradas recebidas", AlfaTokens.Income)
-                                        CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary)
-                                        CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
-                                    }
                                 }
                             }
                             if (flow) {
@@ -276,6 +247,36 @@ internal fun CalendarScreen(
                                 }
                                 androidx.compose.material3.FilledTonalButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
                             }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Calendário financeiro", style = MaterialTheme.typography.labelLarge)
+                                    if (view == 0 || projections) Text(
+                                        cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                androidx.compose.material3.OutlinedButton(onClick = {
+                                    if (today in period) selectedDate = today.toString()
+                                    else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
+                                }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Hoje") }
+                                if (view == 0 || projections) {
+                                    androidx.compose.material3.OutlinedButton(onClick = { editingFilters = true },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
+                                }
+                            }
+                            if (view == 0) {
+                                AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
+                            }
+                                if (view == 0 && !chronological) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        CalendarLegend("Entradas recebidas", AlfaTokens.Income)
+                                        CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary)
+                                        CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
+                                    }
+                                }
                         }
                         2 -> {
                             if (view == 0 && !chronological) {
@@ -326,33 +327,26 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
         }
     }
     val pending = obligations.sumOf { it.scheduleAmount().due }
-    val paid = obligations.count { it.remainingCents == 0L }
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), color = colors.primaryContainer, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Panorama do mês", style = MaterialTheme.typography.labelMedium)
-                    Text("Receitas recebidas", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(income), style = MaterialTheme.typography.titleMedium, color = AlfaTokens.Income)
+    Surface(Modifier.fillMaxWidth(), color = lerp(colors.surface, colors.surfaceVariant, .43f),
+        shape = MaterialTheme.shapes.large) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(shape = CircleShape, color = colors.primary.copy(alpha = .10f)) {
+                    Text("Panorama do mês", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium, color = colors.primary)
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Contas em aberto", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(pending), style = MaterialTheme.typography.titleMedium)
-                }
+                Text(calendar.projectionBase?.cents?.let(::formatMoney) ?: "—",
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             }
-            if (obligations.isEmpty()) {
-                Text("Sem compromissos cadastrados", style = MaterialTheme.typography.labelSmall)
-            } else {
-                Surface(Modifier.fillMaxWidth().height(6.dp), color = colors.surface,
-                    shape = CircleShape) {
-                    Box(Modifier.fillMaxWidth()) {
-                        if (paid > 0) Spacer(Modifier.fillMaxWidth(paid.toFloat() / obligations.size)
-                            .height(6.dp).background(AlfaTokens.Income))
-                    }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Recebido: ${formatMoney(income)}", style = MaterialTheme.typography.bodySmall, color = AlfaTokens.Income)
+                Text("Em aberto: ${formatMoney(pending)}", style = MaterialTheme.typography.bodySmall, color = colors.tertiary)
+                if (obligations.isNotEmpty()) {
+                    val paid = obligations.count { it.remainingCents == 0L }
+                    Text("$paid de ${obligations.size} compromissos pagos", style = MaterialTheme.typography.labelSmall)
                 }
-                Text("$paid de ${obligations.size} compromissos pagos", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -361,7 +355,7 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
 @Composable
 private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val modes = listOf("Agenda", "Fluxo financeiro", "Hábitos", "Projeções")
+    val modes = listOf("Agenda", "Fluxo diário", "Hábitos", "Projeções")
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         modes.chunked(2).forEachIndexed { row, labels ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -499,8 +493,9 @@ private fun CalendarCell(
             else -> null
         },
         color = when {
-            isSelected && !habitMode -> colors.primaryContainer
+            isSelected && !habitMode -> colors.primary
             intensity > 0f -> lerp(colors.surface, colors.tertiaryContainer, intensity)
+            !habitMode -> colors.surfaceVariant
             else -> colors.surface
         },
     ) {
@@ -510,7 +505,7 @@ private fun CalendarCell(
         ) {
             Text(day.date.dayOfMonth.toString(),
                 fontWeight = if (today || isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (today) colors.primary else colors.onSurface)
+                color = if (isSelected && !habitMode) colors.onPrimary else if (today) colors.primary else colors.onSurface)
             if (habitLabel != null) {
                 Text(habitLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             } else if (!habitMode) Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
@@ -552,13 +547,16 @@ private fun CalendarGrid(
 ) {
     val maxHabit = habitValues.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom").forEach { label ->
+        listOf("D", "S", "T", "Q", "Q", "S", "S").forEach { label ->
             Text(label, Modifier.weight(1f), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        weeks.forEach { week ->
+        val dates = weeks.flatten().filterNotNull()
+        val offset = dates.firstOrNull()?.date?.dayOfWeek?.value?.rem(7) ?: 0
+        (List<FinancialCalendarDay?>(offset) { null } + dates).chunked(7).forEach { cells ->
+            val week = cells + List<FinancialCalendarDay?>(7 - cells.size) { null }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { cell ->
                     Box(Modifier.weight(1f)) {

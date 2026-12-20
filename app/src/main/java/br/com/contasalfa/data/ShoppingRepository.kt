@@ -160,6 +160,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
 
     internal suspend fun confirmCheckout(command: CheckoutConfirmation): CheckoutRecord = database.withTransaction {
         require(command.id.isNotBlank())
+        require(command.cashMethod == null || command.cashCents > 0L)
         val checkout = database.checkoutDao()
         val request = checkoutRequest(command)
         checkout.record(command.id)?.let {
@@ -429,6 +430,7 @@ private fun PurchasePayment.toObligation(name: String, category: String, part: I
     )
 
 private fun checkoutRequest(command: CheckoutConfirmation): String = JSONObject()
+    .put("cashMethod", command.cashMethod?.name)
     .put("date", command.date.toString()).put("recordFinances", command.recordFinances)
     .put("products", JSONArray(command.products.toSortedMap().map { (id, cents) -> JSONArray(listOf(id, cents)) }))
     .put("freightCents", command.freightCents).put("discountCents", command.discountCents).put("cashCents", command.cashCents)

@@ -33,7 +33,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
           echo "ARCANUM_KEYSTORE=$key" >> "$GITHUB_ENV"
           ARCANUM_KEYSTORE="$key" gradle -Parcanum.versionName="0.20.8-visual-${GITHUB_SHA:0:7}" -Parcanum.ciTestSigning=true -Parcanum.registrationTest=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
-          python3 -c 'import gzip,base64,pathlib; data=gzip.compress(next(pathlib.Path("app/schemas").glob("*/30.json")).read_bytes()); print("ROOM_SCHEMA_30="+base64.b64encode(data).decode())'
+          git diff --exit-code -- app/schemas/
           cp app/build/outputs/apk/debug/app-debug.apk Arcanum-Estados-Vazios-Teste.apk
           sha256sum Arcanum-Estados-Vazios-Teste.apk | tee SHA256SUMS.txt
       - name: Enable emulator acceleration
@@ -52,7 +52,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/fix/arcanum-r4-paletas ]]; then
             bash .github/scripts/compare-launch.sh || echo "::warning::Conferir capturas do lançador incompletas"
           fi
-          adb shell am instrument -w -r -e class 'br.com.contasalfa.feature.InvoiceActionsTest,br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.CombinedCheckoutStorageTest#earlyPaymentReleasesLimitOnceAcrossBothPurchasePaths,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact' br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee invoices.txt
+          adb shell am instrument -w -r -e class 'br.com.contasalfa.feature.InvoiceActionsTest,br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.CombinedCheckoutStorageTest#cashMethodIsOptionalAndDoesNotChangePostedAmounts,br.com.contasalfa.data.CombinedCheckoutStorageTest#earlyPaymentReleasesLimitOnceAcrossBothPurchasePaths,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact' br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee invoices.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' invoices.txt
           adb shell am instrument -w -r -e class br.com.contasalfa.feature.VisualPortReviewTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -F 'OK (14 tests)' results.txt
@@ -60,12 +60,15 @@ jobs:
           for name in 01-cascata 02-grafico 03-grafico 04-grafico 05-grafico 06-grafico 07-composicao 08-kyu 09-home 10-fixos 11-listas 12-inicio 13-r5-home 14-r5-analises 15-r5-compras 16-r5-planejar 17-r5-metas 18-r5-grade 19-r5-produto 20-r5-carrinho 21-carbon-compras 22-carbon-carrinho 23-carbon-produto 24-evolucao 25-meta-selecionada 26-editar-plano; do
             adb exec-out run-as br.com.contasalfa.cadastros.test cat "cache/$name.png" > "visual-review/$name.png"
             test -s "visual-review/$name.png"
-            base64 -w 160 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /"
+            case "$name" in
+              13-*|14-*|15-*|16-*|17-*|19-*|20-*|21-*|22-*|23-*|24-*|26-*|rev2-extrato-navegacao)
+                base64 -w 2600 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /" ;;
+            esac
           done
       - name: Validar navegação e operações de compras
         run: |
           set -euo pipefail
-          adb shell am instrument -w -r -e class br.com.contasalfa.data.AppNavigationTest,br.com.contasalfa.feature.PurchaseSimulatorScreenTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee features.txt
+          adb shell am instrument -w -r -e class br.com.contasalfa.data.AppNavigationTest,br.com.contasalfa.feature.PurchaseSimulatorScreenTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee features.txt | grep -vE "ARC_ROUTE=([0-9]+) (home-layout|tools-menu|transaction-detail-list|tool-frequent|chart-unused|tool-due|tool-plan|transaction|registration-category|cards |lists |planning |calendar-unused|edit-monthly-plan|monthly-overview|emergency-reserve|financial-goals|product-detail|checkout |checkout-confirm|home |planning-records)"
           grep -E 'OK \([1-9][0-9]* tests?\)' features.txt
 
       - name: Conferir pesquisa e aparência
@@ -76,7 +79,10 @@ jobs:
           for name in rev2-compras-revisao rev2-compras-confirmacao rev2-extrato-navegacao rev2-extrato-filtros rev2-extrato-editor rev2-extrato-exclusao; do
             adb exec-out run-as br.com.contasalfa.cadastros.test cat "cache/$name.png" > "visual-review/$name.png"
             test -s "visual-review/$name.png"
-            base64 -w 160 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /"
+            case "$name" in
+              13-*|14-*|15-*|16-*|17-*|19-*|20-*|21-*|22-*|23-*|24-*|26-*|rev2-extrato-navegacao)
+                base64 -w 2600 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /" ;;
+            esac
           done
 
       - name: Indexar as 45 rotas da conferência

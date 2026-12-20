@@ -75,7 +75,10 @@ class CheckoutPaymentScreenTest {
             await("Revisar e confirmar compra")
             compose.onNodeWithText("Subtotal").assertIsDisplayed()
             capture("compras-revisao")
-            click("Revisar e confirmar compra")
+            compose.onNodeWithText("Revisar e confirmar compra").performClick()
+            click("Pix")
+            compose.onNodeWithText("Débito").performClick()
+            compose.onNodeWithText("Débito").performScrollTo().assertIsDisplayed()
             await("Total efetivo")
             compose.onNodeWithText("Total efetivo").performScrollTo().assertIsDisplayed()
             capture("compras-confirmacao")
@@ -103,7 +106,7 @@ class CheckoutPaymentScreenTest {
                 assertTrue(db.financeDao().cashTransactions(today, today + 1).isEmpty())
                 assertTrue(db.cardsDao().purchases().isEmpty())
             }
-            val confirm = compose.onNodeWithText("Confirmar compra").performScrollTo()
+            val confirm = compose.onNodeWithText("Confirmar compra").assertIsDisplayed()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Confirmar compra").fetchSemanticsNodes().any { node ->
                     androidx.compose.ui.semantics.SemanticsProperties.Disabled !in node.config
@@ -111,6 +114,7 @@ class CheckoutPaymentScreenTest {
             }
             confirm.performClick()
             val finalCommand = checkNotNull(command.get())
+            assertEquals(br.com.contasalfa.data.CashMethod.DEBIT, finalCommand.cashMethod)
             assertEquals(emptyList<br.com.contasalfa.finance.CheckoutCardComponent>(), finalCommand.cards)
             assertEquals(2_000L, finalCommand.cashCents)
             runBlocking {

@@ -59,6 +59,8 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
         add("Frete" to formatMoney(request.getLong("freightCents")))
         add("Desconto" to formatMoney(request.getLong("discountCents")))
         add("À vista" to formatMoney(request.getLong("cashCents")))
+        br.com.contasalfa.data.CashMethod.entries.firstOrNull { it.name == request.optString("cashMethod") }
+            ?.let { add("Forma de pagamento" to it.label) }
         if (discount > 0) {
             add("Total na confirmação" to formatMoney(snapshot.getLong("totalCents")))
             add("Desconto por antecipação" to formatMoney(discount))

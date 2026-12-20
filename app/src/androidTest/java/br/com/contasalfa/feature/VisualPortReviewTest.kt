@@ -338,12 +338,12 @@ class VisualPortReviewTest {
             compose.runOnIdle { selectedId.value = null }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
             compose.onNodeWithText("Revisar").performClick()
-            compose.waitUntil(15000) { compose.onAllNodesWithText("Resumo do carrinho").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("2 de 2 produtos selecionados").assertIsDisplayed()
+            compose.waitUntil(15000) { compose.onAllNodesWithText("RESUMO · 2/2 SELECIONADOS").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("RESUMO · 2/2 SELECIONADOS").assertIsDisplayed()
             capture("20-r5-carrinho")
-            checkPalette("22-carbon-carrinho", "2 de 2 produtos selecionados")
+            checkPalette("22-carbon-carrinho", "RESUMO · 2/2 SELECIONADOS")
             compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
-            compose.onNodeWithText("Revisar e confirmar compra").performScrollTo().performClick()
+            compose.onNodeWithText("Revisar e confirmar compra").performClick()
             compose.onNodeWithText("Confirmação Combinada").assertIsDisplayed()
             captureArcanumRoute(142, "checkout-carbon-confirm")
             val saved = runBlocking { repo.items.first() }

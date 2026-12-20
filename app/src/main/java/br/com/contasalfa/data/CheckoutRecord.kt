@@ -88,7 +88,12 @@ internal data class CheckoutConfirmation(
     val goalCents: Map<String, Long>,
     val date: LocalDate,
     val recordFinances: Boolean,
+    val cashMethod: CashMethod? = null,
 )
+
+internal enum class CashMethod(val label: String) {
+    PIX("Pix"), DEBIT("Débito"), CASH("Dinheiro")
+}
 
 internal fun CheckoutRecord.cardPurchaseIds(): List<String> {
     val data = org.json.JSONObject(snapshot)

@@ -2,6 +2,9 @@ package br.com.contasalfa.feature
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -90,6 +93,10 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val goalAmounts = remember { saved.stringState("goalAmounts") }
     var dateText by rememberSaveable { mutableStateOf(saved.optString("dateText", saved.optString("date").ifBlank { br.com.contasalfa.DemoEnvironment.today().toString() })) }
     val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
+    var cashMethod by rememberSaveable {
+        mutableStateOf(CashMethod.entries.firstOrNull { it.name == saved.optString("cashMethod") } ?: CashMethod.PIX)
+    }
+    var expandedItems by rememberSaveable { mutableStateOf(true) }
     var reviewingPayment by rememberSaveable { mutableStateOf(false) }
     var advancedReview by rememberSaveable { mutableStateOf(false) }
     var advancedPayment by rememberSaveable { mutableStateOf(false) }
@@ -111,7 +118,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         .put("selected", JSONObject(selected.entries.associate { it.key.toString() to it.value }))
         .put("prices", JSONObject(prices.entries.associate { it.key.toString() to it.value }))
         .put("freight", freight).put("discount", discount).put("cash", cash).put("record", record)
-        .put("dateText", dateText)
+        .put("dateText", dateText).put("cashMethod", cashMethod.name)
         .put("date", date?.toString() ?: saved.optString("date").ifBlank { br.com.contasalfa.DemoEnvironment.today().toString() }).put("components", JSONArray(components.toList()))
         .put("selectedCards", JSONObject(selectedCards.toMap())).put("principals", JSONObject(principals.toMap()))
         .put("installments", JSONObject(installments.toMap())).put("interests", JSONObject(interests.toMap()))
@@ -165,7 +172,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
         }
         require(withdrawals.values.fold(0L, Math::addExact) <= cashCents)
-        CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, purchaseDate, record) to quote
+        CheckoutConfirmation(operationId, products, shipping, rebate, cashCents, cardComponents, withdrawals, purchaseDate, record, cashMethod.takeIf { cashCents > 0L }) to quote
     }.getOrNull()
     val today = br.com.contasalfa.DemoEnvironment.today()
     val blockedInvoice = preview?.second?.takeIf { record }?.cards?.firstNotNullOfOrNull { payment ->
@@ -201,15 +208,34 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         }) { Text("Trocar para à vista") } },
         dismissButton = { TextButton(onClick = { confirmCash = false }) { Text("Cancelar") } })
     BackHandler { back() }
-    FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING, scrollKey = reviewingPayment) {
+    ReferenceTheme(ReferencePalette.SHOPPING) {
+      val colors = MaterialTheme.colorScheme
+      Column(Modifier.fillMaxSize().background(colors.background).imePadding()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = br.com.contasalfa.app.AlfaTokens.ScreenPadding)) {
         ReferenceHeader(::back, null) {
             Text(if (reviewingPayment) "Confirmação Combinada" else "Revisão do Carrinho", style = MaterialTheme.typography.titleMedium)
         }
+        }
+        val reviewScroll = rememberScrollState()
+        val paymentScroll = rememberScrollState()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(onClick = ::back, enabled = !busy, shape = androidx.compose.foundation.shape.CircleShape,
+                color = colors.surfaceContainerHigh, modifier = Modifier.size(32.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text("‹", fontSize = 21.sp) }
+            }
+            Text("Revisar carrinho", style = MaterialTheme.typography.titleMedium)
+        }
+        Surface(Modifier.weight(1f).fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = if (reviewingPayment) 24.dp else 0.dp, topEnd = if (reviewingPayment) 24.dp else 0.dp),
+            color = if (reviewingPayment) colors.surface else colors.background) {
+          Column(Modifier.fillMaxSize().verticalScroll(if (reviewingPayment) paymentScroll else reviewScroll)
+              .padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!reviewingPayment) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CheckoutSummary(
-                    title = "Resumo do carrinho", total = productQuote?.principalCents,
-                    detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
+                    title = "RESUMO · $selectedCount/${items.size} SELECIONADOS", total = productQuote?.principalCents,
+                    detail = "", scopeLabel = scopeLabel,
                 ) {
                     productQuote?.let { product ->
                         CheckoutMoneyLine("Subtotal", product.subtotalCents)
@@ -219,17 +245,15 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 }
             }
             FinanceCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Itens no carrinho", style = MaterialTheme.typography.titleSmall)
-                    TextButton(enabled = !busy, onClick = {
-                        items.forEach { selected[it.id] = selectedCount != items.size }
-                    }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
-                        Text(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos",
-                            style = MaterialTheme.typography.labelSmall)
+                Surface(onClick = { expandedItems = !expandedItems }, color = colors.surfaceContainerHigh,
+                    shape = RoundedCornerShape(10.dp)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Itens no carrinho", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text("${items.size}  " + if (expandedItems) "⌄" else "⌃")
                     }
                 }
-                items.forEach { item ->
+                if (expandedItems) items.forEach { item ->
                     key(item.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
@@ -282,8 +306,13 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
             ArcanumActionRow(if (advancedReview) "Recolher opções avançadas" else "Opções avançadas") {
                 advancedReview = !advancedReview
+                if (advancedReview) expandedItems = true
             }
             if (advancedReview) {
+                ArcanumActionRow(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos", {
+                    val select = selectedCount != items.size
+                    items.forEach { selected[it.id] = select }
+                }, enabled = !busy)
                 Text("Edite o preço de cada produto na lista acima.", style = MaterialTheme.typography.bodySmall)
                 if (record && availableGoals in 1L until totalEligible && eligible.size > 1) {
                     Text("Divida até ${formatMoney(availableGoals)} entre as metas vinculadas.",
@@ -295,12 +324,13 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 }
             }
             if (!productsReady && selectedCount > 0) Text("Confira os preços em Opções avançadas.", color = MaterialTheme.colorScheme.error)
-            SheetButton(enabled = productsReady && !busy, onClick = { reviewingPayment = true }) {
-                Text("Revisar e confirmar compra")
-            }
         } else {
-          FinanceCard {
-              Text("Marcar como comprado?", style = MaterialTheme.typography.titleLarge)
+          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+              Text("Marcar como comprado?", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+              IconButton(onClick = ::back, enabled = !busy) { Text("×", fontSize = 22.sp) }
+          }
+          HorizontalDivider()
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text(if (selectedCount == 1) "1 item selecionado" else "$selectedCount itens selecionados",
                   style = MaterialTheme.typography.labelMedium)
               Text("Quer lançar o gasto?", style = MaterialTheme.typography.bodySmall)
@@ -314,13 +344,22 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
               }
           }
           FinanceCard {
-            Text("Como foi pago?", style = MaterialTheme.typography.titleMedium)
-            ArcanumActionRow(if (advancedPayment) "Recolher opções avançadas" else "Opções avançadas") {
-                advancedPayment = !advancedPayment
+            var paymentMenu by remember { mutableStateOf(false) }
+            Text("Como foi pago?", style = MaterialTheme.typography.labelLarge)
+            Box {
+                ArcanumActionRow(if (components.isEmpty()) "À vista" else "Crédito", { paymentMenu = true }, enabled = !busy)
+                DropdownMenu(paymentMenu, { paymentMenu = false }) {
+                    DropdownMenuItem(text = { Text("À vista") }, onClick = {
+                        paymentMenu = false
+                        if (components.isNotEmpty()) confirmCash = true
+                    })
+                    DropdownMenuItem(text = { Text("Crédito") }, enabled = cards.cards.isNotEmpty(), onClick = {
+                        paymentMenu = false
+                        if (components.isEmpty()) addCard()
+                    })
+                }
             }
-            if (components.isEmpty()) {
-                Text("À vista")
-            } else if (advancedPayment || cash.isNotBlank()) {
+            if (components.isNotEmpty() && (advancedPayment || cash.isNotBlank())) {
                 CheckoutField("À vista (opcional)", cash, !busy) { cash = it }
             }
           }
@@ -353,8 +392,29 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
           }
           FinanceCard {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Valor da compra", style = MaterialTheme.typography.labelMedium)
+                    Text(productQuote?.principalCents?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.titleMedium)
+                }
+                Box(Modifier.weight(1.2f)) { CheckoutDateField(dateText, date, !busy) { dateText = it } }
+            }
+            if (components.isEmpty() || (parseMoney(cash) ?: 0L) > 0L) {
+                var open by remember { mutableStateOf(false) }
+                Text("Forma de pagamento", style = MaterialTheme.typography.labelMedium)
+                Box {
+                    ArcanumActionRow(cashMethod.label, { open = true }, enabled = !busy)
+                    DropdownMenu(open, { open = false }) {
+                        CashMethod.entries.forEach { method ->
+                            DropdownMenuItem(text = { Text(method.label) }, onClick = { cashMethod = method; open = false })
+                        }
+                    }
+                }
+            }
+            ArcanumActionRow(if (advancedPayment) "Recolher opções avançadas" else "Opções avançadas") {
+                advancedPayment = !advancedPayment
+            }
             if (advancedPayment) ArcanumActionRow("Adicionar cartão", ::addCard, enabled = !busy && cards.cards.isNotEmpty())
-            CheckoutDateField(dateText, date, !busy) { dateText = it }
             val dateError = when {
                 date == null -> "Informe uma data válida."
                 date > today -> "A data da compra não pode ser futura."
@@ -407,12 +467,28 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                   CheckoutMoneyLine("Juros", quote.interestCents)
               }
           }
-          SheetButton(enabled = !busy && !saveFailed && savedContent == pendingContent &&
-              preview != null && limitError == null && blockedInvoice == null && !goalDateError,
-              onClick = { preview?.first?.let(confirm) }) { Text("Confirmar compra") }
         }
+          }
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (reviewingPayment) {
+                OutlinedButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Voltar") }
+                Button(enabled = !busy && !saveFailed && savedContent == pendingContent &&
+                    preview != null && limitError == null && blockedInvoice == null && !goalDateError,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = shoppingColor(0xFF5FD3A4, colors.primary),
+                        contentColor = shoppingColor(0xFF0E0F11, colors.onPrimary)),
+                    onClick = { preview?.first?.let(confirm) }) { Text("Confirmar compra") }
+            } else {
+                SheetButton(enabled = productsReady && !busy, onClick = { reviewingPayment = true }) {
+                    Text("Revisar e confirmar compra")
+                }
+            }
+        }
+      }
     }
-
 }
 
 @Composable
@@ -427,7 +503,7 @@ private fun CheckoutSummary(
             Text(title, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
-            Text(detail, style = MaterialTheme.typography.bodySmall)
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall)
             scopeLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             content()
         }

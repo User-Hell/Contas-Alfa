@@ -17,6 +17,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CombinedCheckoutStorageTest {
+    @Test fun cashMethodIsOptionalAndDoesNotChangePostedAmounts() = runBlocking {
+        for (method in CashMethod.entries + listOf(null)) {
+            withDatabase { db, repository, productId ->
+                val order = command(productId).copy(cashMethod = method)
+                val record = repository.confirmCheckout(order)
+                assertEquals(record, repository.confirmCheckout(order))
+                val entry = checkNotNull(br.com.contasalfa.feature.decodeAcquisition(record))
+                assertEquals(method?.label, entry.details.toMap()["Forma de pagamento"])
+                val day = order.date.toEpochDay()
+                assertEquals(order.cashCents, db.financeDao().cashTransactions(day, day + 1).single().amountCents)
+            }
+        }
+    }
+
     @Test fun earlyPaymentReleasesLimitOnceAcrossBothPurchasePaths() = runBlocking {
         for (checkout in listOf(false, true)) for (paid in listOf(50000L, 20000L)) {
             withDatabase { db, repository, productId ->

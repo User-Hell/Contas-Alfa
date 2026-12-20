@@ -19,7 +19,7 @@ for pkg in br.com.contasalfa br.com.contasalfa.cadastros.test; do
     adb exec-out cat /sdcard/view.xml > "$file.xml"
     grep -Fq "package=\"$pkg\"" "$file.xml"
     adb exec-out screencap -p > "$file.png"
-    base64 -w 160 "$file.png" | sed "s/^/CAPTURE_${pkg//./-}-$screen /"
+    base64 -w 2600 "$file.png" | sed "s/^/CAPTURE_${pkg//./-}-$screen /"
     case "$screen" in
       home) label=Extrato ;;
       extrato) label=Compras ;;
