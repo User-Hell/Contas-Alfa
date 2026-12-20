@@ -473,7 +473,7 @@ private fun CalendarCell(
     }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp)
             .testTag("calendar-day-${day.date.dayOfMonth}")
             .semantics {
                 selected = isSelected
@@ -486,7 +486,7 @@ private fun CalendarCell(
                 }
                 contentDescription = "${day.date.format(transactionDateFormat)}. $detail"
             },
-        shape = MaterialTheme.shapes.small,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
         border = when {
             isSelected && habitMode -> androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface)
             today && !isSelected -> androidx.compose.foundation.BorderStroke(1.dp, colors.outline)

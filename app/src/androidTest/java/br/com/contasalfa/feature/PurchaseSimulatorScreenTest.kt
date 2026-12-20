@@ -158,7 +158,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Itens do recorte selecionado").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithText(names.first()).performScrollTo().assertIsDisplayed()
             compose.onAllNodesWithText(names.last()).assertCountEquals(0)
-            compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Voltar").assertIsDisplayed().performClick()
             assertEquals(listOf(ListStatus.CART, ListStatus.CART),
                 runBlocking { shopping.items.first().filter { it.name in names }.map { it.status } })
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })

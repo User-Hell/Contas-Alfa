@@ -215,10 +215,10 @@ class VisualPortReviewTest {
         fixedPaidCount = 2, pendingFixedCount = 4, expectedCreditCents = 99000,
         cashExpenseCents = 182180, statementOutstandingCents = 99000, overdrawnCategoryCount = 1)
 
-    private fun renderReference(tab: AppTab, seed: () -> Int = { br.com.contasalfa.app.DefaultAccent }, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun renderReference(tab: AppTab, hideBar: () -> Boolean = { false }, seed: () -> Int = { br.com.contasalfa.app.DefaultAccent }, content: @androidx.compose.runtime.Composable () -> Unit) {
         showContent {
             ContasAlfaTheme(dark = false, seed = seed()) {
-                Scaffold(bottomBar = { AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
+                Scaffold(bottomBar = { if (!hideBar()) AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) { content() }
                 }
             }
@@ -300,8 +300,9 @@ class VisualPortReviewTest {
                 compose.waitForIdle()
                 compose.onNodeWithText(expected).assertIsDisplayed()
             }
-            renderReference(AppTab.SHOPPING, seed = { palette.value }) {
-                ShoppingScreen(repo, 281820, detailId = selectedId.value, onBackToHome = {}, onProductDetailChanged = { selectedId.value = it }, onTools = {})
+            val checkoutVisible = androidx.compose.runtime.mutableStateOf(false)
+            renderReference(AppTab.SHOPPING, hideBar = { checkoutVisible.value }, seed = { palette.value }) {
+                ShoppingScreen(repo, 281820, detailId = selectedId.value, onCheckoutVisibility = { checkoutVisible.value = it }, onBackToHome = {}, onProductDetailChanged = { selectedId.value = it }, onTools = {})
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
@@ -499,12 +500,22 @@ class VisualPortReviewTest {
     }
 
     @Test fun cardTabsWithInstallments() {
-        val card = br.com.contasalfa.data.BankCard("primary", "Cartão Principal", 0xff2b3350L, 23, 5, 250000L)
-        val purchase = br.com.contasalfa.data.CardPurchase("entry", card.id, 126000L, 6,
-            december.atDay(1).toEpochDay(), december.toString(), "Notebook", "Tecnologia")
+        val card = br.com.contasalfa.data.BankCard("primary", "Cartão Principal", 0xff2c3e6bL, 14, 21, 250000L, 35)
+        val second = br.com.contasalfa.data.BankCard("secondary", "Cartão Reserva", 0xff254e46L, 3, 10, 150000L, 30)
+        fun purchase(id: String, name: String, offset: Long, count: Int, monthly: Long) =
+            br.com.contasalfa.data.CardPurchase(id, card.id, monthly * count, count,
+                december.minusMonths(offset).atDay(1).toEpochDay(), december.minusMonths(offset).toString(), name, "Compras")
+        fun invoice(offset: Long, amount: Long) = br.com.contasalfa.data.SavedCardInvoice(card.id,
+            december.minusMonths(offset).toString(), amount, amount,
+            if (offset == 0L) null else december.minusMonths(offset).atDay(21).toEpochDay())
+        val sample = br.com.contasalfa.data.CardSnapshot(cards = listOf(card, second),
+            purchases = listOf(purchase("p1", "Monitor Ultrawide 29\"", 2, 6, 24000),
+                purchase("p2", "Cadeira Ergonômica", 1, 5, 18000),
+                purchase("p3", "Curso Arquitetura", 3, 4, 12000)),
+            invoices = listOf(invoice(0, 78000), invoice(1, 69000), invoice(2, 54000)))
         val repository = (compose.activity.application as br.com.contasalfa.ContasAlfaApplication).cardRepository
         renderReference(AppTab.PLANNING) {
-            CardsScreen(repository, br.com.contasalfa.data.CardSnapshot(cards = listOf(card), purchases = listOf(purchase)),
+            CardsScreen(repository, sample,
                 december, {}, { kotlinx.coroutines.flow.flowOf(emptyList()) },
                 { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) }, newPurchase = {}, tools = {}, back = {})
         }

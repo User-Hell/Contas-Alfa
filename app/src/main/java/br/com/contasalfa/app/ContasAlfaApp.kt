@@ -119,6 +119,7 @@ fun ContasAlfaApp(
     val overviewMonth = selectedMonth?.let(YearMonth::parse) ?: currentMonth
     val changeMonth: (YearMonth) -> Unit = { selectedMonth = it.toString() }
 
+    var checkoutVisible by remember { mutableStateOf(false) }
     var shoppingDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var extractMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryFocus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -327,7 +328,7 @@ fun ContasAlfaApp(
             snackbarHost = { SnackbarHost(feedback) },
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                if (route != SETTINGS_ROUTE && route != "navigation-settings" && route != "kyu-expression/{name}") {
+                if (!(route == AppTab.SHOPPING.route && checkoutVisible) && route != SETTINGS_ROUTE && route != "navigation-settings" && route != "kyu-expression/{name}") {
                     val active = if (route == OVERVIEW_ROUTE && AppTab.ANALYSIS in navigation.tabs) AppTab.ANALYSIS else AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route)
                     AppBottomBar(active, navigation, onSelect = { tab ->
                         if (tab == AppTab.ANALYSIS) {
@@ -624,6 +625,7 @@ fun ContasAlfaApp(
                             model.projection.collectAsStateWithLifecycle().value
                         } else null
                         ShoppingScreen(model.shopping, currentBudget?.availability?.nowCents, projection, showTools,
+                            onCheckoutVisibility = { checkoutVisible = it },
                             onBackToHome = { openTab(AppTab.HOME) }, detailId = shoppingDetailId, onProductDetailChanged = { shoppingDetailId = it })
                     }
 

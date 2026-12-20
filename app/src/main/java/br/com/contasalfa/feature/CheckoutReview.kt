@@ -2,6 +2,8 @@ package br.com.contasalfa.feature
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
@@ -397,7 +399,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     Text("Valor da compra", style = MaterialTheme.typography.labelMedium)
                     Text(productQuote?.principalCents?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.titleMedium)
                 }
-                Box(Modifier.weight(1.2f)) { CheckoutDateField(dateText, date, !busy) { dateText = it } }
+                Box(Modifier.weight(1.55f)) { CheckoutDateField(dateText, date, !busy) { dateText = it } }
             }
             if (components.isEmpty() || (parseMoney(cash) ?: 0L) > 0L) {
                 var open by remember { mutableStateOf(false) }
@@ -515,10 +517,15 @@ private fun CheckoutMoneyLine(label: String, cents: Long) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Text(formatMoney(cents), Modifier.widthIn(max = 140.dp).horizontalScroll(rememberScrollState()),
+        val formatted = when (label) {
+            "Frete" -> "+ " + formatMoney(cents)
+            "Desconto" -> "− " + formatMoney(kotlin.math.abs(cents))
+            else -> formatMoney(cents)
+        }
+        Text(formatted, Modifier.widthIn(max = 140.dp).horizontalScroll(rememberScrollState()),
             maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.bodySmall,
-            color = if (cents < 0) shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else MaterialTheme.colorScheme.onSurface)
+            color = if (cents < 0 || label == "Desconto") shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -531,9 +538,10 @@ private fun CheckoutDateField(text: String, date: LocalDate?, enabled: Boolean, 
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = true,
-        label = { Text("Data · AAAA-MM-DD") },
+        label = { Text("Data da compra", fontSize = 12.sp) },
+        textStyle = MaterialTheme.typography.bodySmall,
         trailingIcon = {
-            TextButton(enabled = enabled, onClick = {
+            IconButton(enabled = enabled, onClick = {
                 val today = br.com.contasalfa.DemoEnvironment.today()
                 val initial = date?.takeIf { it <= today } ?: today
                 val picker = DatePickerDialog(
@@ -545,7 +553,7 @@ private fun CheckoutDateField(text: String, date: LocalDate?, enabled: Boolean, 
                 )
                 picker.datePicker.maxDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 picker.show()
-            }) { Text("Calendário") }
+            }) { Icon(Icons.Outlined.DateRange, "Calendário", Modifier.size(18.dp)) }
         },
     )
 }

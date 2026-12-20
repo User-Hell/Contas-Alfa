@@ -67,7 +67,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null,
-    detailId: Long?, onBackToHome: (() -> Unit)? = null, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.SHOPPING) {
+    detailId: Long?, onBackToHome: (() -> Unit)? = null,
+    onCheckoutVisibility: (Boolean) -> Unit = {}, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.SHOPPING) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
@@ -88,6 +89,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var showSummary by rememberSaveable { mutableStateOf(false) }
     var showingFilters by rememberSaveable { mutableStateOf(false) }
     var purchaseId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val checkoutShown = purchaseId != null
+    androidx.compose.runtime.DisposableEffect(checkoutShown) {
+        onCheckoutVisibility(checkoutShown)
+        onDispose { onCheckoutVisibility(false) }
+    }
     var scopedCartIds by rememberSaveable { mutableStateOf(longArrayOf()) }
     var platform by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
