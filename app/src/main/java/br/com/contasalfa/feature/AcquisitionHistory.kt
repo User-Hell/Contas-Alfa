@@ -2,6 +2,7 @@ package br.com.contasalfa.feature
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -101,7 +102,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var months by rememberSaveable { mutableIntStateOf(0) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
-    var showMonthlyCosts by rememberSaveable { mutableStateOf(false) }
+    var showMonthlyCosts by rememberSaveable { mutableStateOf(true) }
     val periods = listOf(0, 3, 6, 12)
     val periodLabels = listOf("Tudo", "3 meses", "6 meses", "12 meses")
     val statusLabels = listOf("Todas", "Ativas", "Estornadas", "Só histórico")
@@ -121,100 +122,102 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
         }
     }
     BackHandler(onBack = close)
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            ArcanumBackButton(onClick = close)
-            Text("Histórico de aquisições", style = MaterialTheme.typography.headlineMedium)
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    OutlinedTextField(query, { query = it }, placeholder = { Text("Buscar produto") },
-                        singleLine = true, modifier = Modifier.weight(1f))
-                    val activeCount = (if (months != 0) 1 else 0) + (if (filter != 0) 1 else 0)
-                    OutlinedButton(onClick = { filtersOpen = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp)) {
-                        Text(if (activeCount == 0) "Filtros" else "Filtros ($activeCount)")
+    ReferenceTheme(ReferencePalette.SHOPPING) {
+        val inset = br.com.contasalfa.app.AlfaTokens.ScreenPadding
+        LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(start = inset, end = inset, bottom = inset),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ArcanumInternalHeader("Histórico de Compras", close) }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        OutlinedTextField(query, { query = it }, placeholder = { Text("Buscar produto") },
+                            singleLine = true, modifier = Modifier.weight(1f))
+                        val activeCount = (if (months != 0) 1 else 0) + (if (filter != 0) 1 else 0)
+                        OutlinedButton(onClick = { filtersOpen = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp)) {
+                            Text(if (activeCount == 0) "Filtros" else "Filtros ($activeCount)")
+                        }
+                    }
+                    if (months != 0 || filter != 0) {
+                        Text(listOfNotNull(periodLabels[periods.indexOf(months)].takeIf { months != 0 },
+                            statusLabels[filter].takeIf { filter != 0 }).joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (months != 0 || filter != 0) {
-                    Text(listOfNotNull(periodLabels[periods.indexOf(months)].takeIf { months != 0 },
-                        statusLabels[filter].takeIf { filter != 0 }).joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                val omitted = data?.incompatible ?: 0
+                if (omitted > 0) Text("$omitted registro(s) incompatível(is), preservados no backup.")
+                val slice = result
+                if (slice == null) CircularProgressIndicator()
+                else if (slice.entries.isEmpty()) ArcanumEmptyMessage("Nenhuma aquisição neste recorte.", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+                else if (slice.months.isNotEmpty()) {
+                    OutlinedButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
+                        Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
+                    }
+                    if (showMonthlyCosts) FinanceCard {
+                    Text("Custo de aquisições não estornadas por mês", style = MaterialTheme.typography.titleMedium)
+                    val max = slice.months.maxOf { it.second }.coerceAtLeast(1)
+                    slice.months.forEach { (month, cents) ->
+                        OverviewLine(month.toString(), "", formatMoney(cents))
+                        LinearProgressIndicator(progress = { (cents.toDouble() / max).toFloat() }, modifier = Modifier.fillMaxWidth())
+                    }
+                    }
                 }
             }
-        }
-        item {
-            val omitted = data?.incompatible ?: 0
-            if (omitted > 0) Text("$omitted registro(s) incompatível(is), preservados no backup.")
-            val slice = result
-            if (slice == null) CircularProgressIndicator()
-            else if (slice.entries.isEmpty()) Text("Nenhuma aquisição neste recorte.")
-            else if (slice.months.isNotEmpty()) {
-                OutlinedButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
-                    Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
+            result?.entries.orEmpty().groupBy { YearMonth.from(it.date) }.forEach { (month, entries) ->
+                item(key = "month-$month") {
+                    OverviewLine(monthLabel(month), "", formatMoney(entries.filterNot { it.reversed }.sumOf { it.total }))
                 }
-                if (showMonthlyCosts) FinanceCard {
-                Text("Custo de aquisições não estornadas por mês", style = MaterialTheme.typography.titleMedium)
-                val max = slice.months.maxOf { it.second }.coerceAtLeast(1)
-                slice.months.forEach { (month, cents) ->
-                    OverviewLine(month.toString(), "", formatMoney(cents))
-                    LinearProgressIndicator(progress = { (cents.toDouble() / max).toFloat() }, modifier = Modifier.fillMaxWidth())
-                }
-                }
-            }
-        }
-        result?.entries.orEmpty().groupBy { YearMonth.from(it.date) }.forEach { (month, entries) ->
-            item(key = "month-$month") {
-                OverviewLine(monthLabel(month), "", formatMoney(entries.filterNot { it.reversed }.sumOf { it.total }))
-            }
-            items(entries, key = { it.id }) { entry ->
-                val colors = MaterialTheme.colorScheme
-                val status = if (entry.reversed) "Estornada" else if (entry.recorded) "Registrada nas finanças" else "Somente histórico"
-                val open = expanded == entry.id
-                Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-                    Column {
-                        Surface(onClick = { expanded = entry.id.takeUnless { open } },
-                            color = colors.surfaceContainer) {
-                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.title, style = MaterialTheme.typography.titleSmall)
-                                    val store = entry.productCosts.mapNotNull { it.store }.distinct().singleOrNull()
-                                    Text(listOfNotNull(entry.date.format(transactionDateFormat), store, status).joinToString(" · "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (entry.reversed) colors.error else colors.onSurfaceVariant)
+                items(entries, key = { it.id }) { entry ->
+                    val colors = MaterialTheme.colorScheme
+                    val status = if (entry.reversed) "Estornada" else if (entry.recorded) "Registrada nas finanças" else "Somente histórico"
+                    val open = expanded == entry.id
+                    Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                        Column {
+                            Surface(onClick = { expanded = entry.id.takeUnless { open } },
+                                color = colors.surfaceContainer) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.title, style = MaterialTheme.typography.titleSmall)
+                                        val store = entry.productCosts.mapNotNull { it.store }.distinct().singleOrNull()
+                                        Text(listOfNotNull(entry.date.format(transactionDateFormat), store, status).joinToString(" · "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (entry.reversed) colors.error else colors.onSurfaceVariant)
+                                    }
+                                    Text(formatMoney(entry.total), style = MaterialTheme.typography.labelLarge)
+                                    Text(if (open) "⌃" else "›", color = colors.onSurfaceVariant)
                                 }
-                                Text(formatMoney(entry.total), style = MaterialTheme.typography.labelLarge)
-                                Text(if (open) "⌃" else "›", color = colors.onSurfaceVariant)
+                            }
+                            if (open) Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                HorizontalDivider()
+                                entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
                             }
                         }
-                        if (open) Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            HorizontalDivider()
-                            entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
-                        }
                     }
                 }
             }
         }
-    }
-    if (filtersOpen) {
-        var draftMonths by rememberSaveable { mutableIntStateOf(months) }
-        var draftStatus by rememberSaveable { mutableIntStateOf(filter) }
-        ArcanumSheet(onDismissRequest = { filtersOpen = false }, title = { Text("Filtros de aquisições") },
-            text = {
-                Text("Período", style = MaterialTheme.typography.titleSmall)
-                FilterChipRow(periodLabels, setOf(periods.indexOf(draftMonths))) { draftMonths = periods[it] }
-                Text("Situação", style = MaterialTheme.typography.titleSmall)
-                FilterChipRow(statusLabels, setOf(draftStatus)) { draftStatus = it }
-                OutlinedButton(onClick = { draftMonths = 0; draftStatus = 0 }) { Text("Limpar seleção") }
-            },
-            confirmButton = { SheetButton(onClick = {
-                months = draftMonths
-                filter = draftStatus
-                filtersOpen = false
-            }) { Text("Aplicar filtros") } })
+        if (filtersOpen) {
+            var draftMonths by rememberSaveable { mutableIntStateOf(months) }
+            var draftStatus by rememberSaveable { mutableIntStateOf(filter) }
+            ArcanumSheet(onDismissRequest = { filtersOpen = false }, title = { Text("Filtros de aquisições") },
+                text = {
+                    Text("Período", style = MaterialTheme.typography.titleSmall)
+                    FilterChipRow(periodLabels, setOf(periods.indexOf(draftMonths))) { draftMonths = periods[it] }
+                    Text("Situação", style = MaterialTheme.typography.titleSmall)
+                    FilterChipRow(statusLabels, setOf(draftStatus)) { draftStatus = it }
+                    OutlinedButton(onClick = { draftMonths = 0; draftStatus = 0 }) { Text("Limpar seleção") }
+                },
+                confirmButton = { SheetButton(onClick = {
+                    months = draftMonths
+                    filter = draftStatus
+                    filtersOpen = false
+                }) { Text("Aplicar filtros") } })
+        }
     }
 }
 

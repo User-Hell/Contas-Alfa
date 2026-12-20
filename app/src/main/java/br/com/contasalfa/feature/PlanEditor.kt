@@ -70,14 +70,14 @@ internal fun PlanEditor(
     val currentSaving = if (valid) cents ?: 0L else summary.savingsTargetCents ?: 0L
     val savingCeiling = maxOf(budget.freeMarginCents + currentSaving, currentSaving).coerceIn(0L, MAX_AMOUNT_CENTS)
     FinanceScreen(title = null) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            ArcanumBackButton(enabled = !busy, onClick = onBack)
-            Text("Ajustar plano", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        ArcanumInternalHeader("Ajustar plano", { if (!busy) onBack() })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(monthLabel(summary.month), style = MaterialTheme.typography.titleMedium)
             TextButton(enabled = !busy, onClick = { target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
                 Text("Restaurar edição")
             }
         }
-        Text(monthLabel(summary.month), style = MaterialTheme.typography.titleMedium)
         SectionCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

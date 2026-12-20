@@ -383,6 +383,11 @@ class AppNavigationTest {
             }
             compose.waitForIdle()
             captureArcanumRoute(index, path)
+            if (path == "calendar") {
+                compose.onNodeWithText("Hábitos").performScrollTo().performClick()
+                compose.waitForIdle()
+                captureArcanumRoute(124, "calendar-habits")
+            }
         }
         listOf("Aparência" to "appearance", "Kyu" to "kyu", "Estilo dos ícones" to "icons",
             "Tela inicial" to "layout-options", "Mês financeiro" to "financial-month").forEachIndexed { i, (label, key) ->

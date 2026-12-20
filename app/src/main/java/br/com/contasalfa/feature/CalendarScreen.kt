@@ -329,20 +329,21 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
     val paid = obligations.count { it.remainingCents == 0L }
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), color = colors.primaryContainer, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Panorama do mês", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Receitas recebidas", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(income), style = MaterialTheme.typography.titleMedium)
+                    Text("Panorama do mês", style = MaterialTheme.typography.labelMedium)
+                    Text("Receitas recebidas", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(income), style = MaterialTheme.typography.titleMedium, color = AlfaTokens.Income)
                 }
-                Column(Modifier.weight(1f)) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text("Contas em aberto", style = MaterialTheme.typography.labelMedium)
                     Text(formatMoney(pending), style = MaterialTheme.typography.titleMedium)
                 }
             }
             if (obligations.isEmpty()) {
-                ArcanumEmptyMessage("Sem compromissos cadastrados")
+                Text("Sem compromissos cadastrados", style = MaterialTheme.typography.labelSmall)
             } else {
                 Surface(Modifier.fillMaxWidth().height(6.dp), color = colors.surface,
                     shape = CircleShape) {

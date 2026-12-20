@@ -81,8 +81,8 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             finally { importing = false }
         }
     }
-    FinanceScreen(title = "Editar expressão do Kyu") {
-        TextButton(onClick = ::discard, enabled = !importing) { Text("‹ Voltar") }
+    FinanceScreen(title = null) {
+        br.com.contasalfa.feature.ArcanumInternalHeader("Expressão do Kyu", { if (!importing) discard() })
         FinanceCard {
             Text("Falas do Kyu", style = MaterialTheme.typography.titleMedium)
             Text("Expressão", style = MaterialTheme.typography.labelLarge)

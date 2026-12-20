@@ -54,22 +54,21 @@ internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? =
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Expressões do Kyu", style = MaterialTheme.typography.titleMedium)
         Text("Toque em uma expressão para editar.", style = MaterialTheme.typography.bodySmall)
-        MascotExpression.entries.chunked(3).forEach { expressions ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            expressions.forEach { expression ->
-                Column(Modifier.weight(1f).clickable(enabled = pending == null) {
-                    if (editExpression != null) editExpression(expression) else {
-                        pending = expression
-                        picker.launch(arrayOf("image/*"))
-                    }
-                }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    androidx.compose.runtime.key(revision) {
-                        MascotAvatar(MascotPresentation(expression, ""), Modifier.size(48.dp))
-                    }
-                    Text(mascotLabel(expression), style = MaterialTheme.typography.labelSmall)
+        MascotExpression.entries.forEachIndexed { index, expression ->
+            if (index > 0) androidx.compose.material3.HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clickable(enabled = pending == null) {
+                if (editExpression != null) editExpression(expression) else {
+                    pending = expression
+                    picker.launch(arrayOf("image/*"))
                 }
+            }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.runtime.key(revision) {
+                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(48.dp))
+                }
+                Text(mascotLabel(expression), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.Icon(br.com.contasalfa.app.ArcanumLineIcons.ChevronRight, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
         }
         if (editExpression == null) MascotExpression.entries.filter { mascotMedia(context, it).exists() }.forEach { expression ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

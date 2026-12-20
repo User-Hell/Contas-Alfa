@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.feature.AlfaSegments
@@ -21,24 +22,20 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
         tabs.add(next, tabs.removeAt(index))
         encoded = options.copy(tabs = tabs).encode()
     }
-    FinanceScreen(title = "Navegação") {
-        br.com.contasalfa.feature.ArcanumBackButton(onClick = back)
-        FinanceCard {
-            Text("Barra inferior", style = MaterialTheme.typography.titleMedium)
-            AppBottomBar(AppTab.HOME, options, preview = true) {}
-            AlfaSegments(listOf("Integrada", "Flutuante"), if (options.floating) 1 else 0) {
-                encoded = options.copy(floating = it == 1).encode()
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Mostrar nomes", Modifier.weight(1f))
-                Switch(options.labels, { encoded = options.copy(labels = it).encode() })
-            }
+    FinanceScreen(title = null) {
+        br.com.contasalfa.feature.ArcanumInternalHeader("Personalizar Navegação", back)
+        AlfaSegments(listOf("Barra integrada", "Barra flutuante"), if (options.floating) 1 else 0) {
+            encoded = options.copy(floating = it == 1).encode()
         }
         FinanceCard {
             Text("Destinos ativos", style = MaterialTheme.typography.titleMedium)
+            Text("De 3 a 5 destinos", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             options.tabs.forEachIndexed { index, tab ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tab.label, Modifier.weight(1f))
+                    Icon(tab.icon, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
                         modifier = Modifier.semantics { contentDescription = "Subir ${tab.label}" }) { Text("↑") }
                     IconButton(enabled = index < options.tabs.lastIndex, onClick = { move(index, index + 1) },
@@ -56,7 +53,14 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                 }
             }
         }
+        FinanceCard {
+            AppBottomBar(AppTab.HOME, options, preview = true) {}
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mostrar nomes", Modifier.weight(1f))
+                Switch(options.labels, { encoded = options.copy(labels = it).encode() })
+            }
+        }
         TextButton(onClick = { encoded = NavigationOptions().encode() }) { Text("Restaurar navegação original") }
-        Button(onClick = { save(options) }) { Text("Aplicar navegação") }
+        Button(onClick = { save(options) }, modifier = Modifier.fillMaxWidth()) { Text("Aplicar navegação") }
     }
 }

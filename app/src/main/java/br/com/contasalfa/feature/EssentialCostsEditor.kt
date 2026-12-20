@@ -38,8 +38,8 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         essentialMonthlyTotal(costs.activeIn(period))
     }.getOrNull() else null
     BackHandler { if (!busy) close() }
-    FinanceScreen(title = "Despesas essenciais") {
-        ArcanumBackButton(onClick = close, enabled = !busy)
+    FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS) {
+        ArcanumInternalHeader("Despesas essenciais", { if (!busy) close() })
         names.indices.forEach { index ->
             FinanceCard {
                 val sourceId = sourceIds[index]

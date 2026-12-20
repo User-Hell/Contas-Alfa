@@ -114,6 +114,40 @@ internal fun SettingsScreen(
         }
         return
     }
+    if (sheet == "kyu") {
+        androidx.activity.compose.BackHandler { sheet = null }
+        FinanceScreen(title = null) {
+            ReferenceHeader({ sheet = null }, tools) { Text("Central do Kyu", style = MaterialTheme.typography.titleMedium) }
+            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.large) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Mascote", style = MaterialTheme.typography.titleMedium)
+                            Text("Mostrar o Kyu na Home", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
+                            modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
+                    }
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Reduzir movimento do Kyu", Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Switch(kyuReduceMotion, setKyuReduceMotion)
+                    }
+                }
+            }
+            FinanceCard {
+                MascotMediaSettings(expressionEditor?.let { open ->
+                    { expression -> sheet = null; open(expression) }
+                })
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+        return
+    }
     if (sheet == "home-layout") {
         androidx.activity.compose.BackHandler { sheet = null }
         FinanceScreen(title = null) {
@@ -197,7 +231,7 @@ internal fun SettingsScreen(
             if (visible.isNotEmpty()) {
                 hasMatches = true
                 panels.Block(group) {
-                    Text(name, color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("$name (${visible.size})", color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
                         Column(Modifier.fillMaxWidth()) {
                             visible.forEachIndexed { index, item ->
@@ -229,7 +263,6 @@ internal fun SettingsScreen(
     if (sheet != null) {
         val title = when (sheet) {
             "home" -> "Agenda da Home"
-            "kyu" -> "Kyu"
             "icons" -> "Estilo dos ícones"
             else -> "Mês financeiro"
         }
@@ -255,33 +288,6 @@ internal fun SettingsScreen(
                             }
                         }
                     }
-                }
-                "kyu" -> {
-                    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.large) {
-                        Column(Modifier.padding(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Mascote", style = MaterialTheme.typography.titleMedium)
-                                    Text("Mostrar o Kyu na Home", style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
-                                    modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
-                            }
-                            HorizontalDivider()
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Reduzir movimento do Kyu", Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium)
-                                Switch(kyuReduceMotion, setKyuReduceMotion)
-                            }
-                        }
-                    }
-                    Text("Expressões", style = MaterialTheme.typography.titleMedium)
-                    MascotMediaSettings(expressionEditor?.let { open ->
-                        { expression -> sheet = null; open(expression) }
-                    })
                 }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
@@ -404,13 +410,14 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                         Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp), color = shell.surface,
                             border = BorderStroke(1.dp, if (seed == color) shell.primary else shell.outlineVariant)) {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.padding(horizontal = 9.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     listOf(sample.background, sample.surfaceVariant, sample.primary).forEach { swatch ->
-                                        Surface(color = swatch, shape = RoundedCornerShape(5.dp), modifier = Modifier.size(16.dp)) {}
+                                        Surface(color = swatch, shape = CircleShape, modifier = Modifier.size(11.dp)) {}
                                     }
                                 }
-                                Text(name, Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelMedium)
+                                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }

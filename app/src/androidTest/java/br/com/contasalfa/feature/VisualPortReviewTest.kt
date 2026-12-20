@@ -241,6 +241,9 @@ class VisualPortReviewTest {
         compose.onNodeWithText("Participação acumulada").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Evolução").performScrollTo().performClick()
+        compose.onNodeWithText("Comparação mensal").performScrollTo().assertIsDisplayed()
+        capture("24-evolucao")
     }
 
     @Test fun referenceShopping() {
@@ -351,6 +354,16 @@ class VisualPortReviewTest {
         }
     }
 
+    @Test fun editingPlanWithTheReferenceBudget() {
+        val plan = reference.copy(categoryLimitBaseCents = 130000, savingsTargetCents = 110000)
+        renderReference(AppTab.PLANNING) {
+            PlanEditor(plan, emptyList(), false, null, onBack = {}, onAddIncome = {}, onIncome = {},
+                onFixed = {}, onCards = {}, onLimits = {}, onGoals = {}, onSave = {})
+        }
+        compose.onAllNodesWithText(formatMoney(70510))[0].assertIsDisplayed()
+        capture("26-editar-plano")
+    }
+
     @Test fun referenceGoals() {
         val db = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity.applicationContext,
             br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
@@ -395,6 +408,7 @@ class VisualPortReviewTest {
             compose.onAllNodesWithText("Notebook Trabalho")[0].performScrollTo().performClick()
             compose.onNodeWithText("Ver geral").performScrollTo().assertIsDisplayed()
             awaitValue(185000)
+            capture("25-meta-selecionada")
             compose.onNodeWithText("Ver geral").performClick()
             awaitValue(612000)
             compose.onNodeWithText("Pausadas").performScrollTo().performClick()
