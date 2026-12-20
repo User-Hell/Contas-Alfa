@@ -87,6 +87,10 @@ internal fun SettingsScreen(
     onOpenExports: (() -> Unit)? = null,
     onAddCategory: (() -> Unit)? = null,
     onOpenNavigation: (() -> Unit)? = null,
+    notificationConfig: br.com.contasalfa.tools.ToolSettings? = null,
+    onNotificationChange: (br.com.contasalfa.tools.ToolSetting, Boolean) -> Unit = { _, _ -> },
+    onLeadDays: (Int) -> Unit = {},
+    onOpenDiagnostics: (() -> Unit)? = null,
     onIconStyleChange: (ArcanumIconStyle) -> Unit = {},
     homeLayout: HomeLayout? = null,
     onHomeLayout: (HomeLayout) -> Unit = {},
@@ -111,6 +115,32 @@ internal fun SettingsScreen(
         AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, tools, { editing = false }) { system, light, day, night, semantic ->
             applyAppearance(system, light, day, night, semantic)
             editing = false
+        }
+        return
+    }
+    if (sheet == "notices" && notificationConfig != null) {
+        NotificationPreferences(notificationConfig, onNotificationChange, onLeadDays, { sheet = null }, tools)
+        return
+    }
+    if (sheet == "preferences") {
+        androidx.activity.compose.BackHandler { sheet = null }
+        FinanceScreen(title = null) {
+            ReferenceHeader({ sheet = null }, tools) { Text("Preferências gerais", style = MaterialTheme.typography.titleMedium) }
+            FinanceCard {
+                Text("Períodos e datas", style = MaterialTheme.typography.titleMedium)
+                Text("Dia $financialMonthStart do mês financeiro", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                        enabled = financialMonthStart > 1) { Text("−") }
+                    Text("Início no dia $financialMonthStart")
+                    OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                        enabled = financialMonthStart < 31) { Text("+") }
+                }
+            }
+            onAddCategory?.let { ArcanumActionRow("Categorias", it) }
+            onOpenDiagnostics?.let { ArcanumActionRow("Análises e diagnóstico", it) }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         return
     }
@@ -196,6 +226,8 @@ internal fun SettingsScreen(
         ),
         "Preferências financeiras" to listOfNotNull(
             SettingItem("Mês financeiro", "Início no dia $financialMonthStart", ArcanumLineIcons.Repeat, green, badge = "Dia ${financialMonthStart.toString().padStart(2, '0')}") { sheet = "month" },
+            SettingItem("Preferências gerais", "Períodos e datas", ArcanumLineIcons.Sliders, green) { sheet = "preferences" },
+            onOpenDiagnostics?.let { SettingItem("Análises e diagnóstico", "Indicadores e sensibilidade", ArcanumLineIcons.Chart, cyan, open = it) },
             onAddCategory?.let { SettingItem("Categorias", "Despesas e receitas", ArcanumLineIcons.List, amber, open = it) },
         ),
         "Dados" to listOfNotNull(
@@ -203,7 +235,8 @@ internal fun SettingsScreen(
             onOpenStorage?.let { SettingItem("Dados e aplicativo", "Armazenamento e diagnóstico", ArcanumLineIcons.Card, blue, open = it) },
             onOpenExports?.let { SettingItem("Exportar relatórios", "CSV e PDF no Extrato", ArcanumLineIcons.Chart, green, open = it) },
         ),
-        "Outros controles" to listOf(
+        "Outros controles" to listOfNotNull(
+            notificationConfig?.let { SettingItem("Notificações", "Lembretes e alertas locais", ArcanumLineIcons.Calendar, blue) { sheet = "notices" } },
             SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal", ArcanumLineIcons.Calendar, blue) { sheet = "home" },
             SettingItem("Estilo dos ícones", iconStyle.label, ArcanumLineIcons.Settings, violet) { sheet = "icons" },
         ),

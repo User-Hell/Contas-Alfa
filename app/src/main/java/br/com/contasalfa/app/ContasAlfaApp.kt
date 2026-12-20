@@ -350,13 +350,17 @@ fun ContasAlfaApp(
                 }
             },
         ) { padding ->
+            val overlay = navigation.floating && route in setOf(
+                AppTab.HOME.route, AppTab.EXTRACT.route, AppTab.PLANNING.route, OVERVIEW_ROUTE,
+            )
+            val bottom = padding.calculateBottomPadding()
             CompositionLocalProvider(
-                LocalBottomBarClearance provides 0.dp,
+                LocalBottomBarClearance provides if (overlay) bottom else 0.dp,
                 br.com.contasalfa.feature.LocalToolsMenu provides showTools,
                 br.com.contasalfa.feature.LocalPageBack provides { nav.popBackStack(); Unit },
             ) {
                 NavHost(
-                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
+                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding(), bottom = if (overlay) 0.dp else bottom),
                     enterTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeIn(tween(135)) else EnterTransition.None },
                     exitTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeOut(tween(85)) else ExitTransition.None },
                 ) {
@@ -553,6 +557,7 @@ fun ContasAlfaApp(
                                     onBackToSummary = { if (!nav.popBackStack()) openTab(AppTab.HOME) },
                                     onTools = showTools,
                                     limitUsage = data.homeLimitUsage,
+                                    onEditPlan = if (month == overviewMonth) ({ openDetail(PLAN_EDITOR_ROUTE) }) else null,
                                     sensitivity = sensitivity,
                                     startsInDiagnostics = analysisRoute == DIAGNOSTICS_ROUTE,
                                     startsInSpending = analysisRoute == SPENDING_ANALYSIS_ROUTE,
@@ -666,6 +671,10 @@ fun ContasAlfaApp(
                             accent, model::setAccentSeed,
                             back = { nav.popBackStack() }, tools = showTools,
                             onOpenNavigation = { openDetail("navigation-settings") },
+                            notificationConfig = config,
+                            onNotificationChange = toggleTool,
+                            onLeadDays = { tools.setLead(null, it) },
+                            onOpenDiagnostics = { openReport(overviewMonth, DIAGNOSTICS_ROUTE) },
                             onIconStyleChange = model::setIconStyle,
                             homeLayout = model.homeLayout.collectAsStateWithLifecycle().value,
                             onHomeLayout = model::setHomeLayout,
@@ -832,9 +841,8 @@ fun ContasAlfaApp(
                                         calculateMonthlyBudget(data.summary, br.com.contasalfa.DemoEnvironment.today()),
                                         overviewMonth, financialMonthStart, changeMonth, { nav.popBackStack() }, showTools,
                                         onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
-                                } else FinanceScreen(title = null) {
-                                    br.com.contasalfa.feature.ArcanumInternalHeader("Reserva de emergência", { nav.popBackStack() })
-                                    br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
+                                } else FinanceScreen(title = null, referencePalette = br.com.contasalfa.feature.ReferencePalette.GOALS) {
+                                    br.com.contasalfa.feature.ReserveHeader("Reserva de emergência", overviewMonth, changeMonth) { nav.popBackStack() }
                                     val essentialSources = if (emergency) {
                                         key(overviewMonth) {
                                             remember(model, overviewMonth) { model.essentialSources(overviewMonth) }
@@ -858,9 +866,8 @@ fun ContasAlfaApp(
                         val id = entry.arguments?.getString("id") ?: return@composable
                         val data = planningMonth(model, overviewMonth)
                         val start by model.financialMonthStart.collectAsStateWithLifecycle()
-                        if (data == null) Loading() else FinanceScreen(title = null) {
-                            br.com.contasalfa.feature.ArcanumInternalHeader("Detalhes da meta", { nav.popBackStack() })
-                            br.com.contasalfa.feature.MonthPill(overviewMonth, changeMonth)
+                        if (data == null) Loading() else FinanceScreen(title = null, referencePalette = br.com.contasalfa.feature.ReferencePalette.GOALS) {
+                            br.com.contasalfa.feature.ReserveHeader("Detalhes da meta", overviewMonth, changeMonth) { nav.popBackStack() }
                             ReserveLedgerPanel(model.reserveLedger, calculateMonthlyBudget(data.summary, br.com.contasalfa.DemoEnvironment.today()),
                                 overviewMonth, start, detailId = id)
                         }
@@ -1162,7 +1169,5 @@ private fun EditorRoute(
 
 @Composable
 private fun Loading() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-    }
+    br.com.contasalfa.feature.ReferenceLoading(Modifier.padding(AlfaTokens.ScreenPadding))
 }

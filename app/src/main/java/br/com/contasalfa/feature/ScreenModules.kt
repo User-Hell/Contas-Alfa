@@ -113,13 +113,18 @@ internal fun rememberScreenModules(vararg names: String): ScreenModules {
 @Composable
 internal fun ModuleTrigger(open: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    TextButton(onClick = open, modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+    val palette = br.com.contasalfa.app.LocalReferenceSwatch.current
+    val day = !br.com.contasalfa.app.LocalShellDark.current && palette != null
+    val rail = if (day) checkNotNull(palette).rail else palette?.night ?: colors.surfaceVariant
+    val ink = if (day) androidx.compose.ui.graphics.Color(0xFF14171F) else if (palette != null)
+        androidx.compose.ui.graphics.Color(0xFFFFF8E8) else colors.onSurface
+    TextButton(onClick = open, modifier = Modifier.fillMaxWidth().height(42.dp).layout { measurable, constraints ->
         val inset = AlfaTokens.ScreenPadding.roundToPx()
         val width = constraints.maxWidth + 2 * inset
         val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
         layout(constraints.maxWidth, child.height) { child.placeRelative(-inset, 0) }
-    }.background(colors.surfaceVariant), shape = RoundedCornerShape(0.dp)) {
+    }.background(rail), shape = RoundedCornerShape(0.dp)) {
         Text("Organizar esta tela", Modifier.fillMaxWidth().padding(end = 8.dp), textAlign = TextAlign.End,
-            color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -168,7 +168,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val selectedCount = selectedProducts.size
     val productsReady = selectedCount > 0 && products.size == selectedCount
     BackHandler { back() }
-    FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING, scrollKey = reviewingPayment) {
         ReferenceHeader(::back, null) {
             Text(if (reviewingPayment) "Confirmação Combinada" else "Revisão do Carrinho", style = MaterialTheme.typography.titleMedium)
         }
@@ -200,7 +200,9 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     key(item.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
-                            ShoppingThumbnail(null, item.name, 42.dp)
+                            val photo by remember(repository, item.id) { repository.observeProductPhoto(item.id) }
+                                .collectAsStateWithLifecycle(null)
+                            ShoppingThumbnail(rememberProductBitmap(photo?.jpeg), item.name, 42.dp)
                             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                                 Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -219,7 +221,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 }
             }
             SheetButton(enabled = productsReady && !busy, onClick = { reviewingPayment = true }) {
-                Text("Continuar para pagamento")
+                Text("Revisar e confirmar compra")
             }
         } else {
           FinanceCard {

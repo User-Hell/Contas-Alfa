@@ -152,7 +152,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             { item -> update { repository.deleteCollection(item) } },
             create = { item, complete -> update(complete) { repository.saveCollection(item.id, item.name, item.icon) } },
             undoCreate = { item, complete -> update(complete) { repository.deleteCollection(item) } })
-        return@ReferenceTheme
     }
     if (showingFilters) {
         ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
@@ -176,7 +175,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
         if (selected.isEmpty()) FinanceScreen(title = "Revisar compra") {
             ArcanumBackButton(onClick = { purchaseId = null })
-            if (loadedRecords == null) CircularProgressIndicator() else Text("Nenhum produto disponível para revisar.")
+            if (loadedRecords == null) ReferenceLoading() else Text("Nenhum produto disponível para revisar.")
         } else key(id) {
             CheckoutReview(repository, id.toString(), selected, busy, error,
                 close = { if (!busy) purchaseId = null },
@@ -191,7 +190,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     if (detailId != null && detail == null) {
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             ArcanumInternalHeader("Detalhes do produto", { onProductDetailChanged(null) })
-            if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
+            if (loadedRecords == null) ReferenceLoading() else Text("Produto indisponível.")
         }
     } else if (detail != null) {
         val photo by remember(repository, detail.id) { repository.observeProductPhoto(detail.id) }
@@ -240,13 +239,21 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             }
                             1 -> {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                            Text(detail.status.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        ShoppingPriority(detail.priority, !busy, compact = true) { priority ->
+                                            update { repository.save(detail.copy(priority = priority)) }
+                                        }
+                                        if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelSmall)
+                                    }
                                     Text(detail.name, style = MaterialTheme.typography.headlineSmall)
                                     val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
                                     if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
-                                    ShoppingPriority(detail.priority, !busy) { priority ->
-                                        update { repository.save(detail.copy(priority = priority)) }
-                                    }
                                     ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                                     if (uri != null) TextButton(onClick = {
@@ -375,13 +382,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         if (loadedRecords == null) {
-            item { CircularProgressIndicator() }
+            item { ReferenceLoading() }
             return@LazyColumn
         }
         if (records.isEmpty()) {
             item {
                 ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Sua lista está vazia",
-                    "Anote o que quer comprar e veja se cabe no orçamento.", Modifier.fillParentMaxHeight(.80f),
+                    "Anote o que quer comprar e veja se cabe no orçamento.", Modifier.fillMaxWidth(),
                     primaryLabel = "Novo item", onPrimary = { editorId = 0 })
             }
             return@LazyColumn
@@ -831,7 +838,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
         }
         if (!compact || showActions) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            ShoppingPriority(entry.priority, enabled, onPriority)
+            ShoppingPriority(entry.priority, enabled, onChange = onPriority)
             if (entry.status != ListStatus.BOUGHT) {
                 OutlinedButton(onClick = onSimulate, enabled = enabled && entry.price != null,
                     shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -1024,10 +1031,13 @@ internal fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?
 }
 
 @Composable
-private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, onChange: (ListPriority) -> Unit) {
+private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, compact: Boolean = false, onChange: (ListPriority) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(enabled = enabled, onClick = { expanded = true }) { Text("Prioridade ${priority.label.lowercase()}") }
+        if (compact) Surface(enabled = enabled, onClick = { expanded = true },
+            shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
+            Text(priority.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
+        } else OutlinedButton(enabled = enabled, onClick = { expanded = true }) { Text("Prioridade ${priority.label.lowercase()}") }
         androidx.compose.material3.DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             ListPriority.entries.forEach { option ->
                 androidx.compose.material3.DropdownMenuItem(text = { Text(option.label) }, onClick = {

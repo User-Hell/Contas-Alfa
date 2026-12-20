@@ -26,7 +26,7 @@ internal fun ContributionPlanEditor(
     }
     val title = when (action) {
         "target" -> "Objetivo da reserva"
-        "replenish" -> "Recompor proteção"
+        "replenish" -> "Plano de recomposição"
         "habitual" -> "Aporte habitual"
         else -> "Planejamento da meta"
     }
@@ -36,6 +36,14 @@ internal fun ContributionPlanEditor(
     val validAmount = if (action == "target") parsed != null && parsed > 0L else amount.isBlank() || parsed != null
     val validDeadline = action != "goal" || deadline.isBlank() || isDesiredMonth(deadline)
     ArcanumSheet(onDismissRequest = close, title = { Text(title) }, text = {
+        FinanceCard {
+            Text(if (action == "goal") account.name else "Reserva atual", style = MaterialTheme.typography.labelMedium)
+            Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineMedium)
+            if (action == "replenish") account.referenceCents?.let { reference ->
+                OverviewLine("Antes da retirada", "", formatMoney(reference))
+                OverviewLine("Falta recompor", "", formatMoney(ReserveReplenishment(reference).deficitCents(balance.savedCents)))
+            } else OverviewLine("Objetivo atual", "", formatMoney(account.targetCents))
+        }
         SheetMoneyField(amount, { amount = it }, if (action == "target") "Valor do objetivo" else "Aporte mensal", !busy)
         if (action == "target" && validAmount) {
             reserveCoverageMonths(checkNotNull(parsed), account.essentialMonthlyCents)?.let {
@@ -47,7 +55,9 @@ internal fun ContributionPlanEditor(
             val reference = account.referenceCents
             val monthly = parsed ?: account.monthlyCents
             if (reference != null && validAmount) {
-                val estimate = ReserveReplenishment(reference).estimatedMonths(balance.savedCents, monthly)
+                val recovery = ReserveReplenishment(reference)
+                val estimate = recovery.estimatedMonths(balance.savedCents, monthly)
+                ReserveRecoveryChart(recovery.trajectory(balance.savedCents, monthly))
                 OverviewLine("Recomposição estimada", "", estimate?.let { "$it meses" } ?: "Sem previsão")
             }
         }

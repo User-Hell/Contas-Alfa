@@ -75,7 +75,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
         val periods = originals.map { original ->
             if (original.month.toString() == assumptionMonth) original.withAssumptions(changes) else original
         }
-        ProjectionHorizon(periods)
+        FinanceCard { ProjectionHorizon(periods) }
         val active = periods.firstOrNull { it.month.toString() == expanded }
             ?: periods.firstOrNull { it.freeMarginCents != null }
         ProjectionPanel("Trajetória prevista") {
@@ -217,7 +217,7 @@ private fun ProjectionHorizon(periods: List<ProjectedBudgetMonth>) {
     val known = values.filterNotNull()
     val complete = periods.isNotEmpty() && known.size == periods.size
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Horizonte financeiro", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        Text("Seu orçamento ao longo do tempo", style = MaterialTheme.typography.titleMedium)
         if (periods.isNotEmpty()) {
             Text("${monthLabel(periods.first().month)} a ${monthLabel(periods.last().month)}",
                 style = MaterialTheme.typography.labelMedium)

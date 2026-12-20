@@ -390,7 +390,8 @@ class AppNavigationTest {
             }
         }
         listOf("Aparência" to "appearance", "Kyu" to "kyu", "Estilo dos ícones" to "icons",
-            "Tela inicial" to "layout-options", "Mês financeiro" to "financial-month").forEachIndexed { i, (label, key) ->
+            "Tela inicial" to "layout-options", "Mês financeiro" to "financial-month",
+            "Notificações" to "notices", "Preferências gerais" to "preferences").forEachIndexed { i, (label, key) ->
             compose.runOnIdle {
                 controller.navigate("settings") { popUpTo(controller.graph.startDestinationId) }
             }

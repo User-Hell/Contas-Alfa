@@ -380,8 +380,8 @@ class FinancialScreensTest {
             capture("metas")
             compose.onNodeWithText("30% concluído", substring = true).performScrollTo().assertIsDisplayed()
             compose.runOnIdle { showReserve.value = true }
-            awaitText("Sua proteção")
-            compose.onNodeWithText("Sua proteção").performScrollTo().assertIsDisplayed()
+            awaitText("SUA SEGURANÇA FINANCEIRA")
+            compose.onNodeWithText("SUA SEGURANÇA FINANCEIRA").performScrollTo().assertIsDisplayed()
             capture("reserva")
             compose.onNodeWithTag("reserve-autonomy").performScrollTo().assertIsDisplayed()
                 .assertTextEquals("3 meses")

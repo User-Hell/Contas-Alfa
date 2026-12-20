@@ -40,6 +40,11 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
     BackHandler { if (!busy) close() }
     FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS) {
         ArcanumInternalHeader("Despesas essenciais", { if (!busy) close() })
+        FinanceCard {
+            Text("Custo essencial mensal", style = MaterialTheme.typography.labelMedium)
+            Text(total?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineLarge)
+            Text(monthLabel(period.competence), style = MaterialTheme.typography.bodySmall)
+        }
         names.indices.forEach { index ->
             FinanceCard {
                 val sourceId = sourceIds[index]

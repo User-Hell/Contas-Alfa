@@ -107,10 +107,10 @@ internal fun ReferenceCommitmentClock(calendar: FinancialCalendar?) {
 }
 
 @Composable
-internal fun ReferenceBalanceTrace(values: List<Long>) {
+internal fun ReferenceBalanceTrace(values: List<Long>, description: String = "Saldo acumulado por dia") {
     if (values.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(128.dp).semantics { contentDescription = "Saldo acumulado por dia" }) {
+    Canvas(Modifier.fillMaxWidth().height(128.dp).semantics { contentDescription = description }) {
         val floor = minOf(values.min(), 0L).toDouble()
         val ceiling = maxOf(0.0, values.max().toDouble(), floor + 1.0)
         val extent = size.height - 12.dp.toPx()

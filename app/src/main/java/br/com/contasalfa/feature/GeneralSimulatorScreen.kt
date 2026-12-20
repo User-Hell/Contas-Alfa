@@ -94,6 +94,18 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             Text(if (active == null) "Meus cenários" else "Simulador financeiro", style = MaterialTheme.typography.titleMedium)
         }
         if (active == null) {
+            currentReference?.let { reference ->
+                val series = reference.margins.toSortedMap().entries.take(12)
+                if (series.isNotEmpty() && series.all { it.value != null }) FinanceCard {
+                    Text("Simulador financeiro", style = MaterialTheme.typography.titleMedium)
+                    Text("Margem livre antes da simulação", style = MaterialTheme.typography.labelMedium)
+                    ReferenceBalanceTrace(series.map { checkNotNull(it.value) }, "Margem livre prevista por mês")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(monthLabel(series.first().key), style = MaterialTheme.typography.labelSmall)
+                        Text(monthLabel(series.last().key), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
             if (scenarios.isEmpty()) {
                 ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Chart, "Nenhum cenário",
                     "Simule uma compra ou imprevisto sem mexer nos seus registros.",

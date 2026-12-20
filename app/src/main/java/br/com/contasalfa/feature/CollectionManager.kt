@@ -1,6 +1,5 @@
 package br.com.contasalfa.feature
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -54,7 +53,6 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     var createdId by rememberSaveable { mutableStateOf<String?>(null) }
     var createdName by rememberSaveable { mutableStateOf("") }
     var createdIcon by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = !busy, onBack = close)
     if (creating) {
         val icons = ArcanumLineIcons
         val illustrations = listOf(icons.Target, icons.Gauge, icons.Home, icons.Shield, icons.Check)
@@ -89,25 +87,34 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
             busy = busy,
             error = error,
         )
+        return
     }
-    FinanceScreen(title = null) {
-        ArcanumInternalHeader("Gerenciar coleções", close, if (collections.isNotEmpty() && !busy) ({ creating = true }) else null)
-        if (collections.isEmpty()) ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Nenhuma coleção",
-            "Agrupe itens, como Casa nova ou Tech.", primaryLabel = "Nova coleção",
-            onPrimary = if (!busy) ({ creating = true }) else null)
+    ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Gerenciar coleções") }, text = {
+        if (collections.isEmpty()) ArcanumEmptyMessage("Nenhuma coleção", ArcanumLineIcons.Cart)
         collections.forEach { group ->
             key(group.id) {
-                FinanceCard {
-                    OverviewLine(group.name, "", "${links.count { it.collectionId == group.id }} produtos")
-                    Row {
-                        TextButton(onClick = { editing = group.id; name = group.name; icon = group.icon; tint = group.tint }, enabled = !busy) { Text("Editar") }
-                        TextButton(onClick = { removing = group.id }, enabled = !busy) { Text("Excluir coleção") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(22.dp),
+                        group.tint?.let { Color(it) } ?: MaterialTheme.colorScheme.primary)
+                    else Text(group.icon.orEmpty())
+                    Column(Modifier.weight(1f)) {
+                        Text(group.name, style = MaterialTheme.typography.titleSmall)
+                        Text("${links.count { it.collectionId == group.id }} produtos", style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = { editing = group.id; name = group.name; icon = group.icon; tint = group.tint },
+                        enabled = !busy) { Text("Editar") }
+                    TextButton(onClick = { removing = group.id }, enabled = !busy) {
+                        Text("Excluir", color = MaterialTheme.colorScheme.error)
                     }
                 }
+                HorizontalDivider()
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
+    }, confirmButton = {
+        SheetButton(enabled = !busy, onClick = { creating = true }) { Text("Nova coleção") }
+    })
     editing?.let { id ->
         AlertDialog(onDismissRequest = { editing = null },
             title = { Text(if (id.isEmpty()) "Nova coleção" else "Renomear coleção") },

@@ -96,6 +96,8 @@ internal enum class ReferencePalette(
     CALENDAR(Color(0xFF0B0B0F), Color(0xFF13131A), Color(0xFF1A1A24), Color(0xFFF8FAFC), Color(0xFF94A3B8)),
 }
 
+internal val LocalShoppingPalette = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () -> Unit) {
     val current = MaterialTheme.colorScheme
@@ -132,6 +134,7 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
         ),
         content = {
             CompositionLocalProvider(
+                LocalShoppingPalette provides (palette == ReferencePalette.SHOPPING || LocalShoppingPalette.current),
                 LocalContentColor provides (if (useReference) palette.foreground else current.onBackground),
                 br.com.contasalfa.app.LocalAlfaDark provides (useReference || br.com.contasalfa.app.LocalAlfaDark.current),
                 content = content,

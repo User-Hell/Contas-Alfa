@@ -98,16 +98,23 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
     val day = swatch != null && !LocalAlfaDark.current
     val bar = if (day) colors.surface else swatch?.night ?: colors.background
     val activeFill = if (day) colors.primary else swatch?.signal ?: colors.primary
+    val purchase = active == AppTab.SHOPPING && !preview
+    val floating = options.floating && !purchase
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
-            .padding(horizontal = if (!options.floating) 0.dp else 14.dp, vertical = if (options.floating) 6.dp else 0.dp),
-        shape = if (options.floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
+            .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp) else Modifier),
+        shape = if (floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
         color = bar,
         border = BorderStroke(.5.dp, colors.outlineVariant),
-        shadowElevation = if (day && options.floating) 6.dp else 0.dp,
+        shadowElevation = if (day && floating) 6.dp else 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(6.dp).selectableGroup(),
+            Modifier.fillMaxWidth().heightIn(min = if (purchase) 60.dp else 66.dp)
+                .then(when {
+                    purchase -> Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                    floating -> Modifier.padding(6.dp)
+                    else -> Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)
+                }).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

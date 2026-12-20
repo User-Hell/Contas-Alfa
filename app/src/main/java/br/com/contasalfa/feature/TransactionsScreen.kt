@@ -356,11 +356,7 @@ fun TransactionsScreen(
             }
         }
         if (loading) {
-            item {
-                Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
+            item { ReferenceLoading() }
             return@LazyColumn
         }
         groups.forEach { (day, entries) ->

@@ -114,8 +114,14 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     val history by repository.history.collectAsStateWithLifecycle(emptyList())
     val reserve = accounts.firstOrNull { it.account.id == EMERGENCY_RESERVE_ID }
     if (editingEssentials && reserve != null) {
-        EssentialCostsEditor(reserve.account, essentialSources, period, busy, error, { editingEssentials = false }) { costs ->
-            write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
+        // The parent ledger already scrolls. A dialog gives the editor its own bounded viewport.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { if (!busy) editingEssentials = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            EssentialCostsEditor(reserve.account, essentialSources, period, busy, error, { editingEssentials = false }) { costs ->
+                write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
+            }
         }
         return
     }
@@ -173,7 +179,9 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         if (account.id != EMERGENCY_RESERVE_ID) {
             Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             Text(account.name, style = MaterialTheme.typography.titleLarge)
-            OverviewLine("Acumulado", "Objetivo ${formatMoney(account.targetCents)}", formatMoney(balance.savedCents))
+            Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineLarge)
+            Text("de ${formatMoney(account.targetCents)} · ${goalOverview(listOf(balance.savedCents to account.targetCents)).percent}%",
+                style = MaterialTheme.typography.labelLarge)
             LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
         }
         if (account.id == EMERGENCY_RESERVE_ID) {
@@ -434,27 +442,24 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             primaryLabel = "Configurar reserva", onPrimary = { error = null; editorId = EMERGENCY_RESERVE_ID })
     }
     if (emergencyOnly && reserve != null) SectionCard {
-            val colors = MaterialTheme.colorScheme
-            val protectionColor = br.com.contasalfa.app.incomeAccent()
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-                color = lerp(colors.surfaceContainerHigh, protectionColor, .14f)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Sua proteção", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium, softWrap = false)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Objetivo", style = MaterialTheme.typography.labelMedium)
-                            Text(formatMoney(reserve.account.targetCents), style = MaterialTheme.typography.titleSmall)
-                            Text("${goalOverview(listOf(reserve.savedCents to reserve.account.targetCents)).percent}% do objetivo",
-                                style = MaterialTheme.typography.labelLarge)
-                        }
-                        ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents),
-                            Modifier.size(70.dp, 82.dp))
-                    }
+        val colors = MaterialTheme.colorScheme
+        val protectionColor = br.com.contasalfa.app.incomeAccent()
+        val progress = goalOverview(listOf(reserve.savedCents to reserve.account.targetCents))
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            color = lerp(colors.surfaceContainerHigh, protectionColor, .14f)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SUA SEGURANÇA FINANCEIRA", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium)
+                    Text("de ${formatMoney(reserve.account.targetCents)} · ${progress.percent}%",
+                        style = MaterialTheme.typography.labelLarge)
                 }
+                ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents),
+                    Modifier.size(70.dp, 82.dp))
             }
-            AccountProgress(reserve)
+        }
+        AccountProgress(reserve)
         ArcanumActionRow("Histórico da reserva") { showHistory = true }
     }
     if (emergencyOnly && reserve != null) {
@@ -698,13 +703,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     balance.account.id to (balance.account.name to goalContributionPace(balance.account.monthlyCents, net))
                 }
         }
-        ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text("Histórico de movimentos") }, text = {
+        ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text(if (emergencyOnly) "Movimentações da reserva" else "Histórico de movimentos") }, text = {
             val period = FinancialMonth(month, financialMonthStart)
             val monthEntries = movements.filter { LocalDate.ofEpochDay(it.epochDay) in period }
             val totals = remember(monthEntries) { reserveMonthlyTotals(monthEntries.map { it.cents }) }
-            OverviewLine("Movimentos de $month", "Aportes brutos", formatMoney(totals.deposits))
-            OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))
-            OverviewLine("Aporte líquido", "", formatMoney(totals.net))
+            FinanceCard {
+                Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
+                Text(formatMoney(totals.net), style = MaterialTheme.typography.headlineMedium)
+                OverviewLine("Aportes brutos", "", formatMoney(totals.deposits))
+                OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))
+            }
             if (rhythmByGoal.isNotEmpty()) Text("Ritmo em até três meses completos anteriores")
             rhythmByGoal.values.forEach { (name, pace) ->
                 val label = when (pace) {
@@ -717,7 +725,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 OverviewLine(name, "", label)
             }
             if (movements.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
-            movements.forEach { movement ->
+            var kind by rememberSaveable { mutableIntStateOf(0) }
+            AlfaSegments(listOf("Todas", "Aportes", "Retiradas"), kind) { kind = it }
+            val visibleMovements = movements.filter { kind == 0 || if (kind == 1) it.cents > 0L else it.cents < 0L }
+            if (visibleMovements.isEmpty() && movements.isNotEmpty()) ArcanumEmptyMessage("Sem movimentos neste filtro.")
+            visibleMovements.forEach { movement ->
                 val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()
                 OverviewLine(name, "${LocalDate.ofEpochDay(movement.epochDay)} · ${if (movement.cents > 0) "Aporte" else "Retirada"}",
                     formatMoney(kotlin.math.abs(movement.cents)))
@@ -1013,4 +1025,16 @@ internal fun GoalLedgerScreen(
         if (selectMonth) MonthPill(month, true, changeMonth)
         ReserveLedgerPanel(repository, budget, month, financialMonthStart, onGoalDetails = onGoalDetails)
     }
+}
+
+@Composable
+internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) -> Unit, back: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    ReferenceHeader(back, null) {
+        val ink = androidx.compose.material3.LocalContentColor.current
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
+        }
+    }
+    if (expanded) MonthPill(month, true, change)
 }

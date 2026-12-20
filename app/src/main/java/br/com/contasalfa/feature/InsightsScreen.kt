@@ -115,6 +115,7 @@ internal fun InsightsScreen(
     startsInSpending: Boolean = false,
     calendar: br.com.contasalfa.finance.FinancialCalendar? = null,
     limitUsage: List<Pair<br.com.contasalfa.data.CategoryLimit, Long>> = emptyList(),
+    onEditPlan: (() -> Unit)? = null,
     onBackToSummary: (() -> Unit)? = null,
     onTools: (() -> Unit)? = null,
 ) {
@@ -192,11 +193,16 @@ internal fun InsightsScreen(
                     Text(when (section) {
                         1 -> "Análise de gastos"
                         2 -> "Evolução financeira"
+                        4 -> "Plano × Realidade"
                         else -> "Diagnóstico"
                     }, style = MaterialTheme.typography.labelSmall)
                     InsightMonthPicker(month, maxMonth, onMonthChange)
                 }
             }
+        }
+        if (section == 4) {
+            PlanComparison(budget, limitUsage, onEditPlan)
+            return@FinanceScreen
         }
         val insights = result.value?.insights
         if (insights == null) {
@@ -662,6 +668,7 @@ internal fun InsightsScreen(
                                         }
                                     }
                                     ReferenceBudgetAxes(limitUsage)
+                                    ArcanumActionRow("Planejamento × Realidade") { section = 4 }
                                     androidx.compose.material3.OutlinedButton(onClick = { section = 3 }) { Text("Diagnóstico") }
                                 }
                             }

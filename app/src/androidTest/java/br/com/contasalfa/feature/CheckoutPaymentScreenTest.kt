@@ -72,10 +72,10 @@ class CheckoutPaymentScreenTest {
                     check(rendered.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
                 }
             }
-            await("Continuar para pagamento")
+            await("Revisar e confirmar compra")
             compose.onNodeWithText("Subtotal").assertIsDisplayed()
             capture("compras-revisao")
-            click("Continuar para pagamento")
+            click("Revisar e confirmar compra")
             await("Total efetivo")
             compose.onNodeWithText("Total efetivo").performScrollTo().assertIsDisplayed()
             capture("compras-confirmacao")

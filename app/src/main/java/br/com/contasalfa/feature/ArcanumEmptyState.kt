@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -25,17 +28,17 @@ internal fun ArcanumEmptyState(
     onSecondary: (() -> Unit)? = null,
     suggestions: List<String> = emptyList(),
 ) {
-    Surface(modifier.fillMaxWidth(), shape = br.com.contasalfa.app.AlfaTokens.Card,
+    Surface(modifier.fillMaxWidth().padding(top = 20.dp), shape = br.com.contasalfa.app.AlfaTokens.Card,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     Column(
-        Modifier.fillMaxWidth().padding(20.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 34.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        EmptyIconPlate(icon)
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Text(description, Modifier.widthIn(max = 270.dp), fontSize = 12.sp, lineHeight = 17.sp,
+        br.com.contasalfa.app.ArcanumGlassIcon(icon, 48.dp)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        Text(description, Modifier.widthIn(max = 270.dp), fontSize = 13.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (primaryLabel != null && onPrimary != null) {
             Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = CircleShape) {
@@ -99,6 +102,20 @@ internal fun ArcanumActionRow(label: String, onClick: () -> Unit) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Icon(ArcanumLineIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun ReferenceLoading(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val fill = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(
+        colors.surface.copy(alpha = .55f), colors.surfaceVariant.copy(alpha = .55f), colors.surface.copy(alpha = .55f),
+    ))
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "Carregando" },
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(4) {
+            Spacer(Modifier.fillMaxWidth().height(82.dp).background(fill, br.com.contasalfa.app.AlfaTokens.Card))
         }
     }
 }

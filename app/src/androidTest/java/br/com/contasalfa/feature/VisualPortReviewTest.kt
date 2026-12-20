@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onNodeWithContentDescription
+import br.com.contasalfa.data.captureArcanumRoute
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
@@ -238,6 +240,10 @@ class VisualPortReviewTest {
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
         capture("14-r5-analises")
+        compose.onNodeWithText("Planejamento × Realidade").performScrollTo().performClick()
+        compose.onNodeWithText("No plano").assertIsDisplayed()
+        captureArcanumRoute(130, "plan-comparison")
+        compose.onNodeWithContentDescription("Voltar").performClick()
         compose.onNodeWithText("Participação acumulada").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
@@ -296,6 +302,16 @@ class VisualPortReviewTest {
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
             capture("15-r5-compras")
             checkPalette("21-carbon-compras", "CARRINHO · 2 ITENS")
+            compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
+            compose.onNodeWithContentDescription("Filtros").performClick()
+            compose.onNodeWithText("Filtros e ordenação").assertIsDisplayed()
+            captureArcanumRoute(131, "shopping-filters")
+            compose.onNodeWithContentDescription("Fechar painel").performClick()
+            compose.onNodeWithText("Gerenciar coleções").performScrollTo().performClick()
+            compose.onNodeWithText("Nova coleção").performScrollTo().assertIsDisplayed()
+            captureArcanumRoute(132, "collections")
+            compose.onNodeWithContentDescription("Fechar painel").performClick()
+            compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
             val view = compose.onNodeWithTag("shopping-view")
             view.assertIsOff().performClick()
             view.assertIsOn()
@@ -413,10 +429,84 @@ class VisualPortReviewTest {
             awaitValue(612000)
             compose.onNodeWithText("Pausadas").performScrollTo().performClick()
             compose.onAllNodesWithText("Console Nova Geração")[0].performScrollTo().assertIsDisplayed()
+            renderReference(AppTab.PLANNING) {
+                FinanceScreen(null, referencePalette = ReferencePalette.GOALS) {
+                    ReserveHeader("Detalhes da meta", december, {}, {})
+                    ReserveLedgerPanel(repo, budget, december, 1, detailId = goals.first().id)
+                }
+            }
+            compose.waitUntil(15000) { compose.onAllNodesWithText("Notebook Trabalho").fetchSemanticsNodes().isNotEmpty() }
+            captureArcanumRoute(133, "goal-detail")
         } finally {
             showContent {}
             compose.waitForIdle()
             db.close()
         }
+    }
+
+    @Test fun reserveAndItsEditors() {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity.applicationContext,
+            br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
+        val repo = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
+        val id = br.com.contasalfa.data.EMERGENCY_RESERVE_ID
+        val account = ReserveAccount(id, "Reserva de emergência", 720000L, 30000L, "HIGH", "ACTIVE", 420000L,
+            essentialMonthlyCents = 120000L)
+        try {
+            runBlocking {
+                db.reserveLedgerDao().save(account)
+                db.reserveLedgerDao().insert(listOf(
+                    ReserveMovement("opening", id, december.atDay(1).toEpochDay(), 420000L),
+                    ReserveMovement("withdrawal", id, december.atDay(2).toEpochDay(), -60000L),
+                ))
+            }
+            renderReference(AppTab.PLANNING) {
+                FinanceScreen(null, referencePalette = ReferencePalette.GOALS) {
+                    ReserveHeader("Reserva de emergência", december, {}, {})
+                    ReserveLedgerPanel(repo, br.com.contasalfa.finance.calculateMonthlyBudget(reference, december.atDay(16)),
+                        december, 1, emergencyOnly = true)
+                }
+            }
+            compose.waitUntil(15000) { compose.onAllNodesWithText("Autonomia estimada").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("reserve-autonomy").assertIsDisplayed()
+            captureArcanumRoute(134, "reserve")
+            fun sheet(label: String, title: String, index: Int) {
+                compose.onNodeWithText(label).performScrollTo().performClick()
+                compose.onNodeWithText(title).assertIsDisplayed()
+                captureArcanumRoute(index, "reserve-$index")
+                compose.onNodeWithContentDescription("Fechar painel").performClick()
+                compose.waitForIdle()
+            }
+            sheet("Histórico da reserva", "Movimentações da reserva", 135)
+            sheet("Ajustar objetivo", "Objetivo da reserva", 136)
+            sheet("Ajustar recomposição", "Plano de recomposição", 137)
+            compose.onNodeWithText("Editar despesas essenciais").performScrollTo().performClick()
+            compose.onNodeWithText("Despesas essenciais").assertIsDisplayed()
+            captureArcanumRoute(138, "essential-costs")
+        } finally {
+            showContent {}
+            compose.waitForIdle()
+            db.close()
+        }
+    }
+
+    @Test fun cardTabsWithInstallments() {
+        val card = br.com.contasalfa.data.BankCard("primary", "Cartão Principal", 0xff2b3350L, 23, 5, 250000L)
+        val purchase = br.com.contasalfa.data.CardPurchase("entry", card.id, 126000L, 6,
+            december.atDay(1).toEpochDay(), december.toString(), "Notebook", "Tecnologia")
+        val repository = (compose.activity.application as br.com.contasalfa.ContasAlfaApplication).cardRepository
+        renderReference(AppTab.PLANNING) {
+            CardsScreen(repository, br.com.contasalfa.data.CardSnapshot(cards = listOf(card), purchases = listOf(purchase)),
+                december, {}, { kotlinx.coroutines.flow.flowOf(emptyList()) },
+                { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) }, newPurchase = {}, tools = {}, back = {})
+        }
+        compose.onNodeWithText("Cartão Principal").assertIsDisplayed()
+        captureArcanumRoute(139, "cards-filled")
+        compose.onNodeWithText("Parcelamentos").performScrollTo().performClick()
+        compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
+        captureArcanumRoute(140, "installments")
+        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+        compose.onNodeWithText("Histórico").performScrollTo().performClick()
+        compose.onNodeWithText("Histórico de faturas").performScrollTo().assertIsDisplayed()
+        captureArcanumRoute(141, "annual-invoices")
     }
 }

@@ -309,13 +309,16 @@ internal fun ToolDetail(
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     FinanceScreen(null, referencePalette = if (page == ToolPage.PROJECTION) ReferencePalette.SWISS else null) {
-        ArcanumInternalHeader(page.title, back)
+        ArcanumInternalHeader(if (page == ToolPage.PROJECTION) "Horizonte financeiro" else page.title, back)
         val setting = when (page) {
             ToolPage.DUE -> ToolSetting.DUE
             ToolPage.PLAN -> ToolSetting.PLAN
             ToolPage.PROJECTION -> ToolSetting.PROJECTION
             ToolPage.FREQUENT -> ToolSetting.FREQUENT
             ToolPage.CARDS -> return@FinanceScreen
+        }
+        if (page == ToolPage.PROJECTION) {
+            projection?.let { FinancialProjectionCard(it) } ?: ArcanumEmptyMessage("Sem projeção disponível.")
         }
         SectionCard {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -342,7 +345,7 @@ internal fun ToolDetail(
                 if (budget != null) PlanNotice(budget.planOverrunCents)
                 Text("A notificação é enviada quando o plano passa da renda prevista, no máximo uma vez por dia.")
             }
-            ToolPage.PROJECTION -> projection?.let { FinancialProjectionCard(it) }
+            ToolPage.PROJECTION -> Unit
             ToolPage.FREQUENT -> SectionCard {
                 Text("Os atalhos aparecem no Novo lançamento depois que você repete uma combinação de descrição, valor e categoria.")
                 frequent.forEach { OverviewLine(it.description, it.category, formatMoney(it.amountCents)) }
@@ -377,4 +380,35 @@ private fun LeadDaysSheet(title: String, initial: Int, allowDefault: Boolean, cl
 internal fun LeadDaysField(value: String, change: (String) -> Unit, label: String) {
     AlfaField(value, { change(it.filter(Char::isDigit).take(2)) }, label = { Text(label) },
         modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+}
+
+@Composable
+internal fun NotificationPreferences(
+    config: ToolSettings,
+    toggle: (ToolSetting, Boolean) -> Unit,
+    setLead: (Int) -> Unit,
+    back: () -> Unit,
+    tools: (() -> Unit)?,
+) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(onBack = back)
+    FinanceScreen(title = null) {
+        ReferenceHeader(back, tools) { Text("Notificações", style = MaterialTheme.typography.titleMedium) }
+        FinanceCard {
+            Text("Notificações locais", style = MaterialTheme.typography.titleMedium)
+            Text("Agendamento offline no dispositivo", style = MaterialTheme.typography.bodySmall)
+            listOf(ToolSetting.DUE, ToolSetting.PLAN).forEach { setting ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(setting.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = setting in config.enabled, onCheckedChange = { toggle(setting, it) },
+                        modifier = Modifier.semantics { contentDescription = setting.title })
+                }
+            }
+            ArcanumActionRow("Antecedência padrão · ${config.leadDays} dias") { editing = true }
+        }
+    }
+    if (editing) LeadDaysSheet("Antecedência padrão", config.leadDays, false, { editing = false }) { days ->
+        days?.let(setLead)
+        editing = false
+    }
 }

@@ -80,11 +80,16 @@ internal data class RegistrationStep(
     }
 }
 
-private val WizardBackground = Color(0xFF0B0D10)
-private val WizardSurface = Color(0xFF191C22)
-private val WizardField = Color(0xFF242830)
-private val WizardText = Color(0xFFF5F6F8)
-private val WizardMuted = Color(0xFFA0A6B2)
+private val WizardBackground: Color
+    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.background else Color(0xFF0B0D10)
+private val WizardSurface: Color
+    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.surface else Color(0xFF191C22)
+private val WizardField: Color
+    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant else Color(0xFF242830)
+private val WizardText: Color
+    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.onBackground else Color(0xFFF5F6F8)
+private val WizardMuted: Color
+    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA0A6B2)
 internal val RegistrationBlue = Color(0xFFAABEFF)
 internal val RegistrationGreen = Color(0xFF79C9AD)
 internal val RegistrationPink = Color(0xFFE7B0D5)
@@ -113,7 +118,7 @@ internal fun RegistrationWizard(
     var saved by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val accent = tint(values)
+    val accent = if (LocalShoppingPalette.current && !carbonShopping()) androidx.compose.material3.MaterialTheme.colorScheme.primary else tint(values)
     val focus = LocalFocusManager.current
     fun resolved(index: Int) = steps[index].let { candidate ->
         candidate.contextualOptions?.let { candidate.copy(options = it(values)) } ?: candidate
