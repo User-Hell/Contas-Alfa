@@ -36,6 +36,7 @@ internal object AlfaTokens {
         fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 }
 
+internal const val CarbonAccent = 0xFF303541.toInt()
 internal const val OriginalAccent: Int = -6588432
 internal const val DefaultAccent: Int = -14527671
 
@@ -52,7 +53,7 @@ internal val referenceSwatches = listOf(
         Color(0xFFd9e1de), Color(0xFFf0f2e9), Color(0xFF225349), Color(0xFF242620), Color(0xFF33352f), Color(0xFFebaa82), Color(0xFFbacdc3), Color(0xFFf8f9ee)),
     ReferenceSwatch("Original", OriginalAccent,
         Color(0xFFdce2ea), Color(0xFFeff2f9), Color(0xFF354e87), Color(0xFF0b0d10), Color(0xFF191c22), Color(0xFFaabeff), Color(0xFFc1cce4), Color(0xFFffffff)),
-    ReferenceSwatch("Carbon Gallery", 0xFF303541.toInt(),
+    ReferenceSwatch("Carbon Gallery", CarbonAccent,
         Color(0xFFdadedf), Color(0xFFedf0ef), Color(0xFF344452), Color(0xFF0e0f11), Color(0xFF1f2022), Color(0xFFeceef2), Color(0xFFc6d0d4), Color(0xFFffffff)),
     ReferenceSwatch("Gel", 0xFF245848.toInt(),
         Color(0xFFd4e6df), Color(0xFFe5f2e7), Color(0xFF285947), Color(0xFF142e2b), Color(0xFF243d3a), Color(0xFF9bd9c3), Color(0xFFb4d4c5), Color(0xFFffffff)),

@@ -54,7 +54,7 @@ jobs:
           adb shell am instrument -w -r -e class br.com.contasalfa.feature.VisualPortReviewTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -F 'OK (11 tests)' results.txt
           mkdir -p visual-review
-          for name in 01-cascata 02-grafico 03-grafico 04-grafico 05-grafico 06-grafico 07-composicao 08-kyu 09-home 10-fixos 11-listas 12-inicio 13-r5-home 14-r5-analises 15-r5-compras 16-r5-planejar 17-r5-metas 18-r5-grade 19-r5-produto 20-r5-carrinho 21-original-compras 22-original-carrinho; do
+          for name in 01-cascata 02-grafico 03-grafico 04-grafico 05-grafico 06-grafico 07-composicao 08-kyu 09-home 10-fixos 11-listas 12-inicio 13-r5-home 14-r5-analises 15-r5-compras 16-r5-planejar 17-r5-metas 18-r5-grade 19-r5-produto 20-r5-carrinho 21-carbon-compras 22-carbon-carrinho; do
             adb exec-out run-as br.com.contasalfa.cadastros.test cat "cache/$name.png" > "visual-review/$name.png"
             test -s "visual-review/$name.png"
             base64 -w 160 "visual-review/$name.png" | sed "s/^/CAPTURE_$name /"

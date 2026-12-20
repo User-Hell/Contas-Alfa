@@ -89,6 +89,7 @@ internal fun monthLabel(month: YearMonth): String =
 internal enum class ReferencePalette(
     val canvas: Color, val panel: Color, val raised: Color, val foreground: Color, val muted: Color,
 ) {
+    SHOPPING(Color(0xFF0E0F11), Color(0xFF151619), Color(0xFF1D1E23), Color(0xFFF3F4F6), Color(0xFF9A9EA8)),
     SWISS(Color(0xFF09090B), Color(0xFF121215), Color(0xFF18181C), Color(0xFFFAFAFA), Color(0xFFA1A1AA)),
     GOALS(Color(0xFF0E0E10), Color(0xFF161619), Color(0xFF1E1E23), Color(0xFFF6F6F8), Color(0xFFB7B7C3)),
     VIOLET(Color(0xFF121015), Color(0xFF1B1820), Color(0xFF24202B), Color(0xFFF5F3F7), Color(0xFFA199AD)),
@@ -98,7 +99,13 @@ internal enum class ReferencePalette(
 @Composable
 internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () -> Unit) {
     val current = MaterialTheme.colorScheme
-    if (palette == null || (palette != ReferencePalette.GOALS && !br.com.contasalfa.app.LocalReferenceTheme.current)) {
+    val useReference = when (palette) {
+        null -> false
+        ReferencePalette.SHOPPING -> carbonShopping()
+        ReferencePalette.GOALS -> true
+        else -> br.com.contasalfa.app.LocalReferenceTheme.current
+    }
+    if (palette == null || !useReference) {
         content()
         return
     }
@@ -110,12 +117,14 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             surfaceContainerLow = palette.panel, surfaceContainerLowest = palette.canvas,
             surfaceContainerHigh = palette.raised, surfaceContainerHighest = palette.raised,
             outlineVariant = palette.foreground.copy(alpha = .08f),
+            error = if (palette == ReferencePalette.SHOPPING) Color(0xFFF28B9C) else current.error,
             primary = when (palette) {
+                ReferencePalette.SHOPPING -> Color(0xFFECEEF2)
                 ReferencePalette.GOALS -> Color(0xFFAABEFF)
                 ReferencePalette.VIOLET -> Color(0xFFE9D5FF)
                 else -> current.primary
             },
-            onPrimary = if (palette == ReferencePalette.GOALS) Color(0xFF101830) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
+            onPrimary = if (palette == ReferencePalette.GOALS) Color(0xFF101830) else if (palette == ReferencePalette.SHOPPING) Color(0xFF0E0F11) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
             primaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFF26304B) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
             onPrimaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFFD5DDFF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),

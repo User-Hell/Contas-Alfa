@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long?,
     projection: br.com.contasalfa.finance.ShoppingProjection? = null, onTools: (() -> Unit)? = null,
-    detailId: Long?, onBackToHome: (() -> Unit)? = null, onProductDetailChanged: (Long?) -> Unit) {
+    detailId: Long?, onBackToHome: (() -> Unit)? = null, onProductDetailChanged: (Long?) -> Unit) = ReferenceTheme(ReferencePalette.SHOPPING) {
     var reversalProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     val loadedRecords by repository.items.collectAsStateWithLifecycle(initialValue = null)
     val records = loadedRecords.orEmpty()
@@ -151,7 +151,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             { item -> update { repository.deleteCollection(item) } },
             create = { item, complete -> update(complete) { repository.saveCollection(item.id, item.name, item.icon) } },
             undoCreate = { item, complete -> update(complete) { repository.deleteCollection(item) } })
-        return
+        return@ReferenceTheme
     }
     if (showingFilters) {
         ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
@@ -165,7 +165,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     if (acquisitionHistory) {
         AcquisitionHistory(repository) { acquisitionHistory = false }
-        return
+        return@ReferenceTheme
     }
     purchaseId?.let { id ->
         val selected = when (id) {
@@ -184,11 +184,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 update({ purchaseId = null }) { repository.confirmCheckout(command) }
             }
         }
-        return
+        return@ReferenceTheme
     }
     androidx.activity.compose.BackHandler(enabled = detailId != null) { onProductDetailChanged(null) }
     if (detailId != null && detail == null) {
-        FinanceScreen(title = null) {
+        FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             ArcanumInternalHeader("Detalhes do produto", { onProductDetailChanged(null) })
             if (loadedRecords == null) CircularProgressIndicator() else Text("Produto indisponível.")
         }
@@ -209,7 +209,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 update { repository.setProductPhoto(detail.id, null) }
             }) { Text("Confirmar remoção") } },
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
-        FinanceScreen(title = null) {
+        FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
                 Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
             }
@@ -218,9 +218,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
             Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
                 if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else ReferenceItemGlyph(detail.name, Modifier.size(60.dp), MaterialTheme.colorScheme.primary)
+                else ReferenceItemGlyph(detail.name, Modifier.size(60.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
                 Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
                     FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
@@ -554,7 +554,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 
     var createdProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     if (editorId == 0L) {
-        val itemTint = MaterialTheme.colorScheme.primary
+        val itemTint = shoppingColor(0xFFE9D5FF, MaterialTheme.colorScheme.primary)
         RegistrationWizard(
             title = "Novo item da lista",
             tint = { itemTint },
@@ -705,8 +705,8 @@ private fun ShoppingListControls(
                 } else null,
             )
             IconButton(onClick = onFilters, modifier = Modifier.background(MaterialTheme.colorScheme.surface, AlfaTokens.Card)) {
-                val tint = if (activeFilters > 0) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface
+                val tint = if (activeFilters > 0) shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary)
+                    else shoppingColor(0xFFECEEF2, MaterialTheme.colorScheme.onSurface)
                 androidx.compose.foundation.Canvas(Modifier.size(21.dp).semantics {
                     contentDescription = if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)"
                 }) {
@@ -765,7 +765,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                     goal?.let {
                         if (it.account.targetCents > 0) LinearProgressIndicator(progress = {
                             (it.savedCents.toFloat() / it.account.targetCents.toFloat()).coerceIn(0f, 1f)
-                        }, modifier = Modifier.fillMaxWidth().height(3.dp), color = MaterialTheme.colorScheme.primary)
+                        }, modifier = Modifier.fillMaxWidth().height(3.dp), color = shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
                         Text("Meta: ${formatMoney(it.savedCents)} / ${formatMoney(it.account.targetCents)}", Modifier.semantics { contentDescription = "Meta: ${it.account.name}" },
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     }
@@ -778,7 +778,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(entry.price?.let(::formatMoney) ?: "Sem preço", style = MaterialTheme.typography.labelMedium)
                 Box(
-                    Modifier.size(36.dp).clip(CircleShape).background(colors.primary)
+                    Modifier.size(36.dp).clip(CircleShape).background(if (compact) shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary) else colors.primary)
                         .combinedClickable(enabled = enabled, onClickLabel = label,
                             onClick = { onStatus(if (entry.status == ListStatus.CART) ListStatus.BOUGHT else ListStatus.CART) },
                             onDoubleClick = when (entry.status) {
@@ -897,10 +897,10 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
     FinanceCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+            Box(Modifier.size(7.dp).background(shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary), CircleShape))
             Text("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.labelSmall)
             if (remaining != null) Text(if (remaining >= 0) "CABE AGORA" else "ACIMA DO SALDO",
-                color = if (remaining >= 0) br.com.contasalfa.app.incomeAccent() else colors.error,
+                color = if (remaining >= 0) shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else colors.error,
                 style = MaterialTheme.typography.labelSmall)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -919,7 +919,7 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
             if (available > 0) LinearProgressIndicator(
                 progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(4.dp),
-                color = if (remaining < 0) colors.error else MaterialTheme.colorScheme.primary,
+                color = if (remaining < 0) colors.error else shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary),
                 trackColor = colors.surfaceContainerHigh,
             )
         }
@@ -982,7 +982,7 @@ private fun ShoppingSelectionSheet(
 @Composable
 private fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?, name: String, size: androidx.compose.ui.unit.Dp) {
     Surface(modifier = Modifier.size(size), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+        color = shoppingColor(0xFF2B2C44, MaterialTheme.colorScheme.primaryContainer), contentColor = shoppingColor(0xFFB8BAFF, MaterialTheme.colorScheme.onPrimaryContainer)) {
         if (bitmap != null) Image(bitmap, "Foto de $name", contentScale = ContentScale.Crop)
         else Box(contentAlignment = Alignment.Center) {
             ReferenceItemGlyph(name, Modifier.size(size * .48f), LocalContentColor.current)
@@ -1083,3 +1083,11 @@ internal fun ReferenceItemGlyph(name: String, modifier: Modifier, tint: androidx
         }
     }
 }
+
+@Composable
+internal fun carbonShopping() =
+    br.com.contasalfa.app.LocalReferenceSwatch.current?.seed == br.com.contasalfa.app.CarbonAccent
+
+@Composable
+internal fun shoppingColor(reference: Long, themed: androidx.compose.ui.graphics.Color) =
+    if (carbonShopping()) androidx.compose.ui.graphics.Color(reference) else themed

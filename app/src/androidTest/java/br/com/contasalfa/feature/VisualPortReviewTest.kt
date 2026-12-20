@@ -271,11 +271,16 @@ class VisualPortReviewTest {
             fun checkPalette(name: String) {
                 val before = compose.onRoot().captureToImage().asAndroidBitmap()
                     .let { Bitmap.createBitmap(it, 0, 130, it.width, it.height - 260) }
-                compose.runOnIdle { palette.value = br.com.contasalfa.app.OriginalAccent }
+                compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
                 capture(name)
                 val after = compose.onRoot().captureToImage().asAndroidBitmap()
                     .let { Bitmap.createBitmap(it, 0, 130, it.width, it.height - 260) }
-                check(!before.sameAs(after)) { "A paleta não alterou $name" }
+                fun containsSurface(bitmap: Bitmap, rgb: Int): Boolean =
+                    (0 until bitmap.height step 8).sumOf { y ->
+                        (0 until bitmap.width step 8).count { x -> bitmap.getPixel(x, y) == rgb }
+                    } > 100
+                check(containsSurface(before, 0xFFF0F2E9.toInt())) { "Superfície Linha ausente em $name" }
+                check(containsSurface(after, 0xFF151619.toInt())) { "Superfície Carbon ausente em $name" }
                 compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
                 compose.waitForIdle()
             }
@@ -285,7 +290,7 @@ class VisualPortReviewTest {
             compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
             capture("15-r5-compras")
-            checkPalette("21-original-compras")
+            checkPalette("21-carbon-compras")
             val view = compose.onNodeWithTag("shopping-view")
             view.assertIsOff().performClick()
             view.assertIsOn()
@@ -304,7 +309,7 @@ class VisualPortReviewTest {
             compose.waitUntil(15000) { compose.onAllNodesWithText("Resumo do carrinho").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("2 de 2 produtos selecionados").assertIsDisplayed()
             capture("20-r5-carrinho")
-            checkPalette("22-original-carrinho")
+            checkPalette("22-carbon-carrinho")
             val saved = runBlocking { repo.items.first() }
             check(saved.size == 6 && saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
                 .sumOf { it.price ?: 0L } == 60000L)

@@ -29,7 +29,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
                 FilterChip(selected == group.id, { select(group.id) }, colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface, selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary), label = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(18.dp), group.tint?.let { Color(it) } ?: if ("áudio" in group.name.lowercase()) Color(0xFFB49AFF) else Color(0xFF78B7FF))
+                        if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(18.dp), group.tint?.let { Color(it) } ?: shoppingColor(if ("áudio" in group.name.lowercase()) 0xFFB49AFF else 0xFF78B7FF, MaterialTheme.colorScheme.primary))
                         Text("${group.icon?.plus(" ") ?: ""}${group.name}", maxLines = 1, style = MaterialTheme.typography.labelMedium,
                             color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
                         Text("${counts[group.id] ?: 0}", style = MaterialTheme.typography.labelSmall)
