@@ -138,14 +138,14 @@ internal fun CardsScreen(
     Box(Modifier.fillMaxSize()) {
         androidx.activity.compose.BackHandler(enabled = tab != 0 && form == null && invoicePanel == null && advancingId == null) { tab = 0 }
         FinanceScreen(title = null, scrollKey = tab) {
-            val modules = rememberScreenModules("Cartões", "Fatura", "Atalhos", "Parcelamentos ativos", "Carteira")
+            val modules = rememberScreenModules("Fatura", "Atalhos", "Parcelamentos ativos", "Carteira")
             if (tab == 0) {
                 modules.Header("Cartões") {
                     ReferenceHeader(back, tools) { MonthPill(month, true, changeMonth) }
                 }
                 if (card != null) {
                     AlfaSegments(listOf("Por cartão", "Todos os cartões"), if (allCards) 1 else 0) { allCards = it == 1 }
-                    TextButton(onClick = { form = "" }) { Text("+ Novo cartão") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { form = "" }) { Text("+ Novo cartão") }
                 }
             } else {
                 ArcanumInternalHeader(when (tab) {
@@ -155,51 +155,52 @@ internal fun CardsScreen(
                 }, { tab = 0 })
                 if (tab != 3) MonthPill(month, true, changeMonth)
             }
-            if (tab == 0 && overdue.isNotEmpty()) {
-                FinanceCard {
-                    val colors = MaterialTheme.colorScheme
-                    Text("Faturas em atraso", style = MaterialTheme.typography.titleMedium)
-                    Text(formatMoney(overdue.sumOf { it.remainingCents }),
-                        style = MaterialTheme.typography.headlineSmall, color = colors.error)
-                    Text(if (overdue.size == 1) "1 fatura em aberto" else "${overdue.size} faturas em aberto",
-                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    overdue.forEach { past ->
-                        HorizontalDivider(color = colors.outlineVariant)
-                        InvoiceHistoryAction(past.card.name, "${monthLabel(past.month)} · Em atraso",
-                            formatMoney(past.remainingCents), overdue = true) {
-                            selected = past.card.id
-                            changeMonth(past.month)
-                            tab = 0
-                        }
-                    }
-                }
-            }
             if (card == null || invoice == null || exposure == null) {
                 ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Card, "Nenhum cartão",
                     "Cadastre um cartão para acompanhar fatura, limite e parcelas.",
                     primaryLabel = "Novo cartão", onPrimary = { form = "" })
             } else {
                 if (tab == 0) {
-                    (if (allCards) listOf(4) else modules.visible).forEach { index ->
-                        androidx.compose.runtime.key(index) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ordered.forEach { entry -> WalletCard(entry.card, !allCards && entry.card.id == card.id) { selected = entry.card.id; allCards = false } }
+                    }
+                    if (!allCards && ordered.size > 1) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+                            ordered.forEach { entry ->
+                                val current = entry.card.id == card.id
+                                Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
+                                    .clip(AlfaTokens.Pill)
+                                    .background(if (current) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant))
+                            }
+                        }
+                    }
+                    if (overdue.isNotEmpty()) {
+                        Surface(shape = AlfaTokens.Card, color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.error, .07f)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val colors = MaterialTheme.colorScheme
+                            Text("Faturas em atraso", style = MaterialTheme.typography.titleMedium, color = colors.error)
+                            Text(formatMoney(overdue.sumOf { it.remainingCents }),
+                                style = MaterialTheme.typography.headlineSmall, color = colors.error)
+                            Text(if (overdue.size == 1) "1 fatura em aberto" else "${overdue.size} faturas em aberto",
+                                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                            overdue.forEach { past ->
+                                HorizontalDivider(color = colors.outlineVariant)
+                                InvoiceHistoryAction(past.card.name, "${monthLabel(past.month)} · Em atraso",
+                                    formatMoney(past.remainingCents), overdue = true) {
+                                    selected = past.card.id
+                                    changeMonth(past.month)
+                                    allCards = false
+                                    tab = 0
+                                }
+                            }
+                            }
+                        }
+                    }
+                    (if (allCards) listOf(3) else modules.visible).forEach { index ->
+                        key(index) {
                             modules.Block(index) {
-                                when (index) {
-                                    0 -> {
-                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            ordered.forEach { entry -> WalletCard(entry.card, entry.card.id == card.id) { selected = entry.card.id } }
-                                        }
-                                        if (ordered.size > 1) {
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-                                                ordered.forEach { entry ->
-                                                    val current = entry.card.id == card.id
-                                                    Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
-                                                        .clip(AlfaTokens.Pill)
-                                                        .background(if (current) MaterialTheme.colorScheme.primary
-                                                            else MaterialTheme.colorScheme.outlineVariant))
-                                                }
-                                            }
-                                        }
-                                    }
+                                when (index + 1) {
                                     1 -> {
                                         InvoiceDetail(invoice, exposure, busy) {
                                             error = null
@@ -225,7 +226,7 @@ internal fun CardsScreen(
                                         } else activePurchases.take(2).forEach { purchase ->
                                             InstallmentCard(data, card, purchase, month)
                                         }
-                                        TextButton(onClick = { tab = 2 }) { Text("Linha do tempo") }
+                                        ArcanumActionRow("Linha do tempo") { tab = 2 }
                                     }
                                     4 -> {
                                         FinanceCard {
@@ -233,7 +234,7 @@ internal fun CardsScreen(
                                             OverviewLine("Faturas no mês", monthLabel(month), formatMoney(wallet.invoiceRemainingCents))
                                             OverviewLine("Crédito disponível", "${wallet.configuredCards} de ${wallet.entries.size} cartões com limite",
                                                 wallet.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
-                                            if (!allCards) TextButton(onClick = { showWallet = !showWallet }) {
+                                            if (!allCards) androidx.compose.material3.FilledTonalButton(onClick = { showWallet = !showWallet }) {
                                                 Text(if (showWallet) "Fechar detalhes da carteira" else "Detalhes da carteira")
                                             }
                                             if (allCards || showWallet) {
@@ -241,7 +242,7 @@ internal fun CardsScreen(
                                                 ordered.forEach { entry ->
                                                     OverviewLine(entry.card.name, "Em aberto", formatMoney(entry.exposure.usedCents))
                                                     OverviewLine("Disponível", "", entry.exposure.availableCents?.let(::formatMoney) ?: "Sem limite cadastrado")
-                                                    TextButton(onClick = { selected = entry.card.id; allCards = false; tab = 0 }) { Text("Ver fatura de ${entry.card.name}") }
+                                                    ArcanumActionRow("Ver fatura de ${entry.card.name}") { selected = entry.card.id; allCards = false; tab = 0 }
                                                 }
                                             }
                                         }
@@ -502,7 +503,7 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
                     OverviewLine(part.purchase.name, "${part.index}/${part.purchase.count}", formatMoney(part.cents))
                 }
                 if (invoice.remainder > 0L) OverviewLine("Valor sem detalhamento", "", formatMoney(invoice.remainder))
-                TextButton(onClick = { open(invoice.month) }) { Text("Ver fatura completa") }
+                ArcanumActionRow("Ver fatura completa") { open(invoice.month) }
             }
         }
     }
@@ -564,12 +565,19 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
             verticalAlignment = Alignment.CenterVertically) {
             Text("Fatura · ${monthLabel(invoice.month)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             val overdue = !invoice.paid && invoice.due < br.com.contasalfa.DemoEnvironment.today()
-            Text(when {
-                invoice.paid -> "Paga"
-                overdue -> "Atrasada"
-                else -> "Pendente"
-            }, color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium)
+            val tint = when {
+                invoice.paid -> incomeAccent()
+                overdue && invoice.remainingCents > 0L -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.primary
+            }
+            Surface(shape = AlfaTokens.Pill, color = tint.copy(alpha = .12f), contentColor = tint) {
+                Text(when {
+                    invoice.paid -> "Paga"
+                    overdue && invoice.remainingCents > 0L -> "Atrasada"
+                    invoice.saved?.actualCents != null -> "Valor confirmado"
+                    else -> "Em aberto"
+                }, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium)
+            }
         }
         Text(formatMoney(invoice.total), modifier = amountModifier,
             style = MaterialTheme.typography.headlineLarge,
@@ -617,10 +625,10 @@ private fun InvoiceManagement(
                         "", formatMoney(declared))
                     OverviewLine("Diferença", "", formatMoney(declared - invoice.detailed))
                 }
-                TextButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
+                androidx.compose.material3.FilledTonalButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
             }
             if (invoice.parts.isNotEmpty()) {
-                TextButton(onClick = { showEntries = !showEntries }) {
+                androidx.compose.material3.FilledTonalButton(onClick = { showEntries = !showEntries }) {
                     Text(if (showEntries) "Ocultar lançamentos" else "Ver lançamentos")
                 }
                 if (showEntries) invoice.parts.forEach { part ->
@@ -632,11 +640,11 @@ private fun InvoiceManagement(
                 SheetButton(onClick = payment, enabled = !busy) { Text("Pagamentos e estornos") }
             }
             if (invoice.total > 0L || invoice.paid) {
-                TextButton(onClick = togglePaid, enabled = !busy) {
+                androidx.compose.material3.FilledTonalButton(onClick = togglePaid, enabled = !busy) {
                     Text(if (invoice.paid) "Reabrir fatura" else "Marcar como paga")
                 }
             }
-            TextButton(onClick = editCard, enabled = !busy) { Text("Editar cartão") }
+            ArcanumActionRow("Editar cartão", editCard, enabled = !busy)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     })
@@ -719,11 +727,37 @@ private fun InstallmentList(
         color = lerp(colors.surfaceContainerHigh, colors.primary, .10f),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Comprometimento futuro", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(active.futureCents), style = MaterialTheme.typography.headlineMedium)
-            Text("${active.count} parcelamentos ativos", style = MaterialTheme.typography.bodySmall)
+            // Use actual instalment dates and net amounts, including discounts on advances.
+            val elapsed = remember(data, card, month) {
+                data.purchases.filter { it.cardId == card.id && it.count > 1 && isActive(it) }
+                    .sumOf { purchase -> data.parts(purchase).filter { it.month <= month }.sumOf { it.cents } }
+            }
+            val total = elapsed + active.futureCents
+            val progress = if (total > 0L) (elapsed.toDouble() / total).toFloat() else 0f
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Comprometimento total", style = MaterialTheme.typography.labelLarge)
+                    Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+                    Text("${active.count} parcelamentos ativos", style = MaterialTheme.typography.bodySmall)
+                }
+                Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(),
+                        color = colors.primary, trackColor = colors.outlineVariant, strokeWidth = 7.dp)
+                    Text("${kotlin.math.round(progress * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
+                }
+            }
             HorizontalDivider(color = colors.outlineVariant)
-            OverviewLine("Valor original dos ativos", "", formatMoney(active.originalCents))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("Até este mês", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(elapsed), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Futuro", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(active.futureCents), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            if (active.originalCents != total) OverviewLine("Original", "", formatMoney(active.originalCents))
         }
     }
     AlfaSegments(listOf("Ativos", "Todos", "Concluídos"), filter) { filter = it }
@@ -750,7 +784,7 @@ private fun InstallmentList(
                     Text("$remainderLabel · ${formatMoney(overview.remainingAmount)}")
                     overview.end?.let { Text("Término · ${monthLabel(it)}") }
                     if (futureParts.isNotEmpty()) {
-                        TextButton(onClick = { showingSchedule = !showingSchedule }) {
+                        androidx.compose.material3.FilledTonalButton(onClick = { showingSchedule = !showingSchedule }) {
                             Text(if (showingSchedule) "Ocultar próximas parcelas" else "Ver próximas parcelas")
                         }
                         if (showingSchedule) futureParts.forEach { part ->
@@ -763,7 +797,7 @@ private fun InstallmentList(
                         }
                     }
                     if (purchase.stopMonth == null) {
-                        TextButton(onClick = { onAdvance(purchase) }) { Text("Antecipar ou estornar parcelas") }
+                        androidx.compose.material3.FilledTonalButton(onClick = { onAdvance(purchase) }) { Text("Antecipar ou estornar parcelas") }
                     }
                     if (status == "Ativo" && purchase.advancedParts == null) {
                         TextButton(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
@@ -847,7 +881,7 @@ private fun CardTimeline(
             val recurring = entry.recurringCents
             val total = entry.totalCents
             val freed = entry.freedCents
-            TextButton(onClick = { opened = entry.month.toString() }) {
+            androidx.compose.material3.FilledTonalButton(onClick = { opened = entry.month.toString() }) {
                 Text("${monthLabel(entry.month)} · ${formatMoney(total)}")
             }
             Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(colors.surfaceVariant)) {
@@ -975,7 +1009,7 @@ private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, 
         SheetMoneyField(actual, { actual = it }, "Valor real")
         SheetMoneyField(minimumText, { minimumText = it }, "Mínimo da fatura (opcional)")
         var details by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { details = !details }) { Text("Mais detalhes") }
+        androidx.compose.material3.FilledTonalButton(onClick = { details = !details }) { Text("Mais detalhes") }
         if (details) LeadDaysField(lead, { lead = it }, "Dias de antecedência · opcional")
         Text("O valor real tem prioridade. O total inclui, no mínimo, as compras já lançadas.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

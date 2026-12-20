@@ -189,13 +189,13 @@ private fun DrawerSection(title: String, expanded: Boolean, toggle: () -> Unit, 
         Text(title.uppercase(), Modifier.weight(1f), color = tint, style = MaterialTheme.typography.labelMedium)
         Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null, tint = tint)
     }
-    if (expanded) Column { content() }
+    if (expanded) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
 @Composable
 private fun DrawerDestination(entry: DrawerEntry, active: Boolean, surface: Color, muted: Color, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { selected = active },
-        shape = RoundedCornerShape(16.dp), color = if (active) surface else Color.Transparent,
+        shape = RoundedCornerShape(16.dp), color = if (active) MaterialTheme.colorScheme.surfaceVariant else surface,
         contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -221,7 +221,7 @@ internal fun PlanNotice(
             Text(planWarning(overrun), color = roleColor(ColorRole.WARNING, MaterialTheme.colorScheme.error),
                 style = MaterialTheme.typography.titleSmall)
             Text("Gojo · $PLAN_MASCOT", style = MaterialTheme.typography.bodySmall)
-            if (onClick != null) TextButton(onClick = onClick) { Text("Alertas do plano") }
+            if (onClick != null) ArcanumActionRow("Alertas do plano", onClick)
         } else Text("O plano cabe na renda prevista.")
     }
 }
@@ -326,18 +326,16 @@ internal fun ToolDetail(
                 Switch(checked = setting in config.enabled, onCheckedChange = { toggle(setting, it) },
                     modifier = Modifier.semantics { contentDescription = setting.title })
             }
-            if (page == ToolPage.DUE) TextButton(onClick = { editing = "" }) {
-                Text("Antecedência padrão · ${config.leadDays} dias")
-            }
+            if (page == ToolPage.DUE) ArcanumActionRow("Antecedência padrão · ${config.leadDays} dias") { editing = "" }
         }
         when (page) {
             ToolPage.DUE -> SectionCard {
                 if (due.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
                 due.forEach { payment ->
                     PaymentLine(payment)
-                    TextButton(onClick = { editing = payment.preferenceKey }) {
-                        val lead = config.lead(payment.preferenceKey)
-                        Text(if (lead < 0) "Mais detalhes · sem lembrete" else "Mais detalhes · lembrar $lead dias antes")
+                    val lead = config.lead(payment.preferenceKey)
+                    ArcanumActionRow(if (lead < 0) "Mais detalhes · sem lembrete" else "Mais detalhes · lembrar $lead dias antes") {
+                        editing = payment.preferenceKey
                     }
                 }
             }
@@ -387,6 +385,7 @@ internal fun NotificationPreferences(
     config: ToolSettings,
     toggle: (ToolSetting, Boolean) -> Unit,
     setLead: (Int) -> Unit,
+    onReminderTime: (Int) -> Unit,
     back: () -> Unit,
     tools: (() -> Unit)?,
 ) {
@@ -397,6 +396,31 @@ internal fun NotificationPreferences(
         FinanceCard {
             Text("Notificações locais", style = MaterialTheme.typography.titleMedium)
             Text("Agendamento offline no dispositivo", style = MaterialTheme.typography.bodySmall)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val minute = config.reminderMinute ?: br.com.contasalfa.tools.DEFAULT_REMINDER_MINUTE
+            var picking by rememberSaveable { mutableStateOf(false) }
+            if (picking) androidx.compose.runtime.DisposableEffect(context) {
+                val picker = android.app.TimePickerDialog(context, { _, h, m ->
+                    onReminderTime(h * 60 + m)
+                    picking = false
+                }, minute / 60, minute % 60, true)
+                picker.setOnDismissListener { picking = false }
+                picker.show()
+                onDispose { picker.setOnDismissListener(null); picker.dismiss() }
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Horário padrão", style = MaterialTheme.typography.titleSmall)
+                    Text(if (config.reminderMinute == null) "Horário automático anterior" else "Hora local do dispositivo",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                FilledTonalButton(onClick = { picking = true }, shape = RoundedCornerShape(10.dp)) {
+                    Text(if (config.reminderMinute == null) "Definir horário"
+                        else "%02d:%02d".format(java.util.Locale.ROOT, minute / 60, minute % 60))
+                }
+            }
+            HorizontalDivider()
             listOf(ToolSetting.DUE, ToolSetting.PLAN).forEach { setting ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(setting.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

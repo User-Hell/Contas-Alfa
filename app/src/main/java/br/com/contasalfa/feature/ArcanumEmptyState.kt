@@ -96,12 +96,20 @@ internal fun ArcanumBackButton(onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 @Composable
-internal fun ArcanumActionRow(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun ArcanumActionRow(label: String, onClick: () -> Unit) =
+    ArcanumActionRow(label, onClick, Modifier, true)
+
+@Composable
+internal fun ArcanumActionRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        color = colors.surfaceContainerHigh, contentColor = colors.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Icon(ArcanumLineIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(ArcanumLineIcons.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
         }
     }
 }

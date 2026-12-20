@@ -134,7 +134,7 @@ internal fun FixedRealizationHistory(
                     }
                     if (expanded) entries.forEach { row ->
                         OverviewLine(row.name, row.date.format(transactionDateFormat), formatMoney(row.cents))
-                        TextButton(onClick = { onOpenDate(row.date) }) { Text("Ver no Extrato") }
+                        androidx.compose.material3.FilledTonalButton(onClick = { onOpenDate(row.date) }) { Text("Ver no Extrato") }
                     }
                 }
             }

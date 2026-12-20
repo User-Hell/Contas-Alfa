@@ -196,10 +196,10 @@ internal fun HomeScreen(
             organizing = false
         }
         if (onBackupReminder != null) {
-            TextButton(onClick = onBackupReminder) { Text("Fazer backup dos dados") }
+            androidx.compose.material3.FilledTonalButton(onClick = onBackupReminder) { Text("Fazer backup dos dados") }
         }
         val privacyAction: @Composable () -> Unit = {
-            TextButton(onClick = { onPrivateHomeChange(!privateHome) }) {
+            androidx.compose.material3.FilledTonalButton(onClick = { onPrivateHomeChange(!privateHome) }) {
                 Text(if (privateHome) "Mostrar valores" else "Ocultar valores")
             }
         }
@@ -300,7 +300,7 @@ internal fun HomeScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Saldo previsto", style = MaterialTheme.typography.labelMedium)
                             Text(formatMoney(projectedBalance), style = MaterialTheme.typography.titleLarge)
-                            TextButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
+                            androidx.compose.material3.FilledTonalButton(onClick = { showSpending = true }) { Text("Quanto posso gastar?") }
                         }
                         Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.matchParentSize()) {
@@ -398,7 +398,7 @@ internal fun HomeScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Box {
-                TextButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
+                androidx.compose.material3.FilledTonalButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
                 DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
                     DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
                         layoutMenuOpen = false
@@ -446,7 +446,7 @@ internal fun HomeScreen(
         }
         HomeModuleGrid(visibleModules, display.halfWidth, spacing, renderModule)
         var showDetails by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { showDetails = !showDetails }) {
+        androidx.compose.material3.FilledTonalButton(onClick = { showDetails = !showDetails }) {
             Text(if (showDetails) "Recolher contas e cartões" else "Detalhes de contas e cartões")
         }
         if (showDetails) {
@@ -480,7 +480,7 @@ internal fun HomeScreen(
                     }
                 }
                 if (limits.isEmpty()) {
-                    TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
                 }
             }
             StatementCard(summary, status, statementDetails, onEditTransaction, onCreditPaid, onStatement, onManageStatement)

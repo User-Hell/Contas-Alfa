@@ -121,7 +121,7 @@ internal fun SubscriptionsScreen(
                                     }
                                     if (expanded) {
                                         OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
-                                        TextButton(onClick = onHistory) { Text("Histórico") }
+                                        androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
                                         item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
                                         if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
                                             Text("Encerrar assinatura")

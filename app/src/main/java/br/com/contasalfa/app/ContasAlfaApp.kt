@@ -674,6 +674,7 @@ fun ContasAlfaApp(
                             notificationConfig = config,
                             onNotificationChange = toggleTool,
                             onLeadDays = { tools.setLead(null, it) },
+                            onReminderTime = tools::setReminderMinute,
                             onOpenDiagnostics = { openReport(overviewMonth, DIAGNOSTICS_ROUTE) },
                             onIconStyleChange = model::setIconStyle,
                             homeLayout = model.homeLayout.collectAsStateWithLifecycle().value,
@@ -755,27 +756,30 @@ fun ContasAlfaApp(
                     composable(PLAN_EDITOR_ROUTE) {
                         val data = planningMonth(model, overviewMonth)
                         val state by model.settingsState.collectAsStateWithLifecycle()
-                        var advancedPlan by rememberSaveable(overviewMonth.toString()) { mutableStateOf(false) }
+                        var editingPercentages by rememberSaveable(overviewMonth.toString()) { mutableStateOf(false) }
                         if (data == null) Loading()
-                        else if (!advancedPlan) br.com.contasalfa.feature.PlanRegistration(
-                            data.summary, state.saving, state.error,
-                            close = { nav.popBackStack() },
-                            advanced = { advancedPlan = true },
-                            save = { expected, next, done -> model.changeRegisteredPlan(overviewMonth, expected, next, done) },
-                        )
-                        else PlanEditor(
-                            data.summary, data.commitments, state.saving, state.error,
-                            onBack = { nav.popBackStack() },
-                            onAddIncome = { draft -> model.addCommitment(overviewMonth, draft) },
-                            fixedRegistration = fixedRegistration(overviewMonth),
-                            onIncome = manageFixed,
-                            onFixed = { openDetail(FIXED_CENTER_ROUTE) },
-                            onCards = { openDetail(CARDS_ROUTE) },
-                            onLimits = { openDetail("planning-limits/$overviewMonth") },
-                            onOpenRecords = { openDetail("planning-records/$overviewMonth") },
-                            onGoals = { openDetail("financial-goals") },
-                            onSave = { target -> model.saveSavingsTarget(overviewMonth, target) { nav.popBackStack() } },
-                        )
+                        else {
+                            if (editingPercentages) br.com.contasalfa.feature.PlanRegistration(
+                                data.summary, state.saving, state.error,
+                                close = { editingPercentages = false },
+                                advanced = { editingPercentages = false },
+                                save = { expected, next, done -> model.changeRegisteredPlan(overviewMonth, expected, next, done) },
+                            )
+                            PlanEditor(
+                                data.summary, data.commitments, state.saving, state.error,
+                                onPercentages = { editingPercentages = true },
+                                onBack = { nav.popBackStack() },
+                                onAddIncome = { draft -> model.addCommitment(overviewMonth, draft) },
+                                fixedRegistration = fixedRegistration(overviewMonth),
+                                onIncome = manageFixed,
+                                onFixed = { openDetail(FIXED_CENTER_ROUTE) },
+                                onCards = { openDetail(CARDS_ROUTE) },
+                                onLimits = { openDetail("planning-limits/$overviewMonth") },
+                                onOpenRecords = { openDetail("planning-records/$overviewMonth") },
+                                onGoals = { openDetail("financial-goals") },
+                                onSave = { target -> model.saveSavingsTarget(overviewMonth, target) { nav.popBackStack() } },
+                            )
+                        }
                     }
 
                     composable(FIXED_CENTER_ROUTE) {

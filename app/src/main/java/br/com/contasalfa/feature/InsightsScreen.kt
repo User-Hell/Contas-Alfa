@@ -227,7 +227,7 @@ internal fun InsightsScreen(
                 Text("Os dados do mês anterior aparecem aqui quando disponíveis.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onOpenHistory) { Text("Abrir histórico") }
+            androidx.compose.material3.FilledTonalButton(onClick = onOpenHistory) { Text("Abrir histórico") }
         }
 
         val earlier = insights.previousMonth
@@ -296,7 +296,7 @@ internal fun InsightsScreen(
                             InsightAmount("Saídas descobertas sem a maior origem", income.paidShortfallWithoutLargestCents)
                         }
                         Text("A participação usa apenas as receitas recebidas na competência.")
-                        TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver lançamentos do mês") }
+                        androidx.compose.material3.FilledTonalButton(onClick = { onOpenTransactions(null) }) { Text("Ver lançamentos do mês") }
                     }
                 }
             }
@@ -314,7 +314,7 @@ internal fun InsightsScreen(
                             Text(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f%% das entradas", share))
                         } else Text("Sem receita prevista para calcular a proporção.")
                         onOpenCommitments?.let { open ->
-                            TextButton(onClick = open) { Text("Ver compromissos no Calendário") }
+                            androidx.compose.material3.FilledTonalButton(onClick = open) { Text("Ver compromissos no Calendário") }
                         }
                     }
                 }
@@ -360,7 +360,7 @@ internal fun InsightsScreen(
                             }
                         }
                         onOpenProtection?.let { open ->
-                            TextButton(onClick = open) { Text("Ver Reserva atual") }
+                            androidx.compose.material3.FilledTonalButton(onClick = open) { Text("Ver Reserva atual") }
                         }
                     }
                 }
@@ -379,7 +379,7 @@ internal fun InsightsScreen(
                 diagnostics.largestCategory?.let { leading ->
                     visible = true
                     InsightAmount("Maior categoria de saída · ${leading.category}", leading.cents)
-                    TextButton(onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
                 }
             }
             trendEvidence.forEach { evidence ->
@@ -403,7 +403,7 @@ internal fun InsightsScreen(
                         evidence.months.forEach { sample ->
                             InsightEvidenceLine(evidence.signal, sample)
                         }
-                        TextButton(onClick = onOpenHistory) { Text("Ver histórico financeiro") }
+                        androidx.compose.material3.FilledTonalButton(onClick = onOpenHistory) { Text("Ver histórico financeiro") }
                     }
                 }
             }
@@ -445,7 +445,7 @@ internal fun InsightsScreen(
         }
         if (section == 1) {
             AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
-            onOpenCalendarHabits?.let { TextButton(onClick = it) { Text("Ver hábitos no Calendário") } }
+            onOpenCalendarHabits?.let { androidx.compose.material3.FilledTonalButton(onClick = it) { Text("Ver hábitos no Calendário") } }
         }
         @Composable fun CompositionChart() {
             FinanceCard {
@@ -542,7 +542,7 @@ internal fun InsightsScreen(
                             Row(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 visible.indices.forEach { Text("${it + 1}", style = MaterialTheme.typography.labelSmall) }
                             }
-                            TextButton(onClick = { accumulated = false }) { Text("Ver anel") }
+                            androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             OverviewLine(focus.category.ifBlank { "Sem categoria" }, "",
                                 "${kotlin.math.round(focus.cents.toDouble() / total * 100).toInt()}% do total")
                             ranked.forEachIndexed { index, category ->
@@ -558,7 +558,7 @@ internal fun InsightsScreen(
                         } else {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
                         }
-                        if (!isOverview && selected != null) TextButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
+                        if (!isOverview && selected != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
                     }
                     val greatest = insights.categories.first().cents
                     val listed = if (isOverview && selected != null) listOf(selected) else insights.categories
@@ -576,7 +576,7 @@ internal fun InsightsScreen(
                     Text("Saídas  ${formatMoney(budget.cashExpenseCents)}", Modifier.weight(1f),
                         style = MaterialTheme.typography.labelMedium)
                 }
-                    TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
                 }
                 if (insights.unitemizedCreditCents > 0L) {
                     HorizontalDivider()

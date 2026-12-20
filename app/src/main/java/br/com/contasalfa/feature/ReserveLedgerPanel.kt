@@ -282,7 +282,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(selectedGoal?.account?.name ?: "Total reservado para metas", Modifier.weight(1f),
                 style = MaterialTheme.typography.titleSmall)
-            if (selectedGoal != null) TextButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
+            if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
             Text("${summary.percent}%", color = income, style = MaterialTheme.typography.titleSmall)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -377,7 +377,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             verticalAlignment = Alignment.CenterVertically) {
             Text(if (goalFilter == 2) "Metas concluídas" else "Seus objetivos", style = MaterialTheme.typography.titleMedium)
             Box {
-                TextButton(onClick = { goalOrdering = true }) { Text("Organizar") }
+                androidx.compose.material3.FilledTonalButton(onClick = { goalOrdering = true }) { Text("Organizar") }
                 DropdownMenu(expanded = goalOrdering, onDismissRequest = { goalOrdering = false }) {
                     listOf("Nome", "Progresso", "Prioridade").forEachIndexed { index, label ->
                         DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -426,7 +426,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 OverviewLine(goal?.account?.name.orEmpty(), LocalDate.ofEpochDay(movement.epochDay).toString(),
                     formatMoney(movement.cents))
             }
-            TextButton(onClick = { showHistory = true }) { Text("Ver tudo") }
+            androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
         }
     }
 
@@ -477,7 +477,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 Text(months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
                     ?: "Sem previsão pelo aporte vigente")
                 ReserveRecoveryChart(replenishment.trajectory(reserve.savedCents, monthly))
-                TextButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição") }
+                androidx.compose.material3.FilledTonalButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição") }
             }
         }
         SectionCard {
@@ -485,11 +485,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             account.essentialCosts?.let { br.com.contasalfa.data.decodeEssentialCosts(it) }.orEmpty().forEach {
                 OverviewLine(it.name, if (it.lastDue?.let { due -> due < period.start } == true) "Encerrada" else "", formatMoney(it.cents))
             }
-            TextButton(onClick = { error = null; editingEssentials = true }) { Text("Editar despesas essenciais") }
+            androidx.compose.material3.FilledTonalButton(onClick = { error = null; editingEssentials = true }) { Text("Editar despesas essenciais") }
             OverviewLine("Custo mensal", "", account.effectiveEssentialCost(period)?.let(::formatMoney) ?: "Não definido")
             OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
-            TextButton(onClick = { error = null; focusedEditor = "target" }) { Text("Ajustar objetivo") }
-            TextButton(onClick = { error = null; focusedEditor = "habitual" }) { Text("Ajustar aporte habitual") }
+            androidx.compose.material3.FilledTonalButton(onClick = { error = null; focusedEditor = "target" }) { Text("Ajustar objetivo") }
+            androidx.compose.material3.FilledTonalButton(onClick = { error = null; focusedEditor = "habitual" }) { Text("Ajustar aporte habitual") }
         }
     }
 
@@ -520,7 +520,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 OverviewLine(if (movement.cents > 0) "Aporte" else "Retirada",
                     LocalDate.ofEpochDay(movement.epochDay).toString(), formatMoney(movement.cents))
             }
-            TextButton(onClick = { showHistory = true }) { Text("Ver tudo") }
+            androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
         }
     }
     if (detailId != null) {
@@ -568,7 +568,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     OverviewLine(if (it.cents < 0) "Retirada" else "Aporte",
                         LocalDate.ofEpochDay(it.epochDay).toString(), formatMoney(it.cents))
                 }
-                TextButton(onClick = { showHistory = true }) { Text("Ver tudo") }
+                androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
             }
         }
     }
@@ -819,7 +819,7 @@ private fun GoalOverviewCard(
                     color = colors.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onDetails) { Text("Ver detalhes") }
+                androidx.compose.material3.FilledTonalButton(onClick = onDetails) { Text("Ver detalhes") }
                 FilledTonalButton(onClick = onDeposit, enabled = canMove) { Text("Guardar") }
             }
         }

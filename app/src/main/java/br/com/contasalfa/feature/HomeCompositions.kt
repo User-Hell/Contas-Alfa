@@ -271,7 +271,7 @@ internal fun HomeAgenda(
                 OverviewLine(event.title, if (event.remainingCents != null) "Vencimento" else "Realizado",
                     formatMoney(event.amountCents))
             }
-            TextButton(onClick = { onDay(date) }) { Text("Ver extrato do dia") }
+            androidx.compose.material3.FilledTonalButton(onClick = { onDay(date) }) { Text("Ver extrato do dia") }
         }
     }
 }

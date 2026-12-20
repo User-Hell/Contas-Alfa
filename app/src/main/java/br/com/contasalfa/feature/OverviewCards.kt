@@ -231,7 +231,7 @@ internal fun StatementCard(summary: MonthlySummary, budget: MonthlyBudget, detai
                     TextButton(onClick = onHistory) { Text("Editar previsão") }
                 }
                 if (total > 0 && onManagePayment != null) {
-                    TextButton(onClick = onManagePayment) { Text("Gerenciar pagamento") }
+                    androidx.compose.material3.FilledTonalButton(onClick = onManagePayment) { Text("Gerenciar pagamento") }
                 }
             }
         }

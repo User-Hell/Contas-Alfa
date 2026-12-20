@@ -90,6 +90,7 @@ internal fun SettingsScreen(
     notificationConfig: br.com.contasalfa.tools.ToolSettings? = null,
     onNotificationChange: (br.com.contasalfa.tools.ToolSetting, Boolean) -> Unit = { _, _ -> },
     onLeadDays: (Int) -> Unit = {},
+    onReminderTime: (Int) -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
     onIconStyleChange: (ArcanumIconStyle) -> Unit = {},
     homeLayout: HomeLayout? = null,
@@ -119,7 +120,7 @@ internal fun SettingsScreen(
         return
     }
     if (sheet == "notices" && notificationConfig != null) {
-        NotificationPreferences(notificationConfig, onNotificationChange, onLeadDays, { sheet = null }, tools)
+        NotificationPreferences(notificationConfig, onNotificationChange, onLeadDays, onReminderTime, { sheet = null }, tools)
         return
     }
     if (sheet == "preferences") {
@@ -458,7 +459,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 }
             }
         }
-        TextButton(onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
+        androidx.compose.material3.FilledTonalButton(onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
         if (custom) {
             FilterChipRow(ColorRole.entries.map { it.label }, setOf(role.ordinal), onSelect = {
                 role = ColorRole.entries[it]

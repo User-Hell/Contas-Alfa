@@ -150,6 +150,7 @@ class AppNavigationTest {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
+        compose.onNodeWithText("Ajustar percentuais").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onNodeWithText("Quanto você prevê receber?").isDisplayed() }
         captureRegistration("c95-plano")
         compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
@@ -165,7 +166,6 @@ class AppNavigationTest {
         compose.onNodeWithTag("tab-planning").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar plano").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
-        compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("123,45")
         compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()
@@ -347,6 +347,48 @@ class AppNavigationTest {
         }
     }
 
+    private fun verifyReminderPicker(activity: MainActivity) {
+        val app = activity.application as ContasAlfaApplication
+        val tools = app.financeTools
+        val initial = tools.settings.value
+        val prefs = app.getSharedPreferences("finance_tools", android.content.Context.MODE_PRIVATE)
+        val key = br.com.contasalfa.tools.REMINDER_MINUTE_KEY
+        val saved = prefs.all[key] as? Int
+        val label = initial.reminderMinute?.let {
+            "%02d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60)
+        } ?: "Definir horário"
+        try {
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.waitForIdle()
+            androidx.test.espresso.Espresso.onView(
+                androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.TimePicker::class.java)
+            ).perform(object : androidx.test.espresso.ViewAction {
+                override fun getConstraints() = androidx.test.espresso.matcher.ViewMatchers.isDisplayed()
+                override fun getDescription() = "Escolher 16:37 no relógio do Android"
+                override fun perform(controller: androidx.test.espresso.UiController, view: android.view.View) {
+                    val picker = view as android.widget.TimePicker
+                    picker.hour = 16
+                    picker.minute = 37
+                    controller.loopMainThreadUntilIdle()
+                }
+            })
+            androidx.test.espresso.Espresso.onView(
+                androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1)
+            ).perform(androidx.test.espresso.action.ViewActions.click())
+            compose.onNodeWithText("16:37").performScrollTo().assertIsDisplayed()
+            assertEquals(initial.copy(reminderMinute = 997), tools.settings.value)
+            if (!br.com.contasalfa.DemoEnvironment.active) assertEquals(997, prefs.getInt(key, -1))
+        } finally {
+            compose.runOnIdle {
+                if (!br.com.contasalfa.DemoEnvironment.active) {
+                    if (saved == null) prefs.edit().remove(key).apply()
+                    else prefs.edit().putInt(key, saved).apply()
+                }
+                tools.settings.value = initial
+            }
+        }
+    }
+
     @Test
     fun visualRouteInventoryOnIsolatedBuild() {
         val activity = compose.activity
@@ -399,6 +441,7 @@ class AppNavigationTest {
             compose.onNodeWithText(label).performScrollTo().performClick()
             compose.waitForIdle()
             captureArcanumRoute(110 + i, key)
+            if (key == "notices") verifyReminderPicker(activity)
             compose.runOnIdle { controller.popBackStack() }
             compose.waitForIdle()
         }

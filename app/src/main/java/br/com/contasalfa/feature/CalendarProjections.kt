@@ -102,7 +102,7 @@ internal fun CalendarProjections(
             selected.income == 0L -> Text("Há vencimentos sem receitas previstas no intervalo. A diferença não expressa o saldo disponível.")
         }
         selected.events.mapNotNull { it.date }.distinct().forEach { date ->
-            TextButton(onClick = { onOpenAgenda(date) }) { Text("Ver ${date.format(transactionDateFormat)} na agenda") }
+            androidx.compose.material3.FilledTonalButton(onClick = { onOpenAgenda(date) }) { Text("Ver ${date.format(transactionDateFormat)} na agenda") }
         }
     }
     SectionCard {

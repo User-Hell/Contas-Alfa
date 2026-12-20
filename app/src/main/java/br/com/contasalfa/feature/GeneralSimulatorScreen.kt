@@ -314,12 +314,12 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                 }
             } else if (editing == null && months.isNotEmpty()) {
-                TextButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
+                androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
                 if (active.reference.officialSources.isNotEmpty()) {
                     TextButton(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
                 }
                 if (active.reference.cardBills.isNotEmpty()) {
-                    TextButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
+                    androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
                 }
             }
             if (editingIndex == null && purchaseEditing == null && advanceEditing == null && sourceEditing == null && months.isNotEmpty()) {

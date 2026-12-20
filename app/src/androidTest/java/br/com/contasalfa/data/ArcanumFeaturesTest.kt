@@ -144,7 +144,6 @@ class ArcanumFeaturesTest {
             compose.onNodeWithTag("tab-planning").performClick()
             await("Ajustar plano")
             compose.onNodeWithText("Ajustar plano").performScrollTo().performClick()
-            compose.onNodeWithText("Ver registros e opções avançadas").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("plan-open-records").performScrollTo().assertIsDisplayed().performClick()
             await("Fixos e salário")

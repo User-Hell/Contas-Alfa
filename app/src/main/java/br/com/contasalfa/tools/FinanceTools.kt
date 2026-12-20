@@ -32,6 +32,9 @@ import br.com.contasalfa.finance.shouldNotifyPlan
 import br.com.contasalfa.finance.toolDateFormat
 import br.com.contasalfa.finance.upcomingPayments
 import java.time.LocalDate
+import java.time.Duration
+import java.time.ZonedDateTime
+import androidx.work.workDataOf
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
@@ -61,6 +64,7 @@ internal data class ToolSettings(
     val enabled: Set<ToolSetting> = ToolSetting.entries.filter { it.initial }.toSet(),
     val leadDays: Int = 3,
     val overrides: Map<String, Int> = emptyMap(),
+    val reminderMinute: Int? = DEFAULT_REMINDER_MINUTE,
 ) {
     fun lead(key: String): Int = overrides[key] ?: leadDays
 }
@@ -76,7 +80,44 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         prefs.all.mapNotNull { (key, value) ->
             if (key.startsWith("lead:") && value is Int) key.removePrefix("lead:") to value else null
         }.toMap(),
+        // Existing reminders had no daily time. Do not postpone them on upgrade.
+        when {
+            prefs.contains(REMINDER_MINUTE_KEY) -> prefs.getInt(REMINDER_MINUTE_KEY, DEFAULT_REMINDER_MINUTE)
+            prefs.contains(ToolSetting.PLAN.name) || prefs.contains(ToolSetting.DUE.name) -> null
+            else -> DEFAULT_REMINDER_MINUTE
+        },
     )
+
+    fun setReminderMinute(minute: Int) {
+        require(minute in 0 until 1440)
+        if (br.com.contasalfa.DemoEnvironment.active) {
+            settings.value = settings.value.copy(reminderMinute = minute)
+            return
+        }
+        prefs.edit().putInt(REMINDER_MINUTE_KEY, minute).apply()
+        settings.value = readSettings()
+        scheduleDaily()
+    }
+
+    // WorkManager can defer a reminder under battery restrictions. A local calendar date,
+    // rather than a fixed 24-hour interval, preserves the selected time across DST.
+    internal fun scheduleDaily(now: ZonedDateTime = ZonedDateTime.now()) {
+        if (br.com.contasalfa.DemoEnvironment.active) return
+        val config = settings.value
+        val minute = config.reminderMinute ?: return
+        if (config.enabled.none { it == ToolSetting.DUE || it == ToolSetting.PLAN }) return
+        val target = nextReminder(now, minute)
+        val request = OneTimeWorkRequestBuilder<FinanceToolsWorker>()
+            .setInitialDelay(Duration.between(now, target).toMillis().coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(REMINDER_MINUTE_KEY to minute, "day" to target.toLocalDate().toEpochDay()))
+            .build()
+        WorkManager.getInstance(app).enqueueUniqueWork(
+            "arcanum-reminder-${target.toInstant().epochSecond}", ExistingWorkPolicy.KEEP, request)
+    }
+
+    private fun canSendReminder(scheduledMinute: Int?): Boolean =
+        !br.com.contasalfa.DemoEnvironment.active && !app.backups.restoring.value &&
+            settings.value.reminderMinute == scheduledMinute
 
     fun setEnabled(setting: ToolSetting, enabled: Boolean) {
         if (br.com.contasalfa.DemoEnvironment.active) {
@@ -84,7 +125,11 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
             settings.value = current.copy(enabled = if (enabled) current.enabled + setting else current.enabled - setting)
             return
         }
-        prefs.edit().putBoolean(setting.name, enabled).apply()
+        val editor = prefs.edit().putBoolean(setting.name, enabled)
+        if (setting == ToolSetting.PLAN || setting == ToolSetting.DUE) {
+            settings.value.reminderMinute?.let { editor.putInt(REMINDER_MINUTE_KEY, it) }
+        }
+        editor.apply()
         settings.value = readSettings()
         if (setting == ToolSetting.PLAN || setting == ToolSetting.DUE) schedule()
     }
@@ -145,6 +190,7 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
 
     fun schedule() {
         if (br.com.contasalfa.DemoEnvironment.active) return
+        scheduleDaily()
         val request = PeriodicWorkRequestBuilder<FinanceToolsWorker>(1, TimeUnit.HOURS).build()
         WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             "arcanum-finance-tools", ExistingPeriodicWorkPolicy.KEEP, request,
@@ -181,8 +227,8 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         recordClosedInsights(app.financeRepository, settings, today) { !app.backups.restoring.value }
     }
 
-    suspend fun checkPlan(today: LocalDate, overrun: Long) = notificationLock.withLock {
-        if (br.com.contasalfa.DemoEnvironment.active) return@withLock
+    suspend fun checkPlan(today: LocalDate, overrun: Long, scheduledMinute: Int? = null) = notificationLock.withLock {
+        if (!canSendReminder(scheduledMinute)) return@withLock
         val key = "plan:${YearMonth.from(today)}"
         val wasOver = prefs.getBoolean(key, false)
         val isOver = overrun > 0
@@ -196,8 +242,8 @@ internal class FinanceTools(private val app: ContasAlfaApplication) {
         edit.apply()
     }
 
-    suspend fun checkPayments(today: LocalDate, payments: List<UpcomingPayment>) = notificationLock.withLock {
-        if (br.com.contasalfa.DemoEnvironment.active) return@withLock
+    suspend fun checkPayments(today: LocalDate, payments: List<UpcomingPayment>, scheduledMinute: Int? = null) = notificationLock.withLock {
+        if (!canSendReminder(scheduledMinute)) return@withLock
         val config = settings.value
         if (ToolSetting.DUE !in config.enabled || !app.canNotify()) return@withLock
         val edit = prefs.edit()
@@ -295,15 +341,25 @@ internal fun Context.canNotify(): Boolean =
 class FinanceToolsWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val app = applicationContext as ContasAlfaApplication
+        if (br.com.contasalfa.DemoEnvironment.active) return Result.success()
         val tools = app.financeTools
-        val today = br.com.contasalfa.DemoEnvironment.today()
+        val now = ZonedDateTime.now()
+        val today = now.toLocalDate()
+        val minute = inputData.getInt(REMINDER_MINUTE_KEY, -1).takeIf { it in 0 until 1440 }
         return try {
-            tools.checkBackgroundObservations(today)
+            tools.scheduleDaily(now)
+            if (minute == null) tools.checkBackgroundObservations(today)
+            if (minute != tools.settings.value.reminderMinute) return Result.success()
+            if (minute != null) {
+                val day = inputData.getLong("day", Long.MIN_VALUE)
+                if (day != today.toEpochDay() || now.isBefore(reminderAt(today, minute, now))) return Result.success()
+                if (app.backups.restoring.value) return Result.retry()
+            }
             if (ToolSetting.PLAN in tools.settings.value.enabled) {
                 val summary = app.financeRepository.observeSummary(YearMonth.from(today)).first()
-                tools.checkPlan(today, calculateMonthlyBudget(summary, today).planOverrunCents)
+                tools.checkPlan(today, calculateMonthlyBudget(summary, today).planOverrunCents, minute)
             }
-            if (ToolSetting.DUE in tools.settings.value.enabled) tools.checkPayments(today, tools.observePayments(today).first())
+            if (ToolSetting.DUE in tools.settings.value.enabled) tools.checkPayments(today, tools.observePayments(today).first(), minute)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled

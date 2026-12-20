@@ -163,7 +163,7 @@ internal fun FixedCenter(
                                                 OverviewLine(if (item.income) "A receber" else "Em aberto", "", formatMoney(item.remainingCents))
                                                 OverviewLine("Previsto", "", formatMoney(item.plannedCents))
                                                 item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
-                                                TextButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
+                                                androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
                                                 if (!item.income && item.installment == null) {
                                                     val classified = item.seriesId in subscriptionIds
                                                     TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {

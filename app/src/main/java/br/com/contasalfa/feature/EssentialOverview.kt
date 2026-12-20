@@ -35,7 +35,7 @@ internal fun EssentialOverview(summary: MonthlySummary, budget: MonthlyBudget,
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text("Visão do mês", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = openAnalysis) { Text("Ver análises") }
+            androidx.compose.material3.FilledTonalButton(onClick = openAnalysis) { Text("Ver análises") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {

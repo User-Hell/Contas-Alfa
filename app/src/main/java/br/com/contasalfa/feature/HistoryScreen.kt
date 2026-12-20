@@ -90,7 +90,7 @@ internal fun HistoryScreen(
             ) { Text("Próximo") }
         }
         }
-        TextButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
+        androidx.compose.material3.FilledTonalButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
         FinanceCard {
             Text("Saldo previsto", style = MaterialTheme.typography.labelLarge)
             Text(formatMoney(budget.plannedBalanceCents), style = AlfaTokens.Number,
@@ -128,17 +128,17 @@ internal fun HistoryScreen(
                 Text("Repetir nos próximos meses", Modifier.clickable(enabled = !statementSaving) { recurring = !recurring })
             }
             val parsed = if (expected.isBlank()) 0L else parseMoney(expected)
-            TextButton(
+            androidx.compose.material3.FilledTonalButton(
                 onClick = { if (parsed != null) onSaveStatement(parsed, recurring) },
                 enabled = parsed != null && !statementSaving,
             ) { Text("Salvar previsão") }
             if (creditTotal > 0) {
-                TextButton(
+                androidx.compose.material3.FilledTonalButton(
                     onClick = { onStatementPaid(!summary.creditPaid) },
                     enabled = !statementSaving,
                 ) { Text(if (summary.creditPaid) "Reabrir pagamento" else "Marcar como paga") }
                 onManageStatement?.let { manage ->
-                    TextButton(onClick = manage, enabled = !statementSaving) { Text("Gerenciar pagamento") }
+                    androidx.compose.material3.FilledTonalButton(onClick = manage, enabled = !statementSaving) { Text("Gerenciar pagamento") }
                 }
             }
             statementError?.let { Text(it, color = MaterialTheme.colorScheme.error) }

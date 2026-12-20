@@ -232,7 +232,7 @@ internal fun PlanningScreen(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
-                                        onAdjustPlan?.let { adjust -> TextButton(onClick = adjust) { Text("Ajustar") } }
+                                        onAdjustPlan?.let { adjust -> androidx.compose.material3.FilledTonalButton(onClick = adjust) { Text("Ajustar") } }
                                     }
                                     distribution.forEachIndexed { index, (label, cents) ->
                                         val colors = MaterialTheme.colorScheme
@@ -414,8 +414,8 @@ internal fun PlanningScreen(
                                 color = if (remaining < 0) colors.error else colors.onSurfaceVariant)
                         }
                         if (selectedLimit != null) {
-                            TextButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
-                            TextButton(onClick = { editing = selectedLimit.name }) { Text("Ajustar") }
+                            androidx.compose.material3.FilledTonalButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
+                            androidx.compose.material3.FilledTonalButton(onClick = { editing = selectedLimit.name }) { Text("Ajustar") }
                         }
                     }
                     if (effective != null && effective > 0) {
@@ -454,7 +454,7 @@ internal fun PlanningScreen(
                 }
                 val baseCents = summary.categoryLimitBaseCents
                 if (baseCents != null) {
-                    TextButton(onClick = { showBreakdown = !showBreakdown }) {
+                    androidx.compose.material3.FilledTonalButton(onClick = { showBreakdown = !showBreakdown }) {
                         Text(if (showBreakdown) "Ocultar detalhes do orçamento" else "Detalhes do orçamento")
                     }
                     if (showBreakdown) {
@@ -468,7 +468,7 @@ internal fun PlanningScreen(
                 }
                 if (limits.isEmpty()) {
                     Text("Sem limites por categoria", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
                 }
                 if (copyCandidates.isNotEmpty()) {
                     OutlinedButton(
@@ -495,7 +495,7 @@ internal fun PlanningScreen(
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Categorias", style = MaterialTheme.typography.titleMedium)
                     Box {
-                        TextButton(onClick = { sorting = true }) { Text("Organizar") }
+                        androidx.compose.material3.FilledTonalButton(onClick = { sorting = true }) { Text("Organizar") }
                         DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
                             listOf("Nome", "Restante", "Uso").forEachIndexed { index, label ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -579,8 +579,8 @@ internal fun PlanningScreen(
                 }
                 selectedUsage?.let { (limit, spending) ->
                     LimitRow(limit.name, spending.cents, limit.cents, spending.entries, icon = limit.symbol)
-                    TextButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
-                    TextButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { editing = limit.name }) { Text("Ajustar ${limit.name}") }
+                    androidx.compose.material3.FilledTonalButton(onClick = { configureLimit = limit.name }) { Text("Cor e aviso de ${limit.name}") }
                 }
             }
             if (limitsOnly && (limits.isNotEmpty() || budgetLimit != null)) OutlinedButton(

@@ -274,7 +274,7 @@ internal fun CalendarScreen(
                                 } else {
                                     events.forEach { CalendarEventRow(it, onOpenEvent) }
                                 }
-                                TextButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
+                                androidx.compose.material3.FilledTonalButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
                             }
                         }
                         2 -> {

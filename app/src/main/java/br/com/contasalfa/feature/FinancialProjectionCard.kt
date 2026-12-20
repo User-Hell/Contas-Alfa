@@ -87,7 +87,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
             }
         }
         val editable = active ?: originals.firstOrNull { it.budget != null }
-        if (editable?.budget != null) TextButton(onClick = { editMonth = editable.month.toString() }) {
+        if (editable?.budget != null) androidx.compose.material3.FilledTonalButton(onClick = { editMonth = editable.month.toString() }) {
             Text("Premissas da projeção")
         }
         if (assumptionMonth != null && changes.isNotEmpty()) {
@@ -525,7 +525,7 @@ private fun ProjectionCorridor(
     )
     val activeIndex = periods.indexOfFirst { it.month == active?.month }
     ProjectionPanel("Corredor de cenários") {
-        TextButton(onClick = { open = !open }) { Text(if (open) "Recolher comparação" else "Comparar cenários") }
+        androidx.compose.material3.FilledTonalButton(onClick = { open = !open }) { Text(if (open) "Recolher comparação" else "Comparar cenários") }
         if (open) {
             val samples = lines.flatten().filterNotNull()
             if (samples.isEmpty()) Text("Receita ou planejamento indisponível no horizonte.")

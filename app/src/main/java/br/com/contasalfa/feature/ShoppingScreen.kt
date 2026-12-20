@@ -218,7 +218,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TextButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
+                androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
             product.visible.forEach { index ->
                 androidx.compose.runtime.key(index) {
@@ -256,7 +256,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
                                     ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
-                                    if (uri != null) TextButton(onClick = {
+                                    if (uri != null) androidx.compose.material3.FilledTonalButton(onClick = {
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                                         catch (_: ActivityNotFoundException) { error = "Nenhum aplicativo disponível para abrir o link." }
                                     }) { Text("Ver link") }
@@ -333,7 +333,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
             FinanceCard {
                 Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
-                if (detail.status != ListStatus.BOUGHT) TextButton(enabled = !busy,
+                if (detail.status != ListStatus.BOUGHT) androidx.compose.material3.FilledTonalButton(enabled = !busy,
                     onClick = { changeStatus(detail, ListStatus.BOUGHT) }) { Text("Marcar comprado") }
                 else if (detail.id in checkoutProducts) TextButton(enabled = !busy,
                     onClick = { reversalProductId = detail.id }) { Text("Estornar aquisição") }
@@ -509,7 +509,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     if (stage == ListStatus.OPEN) {
                         var showSort by remember { mutableStateOf(false) }
             Box {
-                TextButton(onClick = { showSort = true }, modifier = Modifier.semantics { contentDescription = "Ordenar lista" }) {
+                androidx.compose.material3.FilledTonalButton(onClick = { showSort = true }, modifier = Modifier.semantics { contentDescription = "Ordenar lista" }) {
                         Text(if (sort == ShoppingSort.RECENT) "Padrão ↕" else sort.label, style = MaterialTheme.typography.labelMedium)
                     }
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
@@ -559,7 +559,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
         if (!showSummary && filter == null && activePlatform == null && collection == null &&
             query.isBlank() && priorityFilter == null && activeCategory == null) item(key = "shopping-stages") {
-            TextButton(onClick = { showSummary = true }) { Text("Resumo do recorte") }
+            androidx.compose.material3.FilledTonalButton(onClick = { showSummary = true }) { Text("Resumo do recorte") }
         }
         item(key = "shopping-stores") {
                 if (platforms.size >= 2) {
@@ -890,7 +890,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
             Text("Status", style = MaterialTheme.typography.labelLarge)
             AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, !busy) { status = ListStatus.entries[it] }
         }
-        TextButton(onClick = { details = !details }) { Text(if (details) "Ocultar detalhes" else "Mais detalhes") }
+        androidx.compose.material3.FilledTonalButton(onClick = { details = !details }) { Text(if (details) "Ocultar detalhes" else "Mais detalhes") }
         if (details) {
             AlfaField(category, { category = it }, label = { Text("Categoria") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -898,7 +898,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             AlfaField(link, { link = it }, label = { Text("Link da loja") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (webLink != null) TextButton(onClick = {
+            if (webLink != null) androidx.compose.material3.FilledTonalButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webLink))) }
             }) { Text("Abrir link") }
             AlfaField(notes, { notes = it }, label = { Text("Observação") }, modifier = Modifier.fillMaxWidth())

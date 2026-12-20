@@ -42,7 +42,7 @@ internal fun PlanComparison(
     FinanceCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Planejamento × Realidade", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (edit != null) TextButton(onClick = edit) { Text("Ajustar plano") }
+            if (edit != null) androidx.compose.material3.FilledTonalButton(onClick = edit) { Text("Ajustar plano") }
         }
         FilterChipRow(listOf("Categorias", "Resumo", "Fixos", "Variáveis", "Entradas"), setOf(filter)) { filter = it }
         Text("No plano", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall)

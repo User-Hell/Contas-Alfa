@@ -79,6 +79,7 @@ class CheckoutPaymentScreenTest {
             await("Total efetivo")
             compose.onNodeWithText("Total efetivo").performScrollTo().assertIsDisplayed()
             capture("compras-confirmacao")
+            click("Opções avançadas")
             await("Adicionar cartão")
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Adicionar cartão").fetchSemanticsNodes().any { node ->

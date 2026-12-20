@@ -55,6 +55,7 @@ internal fun PlanEditor(
     onGoals: () -> Unit,
     onSave: (Long?) -> Unit,
     onOpenRecords: (() -> Unit)? = null,
+    onPercentages: (() -> Unit)? = null,
     fixedRegistration: FixedRegistrationAccess? = null,
 ) {
     var target by rememberSaveable(summary.month.toString()) {
@@ -137,7 +138,7 @@ internal fun PlanEditor(
         Text("Distribuição ajustável", style = MaterialTheme.typography.titleMedium)
         SectionCard {
             OverviewLine("Limites de gastos", "", budget.plannedEverydayLimitCents?.let(::formatMoney) ?: "Sem limite")
-            TextButton(onClick = onLimits) { Text("Ajustar categorias") }
+            ArcanumActionRow("Ajustar categorias", onLimits)
             if (savingCeiling > 0L) Slider(
                 value = currentSaving.toFloat(),
                 onValueChange = { target = moneyInput(it.roundToLong().coerceIn(0L, savingCeiling)) },
@@ -147,13 +148,14 @@ internal fun PlanEditor(
             )
             SheetMoneyField(target, { target = it }, "Meta de dinheiro a guardar", !busy)
             if (!valid) Text("Informe um valor válido.", color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onGoals) { Text("Ver metas") }
+            ArcanumActionRow("Ver metas", onGoals)
             OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
         }
+        onPercentages?.let { open ->
+            ArcanumActionRow("Ajustar percentuais", open, enabled = !busy)
+        }
         onOpenRecords?.let { open ->
-            TextButton(onClick = open, enabled = !busy, modifier = Modifier.testTag("plan-open-records")) {
-                Text("Ver registros do plano")
-            }
+            ArcanumActionRow("Ver registros do plano", open, Modifier.testTag("plan-open-records"), !busy)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         SheetButton(enabled = valid && !busy && cents != summary.savingsTargetCents, onClick = { onSave(cents) }) {
