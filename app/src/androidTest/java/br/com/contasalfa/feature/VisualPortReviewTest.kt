@@ -519,7 +519,7 @@ class VisualPortReviewTest {
                 december, {}, { kotlinx.coroutines.flow.flowOf(emptyList()) },
                 { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) }, newPurchase = {}, tools = {}, back = {})
         }
-        compose.onNodeWithText("Cartão Principal").assertIsDisplayed()
+        compose.onNode(hasText("Cartão Principal") and androidx.compose.ui.test.isSelected()).assertIsDisplayed()
         captureArcanumRoute(139, "cards-filled")
         compose.onNodeWithText("Parcelamentos").performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
