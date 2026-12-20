@@ -68,7 +68,7 @@ internal fun CardHomeTile(cards: CardSnapshot, month: YearMonth, open: () -> Uni
     }
 }
 
-private enum class InvoicePanel { MANAGE, PAYMENT, CORRECTION, CONFIRM_VALUE }
+private enum class InvoicePanel { MANAGE, PAYMENT, CORRECTION, CONFIRM_VALUE, EARLY_PAYMENT }
 
 @Composable
 internal fun CardsScreen(
@@ -349,6 +349,7 @@ internal fun CardsScreen(
             InvoiceManagement(
                 invoice, busy, error, close = { if (!busy) invoicePanel = null },
                 payment = { detailedPayment = false; invoicePanel = InvoicePanel.PAYMENT },
+                earlyPayment = { error = null; invoicePanel = InvoicePanel.EARLY_PAYMENT },
                 confirmValue = { error = null; invoicePanel = InvoicePanel.CONFIRM_VALUE },
                 correct = { invoicePanel = InvoicePanel.CORRECTION },
                 editCard = { invoicePanel = null; form = invoice.card.id },
@@ -434,6 +435,11 @@ internal fun CardsScreen(
                 )
             }
         }
+    }
+    if (invoicePanel == InvoicePanel.EARLY_PAYMENT && invoice != null) {
+        EarlyInvoicePayment(invoice, today, busy, error, close = {
+            if (!busy) { error = null; invoicePanel = InvoicePanel.MANAGE }
+        }, register = null)
     }
     if (invoicePanel == InvoicePanel.CONFIRM_VALUE && invoice != null) {
         ConfirmInvoiceValue(invoice, busy, error, close = {
@@ -613,7 +619,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
 @Composable
 private fun InvoiceManagement(
     invoice: CardInvoice, busy: Boolean, error: String?, close: () -> Unit,
-    payment: () -> Unit, confirmValue: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
+    payment: () -> Unit, earlyPayment: () -> Unit, confirmValue: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
 ) {
     var showEntries by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
     ArcanumSheet(onDismissRequest = close, title = { Text("Gerenciar fatura") }, text = {
@@ -657,6 +663,9 @@ private fun InvoiceManagement(
                 }
             }
             if (invoice.total > 0L || invoice.paidCents > 0L) {
+                if (!invoice.paid && invoice.remainingCents > 0L && invoice.due > br.com.contasalfa.DemoEnvironment.today()) {
+                    ArcanumActionRow("Registrar pagamento antecipado", earlyPayment, enabled = !busy)
+                }
                 SheetButton(onClick = payment, enabled = !busy) { Text("Pagamentos e estornos") }
             }
             if (invoice.total > 0L || invoice.paid) {
@@ -1012,6 +1021,49 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
             idealValid && (limit.isBlank() || (limitCents ?: 0L) > 0L), onClick = {
             save(name, color, checkNotNull(c), checkNotNull(d), limitCents, idealPercent)
         }) { Text("Salvar cartão") }
+    })
+}
+
+@Composable
+private fun EarlyInvoicePayment(
+    invoice: CardInvoice, today: LocalDate, busy: Boolean, error: String?, close: () -> Unit,
+    register: ((Long, LocalDate) -> Unit)?,
+) {
+    var amountText by rememberSaveable(invoice.card.id, invoice.month.toString(), invoice.remainingCents) {
+        mutableStateOf(moneyInput(invoice.remainingCents))
+    }
+    var dateText by rememberSaveable(invoice.card.id, invoice.month.toString()) {
+        mutableStateOf(today.format(transactionDateFormat))
+    }
+    val amount = parseMoney(amountText)
+    val date = runCatching { LocalDate.parse(dateText, transactionDateFormat) }.getOrNull()
+        ?.takeIf { it.format(transactionDateFormat) == dateText }
+    val warning = when {
+        invoice.paid || invoice.remainingCents <= 0L -> "Esta fatura não tem saldo em aberto."
+        date == null || date > today || date >= invoice.due -> "Informe uma data até hoje e anterior ao vencimento."
+        invoice.payments.any { it.date == date } -> "Já existe um pagamento nesse dia. Confira em Pagamentos e estornos."
+        amount == null || amount !in 1L..invoice.remainingCents -> "Informe um valor até o saldo em aberto."
+        amount == invoice.remainingCents && invoice.payments.any { it.date > date } ->
+            "A quitação precisa ocorrer após os outros pagamentos."
+        else -> null
+    }
+    ArcanumSheet(onDismissRequest = close, title = { Text("Registrar pagamento antecipado") }, text = {
+        Text("${invoice.card.name} · ${monthLabel(invoice.month)}", style = MaterialTheme.typography.titleMedium)
+        OverviewLine("Em aberto", "Vence ${invoice.due.format(transactionDateFormat)}", formatMoney(invoice.remainingCents))
+        Text("Registre um pagamento já feito ao banco. O app não transfere dinheiro nem antecipa parcelas.")
+        SheetMoneyField(amountText, { amountText = it }, "Valor pago", !busy)
+        AlfaField(dateText, { dateText = it.take(10) }, { Text("Data do pagamento · DD/MM/AAAA") },
+            modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+        if (warning != null) Text(warning, color = MaterialTheme.colorScheme.error)
+        else if (amount != null) OverviewLine("Saldo após o pagamento", "", formatMoney(invoice.remainingCents - amount))
+        if (register == null) Text("Prévia de desenvolvimento. O registro antecipado ainda está indisponível.")
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }, confirmButton = {
+        SheetButton(enabled = !busy && warning == null && register != null, onClick = {
+            if (warning == null && amount != null && date != null) register?.invoke(amount, date)
+        }) { Text("Registrar pagamento") }
+    }, dismissButton = {
+        TextButton(onClick = close, enabled = !busy) { Text("Voltar") }
     })
 }
 
