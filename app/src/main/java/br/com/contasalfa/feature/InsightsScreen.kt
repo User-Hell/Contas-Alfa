@@ -210,6 +210,37 @@ internal fun InsightsScreen(
             return@FinanceScreen
         }
         if (section == 2) {
+            val days = remember(month, summary.financialMonthStartDay, transactions) {
+                val period = br.com.contasalfa.finance.FinancialMonth(month, summary.financialMonthStartDay)
+                br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
+            }
+            if (days.any { it.entries.isNotEmpty() }) {
+                val series = days.runningFold(0L) { sum, day -> sum + day.incomeCents - day.expenseCents }.drop(1)
+                val dates = (listOf(6, 13, 20) + days.lastIndex).filter { it in days.indices }.distinct()
+                val peak = dates.maxOf { kotlin.math.abs(series[it].toDouble()) }.coerceAtLeast(1.0)
+                FinanceCard(compact = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Evolução e comparação", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
+                    }
+                    ReferenceBalanceTrace(series, "Saldo acumulado na competência")
+                    dates.forEach { i ->
+                        val end = days[i].date
+                        OverviewLine("Até ${end.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", brazil))}", "", formatMoney(series[i]))
+                        androidx.compose.material3.LinearProgressIndicator(progress = { (kotlin.math.abs(series[i].toDouble()) / peak).toFloat() },
+                            modifier = Modifier.fillMaxWidth(), color = if (series[i] < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
+                }
+                FinanceCard(compact = true) {
+                    InsightHeading("Entradas e saídas por intervalo")
+                    dates.forEachIndexed { index, i ->
+                        val slice = days.subList(if (index == 0) 0 else dates[index - 1] + 1, i + 1)
+                        val label = "Até ${days[i].date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", brazil))}"
+                        OverviewLine("$label · Entradas", "", formatMoney(slice.sumOf { it.incomeCents }))
+                        OverviewLine("$label · Saídas", "", formatMoney(slice.sumOf { it.expenseCents }))
+                    }
+                }
+            }
             if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
             else FinanceCard {
                 InsightHeading("Evolução financeira")

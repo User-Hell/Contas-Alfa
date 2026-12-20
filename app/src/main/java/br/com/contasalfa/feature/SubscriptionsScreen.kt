@@ -50,7 +50,7 @@ internal fun SubscriptionsScreen(
         2 -> services - active.toSet()
         else -> services
     }
-    val next = active.mapNotNull { it.next }.filter { it.due != null }.minByOrNull { checkNotNull(it.due) }
+    val upcoming = active.mapNotNull { it.next }.filter { it.due != null }.sortedBy { it.due }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         val modules = rememberScreenModules("Custo das assinaturas", "Próxima cobrança", "Seus serviços")
         modules.Header("Assinaturas") {
@@ -87,10 +87,13 @@ internal fun SubscriptionsScreen(
                             }
                         }
                         1 -> {
-                            next?.let { item ->
-                                SectionCard {
-                                    OverviewLine("Próxima cobrança", checkNotNull(item.due).format(transactionDateFormat), formatMoney(item.remainingCents))
-                                    TextButton(onClick = { onManage(item) }) { Text(item.name) }
+                            if (upcoming.isNotEmpty()) SectionCard {
+                                Text("Próximas cobranças", style = MaterialTheme.typography.titleMedium)
+                                upcoming.forEach { item ->
+                                    OverviewLine(item.name, checkNotNull(item.due).format(transactionDateFormat), formatMoney(item.remainingCents))
+                                    androidx.compose.material3.FilledTonalButton(onClick = { onManage(item) }) {
+                                        Text(if (item.remainingCents > 0L) "Pagar" else "Detalhes")
+                                    }
                                 }
                             }
                         }

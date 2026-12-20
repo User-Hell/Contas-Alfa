@@ -65,7 +65,13 @@ internal fun ScenarioImpactChart(
     }
     val selectedIndex = values.indexOfFirst { it.month.toString() == selectedMonth }.coerceAtLeast(0)
     val selection = values[selectedIndex]
+    var details by rememberSaveable(scenario.id) { mutableStateOf(false) }
     if (!accumulated && comparedWith == null && thirdScenario == null) {
+        TextButton(onClick = { details = !details }) {
+            Text(if (details) "Ver trajetória" else "Detalhar impacto mensal")
+        }
+    }
+    if (details && !accumulated && comparedWith == null && thirdScenario == null) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             values.forEachIndexed { index, month ->

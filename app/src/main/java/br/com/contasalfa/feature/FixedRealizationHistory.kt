@@ -47,6 +47,8 @@ internal fun FixedRealizationHistory(
     onBack: () -> Unit,
     onOpenDate: (LocalDate) -> Unit,
 ) {
+    var monthly by rememberSaveable { mutableStateOf(true) }
+    var focus by rememberSaveable { mutableIntStateOf(br.com.contasalfa.DemoEnvironment.today().monthValue) }
     var year by rememberSaveable { mutableIntStateOf(initialYear) }
     var income by rememberSaveable { mutableStateOf(false) }
     val loaded = key(year) {
@@ -61,6 +63,41 @@ internal fun FixedRealizationHistory(
     val selectedMonth = selection.takeIf { it in 1..12 }?.let { YearMonth.of(year, it) }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         ArcanumInternalHeader("Histórico de recorrências", onBack)
+        AlfaSegments(listOf("Mensal", "Anual"), if (monthly) 0 else 1) { monthly = it == 0 }
+        if (monthly) {
+            val period = YearMonth.of(year, focus)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(enabled = year > 1 || focus > 1, onClick = {
+                    if (focus == 1) { focus = 12; year-- } else focus--
+                }) { Text("Mês anterior") }
+                Text(monthLabel(period), style = MaterialTheme.typography.labelMedium)
+                TextButton(enabled = period < br.com.contasalfa.DemoEnvironment.month(), onClick = {
+                    if (focus == 12) { focus = 1; year++ } else focus++
+                }) { Text("Mês seguinte") }
+            }
+            AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
+            if (loaded == null) Text("Carregando realizações…") else {
+                val payments = fixedHistoryTotals(rows, income, null).byMonth[period].orEmpty().sortedBy { it.date }
+                FinanceCard {
+                    val daily = payments.groupBy { it.date.dayOfMonth }
+                    val points = (1..period.lengthOfMonth()).runningFold(0L) { sum, day ->
+                        sum + daily[day].orEmpty().sumOf { it.cents }
+                    }
+                    ReferenceBalanceTrace(points, "Realizado por dia no mês")
+                    OverviewLine(if (income) "Recebido no mês" else "Pago no mês", "", formatMoney(points.last()))
+                }
+                FinanceCard {
+                    Text(if (income) "Recebimentos registrados" else "Pagamentos registrados", style = MaterialTheme.typography.titleMedium)
+                    if (payments.isEmpty()) Text("Nenhuma realização registrada neste recorte.")
+                    payments.forEach { payment ->
+                        Surface(onClick = { onOpenDate(payment.date) }, color = MaterialTheme.colorScheme.surface) {
+                            OverviewLine(payment.name, payment.date.format(transactionDateFormat), formatMoney(payment.cents))
+                        }
+                    }
+                }
+            }
+            return@FinanceScreen
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.OutlinedButton(enabled = year > 1, onClick = { year-- }) { Text("Ano anterior") }
             Text(year.toString(), style = MaterialTheme.typography.titleMedium)
