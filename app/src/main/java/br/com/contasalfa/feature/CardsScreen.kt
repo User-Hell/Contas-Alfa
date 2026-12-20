@@ -461,7 +461,12 @@ internal fun CardsScreen(
     if (invoicePanel == InvoicePanel.EARLY_PAYMENT && invoice != null) {
         EarlyInvoicePayment(invoice, today, busy, error, close = {
             if (!busy) { error = null; invoicePanel = InvoicePanel.MANAGE }
-        }, register = null)
+        }) { amount, date ->
+            write {
+                repository.registerEarlyPayment(invoice, amount, date)
+                invoicePanel = null
+            }
+        }
     }
     if (invoicePanel == InvoicePanel.CONFIRM_VALUE && invoice != null) {
         ConfirmInvoiceValue(invoice, busy, error, close = {
@@ -1058,7 +1063,7 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
 @Composable
 private fun EarlyInvoicePayment(
     invoice: CardInvoice, today: LocalDate, busy: Boolean, error: String?, close: () -> Unit,
-    register: ((Long, LocalDate) -> Unit)?,
+    register: (Long, LocalDate) -> Unit,
 ) {
     var amountText by rememberSaveable(invoice.card.id, invoice.month.toString(), invoice.remainingCents) {
         mutableStateOf(moneyInput(invoice.remainingCents))
@@ -1087,11 +1092,11 @@ private fun EarlyInvoicePayment(
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         if (warning != null) Text(warning, color = MaterialTheme.colorScheme.error)
         else if (amount != null) OverviewLine("Saldo após o pagamento", "", formatMoney(invoice.remainingCents - amount))
-        if (register == null) Text("Prévia de desenvolvimento. O registro antecipado ainda está indisponível.")
+        Text("O pagamento mantém a configuração de fechamento da fatura.", style = MaterialTheme.typography.bodySmall)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
-        SheetButton(enabled = !busy && warning == null && register != null, onClick = {
-            if (warning == null && amount != null && date != null) register?.invoke(amount, date)
+        SheetButton(enabled = !busy && warning == null, onClick = {
+            if (warning == null && amount != null && date != null) register(amount, date)
         }) { Text("Registrar pagamento") }
     }, dismissButton = {
         TextButton(onClick = close, enabled = !busy) { Text("Voltar") }

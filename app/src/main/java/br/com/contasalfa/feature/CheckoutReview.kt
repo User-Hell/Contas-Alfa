@@ -173,7 +173,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         val months = payment.quote.installments.map { it.month }
         cards.lockedMonth(card.id, months)?.let { month ->
             "${card.name} · Reabra a fatura de ${monthLabel(month)} para registrar esta compra."
-        } ?: cards.firstInvoiceWithPayments(card, months)?.let { month ->
+        } ?: cards.paymentConflict(card, months, checkNotNull(date))?.let { month ->
             "${card.name} · ${monthLabel(month)}: estorne os pagamentos da fatura antes de incluir a compra."
         }
     }

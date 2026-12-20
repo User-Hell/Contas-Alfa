@@ -52,7 +52,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/fix/arcanum-r4-paletas ]]; then
             bash .github/scripts/compare-launch.sh || echo "::warning::Conferir capturas do lançador incompletas"
           fi
-          adb shell am instrument -w -r -e class 'br.com.contasalfa.feature.InvoiceActionsTest,br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact' br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee invoices.txt
+          adb shell am instrument -w -r -e class 'br.com.contasalfa.feature.InvoiceActionsTest,br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.CombinedCheckoutStorageTest#earlyPaymentReleasesLimitOnceAcrossBothPurchasePaths,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact' br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee invoices.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' invoices.txt
           adb shell am instrument -w -r -e class br.com.contasalfa.feature.VisualPortReviewTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -F 'OK (14 tests)' results.txt

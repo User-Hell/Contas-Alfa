@@ -67,6 +67,12 @@ class InvoiceActionsTest {
             val bill = runBlocking { repo.state.first().invoice(card, month) }
             assertEquals(50000L, bill.remainingCents)
             assertTrue(bill.payments.isEmpty())
+            click("Gerenciar fatura")
+            click("Registrar pagamento antecipado")
+            click("Registrar pagamento")
+            awaitBill { !it.locked && it.paidCents == 50000L }
+            runBlocking { repo.purchase(card.id, 8000L, 1, date, "Posterior", "") }
+            awaitBill { it.remainingCents == 8000L && !it.locked }
         } finally {
             compose.runOnIdle { activity.setContent {} }
             compose.waitForIdle()

@@ -3,6 +3,7 @@ package br.com.contasalfa.data
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.finance.CheckoutCardComponent
+import br.com.contasalfa.finance.creditExposure
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -16,6 +17,37 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CombinedCheckoutStorageTest {
+    @Test fun earlyPaymentReleasesLimitOnceAcrossBothPurchasePaths() = runBlocking {
+        for (checkout in listOf(false, true)) for (paid in listOf(50000L, 20000L)) {
+            withDatabase { db, repository, productId ->
+                val date = br.com.contasalfa.DemoEnvironment.today()
+                val month = YearMonth.from(date)
+                val card = checkNotNull(db.cardsDao().card("card")).copy(limitCents = 60000L)
+                db.cardsDao().save(card)
+                val cards = CardRepository(db)
+                cards.purchase(card.id, 50000L, 1, date, "Anterior", "")
+                val original = db.cardSnapshot().invoice(card, month)
+                cards.registerEarlyPayment(original, paid, date)
+                assertTrue(runCatching { cards.registerEarlyPayment(original, paid, date) }.isFailure)
+                assertEquals(10000L + paid, db.cardSnapshot().creditExposure(card).availableCents)
+                if (checkout) {
+                    val purchase = command(productId).copy(products = mapOf(productId to 8000L), date = date,
+                        cashCents = 0, cards = listOf(CheckoutCardComponent("one", card.id, 31, 1, BigDecimal.ZERO, null)))
+                    repository.confirmCheckout(purchase)
+                    repository.confirmCheckout(purchase)
+                } else cards.purchase(card.id, 8000L, 1, date, "Posterior", "")
+                val state = db.cardSnapshot()
+                val bill = state.invoice(card, month)
+                assertTrue(!bill.locked && !bill.paid)
+                assertEquals(58000L, bill.total)
+                assertEquals(paid, bill.paidCents)
+                assertEquals(58000L - paid, bill.remainingCents)
+                assertEquals(2000L + paid, state.creditExposure(card).availableCents)
+                assertEquals(paid, FinanceRepository(db).observeLedger(month).first().transactions.single().amountCents)
+            }
+        }
+    }
+
     @Test fun sameCommandInParallelRegistersOneCashExpenseAndTwoCardComponents() = runBlocking {
         withDatabase { db, repository, productId ->
             val command = command(productId)

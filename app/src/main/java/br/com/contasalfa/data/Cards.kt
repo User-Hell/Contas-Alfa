@@ -178,8 +178,11 @@ internal data class CardSnapshot(
     }
 }
 
-internal fun CardSnapshot.firstInvoiceWithPayments(card: BankCard, months: Iterable<YearMonth>): YearMonth? =
-    months.firstOrNull { month -> invoice(card, month).settlement.movements.isNotEmpty() }
+internal fun CardSnapshot.paymentConflict(card: BankCard, months: Iterable<YearMonth>, date: LocalDate): YearMonth? =
+    months.firstOrNull { month ->
+        val bill = invoice(card, month)
+        bill.settlement.movements.any { it.date > date || it.date >= bill.due }
+    }
 
 internal val cardTables = arrayOf("bank_cards", "card_purchases", "card_invoices", "monthly_payments", "obligation_payments")
 
@@ -220,11 +223,48 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             val first = snapshot.purchaseStart(card, date, br.com.contasalfa.DemoEnvironment.today())
             val months = (0 until count).map { first.plusMonths(it.toLong()) }
             snapshot.requireUnlocked(cardId, months)
-            require(snapshot.firstInvoiceWithPayments(card, months) == null) {
+            require(snapshot.paymentConflict(card, months, date) == null) {
                 "Estorne os pagamentos da fatura antes de incluir uma compra nesse período."
+            }
+            val amounts = installmentAmounts(total, count)
+            months.forEachIndexed { index, month ->
+                val bill = snapshot.invoice(card, month)
+                if (bill.paidCents > 0L) applyChargeAfterPayment(bill, amounts[index])
             }
             dao.save(CardPurchase(purchaseId, cardId, total, count, date.toEpochDay(),
                 first.toString(), description.trim(), category.trim()))
+        }
+
+    // Called inside the purchase transaction. A new charge must not consume
+    // the undetailed portion of a bill that has already received a payment.
+    private suspend fun applyChargeAfterPayment(bill: CardInvoice, charge: Long) {
+        val newTotal = Math.addExact(bill.total, charge)
+        if (bill.remainder > 0L) {
+            require(newTotal <= MAX_AMOUNT_CENTS)
+            dao.save(checkNotNull(bill.saved).copy(actualCents = newTotal))
+        }
+        if (!bill.paid || newTotal <= bill.paidCents) return
+        val rules = database.planningDao()
+        val history = rules.paymentHistory()
+        val key = bill.key
+        val final = bill.settlement.movements.single { it.settled }
+        val stored = history.rows(key).singleOrNull { it.data.settled }?.data
+        // Upsert retains the movement date, amount, note and row id. Older
+        // marker-only payments must be frozen at their pre-purchase value.
+        rules.saveRecordedPayment(stored?.copy(settled = false) ?: ObligationPaymentRow(
+            key.period, key.id, final.date.toEpochDay(), final.cents, false, bill.plannedCents, final.note))
+        val marker = history.marker(key) ?: MonthlyPayment(key.period, key.id, false)
+        rules.savePayment(marker.copy(paid = false, paidEpochDay = final.date.toEpochDay(),
+            originalCents = marker.originalCents ?: bill.plannedCents))
+    }
+
+    suspend fun registerEarlyPayment(displayed: CardInvoice, amount: Long, date: LocalDate) =
+        database.withTransaction {
+            val card = checkNotNull(dao.card(displayed.card.id))
+            val current = database.cardSnapshot().invoice(card, displayed.month)
+            require(date <= br.com.contasalfa.DemoEnvironment.today() && date < current.due)
+            require(current.total == displayed.total && current.payments == displayed.payments)
+            registerInvoicePayment(card.id, current.month, amount, date)
         }
 
     internal suspend fun undoPurchaseRegistration(id: String) = database.withTransaction {
