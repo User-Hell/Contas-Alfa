@@ -163,19 +163,33 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
 
     val colors = MaterialTheme.colorScheme
     val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
-    Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)) {
-        amounts.forEachIndexed { index, amount ->
-            if (amount > 0L) {
-                Box(Modifier.weight(amount.toFloat()).fillMaxHeight().background(palette[index % palette.size]))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(96.dp)) {
+                val total = amounts.sum().toFloat()
+                var start = -90f
+                amounts.forEachIndexed { index, amount ->
+                    val sweep = 360f * amount / total
+                    if (sweep > 0f) drawArc(palette[index % palette.size], start, (sweep - 1f).coerceAtLeast(.1f), false,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(12.dp.toPx()))
+                    start += sweep
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${services.size}", style = MaterialTheme.typography.titleLarge)
+                Text("ativas", style = MaterialTheme.typography.labelSmall)
             }
         }
-    }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     services.forEachIndexed { index, service ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(palette[index % palette.size]))
             Text(service.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             Text(formatMoney(amounts[index]), Modifier.testTag("subscription-cost-${service.id}"),
                 style = MaterialTheme.typography.bodySmall)
+        }
+    }
         }
     }
 }

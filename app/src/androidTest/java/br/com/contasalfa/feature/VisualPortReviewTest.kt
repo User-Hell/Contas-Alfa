@@ -244,7 +244,11 @@ class VisualPortReviewTest {
 
     @Test fun referenceAnalysis() {
         renderReference(AppTab.ANALYSIS) {
-            InsightsScreen(reference, entries, null, {}, december, {}, {}, limitUsage = usage, onBackToSummary = {}, onTools = {})
+            val trend = listOf(184000L, 153000L, 192000L, 175000L, 183000L, 182180L).mapIndexed { i, spent ->
+                br.com.contasalfa.finance.RealizedMonth(december.minusMonths(5L - i), 464000L, spent, 464000L - spent)
+            }
+            InsightsScreen(reference, entries, MonthlySummary(december.minusMonths(1), 183000L, 464000L, null),
+                {}, december, {}, {}, trend = trend, limitUsage = usage, onBackToSummary = {}, onTools = {})
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
         capture("14-r5-analises")
@@ -257,6 +261,7 @@ class VisualPortReviewTest {
         compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Evolução").performScrollTo().performClick()
         compose.onNodeWithText("Comparação mensal").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Evolução financeira")[0].performScrollTo().assertIsDisplayed()
         capture("24-evolucao")
     }
 
@@ -386,7 +391,10 @@ class VisualPortReviewTest {
     @Test fun editingPlanWithTheReferenceBudget() {
         val plan = reference.copy(categoryLimitBaseCents = 130000, savingsTargetCents = 110000)
         renderReference(AppTab.PLANNING) {
-            PlanEditor(plan, emptyList(), false, null, onBack = {}, onAddIncome = {}, onIncome = {},
+            PlanEditor(plan, listOf(
+                br.com.contasalfa.data.FixedCommitment("salary", "Salário principal", 464000L, true, december, true, dueDay = 5, paidCents = 464000L, due = december.atDay(5)),
+                br.com.contasalfa.data.FixedCommitment("freela", "Freela UI/UX", 60000L, true, december, false, dueDay = 28, due = december.atDay(28))
+            ), false, null, onBack = {}, onAddIncome = {}, onIncome = {},
                 onFixed = {}, onCards = {}, onLimits = {}, onGoals = {}, onSave = {})
         }
         compose.onAllNodesWithText(formatMoney(70510))[0].assertIsDisplayed()
@@ -463,7 +471,12 @@ class VisualPortReviewTest {
         val repo = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
         val id = br.com.contasalfa.data.EMERGENCY_RESERVE_ID
         val account = ReserveAccount(id, "Reserva de emergência", 720000L, 40000L, "HIGH", "ACTIVE", 480000L, temporaryMonthlyCents = 60000L,
-            essentialMonthlyCents = 120000L)
+            essentialMonthlyCents = 120000L, essentialCosts = br.com.contasalfa.data.encodeEssentialCosts(listOf(
+                br.com.contasalfa.finance.EssentialCost("Aluguel e condomínio", 68000L),
+                br.com.contasalfa.finance.EssentialCost("Alimentação básica", 30000L),
+                br.com.contasalfa.finance.EssentialCost("Energia e internet", 15000L),
+                br.com.contasalfa.finance.EssentialCost("Transporte essencial", 7000L),
+            )))
         try {
             runBlocking {
                 db.reserveLedgerDao().save(account)

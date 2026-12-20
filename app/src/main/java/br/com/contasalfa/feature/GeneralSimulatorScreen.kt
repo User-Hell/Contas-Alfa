@@ -182,6 +182,13 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            val months = remember(active) { active.months().take(active.displayHorizon) }
+            val pressure = remember(months) { months.scenarioPressure() }
+            val lowest = pressure.lowest
+            SectionCard {
+                Text("Trajetória original × simulada", style = MaterialTheme.typography.titleMedium)
+                ScenarioImpactChart(active, months)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
                 TextButton(enabled = !busy && currentReference != null, onClick = {
@@ -237,9 +244,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     dismissButton = { TextButton(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
                 )
             }
-            val months = remember(active) { active.months().take(active.displayHorizon) }
-            val pressure = remember(months) { months.scenarioPressure() }
-            val lowest = pressure.lowest
             if (lowest?.simulatedCents != null) SectionCard {
                 Text("Mês mais apertado", style = MaterialTheme.typography.titleMedium)
                 Text(monthLabel(lowest.month), style = MaterialTheme.typography.labelMedium)
@@ -255,10 +259,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             style = MaterialTheme.typography.titleSmall)
                     }
                 }
-            }
-            SectionCard {
-                Text("Impacto mensal", style = MaterialTheme.typography.titleMedium)
-                ScenarioImpactChart(active, months)
             }
             if (months.isNotEmpty()) ScenarioBudgetPressure(months)
             val editorOpen = editingIndex != null || purchaseIndex != null || advanceIndex != null || sourceIndex != null

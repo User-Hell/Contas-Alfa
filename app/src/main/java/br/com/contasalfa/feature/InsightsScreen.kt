@@ -209,6 +209,13 @@ internal fun InsightsScreen(
             Text("Calculando análises…", style = MaterialTheme.typography.bodyMedium)
             return@FinanceScreen
         }
+        if (section == 2) {
+            if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
+            else FinanceCard {
+                InsightHeading("Evolução financeira")
+                Text("Nenhum histórico financeiro disponível.")
+            }
+        }
         if (section == 2) FinanceCard {
             InsightHeading("Comparação mensal")
             val previousMonth = insights.previousMonth
@@ -436,13 +443,6 @@ internal fun InsightsScreen(
                 }
             }
         }
-        if (section == 2) {
-            if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
-            else FinanceCard {
-                InsightHeading("Evolução financeira")
-                Text("Nenhum histórico financeiro disponível.")
-            }
-        }
         if (section == 1) {
             AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
             onOpenCalendarHabits?.let { androidx.compose.material3.FilledTonalButton(onClick = it) { Text("Ver hábitos no Calendário") } }
@@ -464,7 +464,7 @@ internal fun InsightsScreen(
                     val selected = chartCategories.firstOrNull { it.category == selectedCategory }
                     if (total > 0) {
                         val colors = MaterialTheme.colorScheme
-                        val palette = if (isOverview && br.com.contasalfa.app.LocalReferenceSwatch.current != null) listOf(
+                        val palette = if (br.com.contasalfa.app.LocalReferenceSwatch.current != null) listOf(
                             colors.primary, Color(0xFF319975), Color(0xFF3B82F6), Color(0xFF7354F5), Color(0xFFA17927), Color(0xFFC55078)
                         ) else listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
                         val select: (String) -> Unit = { name ->
@@ -556,7 +556,19 @@ internal fun InsightsScreen(
                             }
                             }
                         } else {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { donut() }
+                                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    chartCategories.take(6).forEachIndexed { index, category ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(9.dp).background(palette[index % palette.size], androidx.compose.foundation.shape.CircleShape))
+                                            Text(category.category, Modifier.weight(1f).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall)
+                                            Text(formatMoney(category.cents), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         if (!isOverview && selected != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
                     }

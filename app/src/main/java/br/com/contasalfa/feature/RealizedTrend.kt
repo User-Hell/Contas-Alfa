@@ -41,6 +41,14 @@ internal fun RealizedTrend(months: List<RealizedMonth>, fullTrend: Flow<List<Rea
     val incomeTint = roleColor(ColorRole.INCOME, colors.tertiary)
     FinanceCard {
         Text("Evolução financeira", style = MaterialTheme.typography.titleMedium)
+        ReferenceBalanceTrace(visible.map { it.realBalanceCents }, "Saldo real por mês")
+        val maximum = visible.maxOf { kotlin.math.abs(it.realBalanceCents.toDouble()) }.coerceAtLeast(1.0)
+        visible.takeLast(6).forEach { month ->
+            OverviewLine(monthLabel(month.month), "", formatMoney(month.realBalanceCents))
+            LinearProgressIndicator(progress = { (kotlin.math.abs(month.realBalanceCents.toDouble()) / maximum).toFloat() },
+                modifier = Modifier.fillMaxWidth(), color = if (month.realBalanceCents < 0L) colors.error else colors.primary)
+        }
+        Text("Entradas e saídas por mês", style = MaterialTheme.typography.titleSmall)
         val options = if (fullTrend == null) listOf("3 meses", "6 meses") else listOf("3 meses", "6 meses", "Tudo")
         AlfaSegments(options, range.coerceAtMost(options.lastIndex)) { range = it }
         if (range == 2 && fullTrend != null && all == null) {

@@ -71,14 +71,20 @@ class FinancialScreensTest {
     fun capturesLedgerAndItsSheetsThroughRealNavigation() {
         val app = compose.activity.application as ContasAlfaApplication
         val today = LocalDate.now()
-        val expenseName = "Mercado M02"
+        val expenseName = "Supermercado Estação"
+        val month = YearMonth.from(today)
         val ids = runBlocking {
             listOf(
-                app.financeRepository.saveTransaction(entry(100_000L, TransactionType.INCOME, today)
-                    .copy(description = "Salário da comparação M02"), null, 1),
-                app.financeRepository.saveTransaction(entry(35_000L, TransactionType.EXPENSE, today)
-                    .copy(description = expenseName, category = "Alimentação"), null, 1),
-            )
+                TransactionEntity(21850, "Supermercado Estação", TransactionType.EXPENSE, month.atDay(16).coerceAtMost(today).toEpochDay(), "Alimentação"),
+                TransactionEntity(2840, "Padaria Artesanal", TransactionType.EXPENSE, month.atDay(16).coerceAtMost(today).toEpochDay(), "Alimentação"),
+                TransactionEntity(14000, "Combustível Posto Sol", TransactionType.EXPENSE, month.atDay(14).coerceAtMost(today).toEpochDay(), "Transporte"),
+                TransactionEntity(31000, "Teclado Mecânico Key", TransactionType.EXPENSE, month.atDay(12).coerceAtMost(today).toEpochDay(), "Compras"),
+                TransactionEntity(70000, "Aluguel Apartamento", TransactionType.EXPENSE, month.atDay(10).coerceAtMost(today).toEpochDay(), "Moradia"),
+                TransactionEntity(6490, "Farmácia Central", TransactionType.EXPENSE, month.atDay(8).coerceAtMost(today).toEpochDay(), "Saúde"),
+                TransactionEntity(464000, "Salário Mensal", TransactionType.INCOME, month.atDay(5).coerceAtMost(today).toEpochDay(), "Renda"),
+                TransactionEntity(25000, "Luminária de Mesa", TransactionType.EXPENSE, month.atDay(4).coerceAtMost(today).toEpochDay(), "Casa"),
+                TransactionEntity(11000, "Energia Elétrica", TransactionType.EXPENSE, month.atDay(3).coerceAtMost(today).toEpochDay(), "Moradia")
+            ).reversed().map { app.financeRepository.saveTransaction(it, null, 1) }
         }
         fun capture(name: String) {
             compose.waitForIdle()
@@ -93,7 +99,7 @@ class FinancialScreensTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText(expenseName).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000L))
+            compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(281820L))
             capture("extrato-navegacao")
             compose.onNodeWithText("Filtros").performScrollTo().performClick()
             compose.onNodeWithText("Filtrar lançamentos").assertIsDisplayed()

@@ -57,8 +57,20 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             } else Text(monthLabel(period.competence), style = MaterialTheme.typography.bodySmall)
         }
         Text("Despesas consideradas · ${names.size}", style = MaterialTheme.typography.titleMedium)
+        var expanded by rememberSaveable { mutableIntStateOf(-1) }
         names.indices.forEach { index ->
-            FinanceCard {
+            FinanceCard(compact = true) {
+                Surface(onClick = { expanded = if (expanded == index) -1 else index }, enabled = !busy,
+                    color = MaterialTheme.colorScheme.surface) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(if (parseMoney(values[index]) != null) "✓" else "!", color = MaterialTheme.colorScheme.primary)
+                        Text(names[index].ifBlank { "Nova despesa" }, Modifier.weight(1f).padding(horizontal = 8.dp),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(parseMoney(values[index])?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.labelMedium)
+                        Text(if (expanded == index) "  ⌃" else "  ›")
+                    }
+                }
+                if (expanded != index && names[index].isNotBlank() && parseMoney(values[index]) != null) return@FinanceCard
                 val sourceId = sourceIds[index]
                 val source = sources[sourceId]
                 if (sourceId.isNotEmpty()) {
@@ -84,6 +96,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                 SheetMoneyField(values[index], { value -> values = ArrayList(values).apply { set(index, value) } },
                     if (sourceId.isEmpty()) "Valor mensal" else "Valor considerado", !busy)
                 TextButton(enabled = !busy, onClick = {
+                    expanded = -1
                     names = ArrayList(names).apply { removeAt(index) }
                     values = ArrayList(values).apply { removeAt(index) }
                     sourceIds = ArrayList(sourceIds).apply { removeAt(index) }
@@ -92,6 +105,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             }
         }
         TextButton(enabled = !busy, onClick = {
+            expanded = names.size
             names = ArrayList(names + "")
             values = ArrayList(values + "")
             sourceIds = ArrayList(sourceIds + "")

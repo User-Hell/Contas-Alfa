@@ -97,6 +97,9 @@ internal fun FixedRealizationHistory(
                     }
                 }
                 val largest = totals.monthly.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+                if (totals.monthly.isNotEmpty()) {
+                    ReferenceBalanceTrace((1..12).map { totals.monthly[YearMonth.of(year, it)] ?: 0L }, "Total realizado por mês")
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     (1..12).forEach { index ->
                         val month = YearMonth.of(year, index)
@@ -111,9 +114,9 @@ internal fun FixedRealizationHistory(
                             color = androidx.compose.ui.graphics.Color.Transparent,
                         ) {
                             Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.height(66.dp), contentAlignment = Alignment.BottomCenter) {
+                                Box(Modifier.height(18.dp), contentAlignment = Alignment.BottomCenter) {
                                     if (cents != null) Box(Modifier.fillMaxWidth(.7f)
-                                         .height(((cents.toDouble() / largest) * 62).dp)
+                                         .height(((cents.toDouble() / largest) * 16).dp)
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(colors.primary.copy(alpha = if (selection == index) 1f else .55f)))
                                 }
