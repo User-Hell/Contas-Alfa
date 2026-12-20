@@ -1013,7 +1013,7 @@ private fun ShoppingSelectionSheet(
 
 
 @Composable
-private fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?, name: String, size: androidx.compose.ui.unit.Dp) {
+internal fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?, name: String, size: androidx.compose.ui.unit.Dp) {
     Surface(modifier = Modifier.size(size), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         color = shoppingColor(0xFF2B2C44, MaterialTheme.colorScheme.primaryContainer), contentColor = shoppingColor(0xFFB8BAFF, MaterialTheme.colorScheme.onPrimaryContainer)) {
         if (bitmap != null) Image(bitmap, "Foto de $name", contentScale = ContentScale.Crop)

@@ -183,10 +183,7 @@ internal fun InsightsScreen(
         if (isOverview) {
             dashboard.Header("Análises") {
                 ReferenceHeader(onBackToSummary, onTools) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Análises", style = MaterialTheme.typography.labelSmall)
-                        InsightMonthPicker(month, maxMonth, onMonthChange)
-                    }
+                    InsightMonthPicker(month, maxMonth, onMonthChange)
                 }
             }
         } else {
@@ -827,12 +824,13 @@ private fun InsightLink(label: String, modifier: Modifier, onClick: () -> Unit) 
 
 @Composable
 private fun InsightMonthPicker(month: YearMonth, maxMonth: YearMonth, onChange: (YearMonth) -> Unit) {
-    Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onChange(month.minusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mês anterior")
             }
-            Text(monthLabel(month).replace(" de ", " "), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+            Text(monthLabel(month).replace(" de ", " "), modifier = Modifier.weight(1f, fill = false), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelLarge)
             IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < maxMonth) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Próximo mês")

@@ -441,7 +441,7 @@ class FinancialScreensTest {
             }
         }
 
-        val monthScope = compose.onNodeWithText("Todas as movimentações do mês")
+        val monthScope = compose.onNodeWithText(if (YearMonth.from(date) == br.com.contasalfa.DemoEnvironment.month()) "Mês atual" else monthLabel(YearMonth.from(date)))
         monthScope.assertIsDisplayed()
         compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000))
 

@@ -100,7 +100,8 @@ class AppNavigationTest {
         compose.onNodeWithContentDescription("Opções do extrato").performClick()
         compose.onNodeWithText("Análises do mês").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onNodeWithTag("analysis-screen").isDisplayed() }
-        compose.onNodeWithText("Análises", substring = false).assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Situação financeira").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText("Situação financeira").assertIsDisplayed()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 }
         val ledgerShortcut = compose.onNodeWithText("Ver extrato do mês")
         ledgerShortcut.performScrollTo()
@@ -124,7 +125,7 @@ class AppNavigationTest {
         }
         ledgerShortcut.performScrollTo()
         compose.waitUntil(10_000) { ledgerShortcut.isDisplayed() }
-        compose.onNodeWithText("Análises", substring = false).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Situação financeira").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-monthly-overview").assertIsSelected()
         compose.onNodeWithTag("tab-transactions").performClick().assertIsSelected()
@@ -174,7 +175,7 @@ class AppNavigationTest {
         val current = java.time.YearMonth.now()
         val next = current.plusMonths(1)
         val nextLabel = br.com.contasalfa.feature.monthLabel(next)
-            .let { if (next.year == current.year) it.substringBefore(" de ") else it }
+            .replace(" de ", " ")
         compose.onNodeWithContentDescription("Próximo mês").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(nextLabel, substring = false).fetchSemanticsNodes().size == 1 }
         compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()

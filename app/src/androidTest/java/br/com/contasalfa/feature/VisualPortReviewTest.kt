@@ -305,6 +305,12 @@ class VisualPortReviewTest {
             compose.onNodeWithText(products.first().name).performClick()
             compose.onNodeWithText("Detalhes do Produto").assertIsDisplayed()
             capture("19-r5-produto")
+            compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
+            compose.waitForIdle()
+            compose.onNodeWithText("Detalhes do Produto").assertIsDisplayed()
+            capture("23-carbon-produto")
+            compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
+            compose.waitForIdle()
             compose.runOnIdle { selectedId.value = null }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
             compose.onNodeWithText("Revisar").performClick()

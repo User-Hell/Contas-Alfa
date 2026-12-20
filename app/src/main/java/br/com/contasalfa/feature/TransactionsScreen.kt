@@ -276,15 +276,7 @@ fun TransactionsScreen(
                 }
             }
         }
-        if (loading) {
-            item {
-                Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-            return@LazyColumn
-        }
-        ledgerModules.visible.forEach { index ->
+        ledgerModules.visible.filter { !loading || it == 0 }.forEach { index ->
             item(key = "ledger-module-$index") {
                 ledgerModules.Block(index) {
                     when (index) {
@@ -340,7 +332,7 @@ fun TransactionsScreen(
 
                             LedgerBalance(
                                 budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
-                                scope = scope.joinToString(" · "),
+                                month = month, scope = scope.joinToString(" · "),
                             )
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 androidx.compose.material3.FilledTonalButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
@@ -362,6 +354,14 @@ fun TransactionsScreen(
                     }
                 }
             }
+        }
+        if (loading) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            return@LazyColumn
         }
         groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
@@ -523,16 +523,21 @@ private fun LedgerFilterSheet(
 }
 
 @Composable
-private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: String) {
+private fun LedgerBalance(spare: Long, income: Long, expenses: Long, month: YearMonth, scope: String) {
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
     Surface(shape = RoundedCornerShape(20.dp), color = colors.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("Resultado das movimentações", style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Resultado das movimentações", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant)
+                Text(if (month == br.com.contasalfa.DemoEnvironment.month()) "Mês atual" else monthLabel(month),
+                    Modifier.background(colors.surfaceVariant, AlfaTokens.Pill).padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall, color = colors.primary)
+            }
             Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
                 color = if (spare < 0) colors.error else positive)
-            Text(if (scope.isEmpty()) "Todas as movimentações do mês" else "Filtros ativos: $scope",
+            if (scope.isNotEmpty()) Text("Filtros ativos: $scope",
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().height(10.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
                 .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" },
@@ -547,17 +552,18 @@ private fun LedgerBalance(spare: Long, income: Long, expenses: Long, scope: Stri
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LedgerMetric("Entradas recebidas", income, positive, Modifier.weight(1f))
-                LedgerMetric("Saídas realizadas", expenses, colors.error, Modifier.weight(1f))
+                LedgerMetric("Entradas", income, positive, Modifier.weight(1f))
+                LedgerMetric("Saídas", expenses, colors.error, Modifier.weight(1f), end = true)
             }
         }
     }
 }
 
 @Composable
-private fun LedgerMetric(label: String, amount: Long, tint: Color, modifier: Modifier) {
+private fun LedgerMetric(label: String, amount: Long, tint: Color, modifier: Modifier, end: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall, color = tint)
     }

@@ -173,32 +173,34 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             Text(if (reviewingPayment) "Confirmação Combinada" else "Revisão do Carrinho", style = MaterialTheme.typography.titleMedium)
         }
         if (!reviewingPayment) {
-            CheckoutSummary(
-                title = "Resumo do carrinho", total = productQuote?.principalCents,
-                detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
-            ) {
-                productQuote?.let { product ->
-                    CheckoutMoneyLine("Subtotal", product.subtotalCents)
-                    CheckoutMoneyLine("Frete", freight.zeroOrMoney())
-                    CheckoutMoneyLine("Desconto", -discount.zeroOrMoney())
-                }
-                TextButton(enabled = !busy, onClick = {
-                    items.forEach { selected[it.id] = selectedCount != items.size }
-                }) {
-                    Text(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CheckoutSummary(
+                    title = "Resumo do carrinho", total = productQuote?.principalCents,
+                    detail = "$selectedCount de ${items.size} produtos selecionados", scopeLabel = scopeLabel,
+                ) {
+                    productQuote?.let { product ->
+                        CheckoutMoneyLine("Subtotal", product.subtotalCents)
+                        CheckoutMoneyLine("Frete", freight.zeroOrMoney())
+                        CheckoutMoneyLine("Desconto", -discount.zeroOrMoney())
+                    }
                 }
             }
             FinanceCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text("Itens no carrinho", style = MaterialTheme.typography.titleSmall)
-                    Text(selectedCount.toString(), style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 8.dp))
+                    TextButton(enabled = !busy, onClick = {
+                        items.forEach { selected[it.id] = selectedCount != items.size }
+                    }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                        Text(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos",
+                            style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 items.forEach { item ->
                     key(item.id) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
-                            ReferenceItemGlyph(item.name, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
+                            ShoppingThumbnail(null, item.name, 42.dp)
                             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                                 Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -210,7 +212,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     }
                 }
             }
-            FinanceCard {
+            Column {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f)) { CheckoutField("Frete", freight, !busy) { freight = it } }
                     Box(Modifier.weight(1f)) { CheckoutField("Desconto", discount, !busy) { discount = it } }
@@ -365,7 +367,9 @@ private fun CheckoutMoneyLine(label: String, cents: Long) {
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         Text(formatMoney(cents), Modifier.widthIn(max = 140.dp).horizontalScroll(rememberScrollState()),
-            maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold)
+            maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (cents < 0) shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else MaterialTheme.colorScheme.onSurface)
     }
 }
 
