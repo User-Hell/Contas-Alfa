@@ -169,7 +169,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     BackHandler { back() }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
         ReferenceHeader(::back, null) {
-            Text(if (reviewingPayment) "Confirmação da compra" else "Revisar compra", style = MaterialTheme.typography.titleMedium)
+            Text(if (reviewingPayment) "Confirmação da compra" else "Revisão do Carrinho", style = MaterialTheme.typography.titleMedium)
         }
         if (!reviewingPayment) {
             CheckoutSummary(

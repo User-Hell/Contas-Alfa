@@ -105,12 +105,14 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
         ReferencePalette.GOALS -> true
         else -> br.com.contasalfa.app.LocalReferenceTheme.current
     }
-    if (palette == null || !useReference) {
+    // Keep the same composition around ShoppingScreen so changing colors
+    // cannot discard the selected products, current route or checkout draft.
+    if (palette == null || (!useReference && palette != ReferencePalette.SHOPPING)) {
         content()
         return
     }
     MaterialTheme(
-        colorScheme = current.copy(
+        colorScheme = if (!useReference) current else current.copy(
             background = palette.canvas, onBackground = palette.foreground,
             surface = palette.panel, onSurface = palette.foreground, onSurfaceVariant = palette.muted,
             surfaceVariant = palette.raised, surfaceContainer = palette.panel,
@@ -130,8 +132,8 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
         ),
         content = {
             CompositionLocalProvider(
-                LocalContentColor provides palette.foreground,
-                br.com.contasalfa.app.LocalAlfaDark provides true,
+                LocalContentColor provides (if (useReference) palette.foreground else current.onBackground),
+                br.com.contasalfa.app.LocalAlfaDark provides (useReference || br.com.contasalfa.app.LocalAlfaDark.current),
                 content = content,
             )
         },
