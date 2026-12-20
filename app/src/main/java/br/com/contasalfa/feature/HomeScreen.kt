@@ -205,6 +205,13 @@ internal fun HomeScreen(
                 Text(if (privateHome) "Mostrar valores" else "Ocultar valores")
             }
         }
+        val linha = br.com.contasalfa.app.LocalLinha.current
+        val supportingText = buildList {
+            if (!negative && status.receivedIncomeCents > 0L) {
+                add("de ${formatMoney(status.receivedIncomeCents)}")
+            }
+            if (status.daysLeft > 0) add(if (status.daysLeft == 1) "1 dia" else "${status.daysLeft} dias")
+        }.joinToString(" · ")
         if (privateHome) {
             SectionCard {
                 if (showMascot) MascotAvatar(
@@ -225,13 +232,6 @@ internal fun HomeScreen(
                 BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
             }
             Spacer(Modifier.height(4.dp))
-            val linha = br.com.contasalfa.app.LocalLinha.current
-            val supportingText = buildList {
-                if (!negative && status.receivedIncomeCents > 0L) {
-                    add("de ${formatMoney(status.receivedIncomeCents)}")
-                }
-                if (status.daysLeft > 0) add(if (status.daysLeft == 1) "1 dia" else "${status.daysLeft} dias")
-            }.joinToString(" · ")
             Text(
                 if (linha && !negative && status.amountLabel == "Saldo real") "Saldo real disponível" else status.amountLabel,
                 style = MaterialTheme.typography.labelLarge,
@@ -240,7 +240,7 @@ internal fun HomeScreen(
             HomeAmount(status.amountCents, negative)
             if (!linha && supportingText.isNotEmpty()) Text(
                 supportingText,
-                style = if (linha) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(if (linha) 2.dp else 12.dp))
@@ -363,6 +363,10 @@ internal fun HomeScreen(
             if (obligations > 0) {
                 Text("$paid de $obligations compromissos pagos", Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
+            if (linha && supportingText.isNotEmpty()) {
+                Text(if (supportingText.startsWith("de ")) "Receita $supportingText" else supportingText,
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             if (showForecastDetails) {
                 OverviewLine("Entradas recebidas", "", formatMoney(status.receivedIncomeCents))
