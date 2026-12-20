@@ -89,7 +89,6 @@ internal fun monthLabel(month: YearMonth): String =
 internal enum class ReferencePalette(
     val canvas: Color, val panel: Color, val raised: Color, val foreground: Color, val muted: Color,
 ) {
-    SHOPPING(Color(0xFF0E0F11), Color(0xFF151619), Color(0xFF1D1E23), Color(0xFFF5F6F8), Color(0xFFB9BDC7)),
     SWISS(Color(0xFF09090B), Color(0xFF121215), Color(0xFF18181C), Color(0xFFFAFAFA), Color(0xFFA1A1AA)),
     GOALS(Color(0xFF0E0E10), Color(0xFF161619), Color(0xFF1E1E23), Color(0xFFF6F6F8), Color(0xFFB7B7C3)),
     VIOLET(Color(0xFF121015), Color(0xFF1B1820), Color(0xFF24202B), Color(0xFFF5F3F7), Color(0xFFA199AD)),
@@ -112,12 +111,11 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             surfaceContainerHigh = palette.raised, surfaceContainerHighest = palette.raised,
             outlineVariant = palette.foreground.copy(alpha = .08f),
             primary = when (palette) {
-                ReferencePalette.SHOPPING -> Color(0xFFECEEF2)
                 ReferencePalette.GOALS -> Color(0xFFAABEFF)
                 ReferencePalette.VIOLET -> Color(0xFFE9D5FF)
                 else -> current.primary
             },
-            onPrimary = if (palette == ReferencePalette.GOALS) Color(0xFF101830) else if (palette == ReferencePalette.SHOPPING) Color(0xFF14171F) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
+            onPrimary = if (palette == ReferencePalette.GOALS) Color(0xFF101830) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
             primaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFF26304B) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
             onPrimaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFFD5DDFF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),
@@ -228,12 +226,13 @@ internal fun ReferenceHeader(
 ) {
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
-    val tone = swatch?.night ?: Color(0xFF272A22)
-    val ink = Color(0xFFFFF8E8)
-    val controlTint = swatch?.signal ?: ink
-    val edge = Color.White.copy(alpha = .20f)
+    val day = !dark && swatch != null
+    val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
+    val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)
+    val controlTint = if (day) swatch!!.accent else ink
+    val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
-        Surface(shape = RoundedCornerShape(13.dp), color = Color.White.copy(alpha = .07f),
+        Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
             border = BorderStroke(1.dp, edge)) {
             IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
                 Icon(if (arrow) ArcanumLineIcons.Back else ArcanumLineIcons.Menu, label,
@@ -254,13 +253,13 @@ internal fun ReferenceHeader(
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
         if (toggle != null) {
-            Surface(shape = RoundedCornerShape(13.dp), color = Color.White.copy(alpha = .07f),
+            Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
                 border = BorderStroke(1.dp, edge)) {
                 IconButton(onClick = toggle) {
                     androidx.compose.foundation.Canvas(Modifier.size(19.dp).then(
                         Modifier.semantics { contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro" }
                     )) {
-                        val tint = controlTint
+                        val tint = if (day) controlTint else swatch?.signal ?: ink
                         drawCircle(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                         if (!dark) drawArc(tint, 90f, 180f, true) else drawCircle(tint, size.width * .27f)
                     }

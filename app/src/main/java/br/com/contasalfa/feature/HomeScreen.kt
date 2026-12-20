@@ -176,7 +176,13 @@ internal fun HomeScreen(
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null) {
+        var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
+            TextButton(onClick = { organizing = true }, modifier = Modifier.fillMaxWidth()
+                .background(colors.surfaceVariant), shape = RoundedCornerShape(0.dp)) {
+                Text("Organizar esta tela", Modifier.fillMaxWidth(), textAlign = TextAlign.End,
+                    color = colors.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
             ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -186,7 +192,6 @@ internal fun HomeScreen(
             }
         }
         var layoutMenuOpen by rememberSaveable { mutableStateOf(false) }
-        var organizing by rememberSaveable { mutableStateOf(false) }
         if (organizing) HomeModuleEditor(layout, modules, display,
             HomeModule.entries.filter { it != HomeModule.DUE || onDueTool != null }, { organizing = false }) { order, updated ->
             onModulesChange(order, updated)
@@ -216,7 +221,7 @@ internal fun HomeScreen(
             AnimatedContent(mascot?.let(phraseFor), label = "Comentário do Kyu") { message ->
                 if (message != null) GojoBubble(message)
             }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Box(Modifier.fillMaxWidth()) {
                 BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
             }
             Spacer(Modifier.height(4.dp))
@@ -233,7 +238,7 @@ internal fun HomeScreen(
                 color = if (negative) colors.error else colors.onSurfaceVariant,
             )
             HomeAmount(status.amountCents, negative)
-            if (supportingText.isNotEmpty()) Text(
+            if (!linha && supportingText.isNotEmpty()) Text(
                 supportingText,
                 style = if (linha) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -512,7 +517,7 @@ private fun GojoBubble(message: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Surface(
         onClick = { expanded = !expanded },
-        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(.9f),
+        modifier = Modifier.widthIn(max = 290.dp).fillMaxWidth(),
         shape = RoundedCornerShape(15.dp),
         color = colors.surfaceContainer,
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
@@ -532,7 +537,7 @@ private fun HomeAmount(cents: Long, alert: Boolean) {
         val size = minOf(if (br.com.contasalfa.app.LocalLinha.current) 32f else 42f, maxWidth.value / (amount.length * .62f))
         Text(amount,
             style = MaterialTheme.typography.headlineLarge.copy(
-                fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
             ),
             color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
@@ -623,10 +628,11 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val diameter = (maxWidth * .68f).coerceAtMost(212.dp)
         val linha = br.com.contasalfa.app.LocalLinha.current
+        val diameter = if (linha) (maxWidth * .69f).coerceAtMost(232.dp)
+            else (maxWidth * .68f).coerceAtMost(212.dp)
         val avatarSize = diameter * if (linha) .46f else .78f
-        Box(Modifier.size(diameter, diameter * .90f), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.size(diameter, diameter * (if (linha) .875f else .90f)), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
                 val unit = size.width / 232f
                 val stroke = if (linha) 12f * unit else 11.dp.toPx()

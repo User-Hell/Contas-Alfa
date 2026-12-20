@@ -167,7 +167,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val selectedCount = selectedProducts.size
     val productsReady = selectedCount > 0 && products.size == selectedCount
     BackHandler { back() }
-    FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
+    FinanceScreen(title = null) {
         ReferenceHeader(::back, null) {
             Text(if (reviewingPayment) "Confirmação da compra" else "Revisar compra", style = MaterialTheme.typography.titleMedium)
         }

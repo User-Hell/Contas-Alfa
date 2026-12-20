@@ -100,6 +100,7 @@ class VisualPortReviewTest {
             ContasAlfaTheme { InsightsScreen(summary, tx, null, {}, month, {}, {}) }
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Participação acumulada").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("Participação acumulada").performScrollTo().performClick()
         compose.onNodeWithText("3. Lazer").performScrollTo()
         compose.onNodeWithText("3. Lazer").performClick()
@@ -170,7 +171,7 @@ class VisualPortReviewTest {
             showContent { ContasAlfaTheme {
                 ShoppingScreen(repository, 300000, detailId = null, onProductDetailChanged = {}, onTools = {})
             } }
-            compose.waitUntil(10000) { compose.onAllNodesWithText("Revisar carrinho").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10000) { compose.onAllNodesWithText("Revisar").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onNodeWithText(name).assertIsDisplayed()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Compras"))
@@ -238,9 +239,8 @@ class VisualPortReviewTest {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
         capture("14-r5-analises")
         compose.onNodeWithText("Participação acumulada").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Participação acumulada").performScrollTo().performClick()
         compose.onNodeWithText("Ver anel").performScrollTo().performClick()
+        compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun referenceShopping() {
@@ -299,8 +299,8 @@ class VisualPortReviewTest {
             compose.onNodeWithText("Detalhes do Produto").assertIsDisplayed()
             capture("19-r5-produto")
             compose.runOnIdle { selectedId.value = null }
-            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar carrinho"))
-            compose.onNodeWithText("Revisar carrinho").performClick()
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
+            compose.onNodeWithText("Revisar").performClick()
             compose.waitUntil(15000) { compose.onAllNodesWithText("Resumo do carrinho").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("2 de 2 produtos selecionados").assertIsDisplayed()
             capture("20-r5-carrinho")

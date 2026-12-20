@@ -78,9 +78,9 @@ class PurchaseSimulatorScreenTest {
         }
         try {
             compose.onNodeWithTag("tab-lists").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Revisar carrinho").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar carrinho"))
-            compose.onNodeWithText("Revisar carrinho").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Revisar").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
+            compose.onNodeWithText("Revisar").performClick()
             await("Resumo do carrinho")
             compose.waitForIdle()
             br.com.contasalfa.data.captureArcanumRoute(102, "checkout")
@@ -91,7 +91,7 @@ class PurchaseSimulatorScreenTest {
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
             await("Resumo do carrinho")
             compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
-            await("Revisar carrinho")
+            await("Revisar")
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
         } finally {
