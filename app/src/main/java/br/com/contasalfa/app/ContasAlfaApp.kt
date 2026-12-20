@@ -489,6 +489,7 @@ fun ContasAlfaApp(
                         val calendarState by model.settingsState.collectAsStateWithLifecycle()
                         if (data == null) Loading() else CalendarScreen(
                             month, data,
+                            back = { nav.popBackStack() }, tools = showTools,
                             context = calendarContext,
                             cards = cards.cards.map { it.id to it.name },
                             onContext = model::updateCalendarContext,
@@ -634,6 +635,7 @@ fun ContasAlfaApp(
                             { key, days -> tools.setLead(key, days) }, initialCardId = calendarCardId,
                             invoiceMinimums = model.registrationRules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules()).value.invoiceMinimums,
                             setInvoiceMinimum = model::setInvoiceMinimum,
+                            tools = showTools,
                             newPurchase = { openEditor(cardId = it) },
                         ) { nav.popBackStack() }
                     }
@@ -658,6 +660,7 @@ fun ContasAlfaApp(
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         SettingsScreen(enabled, model::setMascotEnabled, light, model::setLightTheme, state.error,
                             accent, model::setAccentSeed,
+                            back = { nav.popBackStack() }, tools = showTools,
                             onOpenNavigation = { openDetail("navigation-settings") },
                             onIconStyleChange = model::setIconStyle,
                             homeLayout = model.homeLayout.collectAsStateWithLifecycle().value,
@@ -761,6 +764,7 @@ fun ContasAlfaApp(
                         val data = planningMonth(model, overviewMonth)
                         val state by model.settingsState.collectAsStateWithLifecycle()
                         if (data == null) Loading() else FixedCenter(
+                            tools = showTools,
                             month = overviewMonth,
                             items = data.commitments.filter { it.installment == null },
                             onMonth = changeMonth,

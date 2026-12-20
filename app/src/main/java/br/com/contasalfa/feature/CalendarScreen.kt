@@ -81,6 +81,8 @@ internal fun CalendarScreen(
     cards: List<Pair<String, String>> = emptyList(),
     onContext: ((CalendarPreferences) -> CalendarPreferences) -> Unit = {},
     contextError: String? = null,
+    back: (() -> Unit)? = null,
+    tools: (() -> Unit)? = null,
 ) {
     val habitState = rememberSaveableStateHolder()
     val today = br.com.contasalfa.DemoEnvironment.today()
@@ -112,9 +114,15 @@ internal fun CalendarScreen(
     val days = weeks.flatten().filterNotNull()
     val day = days.firstOrNull { it.date.toString() == selectedDate } ?: days.first()
     FinanceScreen(title = null, referencePalette = ReferencePalette.CALENDAR) {
+        ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Calendário financeiro", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f)) {
+                Text("Calendário financeiro", style = MaterialTheme.typography.labelLarge)
+                if (view == 0 || projections) Text(
+                    cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             androidx.compose.material3.OutlinedButton(onClick = {
                 if (today in period) selectedDate = today.toString()
                 else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
@@ -123,15 +131,6 @@ internal fun CalendarScreen(
                 androidx.compose.material3.OutlinedButton(onClick = { editingFilters = true },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
             }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { MonthPill(month, onMonthChange) }
-            if (view == 0 || projections) Text(
-                cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
-                modifier = Modifier.weight(.55f), textAlign = TextAlign.End, maxLines = 2,
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         if (view == 0) CalendarAgendaPanorama(calendar)
         CalendarModePicker(view) { view = it }

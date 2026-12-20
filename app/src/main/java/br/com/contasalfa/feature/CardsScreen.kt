@@ -81,6 +81,7 @@ internal fun CardsScreen(
     setInvoiceMinimum: suspend (String, Long?) -> Unit = { _, _ -> },
     initialCardId: String? = null,
     newPurchase: ((String) -> Unit)? = null,
+    tools: (() -> Unit)? = null,
     back: () -> Unit,
 ) {
     var selected by rememberSaveable(initialCardId) { mutableStateOf(initialCardId) }
@@ -135,17 +136,15 @@ internal fun CardsScreen(
 
     Box(Modifier.fillMaxSize()) {
         FinanceScreen(title = null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (tab == 0) back() else tab = 0 }) {
-                    Icon(Icons.Outlined.ArrowBack, "Voltar")
-                }
-                Text(
-                    when (tab) { 1 -> "Parcelamentos"; 2 -> "Linha do tempo"; 3 -> "Histórico"; else -> "Cartões" },
-                    Modifier.weight(1f), style = AlfaTokens.Title,
-                )
-                if (card != null) IconButton(onClick = { form = "" }) { Icon(Icons.Outlined.Add, "Novo cartão") }
+            ReferenceHeader({ if (tab == 0) back() else tab = 0 }, tools) {
+                if (tab == 3) Text("Histórico de faturas", style = MaterialTheme.typography.titleMedium)
+                else MonthPill(month, true, changeMonth)
             }
-            if (tab != 3) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, changeMonth) }
+            if (card != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(when (tab) { 1 -> "Parcelamentos"; 2 -> "Linha do tempo"; 3 -> "Histórico"; else -> "Cartões" },
+                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { form = "" }) { Text("+ Novo cartão") }
+            }
             if (tab == 0 && overdue.isNotEmpty()) {
                 FinanceCard {
                     val colors = MaterialTheme.colorScheme

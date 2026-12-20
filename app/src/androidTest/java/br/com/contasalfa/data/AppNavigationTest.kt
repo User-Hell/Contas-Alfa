@@ -319,8 +319,7 @@ class AppNavigationTest {
             compose.waitUntil(15000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("Abrir menu Ferramentas").performClick()
             compose.onNodeWithText("Ajustes").performScrollTo().performClick()
-            compose.onNodeWithText("Editar aparência").performScrollTo().performClick()
-            compose.onNodeWithText("Tema e cores").performScrollTo().performClick()
+            compose.onNodeWithText("Aparência").performScrollTo().performClick()
             compose.onNodeWithText("Claro").performScrollTo().performClick()
             compose.onNodeWithText(label).performScrollTo().performClick()
             captureArcanumRoute(index, "seletor-$seed")
@@ -381,16 +380,12 @@ class AppNavigationTest {
             compose.waitForIdle()
             captureArcanumRoute(index, path)
         }
-        listOf("Tema e cores" to "appearance", "Kyu" to "kyu", "Estilo dos ícones" to "icons",
-            "Layout da Home" to "layout-options", "Mês financeiro" to "financial-month").forEachIndexed { i, (label, key) ->
+        listOf("Aparência" to "appearance", "Kyu" to "kyu", "Estilo dos ícones" to "icons",
+            "Tela inicial" to "layout-options", "Mês financeiro" to "financial-month").forEachIndexed { i, (label, key) ->
             compose.runOnIdle {
                 controller.navigate("settings") { popUpTo(controller.graph.startDestinationId) }
             }
             compose.waitForIdle()
-            if (key != "financial-month") {
-                compose.onNodeWithText("Editar aparência").performClick()
-                compose.waitForIdle()
-            }
             compose.onNodeWithText(label).performScrollTo().performClick()
             compose.waitForIdle()
             captureArcanumRoute(110 + i, key)

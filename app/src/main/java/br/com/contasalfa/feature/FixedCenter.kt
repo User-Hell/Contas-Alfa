@@ -61,6 +61,7 @@ internal fun FixedCenter(
     subscriptions: List<FixedSubscription> = emptyList(),
     onSubscriptionChange: (String, Boolean) -> Unit = { _, _ -> },
     error: String?,
+    tools: (() -> Unit)? = null,
 ) {
     var kind by rememberSaveable { mutableStateOf(FixedKind.ALL) }
     var status by rememberSaveable { mutableStateOf(FixedStatus.OPEN) }
@@ -75,12 +76,9 @@ internal fun FixedCenter(
             (status == FixedStatus.ALL || item.settled == (status == FixedStatus.SETTLED))
     }.sortedWith(compareBy<FixedCommitment> { it.due == null }.thenBy { it.due }.thenBy { it.name })
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
+        ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ArcanumBackButton(onClick = onBack)
             Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { MonthPill(month, onMonth) }
             TextButton(onClick = onHistory,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Histórico") }
         }

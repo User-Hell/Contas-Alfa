@@ -91,8 +91,9 @@ internal fun SettingsScreen(
     homeLayout: HomeLayout? = null,
     onHomeLayout: (HomeLayout) -> Unit = {},
     onOpenCharts: (() -> Unit)? = null,
+    back: (() -> Unit)? = null,
+    tools: (() -> Unit)? = null,
 ) {
-    var appearanceMenu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -107,7 +108,17 @@ internal fun SettingsScreen(
     val amber = Color(0xFFFBBF24)
     val groups = listOf(
         "Personalização" to listOfNotNull(
-            SettingItem("Editar aparência", theme, ArcanumLineIcons.Settings, violet) { appearanceMenu = true },
+            SettingItem("Aparência", "$theme · Tema e paletas completas", ArcanumLineIcons.Settings, violet) { editing = true },
+            homeLayout?.let { layout ->
+                SettingItem("Tela inicial", layout.label, ArcanumLineIcons.List, violet) { sheet = "home-layout" }
+            },
+            onOpenCharts?.let { open ->
+                SettingItem("Gráficos e indicadores", "Famílias e animações", ArcanumLineIcons.Sliders, cyan, open = open)
+            },
+            SettingItem("Kyu", if (mascotEnabled) "5 expressões e frases" else "Oculto", ArcanumLineIcons.Mark, pink) { sheet = "kyu" },
+            onOpenNavigation?.let { open ->
+                SettingItem("Navegação", "Barra flutuante ou integrada", ArcanumLineIcons.Sliders, cyan, open = open)
+            },
         ),
         "Preferências financeiras" to listOfNotNull(
             SettingItem("Mês financeiro", "Início no dia $financialMonthStart", ArcanumLineIcons.Repeat, green, badge = "Dia ${financialMonthStart.toString().padStart(2, '0')}") { sheet = "month" },
@@ -118,6 +129,10 @@ internal fun SettingsScreen(
             onOpenStorage?.let { SettingItem("Dados e aplicativo", "Armazenamento e diagnóstico", ArcanumLineIcons.Card, blue, open = it) },
             onOpenExports?.let { SettingItem("Exportar relatórios", "CSV e PDF no Extrato", ArcanumLineIcons.Chart, green, open = it) },
         ),
+        "Outros controles" to listOf(
+            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal", ArcanumLineIcons.Calendar, blue) { sheet = "home" },
+            SettingItem("Estilo dos ícones", iconStyle.label, ArcanumLineIcons.Settings, violet) { sheet = "icons" },
+        ),
     )
     val colors = MaterialTheme.colorScheme
     val background = colors.background
@@ -127,12 +142,28 @@ internal fun SettingsScreen(
     val border = colors.outlineVariant
     val search = query.trim()
     FinanceScreen(title = null, modifier = Modifier.background(background)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Ajustes", style = br.com.contasalfa.app.AlfaTokens.Title, color = foreground)
-            Surface(shape = CircleShape, color = violet.copy(alpha = .16f), border = BorderStroke(1.dp, violet.copy(alpha = .25f))) {
-                Text("Offline", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    fontSize = 11.sp, color = if (dark) violet else Color(0xFF5B21B6))
+        ReferenceHeader(back, tools) {
+            Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium)
+        }
+        if (search.isEmpty()) SettingsIdentity()
+        var hasMatches = false
+        groups.forEach { (name, items) ->
+            val visible = items.filter {
+                search.isEmpty() || "$name ${it.title} ${it.detail}".contains(search, ignoreCase = true)
+            }
+            if (visible.isNotEmpty()) {
+                hasMatches = true
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(name, color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            visible.forEachIndexed { index, item ->
+                                if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp), color = border)
+                                SettingsItemRow(item, foreground, muted, dark)
+                            }
+                        }
+                    }
+                }
             }
         }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -144,28 +175,6 @@ internal fun SettingsScreen(
                 unfocusedContainerColor = surface,
                 unfocusedBorderColor = border,
             ))
-        if (search.isEmpty()) SettingsIdentity()
-        var hasMatches = false
-        groups.forEach { (name, items) ->
-            val visible = items.filter {
-                search.isEmpty() || "$name ${it.title} ${it.detail}".contains(search, ignoreCase = true)
-            }
-            if (visible.isNotEmpty()) {
-                hasMatches = true
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(name.uppercase(), Modifier.padding(start = 6.dp), color = muted, fontSize = 13.sp,
-                        letterSpacing = .78.sp, fontWeight = FontWeight.SemiBold)
-                    Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
-                        Column(Modifier.fillMaxWidth()) {
-                            visible.forEachIndexed { index, item ->
-                                if (index > 0) HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp), color = border)
-                                SettingsItemRow(item, foreground, muted, dark)
-                            }
-                        }
-                    }
-                }
-            }
-        }
         if (search.isEmpty()) {
             if (onOpenNavigation == null) navigationSettings()
             if (onOpenData == null) dataSettings()
@@ -174,37 +183,6 @@ internal fun SettingsScreen(
         } else if (!hasMatches) Text("Nenhum ajuste encontrado", color = muted)
         error?.let { Text(it, color = colors.error) }
     }
-    if (appearanceMenu) ArcanumSheet(
-        onDismissRequest = { appearanceMenu = false },
-        title = { Text("Editar aparência") },
-        text = {
-            listOfNotNull(
-                SettingItem("Tema e cores", theme, ArcanumLineIcons.Settings, violet) {
-                    appearanceMenu = false
-                    editing = true
-                },
-                homeLayout?.let { layout ->
-                    SettingItem("Layout da Home", layout.label, ArcanumLineIcons.List, violet) {
-                        appearanceMenu = false
-                        sheet = "home-layout"
-                    }
-                },
-            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal",
-                ArcanumLineIcons.Calendar, blue) { appearanceMenu = false; sheet = "home" },
-            SettingItem("Kyu", if (mascotEnabled) "Ativo" else "Oculto", ArcanumLineIcons.Mark, pink, indicator = mascotEnabled) { appearanceMenu = false; sheet = "kyu" },
-            onOpenNavigation?.let { SettingItem("Personalizar navegação", "Barra inferior", ArcanumLineIcons.Sliders, cyan, open = { appearanceMenu = false; it() }) },
-            onOpenCharts?.let { open ->
-                SettingItem("Gráficos e indicadores", "Pré-visualização", ArcanumLineIcons.Sliders, cyan) {
-                    appearanceMenu = false
-                    open()
-                }
-            },
-            SettingItem("Estilo dos ícones", iconStyle.label,
-                ArcanumLineIcons.Settings, violet) { appearanceMenu = false; sheet = "icons" },
-            ).forEach { SettingsItemRow(it, foreground, muted, dark) }
-        },
-        confirmButton = { SheetButton(onClick = { appearanceMenu = false }) { Text("Fechar") } },
-    )
     if (editing) AppearanceEditor(followsSystem, lightTheme, themeSeeds, semanticColors, { editing = false }) { system, light, day, night, semantic ->
         applyAppearance(system, light, day, night, semantic)
         editing = false
@@ -304,15 +282,11 @@ private data class SettingItem(
 private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, dark: Boolean) {
     val tint = if (dark) item.accent else androidx.compose.ui.graphics.lerp(item.accent, Color.Black, .56f)
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = item.open)
-        .heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(item.accent.copy(alpha = .15f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center) {
-            Icon(item.icon, null, Modifier.size(20.dp), tint = tint)
-        }
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = foreground, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(item.detail, color = muted, fontSize = 12.5.sp)
+            Text(item.title, color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(item.detail, color = muted, fontSize = 11.5.sp)
         }
         item.indicator?.let { active -> Switch(checked = active, onCheckedChange = null) }
         item.badge?.let { badge ->
@@ -331,11 +305,11 @@ private fun SettingsIdentity() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(46.dp).background(colors.primary, RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center) {
-                Icon(ArcanumLineIcons.Mark, null, Modifier.size(23.dp), tint = colors.onPrimary)
+                Text("A", color = colors.onPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Column {
                 Text("Arcanum", style = MaterialTheme.typography.titleMedium)
-                Text("Dados armazenados neste aparelho", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text("100% offline · Sem envio de dados", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
     }
