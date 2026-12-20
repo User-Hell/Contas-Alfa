@@ -40,7 +40,7 @@ internal const val OriginalAccent: Int = -6588432
 internal const val DefaultAccent: Int = -14527671
 
 private data class LinhaColors(val canvas: Color, val panel: Color, val raised: Color, val ink: Color, val muted: Color, val accent: Color)
-// Day surfaces from the 14 clearMaterials entries in Arcanum-93-conferencia-visual.
+// Linha uses the materialThemes values from Caderno Financeiro 93 R4.
 internal data class ReferenceSwatch(
     val name: String, val seed: Int,
     val paper: Color, val card: Color, val accent: Color,
@@ -49,7 +49,7 @@ internal data class ReferenceSwatch(
 )
 internal val referenceSwatches = listOf(
     ReferenceSwatch("Linha", DefaultAccent,
-        Color(0xFFd9e1de), Color(0xFFf0f2e9), Color(0xFF225349), Color(0xFF242620), Color(0xFF33352f), Color(0xFFebaa82), Color(0xFFbacdc3), Color(0xFFf8f9ee)),
+        Color(0xFFF4F0DD), Color(0xFFF6F3E4), Color(0xFFA34329), Color(0xFF272A22), Color(0xFF4A4C42), Color(0xFFFF9C62), Color(0xFFE9E5CF), Color(0xFFFFF8E8)),
     ReferenceSwatch("Original", OriginalAccent,
         Color(0xFFdce2ea), Color(0xFFeff2f9), Color(0xFF354e87), Color(0xFF0b0d10), Color(0xFF191c22), Color(0xFFaabeff), Color(0xFFc1cce4), Color(0xFFffffff)),
     ReferenceSwatch("Carbon Gallery", 0xFF303541.toInt(),

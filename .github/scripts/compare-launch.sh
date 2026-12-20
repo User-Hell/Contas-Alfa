@@ -18,13 +18,24 @@ for pkg in br.com.contasalfa br.com.contasalfa.cadastros.test; do
     adb exec-out screencap -p > "$file.png"
     base64 -w 160 "$file.png" | sed "s/^/CAPTURE_${pkg//./-}-$screen /"
     case "$screen" in
-      home) x=124 ;;
-      extrato) x=195 ;;
-      listas) x=266 ;;
-      planejar) x=337 ;;
+      home) label=Extrato ;;
+      extrato) label=Compras ;;
+      listas) label=Planejar ;;
+      planejar) label=Análises ;;
       visao) break ;;
     esac
-    adb shell input tap "$x" 785
+    read -r x y < <(python3 - "$file.xml" "$label" <<'PYTHON'
+import re, sys, xml.etree.ElementTree as ET
+nodes = ET.parse(sys.argv[1]).iter('node')
+matches = [node for node in nodes if node.get('content-desc') == sys.argv[2]]
+if not matches:
+    sys.exit(1)
+bounds = [list(map(int, re.findall(r'\d+', node.get('bounds')))) for node in matches]
+left, top, right, bottom = max(bounds, key=lambda rect: rect[1])
+print((left+right)//2, (top+bottom)//2)
+PYTHON
+    )
+    adb shell input tap "$x" "$y"
     sleep 2
   done
   adb shell am force-stop "$pkg"

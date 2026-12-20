@@ -228,13 +228,12 @@ internal fun ReferenceHeader(
 ) {
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
-    val day = !dark && swatch != null
-    val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
-    val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)
-    val controlTint = if (day) swatch!!.accent else ink
-    val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
+    val tone = swatch?.night ?: Color(0xFF272A22)
+    val ink = Color(0xFFFFF8E8)
+    val controlTint = swatch?.signal ?: ink
+    val edge = Color.White.copy(alpha = .20f)
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
-        Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
+        Surface(shape = RoundedCornerShape(13.dp), color = Color.White.copy(alpha = .07f),
             border = BorderStroke(1.dp, edge)) {
             IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
                 Icon(if (arrow) ArcanumLineIcons.Back else ArcanumLineIcons.Menu, label,
@@ -255,13 +254,13 @@ internal fun ReferenceHeader(
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
         if (toggle != null) {
-            Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
+            Surface(shape = RoundedCornerShape(13.dp), color = Color.White.copy(alpha = .07f),
                 border = BorderStroke(1.dp, edge)) {
                 IconButton(onClick = toggle) {
                     androidx.compose.foundation.Canvas(Modifier.size(19.dp).then(
                         Modifier.semantics { contentDescription = if (dark) "Ativar tema claro" else "Ativar tema escuro" }
                     )) {
-                        val tint = if (day) controlTint else swatch?.signal ?: ink
+                        val tint = controlTint
                         drawCircle(tint, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
                         if (!dark) drawArc(tint, 90f, 180f, true) else drawCircle(tint, size.width * .27f)
                     }

@@ -100,7 +100,6 @@ class VisualPortReviewTest {
             ContasAlfaTheme { InsightsScreen(summary, tx, null, {}, month, {}, {}) }
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Participação acumulada").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("Participação acumulada").performScrollTo().performClick()
         compose.onNodeWithText("3. Lazer").performScrollTo()
         compose.onNodeWithText("3. Lazer").performClick()
@@ -239,8 +238,9 @@ class VisualPortReviewTest {
         compose.waitUntil(15000) { compose.onAllNodesWithText("Composição das despesas").fetchSemanticsNodes().isNotEmpty() }
         capture("14-r5-analises")
         compose.onNodeWithText("Participação acumulada").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Ver anel").performScrollTo().performClick()
         compose.onNodeWithText("44%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Participação acumulada").performScrollTo().performClick()
+        compose.onNodeWithText("Ver anel").performScrollTo().performClick()
     }
 
     @Test fun referenceShopping() {

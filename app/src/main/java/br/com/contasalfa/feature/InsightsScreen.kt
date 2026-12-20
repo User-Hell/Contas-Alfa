@@ -160,7 +160,7 @@ internal fun InsightsScreen(
     var diagnosticFilter by rememberSaveable { mutableIntStateOf(0) }
     var expandedSignal by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var view by rememberSaveable { mutableIntStateOf(0) }
-    var accumulated by rememberSaveable(month.toString()) { mutableStateOf(true) }
+    var accumulated by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var selectedCategory by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
 
     var section by rememberSaveable(startsInDiagnostics, startsInSpending) {
@@ -194,13 +194,16 @@ internal fun InsightsScreen(
         if (isOverview) {
             val colors = MaterialTheme.colorScheme
             FinanceCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    InsightHeading("Situação financeira")
-                    androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
-                }
+                InsightHeading("Situação financeira")
                 Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
                     color = if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Entradas  ${formatMoney(budget.receivedIncomeCents)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium)
+                    Text("Saídas  ${formatMoney(budget.cashExpenseCents)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium)
+                }
                 val daily = remember(summary.financialMonthStartDay, month, transactions) {
                     val period = br.com.contasalfa.finance.FinancialMonth(month, summary.financialMonthStartDay)
                     br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
@@ -211,7 +214,10 @@ internal fun InsightsScreen(
                     Text("INÍCIO", style = MaterialTheme.typography.labelSmall)
                     Text("FINAL", style = MaterialTheme.typography.labelSmall)
                 }
-                Text("━  Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                Text("━  Resultado diário acumulado", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) {
+                    Text("Evolução e comparação")
+                }
             }
         } else {
             TextButton(onClick = { section = 0 }) { Text("Voltar para Análises") }
@@ -461,9 +467,9 @@ internal fun InsightsScreen(
         }
         if (isOverview || (section == 1 && view == 0)) {
             FinanceCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
-                    if (isOverview) androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
+                InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
+                if (isOverview) androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) {
+                    Text("Analisar gastos")
                 }
                 if (insights.categories.isEmpty()) {
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -582,12 +588,6 @@ internal fun InsightsScreen(
                     }
                 }
                 if (isOverview) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Entradas  ${formatMoney(budget.receivedIncomeCents)}", Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelMedium)
-                    Text("Saídas  ${formatMoney(budget.cashExpenseCents)}", Modifier.weight(1f),
-                        style = MaterialTheme.typography.labelMedium)
-                }
                     TextButton(onClick = { onOpenTransactions(null) }) { Text("Ver extrato do mês") }
                 }
                 if (insights.unitemizedCreditCents > 0L) {
