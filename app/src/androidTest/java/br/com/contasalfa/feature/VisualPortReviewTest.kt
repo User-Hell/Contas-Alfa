@@ -269,10 +269,12 @@ class VisualPortReviewTest {
             val selectedId = androidx.compose.runtime.mutableStateOf<Long?>(null)
             val palette = androidx.compose.runtime.mutableStateOf(br.com.contasalfa.app.DefaultAccent)
             fun checkPalette(name: String) {
-                val before = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+                val before = compose.onRoot().captureToImage().asAndroidBitmap()
+                    .let { Bitmap.createBitmap(it, 0, 130, it.width, it.height - 260) }
                 compose.runOnIdle { palette.value = br.com.contasalfa.app.OriginalAccent }
                 capture(name)
                 val after = compose.onRoot().captureToImage().asAndroidBitmap()
+                    .let { Bitmap.createBitmap(it, 0, 130, it.width, it.height - 260) }
                 check(!before.sameAs(after)) { "A paleta não alterou $name" }
                 compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
                 compose.waitForIdle()

@@ -48,6 +48,9 @@ jobs:
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell wm size 390x844
           adb shell wm density 160
+          if [[ "$GITHUB_REF" == refs/heads/fix/arcanum-r4-paletas ]]; then
+            bash .github/scripts/compare-launch.sh
+          fi
           adb shell am instrument -w -r -e class br.com.contasalfa.feature.VisualPortReviewTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -F 'OK (11 tests)' results.txt
           mkdir -p visual-review
@@ -63,7 +66,7 @@ jobs:
           grep -E 'OK \([1-9][0-9]* tests?\)' features.txt
 
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/fix/arcanum-r4-paletas'
+        if: always() && github.ref == 'refs/heads/fix/arcanum-r4-paletas'
         with:
           name: Arcanum-R4-teste
           retention-days: 1
