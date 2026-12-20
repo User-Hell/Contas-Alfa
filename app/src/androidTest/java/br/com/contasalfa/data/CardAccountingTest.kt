@@ -13,6 +13,25 @@ import org.junit.Test
 class CardAccountingTest {
     private val november = YearMonth.of(2026, 11)
 
+    @Test fun confirmingBankAmountKeepsInvoiceOpenAndPreservesTheForecast() = runBlocking {
+        useCard { repository, _, card ->
+            repository.correct(card, november, 9_000L, null)
+            val original = repository.state.first().invoice(card, november)
+            repository.confirmValue(original, 10_000L)
+            val confirmed = repository.state.first().invoice(card, november)
+            assertEquals(9_000L, confirmed.saved?.expectedCents)
+            assertEquals(10_000L, confirmed.saved?.actualCents)
+            assertFalse(confirmed.paid)
+            assertEquals(0L, confirmed.paidCents)
+            assertTrue(runCatching { repository.confirmValue(original, 8_000L) }.isFailure)
+            repository.purchase(card.id, 12_000L, 1, november.atDay(8), "Compra", "")
+            val updated = repository.state.first().invoice(card, november)
+            assertEquals(12_000L, updated.total)
+            assertEquals(12_000L, updated.remainingCents)
+            assertTrue(updated.payments.isEmpty())
+        }
+    }
+
     @Test fun twelveInstallmentsBeforeClosingBookOnlyTheFirst100Reais() = runBlocking {
         useCard { repository, finance, card ->
             val date = november.atDay(9)

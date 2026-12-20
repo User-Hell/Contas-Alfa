@@ -216,6 +216,15 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         check(dao.removePurchase(id) == 1)
     }
 
+    suspend fun confirmValue(displayed: CardInvoice, amount: Long) = database.withTransaction {
+        val card = checkNotNull(dao.card(displayed.card.id))
+        val current = database.cardSnapshot().invoice(card, displayed.month)
+        // Never overwrite a newer bank adjustment or confirm a stale composition.
+        require(!current.paid && current.saved == displayed.saved &&
+            current.parts == displayed.parts && current.paidCents == displayed.paidCents)
+        correct(card, current.month, current.saved?.expectedCents, amount)
+    }
+
     suspend fun correct(card: BankCard, month: YearMonth, expected: Long?, actual: Long?) = database.withTransaction {
         require(expected == null || expected in 0..MAX_AMOUNT_CENTS)
         require(actual == null || actual in 0..MAX_AMOUNT_CENTS)

@@ -68,7 +68,7 @@ internal fun CardHomeTile(cards: CardSnapshot, month: YearMonth, open: () -> Uni
     }
 }
 
-private enum class InvoicePanel { MANAGE, PAYMENT, CORRECTION }
+private enum class InvoicePanel { MANAGE, PAYMENT, CORRECTION, CONFIRM_VALUE }
 
 @Composable
 internal fun CardsScreen(
@@ -349,6 +349,7 @@ internal fun CardsScreen(
             InvoiceManagement(
                 invoice, busy, error, close = { if (!busy) invoicePanel = null },
                 payment = { detailedPayment = false; invoicePanel = InvoicePanel.PAYMENT },
+                confirmValue = { error = null; invoicePanel = InvoicePanel.CONFIRM_VALUE },
                 correct = { invoicePanel = InvoicePanel.CORRECTION },
                 editCard = { invoicePanel = null; form = invoice.card.id },
                 togglePaid = {
@@ -431,6 +432,16 @@ internal fun CardsScreen(
                         }
                     },
                 )
+            }
+        }
+    }
+    if (invoicePanel == InvoicePanel.CONFIRM_VALUE && invoice != null) {
+        ConfirmInvoiceValue(invoice, busy, error, close = {
+            if (!busy) { error = null; invoicePanel = InvoicePanel.MANAGE }
+        }) { amount ->
+            write {
+                repository.confirmValue(invoice, amount)
+                invoicePanel = InvoicePanel.MANAGE
             }
         }
     }
@@ -602,7 +613,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
 @Composable
 private fun InvoiceManagement(
     invoice: CardInvoice, busy: Boolean, error: String?, close: () -> Unit,
-    payment: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
+    payment: () -> Unit, confirmValue: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
 ) {
     var showEntries by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
     ArcanumSheet(onDismissRequest = close, title = { Text("Gerenciar fatura") }, text = {
@@ -615,6 +626,15 @@ private fun InvoiceManagement(
                 color = lerp(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primary, .09f),
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) { InvoiceSummary(invoice) }
+            }
+            if (!invoice.paid) CardSection {
+                Text("Fechar fatura", style = MaterialTheme.typography.titleMedium)
+                ArcanumActionRow("Confirmar valor", confirmValue, enabled = !busy)
+                Text("O cartão continua aceitando lançamentos nesta fatura.",
+                    style = MaterialTheme.typography.bodySmall)
+                ArcanumActionRow("Fechar e travar", {}, enabled = false)
+                Text("Trava indisponível nesta versão de desenvolvimento.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             InvoiceComposition(invoice)
             CardSection {
@@ -641,7 +661,7 @@ private fun InvoiceManagement(
             }
             if (invoice.total > 0L || invoice.paid) {
                 androidx.compose.material3.FilledTonalButton(onClick = togglePaid, enabled = !busy) {
-                    Text(if (invoice.paid) "Reabrir fatura" else "Marcar como paga")
+                    Text(if (invoice.paid) "Estornar pagamento" else "Marcar como paga")
                 }
             }
             ArcanumActionRow("Editar cartão", editCard, enabled = !busy)
@@ -992,6 +1012,32 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
             idealValid && (limit.isBlank() || (limitCents ?: 0L) > 0L), onClick = {
             save(name, color, checkNotNull(c), checkNotNull(d), limitCents, idealPercent)
         }) { Text("Salvar cartão") }
+    })
+}
+
+@Composable
+private fun ConfirmInvoiceValue(
+    invoice: CardInvoice, busy: Boolean, error: String?, close: () -> Unit, save: (Long) -> Unit,
+) {
+    var text by rememberSaveable(invoice.card.id, invoice.month.toString(), invoice.total, invoice.saved?.actualCents) {
+        mutableStateOf((invoice.saved?.actualCents ?: invoice.total).takeIf { it > 0L }?.let(::moneyInput).orEmpty())
+    }
+    val amount = parseMoney(text)
+    ArcanumSheet(onDismissRequest = close, title = { Text("Confirmar valor") }, text = {
+        Text("${invoice.card.name} · ${monthLabel(invoice.month)}", style = MaterialTheme.typography.titleMedium)
+        OverviewLine("Compras lançadas", "", formatMoney(invoice.detailed))
+        SheetMoneyField(text, { text = it }, "Valor informado pelo banco", enabled = !busy)
+        if (amount != null) {
+            OverviewLine("Total da fatura", "", formatMoney(maxOf(invoice.detailed, amount)))
+            if (amount < invoice.detailed) Text("O total inclui, no mínimo, as compras já lançadas.")
+        }
+        Text("Confirmar o valor mantém a fatura aberta para novas compras e não registra pagamento.")
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }, confirmButton = {
+        SheetButton(enabled = !busy && !invoice.paid && amount != null,
+            onClick = { amount?.let(save) }) { Text("Confirmar valor") }
+    }, dismissButton = {
+        TextButton(onClick = close, enabled = !busy) { Text("Voltar") }
     })
 }
 
