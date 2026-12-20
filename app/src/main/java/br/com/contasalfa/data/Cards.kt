@@ -57,6 +57,7 @@ internal data class SavedCardInvoice(
     val expectedCents: Long?,
     val actualCents: Long?,
     val paidEpochDay: Long?,
+    @androidx.room.ColumnInfo(defaultValue = "0") val locked: Boolean = false,
 )
 
 @Dao
@@ -86,6 +87,7 @@ internal data class CardInvoice(
     val parts: List<CardPart>,
     private val history: PaymentHistory,
 ) {
+    val locked = saved?.locked == true
     val detailed = parts.sumOf { it.cents }
     val remainder = creditRemainder(saved?.actualCents ?: saved?.expectedCents ?: 0L, detailed)
     val total = detailed + remainder
@@ -119,6 +121,21 @@ internal data class CardSnapshot(
             invoiceIndex[purchase.cardId to part.month.toString()]?.paidEpochDay != null ||
             paymentHistory.rows(invoicePaymentKey(purchase.cardId, part.month)).isNotEmpty()
         }.sortedWith(compareBy(CardPart::month, CardPart::index))
+    }
+
+    fun purchaseStart(card: BankCard, date: LocalDate, today: LocalDate): YearMonth {
+        var first = cardFirstInvoice(date, card.closeDay)
+        if (date >= today) {
+            while (invoiceIndex[card.id to first.toString()]?.locked == true) first = first.plusMonths(1)
+        }
+        return first
+    }
+
+    fun lockedMonth(cardId: String, months: Iterable<YearMonth>) =
+        months.firstOrNull { invoiceIndex[cardId to it.toString()]?.locked == true }
+
+    fun requireUnlocked(cardId: String, months: Iterable<YearMonth>) {
+        lockedMonth(cardId, months)?.let { throw InvoiceLocked(it) }
     }
 
     fun invoice(card: BankCard, month: YearMonth) = CardInvoice(card, month, invoiceIndex[card.id to month.toString()],
@@ -170,6 +187,9 @@ internal suspend fun ContasAlfaDatabase.cardSnapshot(
     history: PaymentHistory? = null,
 ): CardSnapshot = cardsDao().let { CardSnapshot(it.cards(), it.purchases(), it.invoices(), history ?: planningDao().paymentHistory()) }
 
+internal class InvoiceLocked(month: YearMonth) :
+    IllegalArgumentException("Reabra a fatura de ${month.monthValue}/${month.year} antes de alterar os lançamentos.")
+
 internal class CardRepository(private val database: ContasAlfaDatabase) {
     private val dao = database.cardsDao()
     val state: Flow<CardSnapshot> = database.invalidationTracker.createFlow(*cardTables)
@@ -196,9 +216,10 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
     ) = database.withTransaction {
             require(count in 1..(if (registration) MAX_CARD_REGISTRATION_INSTALLMENTS else 24) && total in count.toLong()..MAX_AMOUNT_CENTS)
             val card = checkNotNull(dao.card(cardId))
-            val first = cardFirstInvoice(date, card.closeDay)
             val snapshot = database.cardSnapshot()
+            val first = snapshot.purchaseStart(card, date, br.com.contasalfa.DemoEnvironment.today())
             val months = (0 until count).map { first.plusMonths(it.toLong()) }
+            snapshot.requireUnlocked(cardId, months)
             require(snapshot.firstInvoiceWithPayments(card, months) == null) {
                 "Estorne os pagamentos da fatura antes de incluir uma compra nesse período."
             }
@@ -216,6 +237,14 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         check(dao.removePurchase(id) == 1)
     }
 
+    suspend fun setLocked(displayed: CardInvoice, locked: Boolean) = database.withTransaction {
+        val card = checkNotNull(dao.card(displayed.card.id))
+        val current = database.cardSnapshot().invoice(card, displayed.month)
+        require(current.saved == displayed.saved && current.parts == displayed.parts)
+        val saved = current.saved ?: SavedCardInvoice(card.id, displayed.month.toString(), null, null, null)
+        dao.save(saved.copy(locked = locked))
+    }
+
     suspend fun confirmValue(displayed: CardInvoice, amount: Long) = database.withTransaction {
         val card = checkNotNull(dao.card(displayed.card.id))
         val current = database.cardSnapshot().invoice(card, displayed.month)
@@ -230,6 +259,7 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
         require(actual == null || actual in 0..MAX_AMOUNT_CENTS)
         val history = database.planningDao().paymentHistory()
         val invoice = database.cardSnapshot(history).invoice(card, month)
+        if (invoice.locked) throw InvoiceLocked(month)
         val old = invoice.saved
         val frozen = invoice.settlement.latest
         if (frozen != null && history.rows(invoice.key).isEmpty()) {
@@ -331,7 +361,15 @@ internal class CardRepository(private val database: ContasAlfaDatabase) {
             }
             require(old.advancedParts == null) { "Estorne as antecipações antes de alterar o parcelamento." }
             if (old.stopMonth != null) return@withTransaction null
+            val affected = List(old.count) { old.start.plusMonths(it.toLong()) }.filter { it >= cutoff }
+            database.cardSnapshot().requireUnlocked(old.cardId, affected)
             dao.save(old.copy(stopMonth = cutoff.toString(), stoppedAs = status))
-            suspend { dao.undoStop(id, old.stopMonth, old.stoppedAs, cutoff.toString(), status) }
+            suspend {
+                database.withTransaction {
+                    database.cardSnapshot().requireUnlocked(old.cardId, affected)
+                    dao.undoStop(id, old.stopMonth, old.stoppedAs, cutoff.toString(), status)
+                    Unit
+                }
+            }
         }
 }

@@ -59,6 +59,7 @@ internal fun TransactionEditorScreen(
     savedCategories: List<String> = emptyList(),
     installmentCount: Int = 1,
     cards: List<BankCard> = emptyList(),
+    invoiceSnapshot: br.com.contasalfa.data.CardSnapshot = br.com.contasalfa.data.CardSnapshot(),
     suggestions: br.com.contasalfa.finance.TransactionSuggestions? = null,
     onFrequent: (TransactionEntity) -> Unit = {},
     onSaveCard: ((String, Long, Int, LocalDate, String, String) -> Unit)? = null,
@@ -98,7 +99,11 @@ internal fun TransactionEditorScreen(
     val purchase = remember(date) { readDate(date) }
     val firstDue = remember(isCredit, due, selectedCard) { if (isCredit && selectedCard == null) readDate(due) else null }
     val count = if (isCredit) installments.toIntOrNull() else 1
-    val validCredit = !isCredit || (count != null && count in 1..(if (id == null) 24 else 60) &&
+    val firstInvoice = if (isCredit && selectedCard != null && purchase != null)
+        invoiceSnapshot.purchaseStart(selectedCard, purchase, br.com.contasalfa.DemoEnvironment.today()) else null
+    val conflict = if (firstInvoice != null && selectedCard != null && count != null && count in 1..60)
+        invoiceSnapshot.lockedMonth(selectedCard.id, List(count) { firstInvoice.plusMonths(it.toLong()) }) else null
+    val validCredit = !isCredit || (conflict == null && count != null && count in 1..(if (id == null) 24 else 60) &&
         (selectedCard != null || firstDue != null && purchase != null && firstDue >= purchase))
     val total = parseMoney(amount.value)?.let { value ->
         financingTotal(value, count ?: 1, isCredit && byParcel)
@@ -235,8 +240,10 @@ internal fun TransactionEditorScreen(
                         }
                         Text(preview, style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (selectedCard != null && purchase != null) {
-                        val month = br.com.contasalfa.finance.cardFirstInvoice(purchase, selectedCard.closeDay)
+                    if (conflict != null) {
+                        Text("Reabra a fatura de ${monthLabel(conflict)} para registrar esta compra.", color = MaterialTheme.colorScheme.error)
+                    } else if (firstInvoice != null) {
+                        val month = firstInvoice
                         Text("Primeira fatura · ${monthLabel(month)}", style = MaterialTheme.typography.bodySmall)
                     }
                     if (submitted && !validCredit) Text(

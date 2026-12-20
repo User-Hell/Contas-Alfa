@@ -13,6 +13,53 @@ import org.junit.Test
 class CardAccountingTest {
     private val november = YearMonth.of(2026, 11)
 
+    @Test fun newCreditSkipsLockedMonthsAndReopeningDoesNotReassignIt() = runBlocking {
+        useCard { repository, _, card ->
+            val day = br.com.contasalfa.DemoEnvironment.today()
+            val first = br.com.contasalfa.finance.cardFirstInvoice(day, card.closeDay)
+            suspend fun bill(offset: Long) = repository.state.first().invoice(card, first.plusMonths(offset))
+            repository.purchase(card.id, 5_000, 1, day, "Anterior", "")
+            repository.setLocked(bill(0), true)
+            repository.setLocked(bill(1), true)
+            assertFalse(bill(0).paid)
+            assertEquals(5_000L, bill(0).remainingCents)
+            assertTrue(runCatching { repository.correct(card, first, null, 100L) }.exceptionOrNull() is InvoiceLocked)
+            repository.purchase(card.id, 2_000, 1, day, "Encaminhada", "")
+            assertEquals(2_000L, bill(2).total)
+            repository.setLocked(bill(0), false)
+            assertEquals(5_000L, bill(0).total)
+            assertEquals(2_000L, bill(2).total)
+            assertTrue(runCatching {
+                repository.purchase(card.id, 3_000, 2, day, "Conflito", "")
+            }.exceptionOrNull() is InvoiceLocked)
+            val past = day.minusMonths(2)
+            val month = br.com.contasalfa.finance.cardFirstInvoice(past, card.closeDay)
+            repository.setLocked(repository.state.first().invoice(card, month), true)
+            assertTrue(runCatching {
+                repository.purchase(card.id, 500, 1, past, "Retroativa", "")
+            }.exceptionOrNull() is InvoiceLocked)
+            assertEquals(2, repository.state.first().purchases.size)
+        }
+    }
+
+    @Test fun migrationAddsOnlyUnlockedStateToExistingBills() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, ContasAlfaDatabase::class.java).build()
+        try {
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("DROP TABLE card_invoices")
+            sql.execSQL("CREATE TABLE card_invoices (cardId TEXT NOT NULL, month TEXT NOT NULL, expectedCents INTEGER, actualCents INTEGER, paidEpochDay INTEGER, PRIMARY KEY(cardId, month))")
+            sql.execSQL("INSERT INTO card_invoices VALUES ('a','2026-11',500,600,20600)")
+            migrateFinance29To30.migrate(sql)
+            sql.query("SELECT locked, expectedCents, actualCents, paidEpochDay FROM card_invoices").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(listOf(0, 500, 600, 20600), (0..3).map(it::getInt))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun confirmingBankAmountKeepsInvoiceOpenAndPreservesTheForecast() = runBlocking {
         useCard { repository, _, card ->
             repository.correct(card, november, 9_000L, null)

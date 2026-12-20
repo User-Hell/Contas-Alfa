@@ -121,6 +121,37 @@ class BackupRegressionTest {
         }
     }
 
+    @Test fun invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact() = runBlocking {
+        usingBackup { backups, db, _, _ ->
+            val cards = CardRepository(db)
+            cards.saveCard("Cartão", 0, 20, 25, 10_000)
+            val card = cards.state.first().cards.single()
+            val month = YearMonth.of(2025, 6)
+            cards.purchase(card.id, 6_000, 1, month.atDay(1), "Compra", "")
+            cards.recordPayment(card, month, 2_000, false, month.atDay(5))
+            suspend fun bill() = cards.state.first().invoice(card, month)
+            cards.setLocked(bill(), true)
+            val archive = backups.readBackup(export(backups).inputStream())
+            cards.setLocked(bill(), false)
+            backups.restore(archive, replace = true)
+            assertTrue(bill().locked)
+            assertEquals(4_000L, bill().remainingCents)
+            val manifest = db.withTransaction { db.openHelper.readableDatabase.backupManifest(emptyMap()) }
+                .put("schema", 29)
+            manifest.getJSONObject("tables").getJSONArray("card_invoices").getJSONObject(0).remove("locked")
+            val bytes = ByteArrayOutputStream()
+            ZipOutputStream(bytes).use {
+                it.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                it.write(manifest.toString().toByteArray())
+                it.closeEntry()
+            }
+            backups.restore(backups.readBackup(bytes.toByteArray().inputStream()), replace = true)
+            assertFalse(bill().locked)
+            assertEquals(2_000L, bill().paidCents)
+            assertEquals(4_000L, bill().remainingCents)
+        }
+    }
+
     @Test fun cardIdealUsageSurvivesBackupAndOldArchivesLeaveItUnset() = runBlocking {
         usingBackup { backups, db, _, _ ->
             val cards = CardRepository(db)

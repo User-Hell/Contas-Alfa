@@ -146,7 +146,11 @@ internal fun validateManifest(
             require(row.keys().asSequence().all { key -> columns.any { it.name == key } })
             val values = ContentValues()
             columns.forEach { column ->
-                val value = row.opt(column.name)
+                val value = if (table.name == "card_invoices" && column.name == "locked") {
+                    if (schema < 30) 0 else row.get(column.name).also {
+                        require((it is Int || it is Long) && (it as Number).toLong() in 0L..1L)
+                    }
+                } else row.opt(column.name)
                 when {
                     value == null || value == JSONObject.NULL -> {
                         require(!column.required)

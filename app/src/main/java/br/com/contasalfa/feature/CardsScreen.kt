@@ -68,7 +68,7 @@ internal fun CardHomeTile(cards: CardSnapshot, month: YearMonth, open: () -> Uni
     }
 }
 
-private enum class InvoicePanel { MANAGE, PAYMENT, CORRECTION, CONFIRM_VALUE, EARLY_PAYMENT }
+private enum class InvoicePanel { MANAGE, PAYMENT, CORRECTION, CONFIRM_VALUE, EARLY_PAYMENT, LOCK }
 
 @Composable
 internal fun CardsScreen(
@@ -127,6 +127,8 @@ internal fun CardsScreen(
                 action()
             } catch (c: CancellationException) {
                 throw c
+            } catch (locked: InvoiceLocked) {
+                error = locked.message
             } catch (_: Exception) {
                 error = "Não foi possível salvar a alteração."
             } finally {
@@ -349,6 +351,7 @@ internal fun CardsScreen(
             InvoiceManagement(
                 invoice, busy, error, close = { if (!busy) invoicePanel = null },
                 payment = { detailedPayment = false; invoicePanel = InvoicePanel.PAYMENT },
+                toggleLock = { error = null; invoicePanel = InvoicePanel.LOCK },
                 earlyPayment = { error = null; invoicePanel = InvoicePanel.EARLY_PAYMENT },
                 confirmValue = { error = null; invoicePanel = InvoicePanel.CONFIRM_VALUE },
                 correct = { invoicePanel = InvoicePanel.CORRECTION },
@@ -436,6 +439,25 @@ internal fun CardsScreen(
             }
         }
     }
+    if (invoicePanel == InvoicePanel.LOCK && invoice != null) {
+        val locking = !invoice.locked
+        val label = if (locking) "Fechar e travar" else "Reabrir fatura"
+        val back = { if (!busy) { error = null; invoicePanel = InvoicePanel.MANAGE } }
+        ArcanumSheet(onDismissRequest = back, title = { Text(label) }, text = {
+            OverviewLine(invoice.card.name, monthLabel(invoice.month), formatMoney(invoice.total))
+            Text(if (locking) "Novas compras passam para a próxima fatura livre. Compras retroativas e parcelas que atingirem esta fatura exigirão reabertura."
+                else "As compras já encaminhadas ficam nas faturas de destino.")
+            Text("Os pagamentos e o saldo permanecem iguais.", style = MaterialTheme.typography.bodySmall)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }, confirmButton = {
+            SheetButton(enabled = !busy, onClick = {
+                write {
+                    repository.setLocked(invoice, locking)
+                    invoicePanel = null
+                }
+            }) { Text(label) }
+        }, dismissButton = { TextButton(enabled = !busy, onClick = back) { Text("Voltar") } })
+    }
     if (invoicePanel == InvoicePanel.EARLY_PAYMENT && invoice != null) {
         EarlyInvoicePayment(invoice, today, busy, error, close = {
             if (!busy) { error = null; invoicePanel = InvoicePanel.MANAGE }
@@ -511,7 +533,11 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
         val expanded = expandedMonth == key
         FinanceCard {
             InvoiceHistoryAction(monthLabel(invoice.month),
-                if (invoice.paid) "Quitada" else "Vence ${invoice.due.format(transactionDateFormat)} · Em aberto",
+                (if (invoice.locked) "Fechada · " else "") + when {
+                    invoice.paid -> "Quitada"
+                    invoice.due < br.com.contasalfa.DemoEnvironment.today() -> "Atrasada · ${invoice.due.format(transactionDateFormat)}"
+                    else -> "Vence ${invoice.due.format(transactionDateFormat)}"
+                },
                 formatMoney(invoice.total), expanded = expanded) {
                 expandedMonth = if (expanded) null else key
             }
@@ -591,11 +617,14 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
                 Text(when {
                     invoice.paid -> "Paga"
                     overdue && invoice.remainingCents > 0L -> "Atrasada"
+                    invoice.locked -> "Fechada"
                     invoice.saved?.actualCents != null -> "Valor confirmado"
                     else -> "Em aberto"
                 }, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (invoice.locked && (invoice.paid || invoice.due < br.com.contasalfa.DemoEnvironment.today()))
+            Text("Fatura fechada", style = MaterialTheme.typography.labelMedium)
         Text(formatMoney(invoice.total), modifier = amountModifier,
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
@@ -619,7 +648,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
 @Composable
 private fun InvoiceManagement(
     invoice: CardInvoice, busy: Boolean, error: String?, close: () -> Unit,
-    payment: () -> Unit, earlyPayment: () -> Unit, confirmValue: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
+    toggleLock: () -> Unit, payment: () -> Unit, earlyPayment: () -> Unit, confirmValue: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
 ) {
     var showEntries by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
     ArcanumSheet(onDismissRequest = close, title = { Text("Gerenciar fatura") }, text = {
@@ -633,14 +662,16 @@ private fun InvoiceManagement(
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) { InvoiceSummary(invoice) }
             }
-            if (!invoice.paid) CardSection {
-                Text("Fechar fatura", style = MaterialTheme.typography.titleMedium)
-                ArcanumActionRow("Confirmar valor", confirmValue, enabled = !busy)
-                Text("O cartão continua aceitando lançamentos nesta fatura.",
-                    style = MaterialTheme.typography.bodySmall)
-                ArcanumActionRow("Fechar e travar", {}, enabled = false)
-                Text("Trava indisponível nesta versão de desenvolvimento.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CardSection {
+                Text(if (invoice.locked) "Fatura fechada" else "Fechar fatura", style = MaterialTheme.typography.titleMedium)
+                if (!invoice.locked && !invoice.paid) {
+                    ArcanumActionRow("Confirmar valor", confirmValue, enabled = !busy)
+                    Text("Confere o valor sem travar ou registrar pagamento.", style = MaterialTheme.typography.bodySmall)
+                }
+                ArcanumActionRow(if (invoice.locked) "Reabrir fatura" else "Fechar e travar", toggleLock, enabled = !busy)
+                Text(if (invoice.locked) "As compras encaminhadas mantêm o mês de destino."
+                    else "Envia novas compras à próxima fatura livre.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             InvoiceComposition(invoice)
             CardSection {
@@ -651,7 +682,7 @@ private fun InvoiceManagement(
                         "", formatMoney(declared))
                     OverviewLine("Diferença", "", formatMoney(declared - invoice.detailed))
                 }
-                androidx.compose.material3.FilledTonalButton(onClick = correct, enabled = !busy) { Text("Corrigir valor da fatura") }
+                androidx.compose.material3.FilledTonalButton(onClick = correct, enabled = !busy && !invoice.locked) { Text("Corrigir valor da fatura") }
             }
             if (invoice.parts.isNotEmpty()) {
                 androidx.compose.material3.FilledTonalButton(onClick = { showEntries = !showEntries }) {

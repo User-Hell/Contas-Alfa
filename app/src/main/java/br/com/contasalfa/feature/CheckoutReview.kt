@@ -154,7 +154,9 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 if (index == components.lastIndex) null else requireNotNull(parseMoney(principals[id].orEmpty())))
         }
         val cashCents = if (cardComponents.isEmpty()) pricedProducts.principalCents else cash.zeroOrMoney()
-        val quote = quoteCombinedCheckout(productLines, shipping, rebate, cashCents, cardComponents, purchaseDate)
+        val quote = quoteCombinedCheckout(productLines, shipping, rebate, cashCents, cardComponents, purchaseDate) { component ->
+            cards.purchaseStart(cards.cards.first { it.id == component.cardId }, purchaseDate, br.com.contasalfa.DemoEnvironment.today())
+        }
         val caps = quote.goalFundingCaps(goalLinks)
         val withdrawals = if (!record) emptyMap() else goalAmounts.filterValues { it.isNotBlank() }.mapValues { (id, amount) ->
             requireNotNull(parseMoney(amount)).also { cents ->
@@ -168,7 +170,10 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val today = br.com.contasalfa.DemoEnvironment.today()
     val blockedInvoice = preview?.second?.takeIf { record }?.cards?.firstNotNullOfOrNull { payment ->
         val card = cards.cards.first { it.id == payment.component.cardId }
-        cards.firstInvoiceWithPayments(card, payment.quote.installments.map { it.month })?.let { month ->
+        val months = payment.quote.installments.map { it.month }
+        cards.lockedMonth(card.id, months)?.let { month ->
+            "${card.name} · Reabra a fatura de ${monthLabel(month)} para registrar esta compra."
+        } ?: cards.firstInvoiceWithPayments(card, months)?.let { month ->
             "${card.name} · ${monthLabel(month)}: estorne os pagamentos da fatura antes de incluir a compra."
         }
     }

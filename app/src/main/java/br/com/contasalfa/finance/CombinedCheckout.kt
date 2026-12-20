@@ -60,6 +60,7 @@ internal fun quoteCombinedCheckout(
     cashCents: Long,
     cards: List<CheckoutCardComponent>,
     purchaseDate: LocalDate,
+    firstMonth: (CheckoutCardComponent) -> java.time.YearMonth = { cardFirstInvoice(purchaseDate, it.closingDay) },
 ): CombinedCheckout {
     val productQuote = checkoutProductQuote(products, freightCents, discountCents)
     val prices = productQuote.prices
@@ -75,7 +76,7 @@ internal fun quoteCombinedCheckout(
         }
         require(amount in 1..remaining)
         remaining -= amount
-        val quote = quotePurchase(amount, cardFirstInvoice(purchaseDate, card.closingDay),
+        val quote = quotePurchase(amount, firstMonth(card),
             PurchaseTerms.Surcharge(card.installments, card.interestPercent))
         require(quote.installments.all { it.cents > 0 })
         CheckoutCardQuote(card, quote)

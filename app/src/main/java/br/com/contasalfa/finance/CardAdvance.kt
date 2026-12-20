@@ -39,6 +39,7 @@ internal fun CardSnapshot.requireInvoicesEditable(
     months: List<YearMonth>,
     message: String = "Reabra pagamentos e remova ajustes das faturas envolvidas.",
 ) {
+    requireUnlocked(card.id, months)
     months.distinct().forEach { month ->
         val bill = invoice(card, month)
         require(bill.settlement.movements.isEmpty() && bill.saved?.expectedCents == null && bill.saved?.actualCents == null) {

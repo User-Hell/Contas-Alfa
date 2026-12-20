@@ -546,6 +546,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 operation()
             } catch (exception: CancellationException) {
                 throw exception
+            } catch (locked: br.com.contasalfa.data.InvoiceLocked) {
+                state.value = SaveState(error = locked.message ?: errorMessage)
+                return@launch
             } catch (_: Exception) {
                 state.value = SaveState(error = errorMessage)
                 return@launch

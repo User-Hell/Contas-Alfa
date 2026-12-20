@@ -1150,6 +1150,7 @@ private fun EditorRoute(
         suggestions = suggestions,
         onFrequent = { model.addFrequent(it) { inserted -> close(); onFrequentSaved(inserted) } },
         cards = if (id == 0L) cards.cards else emptyList(),
+        invoiceSnapshot = cards,
         onSaveCard = { card, cents, count, date, description, category ->
             model.saveCardPurchase(card, cents, count, date, description, category, close)
         },

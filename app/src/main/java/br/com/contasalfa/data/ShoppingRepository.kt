@@ -181,13 +181,16 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         val bankCards = command.cards.map { it.cardId }.distinct().associateWith { id ->
             checkNotNull(cards.card(id)) { "Cartão removido." }
         }
+        val cardState = database.cardSnapshot()
         val quote = quoteCombinedCheckout(
             command.products.map { (id, cents) -> CheckoutProduct(id.toString(), cents) },
             command.freightCents, command.discountCents, command.cashCents,
             command.cards.map { it.copy(closingDay = bankCards.getValue(it.cardId).closeDay) }, command.date,
-        )
+        ) { component ->
+            cardState.purchaseStart(bankCards.getValue(component.cardId), command.date, today)
+        }
         if (command.recordFinances && bankCards.values.any { it.limitCents != null }) {
-            val limitError = database.cardSnapshot().checkoutLimitError(quote.exposureByCard)
+            val limitError = cardState.checkoutLimitError(quote.exposureByCard)
             require(limitError == null) { checkNotNull(limitError) }
         }
         val description = products.joinToString(", ") { it.name }

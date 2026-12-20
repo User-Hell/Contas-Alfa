@@ -33,6 +33,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
           echo "ARCANUM_KEYSTORE=$key" >> "$GITHUB_ENV"
           ARCANUM_KEYSTORE="$key" gradle -Parcanum.versionName="0.20.8-visual-${GITHUB_SHA:0:7}" -Parcanum.ciTestSigning=true -Parcanum.registrationTest=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+          python3 -c 'import gzip,base64,pathlib; data=gzip.compress(next(pathlib.Path("app/schemas").glob("*/30.json")).read_bytes()); print("ROOM_SCHEMA_30="+base64.b64encode(data).decode())'
           cp app/build/outputs/apk/debug/app-debug.apk Arcanum-Estados-Vazios-Teste.apk
           sha256sum Arcanum-Estados-Vazios-Teste.apk | tee SHA256SUMS.txt
       - name: Enable emulator acceleration
@@ -51,6 +52,8 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/fix/arcanum-r4-paletas ]]; then
             bash .github/scripts/compare-launch.sh || echo "::warning::Conferir capturas do lançador incompletas"
           fi
+          adb shell am instrument -w -r -e class 'br.com.contasalfa.feature.InvoiceActionsTest,br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact' br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee invoices.txt
+          grep -E 'OK \([1-9][0-9]* tests?\)' invoices.txt
           adb shell am instrument -w -r -e class br.com.contasalfa.feature.VisualPortReviewTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
           grep -F 'OK (14 tests)' results.txt
           mkdir -p visual-review
@@ -87,4 +90,5 @@ jobs:
           path: |
             Arcanum-Estados-Vazios-Teste.apk
             SHA256SUMS.txt
+            invoices.txt
             visual-review/
