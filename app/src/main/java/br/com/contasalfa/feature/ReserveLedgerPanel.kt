@@ -241,12 +241,14 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
             val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
-            TextButton(enabled = canMove, onClick = {
+            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f), enabled = canMove, onClick = {
                 error = null
                 initialMovementDirection = 0
                 movementId = account.id
             }) { Text("Aportar") }
-            TextButton(enabled = canMove && balance.savedCents > 0, onClick = {
+            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f), enabled = canMove && balance.savedCents > 0,
+                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer), onClick = {
                 error = null
                 initialMovementDirection = 1
                 movementId = account.id

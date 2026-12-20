@@ -390,7 +390,7 @@ class PopulatedRouteInventoryTest {
         )
         plans.importFixed(items + listOf(
             FixedItem("visual-salary", "Salário CLT", 440000, true, start, dueDay = 1),
-            FixedItem("visual-freelance", "Freela design", 84000, true, start, dueDay = 25),
+            FixedItem("visual-freelance", "Freela design", 60000, true, start, dueDay = 25),
         ))
         listOf("Alimentação" to LimitIcon.GROCERIES, "Transporte" to LimitIcon.TRANSPORT,
             "Lazer" to LimitIcon.LEISURE, "Casa & Saúde" to LimitIcon.HEALTH).forEachIndexed { index, (name, icon) ->
@@ -401,17 +401,28 @@ class PopulatedRouteInventoryTest {
             fun day(n: Int) = month.atDay(n).coerceAtMost(today).toEpochDay()
             val increment = offset * 1000L
             finance.insertTransactions(listOf(
-                TransactionEntity(440000, "Salário CLT", TransactionType.INCOME, day(1), "Renda"),
+
                 TransactionEntity(24000, "Freela", TransactionType.INCOME, day(7), "Renda"),
                 TransactionEntity(48080 - increment, "Supermercado", TransactionType.EXPENSE, day(16), "Alimentação"),
                 TransactionEntity(18500 + increment, "Cinema", TransactionType.EXPENSE, day(14), "Lazer"),
                 TransactionEntity(21500 - increment, "Combustível", TransactionType.EXPENSE, day(11), "Transporte"),
                 TransactionEntity(19100 + increment, "Farmácia", TransactionType.EXPENSE, day(9), "Casa & Saúde"),
             ))
+            plans.savePayment(MonthlyPayment(month.toString(), "visual-salary", true, day(1)))
             items.take(if (offset == 0) 1 else items.size).forEach { item ->
                 plans.savePayment(MonthlyPayment(month.toString(), item.id, true, day(item.dueDay ?: 1)))
             }
-            val price = listOf(66000L, 42000L, 30000L, 42000L, 28000L, 30000L)[offset]
+            val price = listOf(42000L, 42000L, 30000L, 42000L, 28000L, 30000L)[offset]
+            if (offset == 0) {
+                listOf("Suporte" to 18000L, "Cabo" to 6000L).forEachIndexed { i, (name, amount) ->
+                    val id = 9020L + i
+                    db.shoppingDao().insert(ShoppingItem(name, ListKind.SHOPPING, amount,
+                        if (i == 0) "Escritório" else "Setup & Games", ListPriority.MEDIUM,
+                        if (i == 0) "Loja online" else "Loja física", "", "", id = id))
+                    app.shoppingRepository.confirmCheckout(CheckoutConfirmation("visual-extra-$i", mapOf(id to amount),
+                        0, 0, amount, emptyList(), emptyMap(), java.time.LocalDate.ofEpochDay(day(6 + i)), false))
+                }
+            }
             val product = 9000L + offset
             db.shoppingDao().insert(ShoppingItem(listOf("Fone", "Caixa de som", "Mesa", "Teclado", "Luminária", "Monitor")[offset],
                 ListKind.SHOPPING, price, listOf("Áudio", "Áudio", "Casa", "Escritório", "Casa", "Setup & Games")[offset],
@@ -436,7 +447,7 @@ class PopulatedRouteInventoryTest {
             compose.waitForIdle()
             androidx.test.espresso.Espresso.onView(
                 androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.TimePicker::class.java)
-            ).perform(object : androidx.test.espresso.ViewAction {
+            ).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(object : androidx.test.espresso.ViewAction {
                 override fun getConstraints() = androidx.test.espresso.matcher.ViewMatchers.isDisplayed()
                 override fun getDescription() = "Escolher 16:37 no relógio do Android"
                 override fun perform(controller: androidx.test.espresso.UiController, view: android.view.View) {
@@ -448,7 +459,7 @@ class PopulatedRouteInventoryTest {
             })
             androidx.test.espresso.Espresso.onView(
                 androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1)
-            ).perform(androidx.test.espresso.action.ViewActions.click())
+            ).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(androidx.test.espresso.action.ViewActions.click())
             compose.onNodeWithText("16:37").performScrollTo().assertIsDisplayed()
             assertEquals(initial.copy(reminderMinute = 997), tools.settings.value)
             if (!br.com.contasalfa.DemoEnvironment.active) assertEquals(997, prefs.getInt(key, -1))
@@ -500,6 +511,12 @@ class PopulatedRouteInventoryTest {
                 }
             }
             compose.waitForIdle()
+            if (path == "general-simulator") {
+                compose.waitUntil(15000) { compose.onAllNodesWithText("Abrir").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("Abrir").performScrollTo().performClick()
+                compose.onNodeWithText("Simulador financeiro").performScrollTo()
+                compose.waitForIdle()
+            }
             captureArcanumRoute(index, path)
             if (path == "calendar") {
                 compose.onNodeWithText("Hábitos").performScrollTo().performClick()

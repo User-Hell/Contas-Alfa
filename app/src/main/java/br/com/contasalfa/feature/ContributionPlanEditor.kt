@@ -22,6 +22,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import br.com.contasalfa.app.AlfaTokens
 import kotlin.math.roundToLong
+import java.math.RoundingMode
 
 @Composable
 internal fun ReserveDestination(
@@ -77,7 +78,7 @@ internal fun ContributionPlanEditor(
     ReserveDestination(target || recover, onDismissRequest = close, title = { Text(title) }, text = {
         if (target) {
             val goal = parsed ?: account.targetCents
-            FinanceCard {
+            FinanceCard(compact = true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("OBJETIVO DE PROTEÇÃO", style = MaterialTheme.typography.labelSmall)
@@ -87,7 +88,7 @@ internal fun ContributionPlanEditor(
                     ProtectionShield(if (goal > 0) (balance.savedCents.toFloat() / goal).coerceIn(0f, 1f) else 0f, Modifier.size(74.dp, 84.dp))
                 }
                 if (cost != null && cost > 0 && goal > 0) {
-                    fun coverage(value: Long) = reserveCoverageMonths(value, cost)?.toPlainString()?.replace('.', ',')
+                    fun coverage(value: Long) = reserveCoverageMonths(value, cost)?.setScale(1, RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')
                     OverviewLine("Autonomia atual: ${coverage(balance.savedCents)}m", "", "Desejada: ${coverage(goal)}m")
                 }
             }
@@ -120,7 +121,7 @@ internal fun ContributionPlanEditor(
             Text("Planejamento dos aportes", style = MaterialTheme.typography.titleMedium)
             FinanceCard { SheetMoneyField(habitual, { habitual = it }, "Quanto pretende guardar por mês?", !busy) }
         } else {
-            FinanceCard {
+            FinanceCard(compact = true) {
                 if (recover && recoveryTarget != null) {
                     val reference = recoveryTarget
                     Text("Utilizado da proteção")
@@ -141,7 +142,7 @@ internal fun ContributionPlanEditor(
                 }
                 OverviewLine(if (fullTarget) "Objetivo completo" else "Proteção anterior", "", recoveryTarget?.let(::formatMoney).orEmpty())
             }
-            FinanceCard {
+            FinanceCard(compact = true) {
                 SheetMoneyField(amount, { amount = it }, if (recover) "Aporte mensal temporário" else "Aporte mensal", !busy)
                 if (recover) {
                     val base = (parsed ?: account.monthlyCents).coerceAtLeast(1L)

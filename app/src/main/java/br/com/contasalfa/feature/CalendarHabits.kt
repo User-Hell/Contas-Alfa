@@ -142,7 +142,7 @@ internal fun CalendarHabits(
         Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
         if (habits != null && habits.total.entries.isNotEmpty()) {
             OverviewLine("Total no período", "${habits.total.count} aquisições", formatMoney(habits.total.total))
-            HabitFlow(habits.total)
+            HabitFlow(habits.total, category, store)
         }
         Text("Aquisições registradas em Compras, na data da aquisição.")
         onOpenDiagnostics?.let { TextButton(onClick = it) { Text("Explorar diagnósticos desta competência") } }
@@ -222,8 +222,11 @@ internal fun CalendarHabits(
 }
 
 @Composable
-private fun HabitFlow(day: HabitDay) {
-    val products = day.entries.flatMap { it.productCosts }.filter { it.cents > 0L }
+private fun HabitFlow(day: HabitDay, selectedCategory: String?, selectedStore: String?) {
+    val products = day.entries.flatMap { it.productCosts }.filter {
+        it.cents > 0L && (selectedCategory == null || it.category.equals(selectedCategory, true)) &&
+            (selectedStore == null || it.store.equals(selectedStore, true))
+    }
     if (products.isEmpty()) return
     val categories = products.groupBy { it.category }.mapValues { it.value.sumOf { cost -> cost.cents } }
     val stores = products.groupBy { it.store ?: "Sem loja" }.mapValues { it.value.sumOf { cost -> cost.cents } }

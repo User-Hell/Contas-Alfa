@@ -90,6 +90,20 @@ internal fun HistoryScreen(
             ) { Text("Próximo") }
         }
         }
+        if (recentMonths.isNotEmpty()) FinanceCard(compact = true) {
+            Text("Evolução e comparação", style = MaterialTheme.typography.titleMedium)
+            val series = recentMonths.filter { it.month <= month }.sortedBy { it.month }.takeLast(6)
+                .map { it.month to calculateMonthlyBudget(it, today).realBalanceCents }
+            ReferenceBalanceTrace(series.map { it.second }, "Saldo real por mês")
+            val peak = series.maxOfOrNull { kotlin.math.abs(it.second.toDouble()) }?.coerceAtLeast(1.0) ?: 1.0
+            series.forEach { (date, value) ->
+                OverviewLine(monthLabel(date), "", formatMoney(value))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { (kotlin.math.abs(value.toDouble()) / peak).toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (value < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            }
+        }
         androidx.compose.material3.FilledTonalButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
         FinanceCard {
             Text("Saldo previsto", style = MaterialTheme.typography.labelLarge)

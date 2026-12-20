@@ -52,10 +52,12 @@ internal fun ProtectionShield(progress: Float, modifier: Modifier = Modifier.siz
                 }
             }
             drawPath(outline, colors.primary, style = Stroke(2.2f))
+            if (size.width > 40.dp.toPx()) {
             drawRoundRect(colors.onSurface, Offset(57f, 81f), androidx.compose.ui.geometry.Size(36f, 28f),
                 androidx.compose.ui.geometry.CornerRadius(4f))
             drawArc(colors.onSurface, 180f, 180f, false, Offset(64f, 65f),
                 androidx.compose.ui.geometry.Size(22f, 34f), style = Stroke(5f))
+            }
         }
     }
 }
