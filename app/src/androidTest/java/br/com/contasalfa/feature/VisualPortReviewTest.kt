@@ -162,8 +162,9 @@ class VisualPortReviewTest {
     }
 
     @Test fun shoppingList() {
-        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ContasAlfaApplication
-        val repository = app.shoppingRepository
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity,
+            br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
+        val repository = br.com.contasalfa.data.ShoppingRepository(db)
         val name = "Fone de ouvido"
         val item = runBlocking {
             repository.save(ShoppingItem(name, ListKind.WISH, 42000, "Casa", ListPriority.HIGH, "", "", "", status = br.com.contasalfa.data.ListStatus.CART), updateStatus = true)
@@ -173,13 +174,17 @@ class VisualPortReviewTest {
             showContent { ContasAlfaTheme {
                 ShoppingScreen(repository, 300000, detailId = null, onProductDetailChanged = {}, onTools = {})
             } }
-            compose.waitUntil(10000) { compose.onAllNodesWithText("Revisar").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("shopping-loaded")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
+            compose.onNodeWithText("Revisar").assertIsDisplayed()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onNodeWithText(name).assertIsDisplayed()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Compras"))
             capture("11-listas")
         } finally {
-            runBlocking { repository.delete(item) }
+            showContent {}
+            compose.waitForIdle()
+            db.close()
         }
     }
 

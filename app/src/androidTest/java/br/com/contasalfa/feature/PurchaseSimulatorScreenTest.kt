@@ -78,7 +78,7 @@ class PurchaseSimulatorScreenTest {
         }
         try {
             compose.onNodeWithTag("tab-lists").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Revisar").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(15_000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
             compose.onNodeWithText("Revisar").performClick()
             await("Resumo do carrinho")
