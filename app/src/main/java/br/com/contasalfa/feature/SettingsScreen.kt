@@ -97,6 +97,8 @@ internal fun SettingsScreen(
     homeLayout: HomeLayout? = null,
     onHomeLayout: (HomeLayout) -> Unit = {},
     onOpenCharts: (() -> Unit)? = null,
+    previewHome: (() -> Unit)? = null,
+    currentKyu: @Composable () -> Triple<br.com.contasalfa.mascot.MascotPresentation, br.com.contasalfa.mascot.AvatarStyle, String>? = { null },
     back: (() -> Unit)? = null,
     tools: (() -> Unit)? = null,
 ) {
@@ -150,6 +152,27 @@ internal fun SettingsScreen(
         androidx.activity.compose.BackHandler { sheet = null }
         FinanceScreen(title = null) {
             ReferenceHeader({ sheet = null }, tools) { Text("Central do Kyu", style = MaterialTheme.typography.titleMedium) }
+            val current = currentKyu()
+            current?.let { (presentation, avatar, phrase) ->
+                FinanceCard {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(96.dp), framed = false, style = avatar)
+                        Text(phrase, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        expressionEditor?.let { open ->
+                            androidx.compose.material3.Button(onClick = { sheet = null; open(presentation.expression) }) {
+                                Text("Editar expressão e frases")
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Cinco expressões (§29.4)", style = MaterialTheme.typography.titleSmall)
+            FinanceCard {
+                MascotMediaSettings(expressionEditor?.let { open ->
+                    { expression -> sheet = null; open(expression) }
+                }, active = current?.first?.expression)
+            }
             Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
                 shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(12.dp)) {
@@ -171,11 +194,6 @@ internal fun SettingsScreen(
                     }
                 }
             }
-            FinanceCard {
-                MascotMediaSettings(expressionEditor?.let { open ->
-                    { expression -> sheet = null; open(expression) }
-                })
-            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         return
@@ -186,7 +204,7 @@ internal fun SettingsScreen(
             ReferenceHeader({ sheet = null }, tools) {
                 Text("Tela Inicial", style = MaterialTheme.typography.titleMedium)
             }
-            Text("Quatro presets de fábrica", style = MaterialTheme.typography.labelLarge)
+            Text("Quatro presets de fábrica (§29.3.3)", style = MaterialTheme.typography.labelLarge)
             HomeLayout.entries.forEach { option ->
                 val active = homeLayout == option
                 Surface(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onHomeLayout(option) },
@@ -194,7 +212,12 @@ internal fun SettingsScreen(
                     border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(when (option) {
+                                HomeLayout.ESSENTIAL -> "Original · Essencial"
+                                HomeLayout.BENTO -> "A · Bento"
+                                HomeLayout.AGENDA -> "B · Agenda"
+                                HomeLayout.ANALYTICAL -> "D · Analítico"
+                            }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             if (active) Text("Ativo", Modifier.background(MaterialTheme.colorScheme.surfaceVariant,
                                 RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
                                 color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
@@ -208,7 +231,9 @@ internal fun SettingsScreen(
                     }
                 }
             }
-            SheetButton(onClick = { sheet = null }) { Text("Voltar aos ajustes") }
+            SheetButton(onClick = { sheet = null; previewHome?.invoke() }) {
+                Text(if (previewHome == null) "Voltar aos ajustes" else "Visualizar na Home")
+            }
         }
         return
     }
@@ -445,14 +470,14 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                         Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp), color = shell.surface,
                             border = BorderStroke(1.dp, if (seed == color) shell.primary else shell.outlineVariant)) {
-                            Row(Modifier.padding(horizontal = 9.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    listOf(sample.background, sample.surfaceVariant, sample.primary).forEach { swatch ->
-                                        Surface(color = swatch, shape = CircleShape, modifier = Modifier.size(11.dp)) {}
+                                    listOf(sample.background, sample.surface, sample.primary, sample.onSurface).forEach { swatch ->
+                                        Surface(color = swatch, shape = CircleShape, modifier = Modifier.size(17.dp)) {}
                                     }
                                 }
-                                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                                Text(name, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }

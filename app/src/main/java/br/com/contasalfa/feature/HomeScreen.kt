@@ -153,18 +153,9 @@ internal fun HomeScreen(
     // The old manual statement and the card wallet are separate ledger sources.
     val displayedInvoiceTotal = status.statementCents + (summary.cardInvoiceCents ?: summary.cardBookedCents)
     val displayedInvoiceOutstanding = status.statementOutstandingCents + cardInvoicesOutstandingCents
-    val exceeded = limitUsage?.firstOrNull { (limit, used) -> used > limit.cents }
-    // The avatar reflects the reference thresholds. Budget alerts and real balances are independent.
-    val mood = when {
-        status.realBalanceCents < 0 -> MascotExpression.DISAPPOINTED
-        exceeded != null || summary.overdrawnCategoryCount > 0 -> MascotExpression.HURT
-        status.receivedIncomeCents > 0 && status.arc >= .55f -> MascotExpression.SIX_EYES
-        status.receivedIncomeCents > 0 && status.arc < .25f -> MascotExpression.SERIOUS
-        else -> MascotExpression.CONFIDENT
-    }
-    val message = if (mood == MascotExpression.HURT && exceeded != null)
-        "Uma categoria pediu pausa. Veja quais lançamentos puxaram a categoria para cima." else status.mascot.message
-    val mascot = if (showMascot) MascotPresentation(mood, message) else null
+    val presentation = homePresentation(summary, status, limitUsage)
+    val mood = presentation.expression
+    val mascot = presentation.takeIf { showMascot }
     val allowance = status.plannedEverydayLimitCents
     val projectedBalance = status.plannedBalanceCents
     val obligations = status.paymentCount
@@ -175,7 +166,7 @@ internal fun HomeScreen(
     var configuringLimit by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
-    FinanceScreen(title = null) {
+    FinanceScreen(title = null, modifier = Modifier.testTag("home-scroll")) {
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
             Column(Modifier.fillMaxWidth()) {
@@ -734,4 +725,21 @@ private fun HomeForecastAction(label: String, indicator: String = "›", onClick
             Text(indicator, color = colors.onSurfaceVariant)
         }
     }
+}
+
+internal fun homePresentation(
+    summary: MonthlySummary, status: MonthlyBudget, limitUsage: List<Pair<CategoryLimit, Long>>?,
+): MascotPresentation {
+    val exceeded = limitUsage?.firstOrNull { (limit, used) -> used > limit.cents }
+    // The avatar reflects the reference thresholds. Budget alerts and real balances are independent.
+    val mood = when {
+        status.realBalanceCents < 0 -> MascotExpression.DISAPPOINTED
+        exceeded != null || summary.overdrawnCategoryCount > 0 -> MascotExpression.HURT
+        status.receivedIncomeCents > 0 && status.arc >= .55f -> MascotExpression.SIX_EYES
+        status.receivedIncomeCents > 0 && status.arc < .25f -> MascotExpression.SERIOUS
+        else -> MascotExpression.CONFIDENT
+    }
+    val message = if (mood == MascotExpression.HURT && exceeded != null)
+        "Uma categoria pediu pausa. Veja quais lançamentos puxaram a categoria para cima." else status.mascot.message
+    return MascotPresentation(mood, message)
 }

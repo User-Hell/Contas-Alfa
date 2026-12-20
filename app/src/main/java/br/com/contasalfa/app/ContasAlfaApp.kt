@@ -675,6 +675,17 @@ fun ContasAlfaApp(
                             onNotificationChange = toggleTool,
                             onLeadDays = { tools.setLead(null, it) },
                             onReminderTime = tools::setReminderMinute,
+                            previewHome = { openTab(AppTab.HOME) },
+                            currentKyu = {
+                                val source = planningMonth(model, overviewMonth)
+                                val choices by model.kyuPhrases.collectAsStateWithLifecycle()
+                                source?.let {
+                                    val budget = br.com.contasalfa.finance.calculateMonthlyBudget(it.summary, br.com.contasalfa.DemoEnvironment.today())
+                                    val kyu = br.com.contasalfa.feature.homePresentation(it.summary, budget, it.homeLimitUsage)
+                                    val phrase = model.phraseSession.text(kyu, choices[kyu.expression] ?: br.com.contasalfa.mascot.KyuPhrases())
+                                    Triple(kyu, avatarFor(kyu.expression), phrase)
+                                }
+                            },
                             onOpenDiagnostics = { openReport(overviewMonth, DIAGNOSTICS_ROUTE) },
                             onIconStyleChange = model::setIconStyle,
                             homeLayout = model.homeLayout.collectAsStateWithLifecycle().value,

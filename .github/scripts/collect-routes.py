@@ -51,7 +51,7 @@ targets = {
     "listas": "21-carbon-compras.png",
     "fichaitem": "23-carbon-produto.png",
     "checkout": "22-carbon-carrinho.png",
-    "confirmacompra": "checkout-confirm",
+    "confirmacompra": "checkout-carbon-confirm",
     "aquisicoes": "acquisition-history",
     "filtroscompras": "shopping-filters",
     "colecoescompras": "collections",

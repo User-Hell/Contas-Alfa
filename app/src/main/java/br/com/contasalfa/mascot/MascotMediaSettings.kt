@@ -1,5 +1,6 @@
 package br.com.contasalfa.mascot
 
+import androidx.compose.foundation.layout.padding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -25,7 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? = null) {
+internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? = null, active: MascotExpression? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by rememberSaveable { mutableStateOf(0) }
@@ -52,8 +53,7 @@ internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? =
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Expressões do Kyu", style = MaterialTheme.typography.titleMedium)
-        Text("Toque em uma expressão para editar.", style = MaterialTheme.typography.bodySmall)
+        if (active == null) Text("Expressões do Kyu", style = MaterialTheme.typography.titleMedium)
         MascotExpression.entries.forEachIndexed { index, expression ->
             if (index > 0) androidx.compose.material3.HorizontalDivider()
             Row(Modifier.fillMaxWidth().clickable(enabled = pending == null) {
@@ -63,9 +63,19 @@ internal fun MascotMediaSettings(editExpression: ((MascotExpression) -> Unit)? =
                 }
             }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 androidx.compose.runtime.key(revision) {
-                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(48.dp))
+                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(36.dp))
                 }
-                Text(mascotLabel(expression), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
+                    Text(mascotLabel(expression), style = MaterialTheme.typography.titleSmall)
+                    Text(when (expression) {
+                        MascotExpression.CONFIDENT -> "Ritmo saudável e caixa positivo"
+                        MascotExpression.SIX_EYES -> "Superávit a partir de 55% da renda"
+                        MascotExpression.SERIOUS -> "Margem abaixo de 25% da renda"
+                        MascotExpression.HURT -> "Algum limite de categoria excedido"
+                        MascotExpression.DISAPPOINTED -> "Saldo realizado negativo"
+                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (expression == active) Text("Ativa", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                 androidx.compose.material3.Icon(br.com.contasalfa.app.ArcanumLineIcons.ChevronRight, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

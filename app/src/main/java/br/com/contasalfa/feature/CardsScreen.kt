@@ -1,6 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -147,7 +149,6 @@ internal fun CardsScreen(
                 }
                 if (card != null) {
                     AlfaSegments(listOf("Por cartão", "Todos os cartões"), if (allCards) 1 else 0) { allCards = it == 1 }
-                    androidx.compose.material3.FilledTonalButton(onClick = { form = "" }) { Text("+ Novo cartão") }
                 }
             } else {
                 ArcanumInternalHeader(when (tab) {
@@ -166,8 +167,8 @@ internal fun CardsScreen(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ordered.forEach { entry -> WalletCard(entry.card, !allCards && entry.card.id == card.id) { selected = entry.card.id; allCards = false } }
                     }
-                    if (!allCards && ordered.size > 1) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             ordered.forEach { entry ->
                                 val current = entry.card.id == card.id
                                 Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
@@ -175,6 +176,9 @@ internal fun CardsScreen(
                                     .background(if (current) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.outlineVariant))
                             }
+                        }
+                        FilledTonalButton(onClick = { form = "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                            Text("+ Novo cartão", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     if (overdue.isNotEmpty()) {
@@ -559,12 +563,11 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
 
 @Composable
 private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
-    val palette = MaterialTheme.colorScheme
-    val background = lerp(Color(card.color.toInt()), palette.surface, .2f)
+    val background = Color(card.color.toInt())
     val foreground = if (background.luminance() > .4f) Color.Black else Color.White
     Surface(
         onClick = choose,
-        modifier = Modifier.width(258.dp).height(144.dp).semantics { selected = active },
+        modifier = Modifier.width(304.dp).height(152.dp).semantics { selected = active },
         shape = AlfaTokens.Card,
         color = background,
         contentColor = foreground,
@@ -787,9 +790,11 @@ private fun InstallmentList(
     }.sortedBy { it.end }
     val active = remember(data, card, month) { data.activeInstallmentTotals(card, month) }
     val colors = MaterialTheme.colorScheme
+    val light = colors.surface.luminance() > .5f
+    val purple = if (light) Color(0xFF6D4AFF) else Color(0xFFB49AFF)
     Surface(
         Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
-        color = lerp(colors.surfaceContainerHigh, colors.primary, .10f),
+        color = if (light) lerp(colors.surface, colors.surfaceVariant, .43f) else lerp(colors.surface, purple, .12f),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Use actual instalment dates and net amounts, including discounts on advances.
@@ -801,13 +806,16 @@ private fun InstallmentList(
             val progress = if (total > 0L) (elapsed.toDouble() / total).toFloat() else 0f
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Comprometimento total", style = MaterialTheme.typography.labelLarge)
-                    Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
-                    Text("${active.count} parcelamentos ativos", style = MaterialTheme.typography.bodySmall)
+                    Text("Comprometimento total", style = MaterialTheme.typography.labelMedium, color = purple)
+                    Text(formatMoney(active.futureCents), style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+                    Surface(color = purple.copy(alpha = .12f), shape = AlfaTokens.Pill) {
+                        Text(if (active.count == 1) "1 ativo" else "${active.count} ativos", Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall, color = purple)
+                    }
                 }
-                Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(),
-                        color = colors.primary, trackColor = colors.outlineVariant, strokeWidth = 7.dp)
+                        color = purple, trackColor = colors.surfaceVariant, strokeWidth = 11.dp)
                     Text("${kotlin.math.round(progress * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
                 }
             }
@@ -840,7 +848,31 @@ private fun InstallmentList(
             val futureParts = remember(data, purchase, month) { data.parts(purchase).filter { it.month > month } }
             val row: @Composable () -> Unit = {
                 CardSection {
-                    InstallmentSummary(data, card, purchase, month)
+                    var expanded by rememberSaveable(purchase.id) { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val shortMonth = java.time.format.DateTimeFormatter.ofPattern("MMM/yy", java.util.Locale.forLanguageTag("pt-BR"))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(purchase.name, style = MaterialTheme.typography.titleSmall)
+                                Text("${overview.elapsed}/${purchase.count} parcelas · ${purchase.start.format(shortMonth)} – ${purchase.end.format(shortMonth)}",
+                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                (current?.cents ?: overview.remainingUniformAmount)?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleSmall) }
+                                Text(if (expanded) "Recolher ▴" else "Parcelas ▾", color = colors.primary, fontSize = 11.sp)
+                            }
+                        }
+                        val elapsedParts = data.parts(purchase).filter { it.month <= month }.map { it.index }.toSet()
+                        Canvas(Modifier.fillMaxWidth().height(6.dp).clip(AlfaTokens.Pill)) {
+                            val cell = size.width / purchase.count
+                            repeat(purchase.count) { i ->
+                                drawRect(if (i + 1 in elapsedParts) purple else colors.surfaceContainerHighest,
+                                    androidx.compose.ui.geometry.Offset(i * cell, 0f),
+                                    androidx.compose.ui.geometry.Size(cell - minOf(2.dp.toPx(), cell * .25f), size.height))
+                            }
+                        }
+                    }
+                    if (!expanded) return@CardSection
                     Text(status, style = MaterialTheme.typography.labelMedium)
                     current?.let { Text("Parcela de ${formatMoney(it.cents)}") }
                     val value = overview.remainingUniformAmount

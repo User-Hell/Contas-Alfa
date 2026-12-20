@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollTo
 import br.com.contasalfa.MainActivity
 import br.com.contasalfa.ContasAlfaApplication
@@ -29,6 +31,15 @@ import org.junit.Test
 class AppNavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun openLayoutMenu(label: String) {
+        val button = compose.onNodeWithText(label).performScrollTo()
+        // The floating navigation bar overlays the bottom of the scroll viewport.
+        if (button.fetchSemanticsNode().boundsInRoot.center.y > compose.activity.window.decorView.height * .75f) {
+            compose.onNodeWithTag("home-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 145f) }
+        }
+        button.assertIsDisplayed().performClick()
+    }
 
     @Test
     fun everyHomeProfileKeepsTheSelectedCompetenceAndUpdatesItsAmounts() {
@@ -62,7 +73,8 @@ class AppNavigationTest {
                 HomeLayout.ANALYTICAL, HomeLayout.ESSENTIAL)) {
                 val currentLabel = "Layout: ${current.label}"
                 compose.waitUntil(10_000) { compose.onAllNodesWithText(currentLabel).fetchSemanticsNodes().size == 1 }
-                compose.onNodeWithText(currentLabel).performScrollTo().performClick()
+                openLayoutMenu(currentLabel)
+                compose.waitUntil(10000) { compose.onAllNodesWithText(layout.label).fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText(layout.label).performClick()
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithText("Layout: ${layout.label}").fetchSemanticsNodes().size == 1
@@ -205,7 +217,8 @@ class AppNavigationTest {
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithText(currentLabel).fetchSemanticsNodes().size == 1
                 }
-                compose.onNodeWithText(currentLabel).performScrollTo().performClick()
+                openLayoutMenu(currentLabel)
+                compose.waitUntil(10000) { compose.onAllNodesWithText(layout.label).fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText(layout.label, substring = false).performClick()
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithText(heading, substring = false).fetchSemanticsNodes().size == 1
@@ -251,7 +264,7 @@ class AppNavigationTest {
         val prefs = (compose.activity.application as ContasAlfaApplication).preferencesRepository
         val original = runBlocking { prefs.backupPreferences() }
         fun editor() {
-            compose.onNodeWithText("Layout: Bento").performScrollTo().performClick()
+            openLayoutMenu("Layout: Bento")
             compose.onNodeWithText("Organizar componentes").performClick()
             compose.waitForIdle()
             captureArcanumRoute(100, "home-layout")
@@ -451,6 +464,9 @@ class AppNavigationTest {
 internal fun captureArcanumRoute(index: Int, path: String) {
     val runner = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
     if (runner.targetContext.packageName != "br.com.contasalfa.cadastros.test") return
+    runner.waitForIdleSync()
+    // Semantics may be ready while SurfaceFlinger still presents the previous destination.
+    android.os.SystemClock.sleep(350)
     runner.uiAutomation.waitForIdle(400, 4000)
     val shot = checkNotNull(runner.uiAutomation.takeScreenshot())
     val bytes = java.io.ByteArrayOutputStream()

@@ -342,6 +342,10 @@ class VisualPortReviewTest {
             compose.onNodeWithText("2 de 2 produtos selecionados").assertIsDisplayed()
             capture("20-r5-carrinho")
             checkPalette("22-carbon-carrinho", "2 de 2 produtos selecionados")
+            compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
+            compose.onNodeWithText("Revisar e confirmar compra").performScrollTo().performClick()
+            compose.onNodeWithText("Confirmação Combinada").assertIsDisplayed()
+            captureArcanumRoute(142, "checkout-carbon-confirm")
             val saved = runBlocking { repo.items.first() }
             check(saved.size == 6 && saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
                 .sumOf { it.price ?: 0L } == 60000L)
