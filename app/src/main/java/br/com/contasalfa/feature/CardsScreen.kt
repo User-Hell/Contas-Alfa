@@ -151,12 +151,15 @@ internal fun CardsScreen(
                     AlfaSegments(listOf("Por cartão", "Todos os cartões"), if (allCards) 1 else 0) { allCards = it == 1 }
                 }
             } else {
-                ArcanumInternalHeader(when (tab) {
-                    1 -> "Parcelamentos"
-                    2 -> "Linha do tempo"
-                    else -> "Histórico de faturas"
-                }, { tab = 0 })
-                if (tab != 3) MonthPill(month, true, changeMonth)
+                var calendarOpen by rememberSaveable(tab) { mutableStateOf(false) }
+                if (tab == 1) {
+                    ReferenceHeader({ tab = 0 }, tools) {
+                        TextButton(onClick = { calendarOpen = !calendarOpen }) {
+                            Text("Parcelamentos", style = MaterialTheme.typography.titleMedium, color = androidx.compose.material3.LocalContentColor.current)
+                        }
+                    }
+                } else ArcanumInternalHeader(if (tab == 2) "Linha do tempo" else "Histórico de faturas", { tab = 0 })
+                if (tab == 2 || tab == 1 && calendarOpen) MonthPill(month, true, changeMonth)
             }
             if (card == null || invoice == null || exposure == null) {
                 ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Card, "Nenhum cartão",
@@ -813,9 +816,9 @@ private fun InstallmentList(
                             style = MaterialTheme.typography.labelSmall, color = purple)
                     }
                 }
-                Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(),
-                        color = purple, trackColor = colors.surfaceVariant, strokeWidth = 11.dp)
+                        color = purple, trackColor = colors.primary.copy(alpha = .16f), strokeWidth = 10.dp)
                     Text("${kotlin.math.round(progress * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
                 }
             }

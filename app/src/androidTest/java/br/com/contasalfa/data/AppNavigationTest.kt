@@ -360,6 +360,67 @@ class AppNavigationTest {
         }
     }
 
+}
+
+class PopulatedRouteInventoryTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    // Runs last, on the disposable test package provisioned by visual-port-review.
+    private suspend fun populate(app: ContasAlfaApplication) {
+        check(!br.com.contasalfa.DemoEnvironment.active)
+        val today = java.time.LocalDate.now()
+        val current = java.time.YearMonth.from(today)
+        val db = app.database
+        val plans = db.planningDao()
+        val finance = db.financeDao()
+        val start = current.minusMonths(5).toString()
+        app.scenarioStore.save(br.com.contasalfa.finance.FinancialScenario("visual-scenario", "Cenário 01",
+            br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(),
+                (0L..11L).associate { current.plusMonths(it) to 70510L }, startDay = 1),
+            changes = listOf(
+                br.com.contasalfa.finance.ScenarioChange(current, "Compra para o estúdio", -42000L),
+                br.com.contasalfa.finance.ScenarioChange(current.plusMonths(1), "Freela recorrente", 22000L, null),
+                br.com.contasalfa.finance.ScenarioChange(current, "Manutenção", -8000L, enabled = false))))
+        val items = listOf(
+            FixedItem("visual-rent", "Aluguel Apartamento", 75000, false, start, dueDay = 5, category = "Casa & Saúde"),
+            FixedItem("visual-wifi", "Internet Fibra", 10990, false, start, dueDay = 18, category = "Casa & Saúde"),
+            FixedItem("visual-power", "Energia", 18990, false, start, dueDay = 12, category = "Casa & Saúde"),
+            FixedItem("visual-music", "Streaming de Música", 3990, false, start, dueDay = 20, subscription = true, intervalMonths = 1),
+            FixedItem("visual-news", "Revista & Armazenamento", 5490, false, start, dueDay = 27, subscription = true, intervalMonths = 1),
+        )
+        plans.importFixed(items + listOf(
+            FixedItem("visual-salary", "Salário CLT", 440000, true, start, dueDay = 1),
+            FixedItem("visual-freelance", "Freela design", 84000, true, start, dueDay = 25),
+        ))
+        listOf("Alimentação" to LimitIcon.GROCERIES, "Transporte" to LimitIcon.TRANSPORT,
+            "Lazer" to LimitIcon.LEISURE, "Casa & Saúde" to LimitIcon.HEALTH).forEachIndexed { index, (name, icon) ->
+            plans.saveLimit(CategoryLimit(current.toString(), name, listOf(50000L, 30000L, 30000L, 20000L)[index], icon.name))
+        }
+        for (offset in 5 downTo 0) {
+            val month = current.minusMonths(offset.toLong())
+            fun day(n: Int) = month.atDay(n).coerceAtMost(today).toEpochDay()
+            val increment = offset * 1000L
+            finance.insertTransactions(listOf(
+                TransactionEntity(440000, "Salário CLT", TransactionType.INCOME, day(1), "Renda"),
+                TransactionEntity(24000, "Freela", TransactionType.INCOME, day(7), "Renda"),
+                TransactionEntity(48080 - increment, "Supermercado", TransactionType.EXPENSE, day(16), "Alimentação"),
+                TransactionEntity(18500 + increment, "Cinema", TransactionType.EXPENSE, day(14), "Lazer"),
+                TransactionEntity(21500 - increment, "Combustível", TransactionType.EXPENSE, day(11), "Transporte"),
+                TransactionEntity(19100 + increment, "Farmácia", TransactionType.EXPENSE, day(9), "Casa & Saúde"),
+            ))
+            items.take(if (offset == 0) 1 else items.size).forEach { item ->
+                plans.savePayment(MonthlyPayment(month.toString(), item.id, true, day(item.dueDay ?: 1)))
+            }
+            val price = listOf(66000L, 42000L, 30000L, 42000L, 28000L, 30000L)[offset]
+            val product = 9000L + offset
+            db.shoppingDao().insert(ShoppingItem(listOf("Fone", "Caixa de som", "Mesa", "Teclado", "Luminária", "Monitor")[offset],
+                ListKind.SHOPPING, price, listOf("Áudio", "Áudio", "Casa", "Escritório", "Casa", "Setup & Games")[offset],
+                ListPriority.MEDIUM, if (offset % 2 == 0) "Loja física" else "Loja online", "", "", id = product))
+            app.shoppingRepository.confirmCheckout(CheckoutConfirmation("visual-order-$offset", mapOf(product to price),
+                0, 0, price, emptyList(), emptyMap(), java.time.LocalDate.ofEpochDay(day(8)), false))
+        }
+    }
+
     private fun verifyReminderPicker(activity: MainActivity) {
         val app = activity.application as ContasAlfaApplication
         val tools = app.financeTools
@@ -406,6 +467,8 @@ class AppNavigationTest {
     fun visualRouteInventoryOnIsolatedBuild() {
         val activity = compose.activity
         org.junit.Assume.assumeTrue(activity.packageName == "br.com.contasalfa.cadastros.test")
+        org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("visualFixture") == "disposable")
+        runBlocking { populate(activity.application as ContasAlfaApplication) }
         lateinit var controller: androidx.navigation.NavHostController
         compose.runOnIdle {
             activity.setContent {

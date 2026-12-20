@@ -157,7 +157,7 @@ private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit)
 private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, Long>>, selectedIndex: Int) {
     val colors = MaterialTheme.colorScheme
     val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
-    Canvas(Modifier.fillMaxWidth().height(136.dp).semantics { contentDescription = family.label }) {
+    Canvas(Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = family.label }) {
         val values = amounts.map { it.second.toDouble() }
         val low = minOf(0.0, values.min())
         val high = maxOf(1.0, values.max())

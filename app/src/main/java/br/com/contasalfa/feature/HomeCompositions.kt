@@ -306,7 +306,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
     val colors = MaterialTheme.colorScheme
     val incomeTint = incomeAccent()
     var focused by rememberSaveable(essential) { mutableStateOf(amounts.lastIndex) }
-    Box(Modifier.fillMaxWidth().height(if (essential) 72.dp else 116.dp)) {
+    Box(Modifier.fillMaxWidth().height(if (essential) 86.dp else 116.dp)) {
         Canvas(Modifier.matchParentSize()) {
             val slot = size.width / amounts.size
             fun y(cents: Long) = size.height * ((upper.toDouble() - cents) / (upper.toDouble() - lower)).toFloat()
@@ -342,7 +342,7 @@ internal fun HomeForecastChart(budget: MonthlyBudget, essential: Boolean = false
         }
         Row(Modifier.matchParentSize()) {
             amounts.forEachIndexed { index, (label, cents) ->
-                Box(Modifier.weight(1f).height(if (essential) 72.dp else 116.dp).clickable { focused = index }.semantics {
+                Box(Modifier.weight(1f).height(if (essential) 86.dp else 116.dp).clickable { focused = index }.semantics {
                     contentDescription = "$label, ${formatMoney(cents)}"
                     selected = index == focused
                 })

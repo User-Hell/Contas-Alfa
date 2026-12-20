@@ -624,9 +624,9 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         contentAlignment = Alignment.TopCenter,
     ) {
         val linha = br.com.contasalfa.app.LocalLinha.current
-        val diameter = if (linha) (maxWidth * .69f).coerceAtMost(232.dp)
+        val diameter = if (linha) (maxWidth * .72f).coerceAtMost(242.dp)
             else (maxWidth * .68f).coerceAtMost(212.dp)
-        val avatarSize = diameter * if (linha) .46f else .78f
+        val avatarSize = diameter * if (linha) .49f else .78f
         Box(Modifier.size(diameter, diameter * (if (linha) .875f else .90f)), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
                 val unit = size.width / 232f

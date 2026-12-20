@@ -140,6 +140,10 @@ internal fun CalendarHabits(
     }
     SectionCard {
         Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
+        if (habits != null && habits.total.entries.isNotEmpty()) {
+            OverviewLine("Total no período", "${habits.total.count} aquisições", formatMoney(habits.total.total))
+            HabitFlow(habits.total)
+        }
         Text("Aquisições registradas em Compras, na data da aquisição.")
         onOpenDiagnostics?.let { TextButton(onClick = it) { Text("Explorar diagnósticos desta competência") } }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -215,6 +219,47 @@ internal fun CalendarHabits(
             }
         }
     }
+}
+
+@Composable
+private fun HabitFlow(day: HabitDay) {
+    val products = day.entries.flatMap { it.productCosts }.filter { it.cents > 0L }
+    if (products.isEmpty()) return
+    val categories = products.groupBy { it.category }.mapValues { it.value.sumOf { cost -> cost.cents } }
+    val stores = products.groupBy { it.store ?: "Sem loja" }.mapValues { it.value.sumOf { cost -> cost.cents } }
+    val sum = products.sumOf { it.cents }.toFloat()
+    val colors = listOf(0xFF377A68, 0xFFD4AB53, 0xFF6AB4A6, 0xFF9781CC, 0xFFD6748E, 0xFF6998CE)
+    OverviewLine("Categorias", "", "Lojas")
+    val description = products.joinToString("; ") { "${it.category} → ${it.store ?: "Sem loja"}: ${formatMoney(it.cents)}" }
+    Canvas(Modifier.fillMaxWidth().height(158.dp).semantics { contentDescription = description }) {
+        fun starts(group: Map<String, Long>): MutableMap<String, Float> {
+            var position = 0f
+            return group.mapValues { (_, value) -> position.also { position += size.height * (value / sum) } }.toMutableMap()
+        }
+        val left = starts(categories)
+        val right = starts(stores)
+        val w = size.width
+        products.forEach { cost ->
+            val category = cost.category
+            val store = cost.store ?: "Sem loja"
+            val a = left.getValue(category)
+            val b = right.getValue(store)
+            val h = size.height * (cost.cents / sum)
+            val tint = androidx.compose.ui.graphics.Color(colors[categories.keys.indexOf(category) % colors.size])
+            val band = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, a)
+                cubicTo(w * .48f, a, w * .52f, b, w, b)
+                lineTo(w, b + h)
+                cubicTo(w * .52f, b + h, w * .48f, a + h, 0f, a + h)
+                close()
+            }
+            drawPath(band, tint.copy(alpha = .77f))
+            left[category] = a + h
+            right[store] = b + h
+        }
+    }
+    categories.forEach { (label, value) -> OverviewLine(label, "", formatMoney(value)) }
+    stores.forEach { (label, value) -> OverviewLine(label, "Loja", formatMoney(value)) }
 }
 
 @Composable

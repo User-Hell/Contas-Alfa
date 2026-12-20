@@ -124,13 +124,13 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             error = if (palette == ReferencePalette.SHOPPING) Color(0xFFF28B9C) else current.error,
             primary = when (palette) {
                 ReferencePalette.SHOPPING -> Color(0xFFECEEF2)
-                ReferencePalette.GOALS -> Color(0xFFAABEFF)
+                ReferencePalette.GOALS -> Color(0xFF60D7AC)
                 ReferencePalette.VIOLET -> Color(0xFFE9D5FF)
                 else -> current.primary
             },
             onPrimary = if (palette == ReferencePalette.GOALS) Color(0xFF101830) else if (palette == ReferencePalette.SHOPPING) Color(0xFF0E0F11) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
-            primaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFF26304B) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
-            onPrimaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFFD5DDFF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
+            primaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFF263B34) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
+            onPrimaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFFB9F9DF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),
         content = {
             CompositionLocalProvider(
@@ -173,6 +173,7 @@ internal fun FinanceScreen(
 @Composable
 internal fun FinanceCard(
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -182,8 +183,8 @@ internal fun FinanceCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(LocalModuleSpacing.current),
+            modifier = Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else LocalModuleSpacing.current),
             content = content,
         )
     }

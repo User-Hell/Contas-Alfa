@@ -44,7 +44,7 @@ internal fun PlanComparison(
             Text("Planejamento × Realidade", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             if (edit != null) androidx.compose.material3.FilledTonalButton(onClick = edit) { Text("Ajustar plano") }
         }
-        FilterChipRow(listOf("Categorias", "Resumo", "Fixos", "Variáveis", "Entradas"), setOf(filter)) { filter = it }
+        AlfaSegments(listOf("Categorias", "Resumo"), if (filter == 0) 0 else 1) { filter = it }
         Text("No plano", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall)
         if (rows.isEmpty()) ArcanumEmptyMessage("Não há limite definido para esta comparação.")
         val range = rows.maxOfOrNull { kotlin.math.abs(it.actual.toDouble() - it.planned) }?.coerceAtLeast(1.0) ?: 1.0
@@ -55,8 +55,9 @@ internal fun PlanComparison(
                 (difference > 0.0) == row.income -> positive
                 else -> colors.error
             }
-            Text(row.name, style = MaterialTheme.typography.labelLarge)
-            Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                Canvas(Modifier.weight(2f).height(22.dp)) {
                 val y = size.height / 2
                 val x = size.width / 2
                 val end = x + (x - 5.dp.toPx()) * (difference / range).toFloat()
@@ -64,13 +65,24 @@ internal fun PlanComparison(
                 drawLine(colors.outline, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 drawLine(tint, Offset(x, y), Offset(end, y), 5.dp.toPx(), StrokeCap.Round)
                 drawCircle(tint, 4.dp.toPx(), Offset(end, y))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Plano " + formatMoney(row.planned), style = MaterialTheme.typography.labelSmall)
-                Text("Real " + formatMoney(row.actual), color = tint, style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
         Text("À esquerda, valores abaixo do plano. À direita, acima do plano.", style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant)
+        FilterChipRow(listOf("Categorias", "Resumo", "Fixos", "Variáveis", "Entradas"), setOf(filter)) { filter = it }
+        rows.forEach { row ->
+            var open by rememberSaveable(row.name) { mutableStateOf(false) }
+            Surface(onClick = { open = !open }, color = colors.surface, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    val delta = row.actual - row.planned
+                    OverviewLine((if (open) "⌄ " else "› ") + row.name, "", (if (delta > 0) "+" else "") + formatMoney(delta))
+                    if (open) {
+                        OverviewLine("Plano", "", formatMoney(row.planned))
+                        OverviewLine("Real", "", formatMoney(row.actual))
+                    }
+                }
+            }
+        }
     }
 }

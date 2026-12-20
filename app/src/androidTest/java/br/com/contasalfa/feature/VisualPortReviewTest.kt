@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isDialog
 import br.com.contasalfa.data.captureArcanumRoute
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
@@ -459,14 +462,19 @@ class VisualPortReviewTest {
             br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
         val repo = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
         val id = br.com.contasalfa.data.EMERGENCY_RESERVE_ID
-        val account = ReserveAccount(id, "Reserva de emergência", 720000L, 30000L, "HIGH", "ACTIVE", 420000L,
+        val account = ReserveAccount(id, "Reserva de emergência", 720000L, 40000L, "HIGH", "ACTIVE", 480000L, temporaryMonthlyCents = 60000L,
             essentialMonthlyCents = 120000L)
         try {
             runBlocking {
                 db.reserveLedgerDao().save(account)
                 db.reserveLedgerDao().insert(listOf(
-                    ReserveMovement("opening", id, december.atDay(1).toEpochDay(), 420000L),
-                    ReserveMovement("withdrawal", id, december.atDay(2).toEpochDay(), -60000L),
+                    ReserveMovement("opening", id, december.minusMonths(5).atDay(2).toEpochDay(), 360000L),
+                    ReserveMovement("august", id, december.minusMonths(4).atDay(8).toEpochDay(), 50000L),
+                    ReserveMovement("september", id, december.minusMonths(3).atDay(7).toEpochDay(), 30000L),
+                    ReserveMovement("october", id, december.minusMonths(2).atDay(5).toEpochDay(), 40000L),
+                    ReserveMovement("november", id, december.minusMonths(1).atDay(18).toEpochDay(), -100000L),
+                    ReserveMovement("deposit", id, december.atDay(2).toEpochDay(), 40000L),
+                    ReserveMovement("withdrawal", id, december.atDay(10).toEpochDay(), -60000L),
                 ))
             }
             renderReference(AppTab.PLANNING) {
@@ -483,15 +491,26 @@ class VisualPortReviewTest {
                 compose.onNodeWithText(label).performScrollTo().performClick()
                 compose.onNodeWithText(title).assertIsDisplayed()
                 captureArcanumRoute(index, "reserve-$index")
-                compose.onNodeWithContentDescription("Fechar painel").performClick()
+                compose.onNode(hasContentDescription("Voltar") and hasAnyAncestor(isDialog())).performClick()
                 compose.waitForIdle()
             }
             sheet("Histórico da reserva", "Movimentações da reserva", 135)
-            sheet("Ajustar objetivo", "Objetivo da reserva", 136)
+            sheet("Ajustar objetivo", "Objetivo de Proteção", 136)
             sheet("Ajustar recomposição", "Plano de recomposição", 137)
             compose.onNodeWithText("Editar despesas essenciais").performScrollTo().performClick()
             compose.onNodeWithText("Despesas essenciais").assertIsDisplayed()
             captureArcanumRoute(138, "essential-costs")
+            runBlocking {
+                val dao = db.reserveLedgerDao()
+                repo.configureRecovery(account, 60000L, fullTarget = true, end = false)
+                val full = checkNotNull(dao.account(id))
+                check(full.referenceCents == 720000L && full.temporaryMonthlyCents == 60000L)
+                check(dao.balance(id) == 360000L)
+                repo.configureRecovery(full, null, fullTarget = false, end = true)
+                val ended = checkNotNull(dao.account(id))
+                check(ended.referenceCents == null && ended.temporaryMonthlyCents == null)
+                check(ended.monthlyCents == 40000L && dao.balance(id) == 360000L)
+            }
         } finally {
             showContent {}
             compose.waitForIdle()

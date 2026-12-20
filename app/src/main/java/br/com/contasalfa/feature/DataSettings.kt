@@ -210,12 +210,12 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 usage?.let { storage ->
                     val colors = MaterialTheme.colorScheme
                     val entries = listOf(Triple("Banco local", storage.database, colors.primary),
-                        Triple("Arquivos do aplicativo", storage.files, colors.tertiary),
-                        Triple("Cache", storage.cache, colors.secondary))
+                        Triple("Arquivos do aplicativo", storage.files, androidx.compose.ui.graphics.Color(0xFF8463E6)),
+                        Triple("Cache", storage.cache, androidx.compose.ui.graphics.Color(0xFFD49429)))
                     val total = entries.sumOf { it.second }
                     Text(android.text.format.Formatter.formatShortFileSize(context, total),
                         style = MaterialTheme.typography.headlineSmall)
-                    if (total > 0) Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
+                    if (total > 0) Row(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape)) {
                         entries.forEach { (_, bytes, color) ->
                             if (bytes > 0) Box(Modifier.weight((bytes.toDouble() / total).toFloat()).fillMaxHeight().background(color))
                         }
@@ -416,19 +416,15 @@ private fun BackupAction(
     title: String, supporting: String, icon: ImageVector, enabled: Boolean, modifier: Modifier,
     onClick: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val primary = icon == Icons.Default.KeyboardArrowUp
     Surface(onClick = onClick, enabled = enabled, modifier = modifier,
-        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(supporting, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        shape = MaterialTheme.shapes.large, color = if (primary) colors.primary else colors.surfaceContainerHigh,
+        contentColor = if (primary) colors.onPrimary else colors.onSurface) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center) {
+            Icon(icon, supporting, modifier = Modifier.size(18.dp))
+            Text(title, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

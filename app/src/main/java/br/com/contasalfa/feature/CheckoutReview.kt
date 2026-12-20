@@ -335,7 +335,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text(if (selectedCount == 1) "1 item selecionado" else "$selectedCount itens selecionados",
                   style = MaterialTheme.typography.labelMedium)
-              Text("Quer lançar o gasto?", style = MaterialTheme.typography.bodySmall)
+              Text("Quer lançar o gasto?", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
               listOf(false to "Só marcar como comprado", true to "Marcar e lançar nas finanças").forEach { (value, label) ->
                   Row(Modifier.fillMaxWidth().selectable(record == value, enabled = !busy,
                       role = androidx.compose.ui.semantics.Role.RadioButton) { record = value }.heightIn(min = 48.dp),
@@ -345,7 +345,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                   }
               }
           }
-          FinanceCard {
+          FinanceCard(compact = true) {
             var paymentMenu by remember { mutableStateOf(false) }
             Text("Como foi pago?", style = MaterialTheme.typography.labelLarge)
             Box {

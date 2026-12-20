@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.filled.MoreVert
@@ -311,11 +312,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 Column(Modifier.width(96.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
                     selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
                 }), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(19.dp))
+                    Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(19.dp))
                         .background(colors.surfaceVariant)
                         .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(19.dp)) else Modifier),
                         contentAlignment = Alignment.Center) {
-                        val fill = roleColor(ColorRole.GOAL, listOf(colors.primary,
+                        val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
                             androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
                         if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
                             .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
@@ -456,11 +457,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         style = MaterialTheme.typography.labelLarge)
                 }
                 ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents),
-                    Modifier.size(70.dp, 82.dp))
+                    Modifier.size(100.dp, 116.dp))
             }
         }
         AccountProgress(reserve)
-        ArcanumActionRow("Histórico da reserva") { showHistory = true }
+
     }
     if (emergencyOnly && reserve != null) {
         val account = reserve.account
@@ -469,15 +470,15 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
             val months = replenishment.estimatedMonths(reserve.savedCents, monthly)
             SectionCard {
-                Text("Recompor proteção", style = MaterialTheme.typography.titleMedium)
-                OverviewLine("Antes da retirada", "", formatMoney(reference))
-                OverviewLine("Proteção atual", "", formatMoney(reserve.savedCents))
-                OverviewLine("Falta recompor", "", formatMoney(replenishment.deficitCents(reserve.savedCents)))
-                OverviewLine("Aporte vigente", "", formatMoney(monthly))
-                Text(months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
-                    ?: "Sem previsão pelo aporte vigente")
-                ReserveRecoveryChart(replenishment.trajectory(reserve.savedCents, monthly))
-                androidx.compose.material3.FilledTonalButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recompor proteção", Modifier.weight(1f), color = androidx.compose.ui.graphics.Color(0xFFFFD16B), style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição", style = MaterialTheme.typography.labelSmall) }
+                }
+                Text("Faltam ${formatMoney(replenishment.deficitCents(reserve.savedCents))} para voltar à proteção anterior (${formatMoney(reference)}).",
+                    style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.LinearProgressIndicator(progress = { limitUsageRatio(reserve.savedCents, reference).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                OverviewLine("Aporte vigente", months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
+                    ?: "Sem previsão pelo aporte vigente", formatMoney(monthly))
             }
         }
         SectionCard {
@@ -494,6 +495,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
 
     if (emergencyOnly && reserve != null) {
+        ArcanumActionRow("Histórico da reserva") { showHistory = true }
         ReserveEvolution("Evolução da proteção", history, reserve.account.id, month, financialMonthStart)
         val confirmations by repository.costHistory.collectAsStateWithLifecycle(emptyList())
         var showCostHistory by rememberSaveable { mutableStateOf(false) }
@@ -537,12 +539,15 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
             var removePhoto by rememberSaveable(detailId) { mutableStateOf(false) }
             SectionCard {
-                bitmap?.let { Image(it, "Foto da meta", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Fit) }
-                TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
-                    Text(if (photo == null) "Adicionar foto da meta" else "Trocar foto da meta")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(onClick = { picker.launch("image/*") }, enabled = !busy, modifier = Modifier.size(76.dp),
+                        shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        if (bitmap != null) Image(bitmap, "Trocar foto da meta", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        else Box(contentAlignment = Alignment.Center) { Text("+ Foto", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    Column(Modifier.weight(1f)) { AccountProgress(detail) }
                 }
                 if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto da meta") }
-                AccountProgress(detail)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
             if (removePhoto) androidx.compose.material3.AlertDialog(
@@ -576,11 +581,14 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     focusedEditor?.let { action ->
         val value = if (action == "goal") goals.firstOrNull { it.account.id == detailId } else reserve
         if (value != null) key(action, value.account.id) {
-            ContributionPlanEditor(action, value, month, busy, error, { if (!busy) focusedEditor = null }) { cents, deadline ->
+            ContributionPlanEditor(action, value, value.account.effectiveEssentialCost(period), busy, error,
+                close = { if (!busy) focusedEditor = null },
+                configureRecovery = { temporary, fullTarget, end ->
+                    write({ focusedEditor = null }) { repository.configureRecovery(value.account, temporary, fullTarget, end) }
+                }) { cents, deadline, habitual ->
                 write({ focusedEditor = null }) {
                     when (action) {
-                        "target" -> repository.setEmergencyTarget(checkNotNull(cents))
-                        "replenish" -> repository.setTemporaryContribution(cents)
+                        "target" -> repository.setEmergencyTarget(checkNotNull(cents), habitual)
                         else -> repository.saveContributionPlan(value.account.id, cents ?: 0L, deadline)
                     }
                 }
@@ -703,16 +711,19 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     balance.account.id to (balance.account.name to goalContributionPace(balance.account.monthlyCents, net))
                 }
         }
-        ArcanumSheet(onDismissRequest = { showHistory = false }, title = { Text(if (emergencyOnly) "Movimentações da reserva" else "Histórico de movimentos") }, text = {
+        ReserveDestination(emergencyOnly, onDismissRequest = { showHistory = false }, title = { Text(if (emergencyOnly) "Movimentações da reserva" else "Histórico de movimentos") }, text = {
             val period = FinancialMonth(month, financialMonthStart)
             val monthEntries = movements.filter { LocalDate.ofEpochDay(it.epochDay) in period }
             val totals = remember(monthEntries) { reserveMonthlyTotals(monthEntries.map { it.cents }) }
-            FinanceCard {
+            var query by rememberSaveable { mutableStateOf("") }
+            if (emergencyOnly) AlfaField(query, { query = it }, { Text("Buscar movimento ou data…") }, singleLine = true)
+            @Composable fun totalsCard() = FinanceCard {
                 Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
                 Text(formatMoney(totals.net), style = MaterialTheme.typography.headlineMedium)
                 OverviewLine("Aportes brutos", "", formatMoney(totals.deposits))
                 OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))
             }
+            if (!emergencyOnly) totalsCard()
             if (rhythmByGoal.isNotEmpty()) Text("Ritmo em até três meses completos anteriores")
             rhythmByGoal.values.forEach { (name, pace) ->
                 val label = when (pace) {
@@ -727,9 +738,29 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             if (movements.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             var kind by rememberSaveable { mutableIntStateOf(0) }
             AlfaSegments(listOf("Todas", "Aportes", "Retiradas"), kind) { kind = it }
-            val visibleMovements = movements.filter { kind == 0 || if (kind == 1) it.cents > 0L else it.cents < 0L }
+            val visibleMovements = movements.filter {
+                val date = LocalDate.ofEpochDay(it.epochDay)
+                val label = if (it.cents > 0) "Aporte" else "Retirada"
+                (kind == 0 || if (kind == 1) it.cents > 0L else it.cents < 0L) &&
+                    "$label $date ${date.dayOfMonth}/${date.monthValue}/${date.year} ${monthLabel(YearMonth.from(date))} ${formatMoney(kotlin.math.abs(it.cents))}".contains(query.trim(), true)
+            }
             if (visibleMovements.isEmpty() && movements.isNotEmpty()) ArcanumEmptyMessage("Sem movimentos neste filtro.")
-            visibleMovements.forEach { movement ->
+            if (emergencyOnly) {
+                visibleMovements.sortedByDescending { it.epochDay }.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) }
+                    .forEach { (date, entries) ->
+                        val net = reserveMonthlyTotals(entries.map { it.cents }).net
+                        OverviewLine(monthLabel(date).uppercase(), "", formatMoney(net))
+                        entries.forEach { item ->
+                            val day = LocalDate.ofEpochDay(item.epochDay)
+                            FinanceCard {
+                                OverviewLine(if (item.cents > 0) "↑  Aporte" else "↓  Retirada",
+                                    day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.forLanguageTag("pt-BR"))),
+                                    (if (item.cents > 0) "+ " else "− ") + formatMoney(kotlin.math.abs(item.cents)))
+                            }
+                        }
+                    }
+                totalsCard()
+            } else visibleMovements.forEach { movement ->
                 val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()
                 OverviewLine(name, "${LocalDate.ofEpochDay(movement.epochDay)} · ${if (movement.cents > 0) "Aporte" else "Retirada"}",
                     formatMoney(kotlin.math.abs(movement.cents)))

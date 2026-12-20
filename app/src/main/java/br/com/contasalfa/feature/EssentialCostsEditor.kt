@@ -43,8 +43,20 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         FinanceCard {
             Text("Custo essencial mensal", style = MaterialTheme.typography.labelMedium)
             Text(total?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineLarge)
-            Text(monthLabel(period.competence), style = MaterialTheme.typography.bodySmall)
+            if (total != null && total > 0L) {
+                Row(Modifier.fillMaxWidth().height(9.dp)) {
+                    costs.activeIn(period).filter { it.cents > 0 }.forEachIndexed { i, cost ->
+                        Surface(Modifier.weight(cost.cents.toFloat()).fillMaxHeight(),
+                            color = androidx.compose.ui.graphics.Color(listOf(0xFF5CD3A3, 0xFF88AAFF, 0xFFCE9DFF, 0xFFEDCE78, 0xFFFF909D)[i % 5])) {}
+                    }
+                }
+                OverviewLine("Objetivo atual", monthLabel(period.competence), formatMoney(account.targetCents))
+                reserveCoverageMonths(account.targetCents, total)?.let {
+                    OverviewLine("Autonomia desejada", "", "${it.toPlainString().replace('.', ',')} meses")
+                }
+            } else Text(monthLabel(period.competence), style = MaterialTheme.typography.bodySmall)
         }
+        Text("Despesas consideradas · ${names.size}", style = MaterialTheme.typography.titleMedium)
         names.indices.forEach { index ->
             FinanceCard {
                 val sourceId = sourceIds[index]

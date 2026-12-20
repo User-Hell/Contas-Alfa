@@ -88,15 +88,23 @@ internal fun PlanEditor(
                 }
                 if (budget.plannedIncomeCents > 0L) {
                     val ratio = limitUsageRatio(total, budget.plannedIncomeCents)
-                    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(progress = { ratio.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize(),
                             color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error else incomeAccent())
                         Text("${(ratio * 100).toInt()}%")
                     }
                 }
             }
-            OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
-            OverviewLine("Total planejado", "", formatMoney(total))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("Entradas previstas", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Total planejado", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(total), style = MaterialTheme.typography.titleSmall)
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {

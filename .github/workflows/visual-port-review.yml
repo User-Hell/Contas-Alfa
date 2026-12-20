@@ -85,6 +85,14 @@ jobs:
             esac
           done
 
+      - name: Capturar destinos com histórico no pacote descartável
+        run: |
+          set -euo pipefail
+          adb shell pm clear br.com.contasalfa.cadastros.test
+          adb shell am instrument -w -r -e visualFixture disposable -e class br.com.contasalfa.data.PopulatedRouteInventoryTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee populated.txt | grep -vE "ARC_ROUTE=([0-9]+) (home-layout|tools-menu|transaction-detail-list|tool-frequent|chart-unused|tool-due|tool-plan|transaction|registration-category|cards |lists |planning |calendar-unused|edit-monthly-plan|monthly-overview|emergency-reserve|financial-goals|product-detail|checkout |checkout-confirm|home |planning-records)"
+          grep -F 'OK (1 test)' populated.txt
+          cat populated.txt >> features.txt
+          adb shell pm clear br.com.contasalfa.cadastros.test
       - name: Indexar as 45 rotas da conferência
         run: python3 .github/scripts/collect-routes.py
 

@@ -84,6 +84,7 @@ internal fun SettingsScreen(
     onAgendaList: (Boolean) -> Unit = {},
     dataSettings: @Composable () -> Unit = {},
     onOpenData: (() -> Unit)? = null,
+    onOpenFixed: (() -> Unit)? = null,
     onOpenStorage: (() -> Unit)? = null,
     onOpenExports: (() -> Unit)? = null,
     onAddCategory: (() -> Unit)? = null,
@@ -142,8 +143,13 @@ internal fun SettingsScreen(
                         enabled = financialMonthStart < 31) { Text("+") }
                 }
             }
-            onAddCategory?.let { ArcanumActionRow("Categorias", it) }
-            onOpenDiagnostics?.let { ArcanumActionRow("Análises e diagnóstico", it) }
+            FinanceCard(compact = true) {
+                onOpenFixed?.let { SettingsDestination("Compromissos financeiros", "Fixos e recorrências", it) }
+                onAddCategory?.let { SettingsDestination("Categorias", "Despesas e receitas", it) }
+                onOpenDiagnostics?.let { SettingsDestination("Análises e diagnóstico", "Indicadores e sensibilidade", it) }
+                onOpenNavigation?.let { SettingsDestination("Interface e acessibilidade", "Navegação e nomes dos destinos", it) }
+                onOpenStorage?.let { SettingsDestination("Dados e utilitários", "Armazenamento e diagnóstico", it) }
+            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         return
@@ -157,7 +163,7 @@ internal fun SettingsScreen(
                 FinanceCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(96.dp), framed = false, style = avatar)
+                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(108.dp), framed = false, style = avatar)
                         Text(phrase, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         expressionEditor?.let { open ->
                             androidx.compose.material3.Button(onClick = { sheet = null; open(presentation.expression) }) {
@@ -223,10 +229,10 @@ internal fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                         }
                         Text(when (option) {
-                            HomeLayout.ESSENTIAL -> "Saldo, previsão do mês e principais compromissos."
-                            HomeLayout.BENTO -> "Fatura, vencimentos e indicadores em blocos."
-                            HomeLayout.AGENDA -> "Calendário e compromissos do mês."
-                            HomeLayout.ANALYTICAL -> "Fluxo, limites e comparações financeiras."
+                            HomeLayout.ESSENTIAL -> "Saldo em destaque, Kyu, previsão do mês, atalhos e compromissos."
+                            HomeLayout.BENTO -> "Fatura, vencimentos e indicadores em blocos compactos para acompanhar o mês."
+                            HomeLayout.AGENDA -> "Calendário mensal com compromissos e vencimentos por dia."
+                            HomeLayout.ANALYTICAL -> "Fluxo, limites e comparações financeiras para acompanhar tendências do mês."
                         }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -376,7 +382,7 @@ private data class SettingItem(
 private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, dark: Boolean) {
     val tint = if (dark) item.accent else androidx.compose.ui.graphics.lerp(item.accent, Color.Black, .56f)
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = item.open)
-        .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(item.title, color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -470,11 +476,11 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                         Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp), color = shell.surface,
                             border = BorderStroke(1.dp, if (seed == color) shell.primary else shell.outlineVariant)) {
-                            Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.Start,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    listOf(sample.background, sample.surface, sample.primary, sample.onSurface).forEach { swatch ->
-                                        Surface(color = swatch, shape = CircleShape, modifier = Modifier.size(17.dp)) {}
+                                    listOf(sample.background, sample.surfaceVariant, sample.primary).forEach { swatch ->
+                                        Surface(color = swatch, shape = CircleShape, modifier = Modifier.size(20.dp)) {}
                                     }
                                 }
                                 Text(name, style = MaterialTheme.typography.labelMedium)

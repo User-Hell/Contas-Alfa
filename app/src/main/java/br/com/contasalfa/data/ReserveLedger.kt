@@ -231,9 +231,9 @@ internal class ReserveLedgerRepository(
         save(account.copy(monthlyCents = monthly, desiredMonth = desiredMonth))
     }
 
-    suspend fun setEmergencyTarget(cents: Long) = database.withTransaction {
+    suspend fun setEmergencyTarget(cents: Long, monthly: Long? = null) = database.withTransaction {
         val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
-        save(account.copy(targetCents = cents))
+        save(account.copy(targetCents = cents, monthlyCents = monthly ?: account.monthlyCents))
     }
 
     suspend fun setTemporaryContribution(cents: Long?) = database.withTransaction {
@@ -241,6 +241,19 @@ internal class ReserveLedgerRepository(
         require(account.referenceCents != null) { "A reserva não está em recomposição." }
         save(account.copy(temporaryMonthlyCents = cents))
     }
+
+    suspend fun configureRecovery(expected: ReserveAccount, temporary: Long?, fullTarget: Boolean, end: Boolean) =
+        database.withTransaction {
+            val account = requireNotNull(dao.account(EMERGENCY_RESERVE_ID))
+            require(account == expected && account.referenceCents != null) {
+                "A reserva mudou. Reabra o plano para conferir os valores."
+            }
+            require(end || temporary == null || temporary in 0L..MAX_AMOUNT_CENTS)
+            val target = if (fullTarget) account.targetCents else checkNotNull(account.referenceCents)
+            val remaining = !end && dao.balance(account.id) < target
+            dao.save(account.copy(referenceCents = target.takeIf { remaining },
+                temporaryMonthlyCents = temporary.takeIf { remaining }))
+        }
 
     suspend fun changeGoalStatus(id: String, expected: GoalStatus, target: GoalStatus) = database.withTransaction {
         require(id != EMERGENCY_RESERVE_ID)

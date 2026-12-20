@@ -231,7 +231,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     product.Block(index) {
                         when (index) {
                             0 -> {
-                                Box(Modifier.fillMaxWidth().height(204.dp).clip(RoundedCornerShape(18.dp))
+                                Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(18.dp))
                                     .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
                                     if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else ReferenceItemGlyph(detail.name, Modifier.size(48.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
@@ -940,7 +940,7 @@ internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.
 private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy: Boolean, review: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val remaining = available?.minus(total)
-    FinanceCard {
+    FinanceCard(compact = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary), CircleShape))

@@ -42,20 +42,20 @@ internal fun ProtectionShield(progress: Float, modifier: Modifier = Modifier.siz
                 close()
             }
             val edge = 112f - 108f * progress.coerceIn(0f, 1f)
-            drawPath(outline, colors.tertiary.copy(alpha = .12f))
+            drawPath(outline, colors.primary.copy(alpha = .12f))
             clipPath(outline) {
                 if (edge < 112f) {
-                    drawRect(Brush.verticalGradient(listOf(colors.tertiary.copy(alpha = .85f),
-                        colors.tertiary.copy(alpha = .32f)), edge, 112f), Offset(0f, edge),
+                    drawRect(Brush.verticalGradient(listOf(colors.primary.copy(alpha = .85f),
+                        colors.primary.copy(alpha = .32f)), edge, 112f), Offset(0f, edge),
                         androidx.compose.ui.geometry.Size(100f, 112f - edge))
-                    drawLine(colors.tertiary, Offset(0f, edge), Offset(100f, edge), 1.5f)
+                    drawLine(colors.primary, Offset(0f, edge), Offset(100f, edge), 1.5f)
                 }
             }
-            drawPath(outline, colors.tertiary, style = Stroke(2.2f))
-            drawRoundRect(colors.surface, Offset(39f, 50f), androidx.compose.ui.geometry.Size(22f, 18f),
+            drawPath(outline, colors.primary, style = Stroke(2.2f))
+            drawRoundRect(colors.onSurface, Offset(57f, 81f), androidx.compose.ui.geometry.Size(36f, 28f),
                 androidx.compose.ui.geometry.CornerRadius(4f))
-            drawArc(colors.surface, 180f, 180f, false, Offset(43f, 41f),
-                androidx.compose.ui.geometry.Size(14f, 20f), style = Stroke(3f))
+            drawArc(colors.onSurface, 180f, 180f, false, Offset(64f, 65f),
+                androidx.compose.ui.geometry.Size(22f, 34f), style = Stroke(5f))
         }
     }
 }

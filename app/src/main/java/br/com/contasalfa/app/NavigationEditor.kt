@@ -24,23 +24,22 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
     }
     FinanceScreen(title = null) {
         br.com.contasalfa.feature.ArcanumInternalHeader("Personalizar Navegação", back)
-        AlfaSegments(listOf("Barra integrada", "Barra flutuante"), if (options.floating) 1 else 0) {
-            encoded = options.copy(floating = it == 1).encode()
+        AlfaSegments(listOf("Barra flutuante", "Barra integrada"), if (options.floating) 0 else 1) {
+            encoded = options.copy(floating = it == 0).encode()
         }
         FinanceCard {
-            Text("Destinos ativos", style = MaterialTheme.typography.titleMedium)
-            Text("De 3 a 5 destinos", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Destinos ativos (3–5 · Home obrigatória)", style = MaterialTheme.typography.titleSmall)
             options.tabs.forEachIndexed { index, tab ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(tab.icon, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(10.dp))
                     Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    if (tab == AppTab.HOME) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text("Obrigatório", Modifier.padding(5.dp), style = MaterialTheme.typography.labelSmall)
+                    }
                     IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
                         modifier = Modifier.semantics { contentDescription = "Subir ${tab.label}" }) { Text("↑") }
                     IconButton(enabled = index < options.tabs.lastIndex, onClick = { move(index, index + 1) },
                         modifier = Modifier.semantics { contentDescription = "Descer ${tab.label}" }) { Text("↓") }
-                    IconButton(enabled = tab != AppTab.HOME && options.tabs.size > 3,
+                    if (tab != AppTab.HOME) IconButton(enabled = options.tabs.size > 3,
                         onClick = { encoded = options.copy(tabs = options.tabs - tab).encode() },
                         modifier = Modifier.semantics { contentDescription = "Remover ${tab.label} da barra" }) { Text("−") }
                 }

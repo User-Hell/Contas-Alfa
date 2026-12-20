@@ -707,6 +707,7 @@ fun ContasAlfaApp(
                             onAgendaList = model::setAgendaList,
                             onFinancialMonthStart = model::setFinancialMonthStart,
                             onOpenData = { openDetail("backup-settings") },
+                            onOpenFixed = { openDetail(FIXED_CENTER_ROUTE) },
                             onOpenStorage = { openDetail("storage-settings") },
                             onOpenExports = if (br.com.contasalfa.DemoEnvironment.active) null else { { openExtract(overviewMonth, fromReport = true) } },
                             onAddCategory = { model.clearPaymentError(); openDetail("registration-category") },
