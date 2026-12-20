@@ -8,7 +8,10 @@ echo "90ecde080a4467ec0f28ace200bc25e38d425b96a6edb70575d34d8cf4fa8a8b  $apk" | 
 adb install "$apk"
 adb shell cmd uimode night no
 for pkg in br.com.contasalfa br.com.contasalfa.cadastros.test; do
-  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg"
+  adb shell pm path "$pkg"
+  adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg"
+  sleep 2
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/br.com.contasalfa.MainActivity"
   sleep 5
   for screen in home extrato listas planejar visao; do
     file="visual-review/$pkg-$screen"
