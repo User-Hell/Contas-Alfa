@@ -99,7 +99,7 @@ internal enum class ReferencePalette(
 @Composable
 internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () -> Unit) {
     val current = MaterialTheme.colorScheme
-    if (palette == null || (palette != ReferencePalette.SHOPPING && palette != ReferencePalette.GOALS && !br.com.contasalfa.app.LocalReferenceTheme.current)) {
+    if (palette == null || (palette != ReferencePalette.GOALS && !br.com.contasalfa.app.LocalReferenceTheme.current)) {
         content()
         return
     }

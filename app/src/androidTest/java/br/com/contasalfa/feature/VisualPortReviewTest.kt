@@ -208,9 +208,9 @@ class VisualPortReviewTest {
         fixedPaidCount = 2, pendingFixedCount = 4, expectedCreditCents = 99000,
         cashExpenseCents = 182180, statementOutstandingCents = 99000, overdrawnCategoryCount = 1)
 
-    private fun renderReference(tab: AppTab, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun renderReference(tab: AppTab, seed: () -> Int = { br.com.contasalfa.app.DefaultAccent }, content: @androidx.compose.runtime.Composable () -> Unit) {
         showContent {
-            ContasAlfaTheme(dark = false) {
+            ContasAlfaTheme(dark = false, seed = seed()) {
                 Scaffold(bottomBar = { AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) { content() }
                 }
@@ -267,12 +267,23 @@ class VisualPortReviewTest {
                 products.asReversed().forEach { repo.createProduct(it, keys[groups.indexOf(it.category)]) }
             }
             val selectedId = androidx.compose.runtime.mutableStateOf<Long?>(null)
-            renderReference(AppTab.SHOPPING) {
+            val palette = androidx.compose.runtime.mutableStateOf(br.com.contasalfa.app.DefaultAccent)
+            fun checkPalette(name: String) {
+                val before = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+                compose.runOnIdle { palette.value = br.com.contasalfa.app.OriginalAccent }
+                capture(name)
+                val after = compose.onRoot().captureToImage().asAndroidBitmap()
+                check(!before.sameAs(after)) { "A paleta não alterou $name" }
+                compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
+                compose.waitForIdle()
+            }
+            renderReference(AppTab.SHOPPING, seed = { palette.value }) {
                 ShoppingScreen(repo, 281820, detailId = selectedId.value, onBackToHome = {}, onProductDetailChanged = { selectedId.value = it }, onTools = {})
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("CARRINHO · 2 ITENS").fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(formatMoney(60000))[0].assertIsDisplayed()
             capture("15-r5-compras")
+            checkPalette("21-original-compras")
             val view = compose.onNodeWithTag("shopping-view")
             view.assertIsOff().performClick()
             view.assertIsOn()
@@ -291,6 +302,7 @@ class VisualPortReviewTest {
             compose.waitUntil(15000) { compose.onAllNodesWithText("Resumo do carrinho").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("2 de 2 produtos selecionados").assertIsDisplayed()
             capture("20-r5-carrinho")
+            checkPalette("22-original-carrinho")
             val saved = runBlocking { repo.items.first() }
             check(saved.size == 6 && saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
                 .sumOf { it.price ?: 0L } == 60000L)
