@@ -24,6 +24,13 @@ internal object DemoEnvironment {
     fun storageContext(context: Context): Context =
         if (active) context.createDeviceProtectedStorageContext() else context
 
-    fun today(): LocalDate = if (active) referenceDate else LocalDate.now()
+    @Volatile private var visualDate: LocalDate? = null
+
+    internal fun setVisualDate(context: Context, date: LocalDate?) {
+        check(context.applicationContext.packageName == "br.com.contasalfa.cadastros.test" && !active)
+        visualDate = date
+    }
+
+    fun today(): LocalDate = if (active) referenceDate else visualDate ?: LocalDate.now()
     fun month(): YearMonth = YearMonth.from(today())
 }

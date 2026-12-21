@@ -374,117 +374,10 @@ class AppNavigationTest {
 }
 
 class PopulatedRouteInventoryTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val visualClock = br.com.contasalfa.data.SceneClock()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     // Runs last, on the disposable test package provisioned by visual-port-review.
-    private suspend fun populate(app: ContasAlfaApplication) {
-        check(!br.com.contasalfa.DemoEnvironment.active)
-        val today = java.time.LocalDate.now()
-        val current = java.time.YearMonth.from(today)
-        val db = app.database
-        val plans = db.planningDao()
-        val finance = db.financeDao()
-        val start = current.minusMonths(5).toString()
-        app.scenarioStore.save(br.com.contasalfa.finance.FinancialScenario("visual-scenario", "Cenário 01",
-            br.com.contasalfa.finance.ScenarioReference(today.toEpochDay(),
-                (0L..11L).associate { current.plusMonths(it) to 70510L }, startDay = 1),
-            changes = listOf(
-                br.com.contasalfa.finance.ScenarioChange(current, "Compra para o estúdio", -42000L),
-                br.com.contasalfa.finance.ScenarioChange(current.plusMonths(1), "Freela recorrente", 22000L, null),
-                br.com.contasalfa.finance.ScenarioChange(current, "Manutenção", -8000L, enabled = false))))
-        val items = listOf(
-            FixedItem("visual-rent", "Aluguel Apartamento", 75000, false, start, dueDay = 5, category = "Casa & Saúde"),
-            FixedItem("visual-wifi", "Internet Fibra", 10990, false, start, dueDay = 18, category = "Casa & Saúde"),
-            FixedItem("visual-power", "Energia", 18990, false, start, dueDay = 12, category = "Casa & Saúde"),
-            FixedItem("visual-music", "Streaming de Música", 3990, false, start, dueDay = 20, subscription = true, intervalMonths = 1),
-            FixedItem("visual-news", "Revista & Armazenamento", 5490, false, start, dueDay = 27, subscription = true, intervalMonths = 1),
-        )
-        plans.importFixed(items + listOf(
-            FixedItem("visual-salary", "Salário CLT", 440000, true, start, dueDay = 1),
-            FixedItem("visual-freelance", "Freela design", 60000, true, start, dueDay = 25),
-        ))
-        listOf("Alimentação" to LimitIcon.GROCERIES, "Transporte" to LimitIcon.TRANSPORT,
-            "Lazer" to LimitIcon.LEISURE, "Casa & Saúde" to LimitIcon.HEALTH).forEachIndexed { index, (name, icon) ->
-            plans.saveLimit(CategoryLimit(current.toString(), name, listOf(50000L, 30000L, 30000L, 20000L)[index], icon.name))
-        }
-        for (offset in 5 downTo 0) {
-            val month = current.minusMonths(offset.toLong())
-            fun day(n: Int) = month.atDay(n).coerceAtMost(today).toEpochDay()
-            val increment = offset * 1000L
-            finance.insertTransactions(listOf(
-
-                TransactionEntity(24000, "Freela", TransactionType.INCOME, day(7), "Renda"),
-                TransactionEntity(48080 - increment, "Supermercado", TransactionType.EXPENSE, day(16), "Alimentação"),
-                TransactionEntity(18500 + increment, "Cinema", TransactionType.EXPENSE, day(14), "Lazer"),
-                TransactionEntity(21500 - increment, "Combustível", TransactionType.EXPENSE, day(11), "Transporte"),
-                TransactionEntity(19100 + increment, "Farmácia", TransactionType.EXPENSE, day(9), "Casa & Saúde"),
-            ))
-            plans.savePayment(MonthlyPayment(month.toString(), "visual-salary", true, day(1)))
-            items.take(if (offset == 0) 1 else items.size).forEach { item ->
-                plans.savePayment(MonthlyPayment(month.toString(), item.id, true, day(item.dueDay ?: 1)))
-            }
-            val price = listOf(42000L, 42000L, 30000L, 42000L, 28000L, 30000L)[offset]
-            if (offset == 0) {
-                listOf("Suporte" to 18000L, "Cabo" to 6000L).forEachIndexed { i, (name, amount) ->
-                    val id = 9020L + i
-                    db.shoppingDao().insert(ShoppingItem(name, ListKind.SHOPPING, amount,
-                        if (i == 0) "Escritório" else "Setup & Games", ListPriority.MEDIUM,
-                        if (i == 0) "Loja online" else "Loja física", "", "", id = id))
-                    app.shoppingRepository.confirmCheckout(CheckoutConfirmation("visual-extra-$i", mapOf(id to amount),
-                        0, 0, amount, emptyList(), emptyMap(), java.time.LocalDate.ofEpochDay(day(6 + i)), false))
-                }
-            }
-            val product = 9000L + offset
-            db.shoppingDao().insert(ShoppingItem(listOf("Fone", "Caixa de som", "Mesa", "Teclado", "Luminária", "Monitor")[offset],
-                ListKind.SHOPPING, price, listOf("Áudio", "Áudio", "Casa", "Escritório", "Casa", "Setup & Games")[offset],
-                ListPriority.MEDIUM, if (offset % 2 == 0) "Loja física" else "Loja online", "", "", id = product))
-            app.shoppingRepository.confirmCheckout(CheckoutConfirmation("visual-order-$offset", mapOf(product to price),
-                0, 0, price, emptyList(), emptyMap(), java.time.LocalDate.ofEpochDay(day(8)), false))
-        }
-    }
-
-    private fun verifyReminderPicker(activity: MainActivity) {
-        val app = activity.application as ContasAlfaApplication
-        val tools = app.financeTools
-        val initial = tools.settings.value
-        val prefs = app.getSharedPreferences("finance_tools", android.content.Context.MODE_PRIVATE)
-        val key = br.com.contasalfa.tools.REMINDER_MINUTE_KEY
-        val saved = prefs.all[key] as? Int
-        val label = initial.reminderMinute?.let {
-            "%02d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60)
-        } ?: "Definir horário"
-        try {
-            compose.onNodeWithText(label).revealControl().performClick()
-            compose.waitForIdle()
-            androidx.test.espresso.Espresso.onView(
-                androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.TimePicker::class.java)
-            ).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(object : androidx.test.espresso.ViewAction {
-                override fun getConstraints() = androidx.test.espresso.matcher.ViewMatchers.isDisplayed()
-                override fun getDescription() = "Escolher 16:37 no relógio do Android"
-                override fun perform(controller: androidx.test.espresso.UiController, view: android.view.View) {
-                    val picker = view as android.widget.TimePicker
-                    picker.hour = 16
-                    picker.minute = 37
-                    controller.loopMainThreadUntilIdle()
-                }
-            })
-            androidx.test.espresso.Espresso.onView(
-                androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1)
-            ).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(androidx.test.espresso.action.ViewActions.click())
-            compose.onNodeWithText("16:37").performScrollTo().assertIsDisplayed()
-            assertEquals(initial.copy(reminderMinute = 997), tools.settings.value)
-            if (!br.com.contasalfa.DemoEnvironment.active) assertEquals(997, prefs.getInt(key, -1))
-        } finally {
-            compose.runOnIdle {
-                if (!br.com.contasalfa.DemoEnvironment.active) {
-                    if (saved == null) prefs.edit().remove(key).apply()
-                    else prefs.edit().putInt(key, saved).apply()
-                }
-                tools.settings.value = initial
-            }
-        }
-    }
-
     @Test
     fun visualRouteInventoryOnIsolatedBuild() {
         val activity = compose.activity
@@ -503,7 +396,7 @@ class PopulatedRouteInventoryTest {
         }
         compose.waitForIdle()
         val routes = compose.runOnIdle { controller.graph.mapNotNull { it.route } }
-        val month = java.time.YearMonth.now().toString()
+        val month = VisualScene.december.toString()
         val destinations = routes.mapNotNull {
             when {
                 it == "kyu-expression/{name}" -> "kyu-expression/CONFIDENT"
@@ -526,7 +419,7 @@ class PopulatedRouteInventoryTest {
         }
         compose.runOnIdle { controller.popBackStack(controller.graph.startDestinationId, false) }
         compose.waitForIdle()
-        runBlocking { populate(activity.application as ContasAlfaApplication) }
+        runBlocking { VisualScene.populate(activity.application as ContasAlfaApplication) }
         destinations.forEachIndexed { index, path ->
             compose.runOnIdle {
                 routeSeed.intValue = if (path == "acquisition-history") br.com.contasalfa.app.CarbonAccent else br.com.contasalfa.app.DefaultAccent

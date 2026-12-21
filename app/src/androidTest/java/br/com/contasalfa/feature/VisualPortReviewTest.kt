@@ -52,18 +52,20 @@ import br.com.contasalfa.mascot.MascotExpression
 import br.com.contasalfa.mascot.defaultPhrases
 import org.junit.Rule
 import org.junit.Test
+import br.com.contasalfa.data.VisualScene
 import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 
 class VisualPortReviewTest {
-    @get:Rule val compose = createAndroidComposeRule<br.com.contasalfa.MainActivity>()
+    @get:Rule(order = 0) val visualClock = br.com.contasalfa.data.SceneClock()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<br.com.contasalfa.MainActivity>()
 
     private fun showContent(content: @androidx.compose.runtime.Composable () -> Unit) {
         val activity = compose.activity
         compose.runOnIdle { activity.setContent { content() } }
     }
-    private val today = LocalDate.now()
+    private val today = VisualScene.today
     private val month = YearMonth.from(today)
     private val tx = listOf(
         TransactionEntity(464000, "Salário", TransactionType.INCOME, month.atDay(1).toEpochDay(), "Renda"),
@@ -191,32 +193,10 @@ class VisualPortReviewTest {
         }
     }
 
-    // Original HTML 93 r4 · ba5f970f4c4dfe2f5cb787c2b87cf22388912de0504214cf61b5c9354605c301
-    private val december = YearMonth.of(2026, 12)
-    private val entries = listOf(
-        TransactionEntity(21850, "Supermercado Estação", TransactionType.EXPENSE, december.atDay(16).toEpochDay(), "Alimentação"),
-        TransactionEntity(2840, "Padaria Artesanal", TransactionType.EXPENSE, december.atDay(16).toEpochDay(), "Alimentação"),
-        TransactionEntity(14000, "Combustível Posto Sol", TransactionType.EXPENSE, december.atDay(14).toEpochDay(), "Transporte"),
-        TransactionEntity(31000, "Teclado Mecânico Key", TransactionType.EXPENSE, december.atDay(12).toEpochDay(), "Compras"),
-        TransactionEntity(70000, "Aluguel Apartamento", TransactionType.EXPENSE, december.atDay(10).toEpochDay(), "Moradia"),
-        TransactionEntity(6490, "Farmácia Central", TransactionType.EXPENSE, december.atDay(8).toEpochDay(), "Saúde"),
-        TransactionEntity(464000, "Salário Mensal", TransactionType.INCOME, december.atDay(5).toEpochDay(), "Renda"),
-        TransactionEntity(25000, "Luminária de Mesa", TransactionType.EXPENSE, december.atDay(4).toEpochDay(), "Casa"),
-        TransactionEntity(11000, "Energia Elétrica", TransactionType.EXPENSE, december.atDay(3).toEpochDay(), "Moradia")
-    )
-    private val usage = listOf(
-        Triple("Alimentação", 65000L, 38690L),
-        Triple("Transporte", 25000L, 14000L),
-        Triple("Lazer", 15000L, 18500L),
-        Triple("Casa & Saúde", 25000L, 6490L)
-    ).map { (name, ceiling, spent) ->
-        br.com.contasalfa.data.CategoryLimit(december.toString(), name, ceiling,
-            br.com.contasalfa.data.LimitIcon.GENERAL.name) to spent
-    }
-    private val reference = MonthlySummary(december, 182180, 464000, null,
-        fixedSpentCents = 81000, pendingFixedCents = 33490, pendingIncomeCents = 60000,
-        fixedPaidCount = 2, pendingFixedCount = 4, expectedCreditCents = 99000,
-        cashExpenseCents = 182180, statementOutstandingCents = 99000, overdrawnCategoryCount = 1)
+    private val december = VisualScene.december
+    private val entries = VisualScene.entries
+    private val usage = VisualScene.usage
+    private val reference = VisualScene.reference
 
     private fun renderReference(tab: AppTab, hideBar: () -> Boolean = { false }, seed: () -> Int = { br.com.contasalfa.app.DefaultAccent }, content: @androidx.compose.runtime.Composable () -> Unit) {
         showContent {
@@ -273,23 +253,10 @@ class VisualPortReviewTest {
         val db = androidx.room.Room.inMemoryDatabaseBuilder(context,
             br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
         val repo = br.com.contasalfa.data.ShoppingRepository(db)
-        val groups = listOf("Áudio", "Escritório", "Casa", "Setup & Games")
-        val keys = groups.map { java.util.UUID.randomUUID().toString() }
-        fun product(name: String, price: Long?, group: Int, priority: ListPriority, store: String, cart: Boolean = false) =
-            ShoppingItem(name, ListKind.WISH, price, groups[group], priority, store, "", "",
-                if (cart) br.com.contasalfa.data.ListStatus.CART else br.com.contasalfa.data.ListStatus.OPEN)
-        val products = listOf(
-            product("Fone Referência Studio", 42000, 0, ListPriority.HIGH, "Loja Som", true),
-            product("Suporte Articulado a Gás", 18000, 1, ListPriority.MEDIUM, "TechShop", true),
-            product("Monitor Ultrawide 29\"", 129900, 1, ListPriority.HIGH, "TechShop"),
-            product("Cafeteira Italiana Inox", 16500, 2, ListPriority.LOW, "Casa & Cia"),
-            product("Controle Sem Fio Pro", 34990, 3, ListPriority.MEDIUM, ""),
-            product("Cabo XLR Trançado 3m", null, 0, ListPriority.LOW, "")
-        )
+        val products = VisualScene.products
         try {
             runBlocking {
-                groups.forEachIndexed { i, name -> repo.saveCollection(keys[i], name) }
-                products.asReversed().forEach { repo.createProduct(it, keys[groups.indexOf(it.category)]) }
+                VisualScene.seedShopping(repo)
             }
             val selectedId = androidx.compose.runtime.mutableStateOf<Long?>(null)
             val palette = androidx.compose.runtime.mutableStateOf(br.com.contasalfa.app.DefaultAccent)
@@ -408,28 +375,11 @@ class VisualPortReviewTest {
         val db = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity.applicationContext,
             br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
         val repo = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
-        val goals = listOf(
-            ReserveAccount("g1", "Notebook Trabalho", 420000, 45000, "HIGH", "ACTIVE", null, desiredMonth = "2027-06"),
-            ReserveAccount("g2", "Viagem Serra Gaúcha", 250000, 30000, "MEDIUM", "ACTIVE", null, desiredMonth = "2027-05"),
-            ReserveAccount("g3", "Fone Referência Studio", 45000, 10000, "HIGH", "ACTIVE", null, desiredMonth = "2027-02"),
-            ReserveAccount("g4", "Reserva Móveis Casa", 300000, 25000, "LOW", "PAUSED", null, desiredMonth = "2027-10"),
-            ReserveAccount("g5", "Curso Arquitetura Web", 120000, 0, "MEDIUM", "COMPLETED", null, desiredMonth = "2026-12"),
-            ReserveAccount("g6", "Console Nova Geração", 350000, 20000, "LOW", "PAUSED", null)
-        )
-        val saved = listOf(185000L, 140000L, 32000L, 90000L, 120000L, 45000L)
-        val deposits = listOf(45000L, 30000L, 15000L, 0L, 20000L, 0L)
-        val days = listOf(14, 12, 12, 1, 5, 1)
+        val goals = VisualScene.goals
+        val deposits = VisualScene.deposits
         try {
             runBlocking {
-                val dao = db.reserveLedgerDao()
-                goals.forEachIndexed { index, account ->
-                    dao.save(account)
-                    val opening = ReserveMovement("opening", account.id, december.atDay(1).minusDays(1).toEpochDay(),
-                        saved[index] - deposits[index])
-                    dao.insert(listOf(opening))
-                    if (deposits[index] > 0L) dao.insert(listOf(ReserveMovement("dec-$index", account.id,
-                        december.atDay(days[index]).toEpochDay(), deposits[index])))
-                }
+                VisualScene.seedGoals(db)
             }
             // The goals module has its own free balance in the HTML.
             val summary = MonthlySummary(december, 0, 255000, null, netReserveMovementCents = deposits.sum())
@@ -472,26 +422,11 @@ class VisualPortReviewTest {
         val db = androidx.room.Room.inMemoryDatabaseBuilder(compose.activity.applicationContext,
             br.com.contasalfa.data.ContasAlfaDatabase::class.java).build()
         val repo = br.com.contasalfa.data.ReserveLedgerRepository(db, br.com.contasalfa.data.FinanceRepository(db))
-        val id = br.com.contasalfa.data.EMERGENCY_RESERVE_ID
-        val account = ReserveAccount(id, "Reserva de emergência", 720000L, 40000L, "HIGH", "ACTIVE", 480000L, temporaryMonthlyCents = 60000L,
-            essentialMonthlyCents = 120000L, essentialCosts = br.com.contasalfa.data.encodeEssentialCosts(listOf(
-                br.com.contasalfa.finance.EssentialCost("Aluguel e condomínio", 68000L),
-                br.com.contasalfa.finance.EssentialCost("Alimentação básica", 30000L),
-                br.com.contasalfa.finance.EssentialCost("Energia e internet", 15000L),
-                br.com.contasalfa.finance.EssentialCost("Transporte essencial", 7000L),
-            )))
+        val id = VisualScene.id
+        val account = VisualScene.account
         try {
             runBlocking {
-                db.reserveLedgerDao().save(account)
-                db.reserveLedgerDao().insert(listOf(
-                    ReserveMovement("opening", id, december.minusMonths(5).atDay(2).toEpochDay(), 360000L),
-                    ReserveMovement("august", id, december.minusMonths(4).atDay(8).toEpochDay(), 50000L),
-                    ReserveMovement("september", id, december.minusMonths(3).atDay(7).toEpochDay(), 30000L),
-                    ReserveMovement("october", id, december.minusMonths(2).atDay(5).toEpochDay(), 40000L),
-                    ReserveMovement("november", id, december.minusMonths(1).atDay(18).toEpochDay(), -100000L),
-                    ReserveMovement("deposit", id, december.atDay(2).toEpochDay(), 40000L),
-                    ReserveMovement("withdrawal", id, december.atDay(10).toEpochDay(), -60000L),
-                ))
+                VisualScene.seedReserve(db)
             }
             renderReference(AppTab.PLANNING, hideBar = { true }) {
                 FinanceScreen(null, referencePalette = ReferencePalette.GOALS) {
@@ -535,19 +470,7 @@ class VisualPortReviewTest {
     }
 
     @Test fun cardTabsWithInstallments() {
-        val card = br.com.contasalfa.data.BankCard("primary", "Cartão Principal", 0xff2c3e6bL, 14, 21, 250000L, 35)
-        val second = br.com.contasalfa.data.BankCard("secondary", "Cartão Reserva", 0xff254e46L, 3, 10, 150000L, 30)
-        fun purchase(id: String, name: String, offset: Long, count: Int, monthly: Long) =
-            br.com.contasalfa.data.CardPurchase(id, card.id, monthly * count, count,
-                december.minusMonths(offset).atDay(1).toEpochDay(), december.minusMonths(offset).toString(), name, "Compras")
-        fun invoice(offset: Long, amount: Long) = br.com.contasalfa.data.SavedCardInvoice(card.id,
-            december.minusMonths(offset).toString(), amount, amount,
-            if (offset == 0L) null else december.minusMonths(offset).atDay(21).toEpochDay())
-        val sample = br.com.contasalfa.data.CardSnapshot(cards = listOf(card, second),
-            purchases = listOf(purchase("p1", "Monitor Ultrawide 29\"", 2, 6, 24000),
-                purchase("p2", "Cadeira Ergonômica", 1, 5, 18000),
-                purchase("p3", "Curso Arquitetura", 3, 4, 12000)),
-            invoices = listOf(invoice(0, 78000), invoice(1, 69000), invoice(2, 54000)))
+        val sample = VisualScene.cards()
         val repository = (compose.activity.application as br.com.contasalfa.ContasAlfaApplication).cardRepository
         renderReference(AppTab.PLANNING) {
             CardsScreen(repository, sample,

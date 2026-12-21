@@ -64,27 +64,17 @@ import org.junit.Rule
 import org.junit.Test
 
 class FinancialScreensTest {
-    @get:Rule
+    @get:Rule(order = 0) val visualClock = br.com.contasalfa.data.SceneClock("capturesLedgerAndItsSheetsThroughRealNavigation")
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
     fun capturesLedgerAndItsSheetsThroughRealNavigation() {
         val app = compose.activity.application as ContasAlfaApplication
-        val today = LocalDate.now()
-        val expenseName = "Supermercado Estação"
-        val month = YearMonth.from(today)
+        val scene = br.com.contasalfa.data.VisualScene
+        val expenseName = scene.entries.first().description
         val ids = runBlocking {
-            listOf(
-                TransactionEntity(21850, "Supermercado Estação", TransactionType.EXPENSE, month.atDay(16).coerceAtMost(today).toEpochDay(), "Alimentação"),
-                TransactionEntity(2840, "Padaria Artesanal", TransactionType.EXPENSE, month.atDay(16).coerceAtMost(today).toEpochDay(), "Alimentação"),
-                TransactionEntity(14000, "Combustível Posto Sol", TransactionType.EXPENSE, month.atDay(14).coerceAtMost(today).toEpochDay(), "Transporte"),
-                TransactionEntity(31000, "Teclado Mecânico Key", TransactionType.EXPENSE, month.atDay(12).coerceAtMost(today).toEpochDay(), "Compras"),
-                TransactionEntity(70000, "Aluguel Apartamento", TransactionType.EXPENSE, month.atDay(10).coerceAtMost(today).toEpochDay(), "Moradia"),
-                TransactionEntity(6490, "Farmácia Central", TransactionType.EXPENSE, month.atDay(8).coerceAtMost(today).toEpochDay(), "Saúde"),
-                TransactionEntity(464000, "Salário Mensal", TransactionType.INCOME, month.atDay(5).coerceAtMost(today).toEpochDay(), "Renda"),
-                TransactionEntity(25000, "Luminária de Mesa", TransactionType.EXPENSE, month.atDay(4).coerceAtMost(today).toEpochDay(), "Casa"),
-                TransactionEntity(11000, "Energia Elétrica", TransactionType.EXPENSE, month.atDay(3).coerceAtMost(today).toEpochDay(), "Moradia")
-            ).reversed().map { app.financeRepository.saveTransaction(it, null, 1) }
+            scene.entries.reversed().map { app.financeRepository.saveTransaction(it, null, 1) }
         }
         fun capture(name: String) {
             compose.waitForIdle()
