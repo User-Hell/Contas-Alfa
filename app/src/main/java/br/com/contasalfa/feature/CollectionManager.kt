@@ -74,7 +74,11 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     }
     ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Gerenciar coleções") }, text = {
         if (collections.isEmpty()) ArcanumEmptyMessage("Nenhuma coleção", ArcanumLineIcons.Cart)
-        collections.forEachIndexed { index, group ->
+        val ordered = remember(collections) {
+            val collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("pt-BR"))
+            collections.sortedWith { a, b -> collator.compare(a.name, b.name) }
+        }
+        ordered.forEachIndexed { index, group ->
             key(group.id) {
                 val colors = MaterialTheme.colorScheme
                 val accent = group.tint?.let { Color(it) } ?: shoppingColor(
@@ -94,11 +98,11 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                             Text(if (count == 1) "1 produto" else "$count produtos",
                                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick = { editing = group.id; name = group.name; icon = group.icon; setSwatch(group.tint) },
+                        FilledTonalIconButton(modifier = Modifier.size(34.dp), onClick = { editing = group.id; name = group.name; icon = group.icon; setSwatch(group.tint) },
                             enabled = !busy) {
                             Icon(ArcanumLineIcons.Edit, "Editar ${group.name}", Modifier.size(18.dp))
                         }
-                        IconButton(onClick = { removing = group.id }, enabled = !busy) {
+                        FilledTonalIconButton(modifier = Modifier.size(34.dp), onClick = { removing = group.id }, enabled = !busy) {
                             Icon(ArcanumLineIcons.Trash, "Excluir ${group.name}", Modifier.size(18.dp), tint = colors.error)
                         }
                     }

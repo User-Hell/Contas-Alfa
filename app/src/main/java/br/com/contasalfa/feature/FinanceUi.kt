@@ -115,6 +115,13 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
         content()
         return
     }
+    val moduleAccent = when (palette) {
+        ReferencePalette.GOALS -> Color(0xFFAABEFF)
+        ReferencePalette.RESERVE -> Color(0xFF6EE7B7)
+        ReferencePalette.SHOPPING -> Color(0xFFECEEF2)
+        ReferencePalette.VIOLET -> Color(0xFFE9D5FF)
+        else -> current.primary
+    }
     MaterialTheme(
         colorScheme = if (!useReference) current else current.copy(
             background = palette.canvas, onBackground = palette.foreground,
@@ -126,16 +133,13 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
             errorContainer = if (palette == ReferencePalette.RESERVE) Color(0xFF442E39) else current.errorContainer,
             onErrorContainer = if (palette == ReferencePalette.RESERVE) Color(0xFFF0A3BC) else current.onErrorContainer,
             error = if (palette == ReferencePalette.RESERVE) Color(0xFFF0A3BC) else if (palette == ReferencePalette.SHOPPING) Color(0xFFF28B9C) else current.error,
-            primary = when (palette) {
-                ReferencePalette.SHOPPING -> Color(0xFFECEEF2)
-                ReferencePalette.RESERVE -> Color(0xFF6EE7B7)
-                ReferencePalette.GOALS -> Color(0xFF60D7AC)
-                ReferencePalette.VIOLET -> Color(0xFFE9D5FF)
-                else -> current.primary
-            },
+            primary = moduleAccent,
+            secondaryContainer = palette.raised, onSecondaryContainer = palette.foreground,
+            secondary = moduleAccent, onSecondary = palette.canvas,
+            outline = palette.foreground.copy(alpha = .19f),
             onPrimary = if (palette == ReferencePalette.GOALS || palette == ReferencePalette.RESERVE) Color(0xFF101830) else if (palette == ReferencePalette.SHOPPING) Color(0xFF0E0F11) else if (palette == ReferencePalette.VIOLET) Color(0xFF181224) else current.onPrimary,
-            primaryContainer = if (palette == ReferencePalette.GOALS || palette == ReferencePalette.RESERVE) Color(0xFF263B34) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
-            onPrimaryContainer = if (palette == ReferencePalette.GOALS || palette == ReferencePalette.RESERVE) Color(0xFFB9F9DF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
+            primaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFF2B3243) else if (palette == ReferencePalette.RESERVE) Color(0xFF263B34) else if (palette == ReferencePalette.VIOLET) Color(0xFF392C4A) else current.primaryContainer,
+            onPrimaryContainer = if (palette == ReferencePalette.GOALS) Color(0xFFD9E2FF) else if (palette == ReferencePalette.RESERVE) Color(0xFFB9F9DF) else if (palette == ReferencePalette.VIOLET) Color(0xFFE9D5FF) else current.onPrimaryContainer,
         ),
         content = {
             CompositionLocalProvider(
@@ -277,6 +281,7 @@ internal fun ReferenceHeader(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (back != null) control(back, "Voltar", true)
         else if (menu != null) control(menu, "Abrir menu Ferramentas", false)
+        else if (toggle != null) Box(Modifier.size(48.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
@@ -294,5 +299,6 @@ internal fun ReferenceHeader(
                 }
             }
         } else if (menu != null && back != null) control(menu, "Abrir menu Ferramentas", false)
+        else if (back != null || menu != null) Box(Modifier.size(48.dp))
     }
 }

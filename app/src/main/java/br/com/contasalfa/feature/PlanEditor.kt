@@ -156,8 +156,14 @@ internal fun PlanEditor(
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { proposed = baseLimit }) { Text("Cancelar simulação") }
         }
-        SheetButton(enabled = !busy && (simulating || valid && cents != summary.savingsTargetCents),
-            onClick = { if (simulating) onLimits() else onSave(cents) }) {
+        SheetButton(enabled = !busy && (simulating || valid),
+            onClick = {
+                when {
+                    simulating -> onLimits()
+                    cents == summary.savingsTargetCents -> onBack()
+                    else -> onSave(cents)
+                }
+            }) {
             Text(if (simulating) "Distribuir limites nas categorias" else "Salvar planejamento")
         }
         SectionCard {

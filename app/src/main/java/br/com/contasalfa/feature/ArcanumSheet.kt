@@ -43,7 +43,7 @@ internal fun ArcanumSheet(
             content()
         } else {
             Column(
-                Modifier.fillMaxWidth().then(if (shopping) Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .83f).dp) else Modifier).imePadding()
+                Modifier.fillMaxWidth().then(if (shopping) Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .76f).dp) else Modifier).imePadding()
                     .padding(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -55,14 +55,25 @@ internal fun ArcanumSheet(
                                 textAlign = if (shopping) TextAlign.Start else TextAlign.Center,
                             )) { title() }
                         }
-                        IconButton(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd)) {
+                        if (shopping) {
+                            Surface(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd).size(32.dp),
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Close, "Fechar painel", Modifier.size(17.dp))
+                                }
+                            }
+                        } else IconButton(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd)) {
                             Icon(Icons.Default.Close, "Fechar painel")
                         }
                     }
+                if (shopping && title != null) HorizontalDivider()
                 Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     text?.invoke(this)
                 }
+                if (shopping && confirmButton != null) HorizontalDivider()
                 confirmButton?.invoke()
                 dismissButton?.invoke()
             }

@@ -36,7 +36,7 @@ import br.com.contasalfa.data.productEffectiveCosts
 import java.time.LocalDate
 import java.time.YearMonth
 
-internal data class AcquisitionProductCost(val category: String, val store: String?, val cents: Long)
+internal data class AcquisitionProductCost(val category: String, val store: String?, val cents: Long, val productId: Long? = null, val name: String? = null)
 
 internal data class AcquisitionEntry(
     val id: String, val date: LocalDate, val title: String, val total: Long,
@@ -58,7 +58,7 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     val lines = if (hasIds) (0 until products.length()).map { index ->
         val product = products.getJSONObject(index)
         AcquisitionProductCost(product.optString("category").trim().ifBlank { "Sem categoria" },
-            product.optString("platform").trim().takeIf(String::isNotBlank), costs.getValue(product.getLong("id")))
+            product.optString("platform").trim().takeIf(String::isNotBlank), costs.getValue(product.getLong("id")), product.getLong("id"), names[index])
     } else emptyList()
     val categories = lines.groupingBy { it.category }.fold(0L) { sum, line -> Math.addExact(sum, line.cents) }
     val details = buildList {
@@ -122,7 +122,13 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     val periodLabels = listOf("Tudo", "3 meses", "6 meses", "12 meses")
     val statusLabels = listOf("Todas", "Ativas", "Estornadas", "Só histórico")
     var query by rememberSaveable { mutableStateOf("") }
-    val result by produceState<HistorySlice?>(null, data, filter, months, query) {
+    val collections by repository.collections.collectAsStateWithLifecycle(emptyList())
+    val links by repository.collectionProducts.collectAsStateWithLifecycle(emptyList())
+    val members = remember(links) { links.groupBy({ it.collectionId }, { it.productId }).mapValues { it.value.toSet() } }
+    var selectedCollection by rememberSaveable { mutableStateOf<String?>(null) }
+    val collection = collections.firstOrNull { it.id == selectedCollection }
+    val selectedIds = collection?.let { members[it.id].orEmpty() }
+    val result by produceState<HistorySlice?>(null, data, filter, months, query, selectedIds) {
         value = withContext(Dispatchers.Default) {
             val incoming = data ?: return@withContext null
             val start = br.com.contasalfa.DemoEnvironment.month().minusMonths(months.toLong() - 1)
@@ -131,8 +137,16 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     when (filter) { 1 -> !it.reversed; 2 -> it.reversed; 3 -> !it.recorded; else -> true } &&
                     it.title.contains(query.trim(), ignoreCase = true)
             }
+            val scoped = if (selectedIds == null) entries else entries.mapNotNull { entry ->
+                val lines = entry.productCosts.filter { line -> line.productId?.let { it in selectedIds } == true }
+                if (lines.isEmpty()) null else entry.copy(
+                    title = lines.mapNotNull { it.name }.joinToString(" · ").ifBlank { entry.title },
+                    total = lines.sumOf { it.cents }, productCosts = lines,
+                    categoryTotals = lines.groupBy { it.category }.mapValues { (_, items) -> items.sumOf { it.cents } },
+                    details = listOf("Total da compra original" to formatMoney(entry.total)) + entry.details)
+            }
             val current = br.com.contasalfa.DemoEnvironment.month()
-            val grouped = entries.filterNot { it.reversed }.groupBy { YearMonth.from(it.date) }
+            val grouped = scoped.filterNot { it.reversed }.groupBy { YearMonth.from(it.date) }
             val span = if (months == 0) {
                 val first = grouped.keys.minOrNull() ?: current
                 (java.time.temporal.ChronoUnit.MONTHS.between(first, current) + 1).coerceIn(6, 12).toInt()
@@ -141,7 +155,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                 val key = current.minusMonths(offset.toLong())
                 key to grouped[key].orEmpty().fold(0L) { sum, entry -> sum + entry.total.coerceAtMost(Long.MAX_VALUE - sum) }
             }
-            HistorySlice(entries, series)
+            HistorySlice(scoped, series)
         }
     }
     BackHandler(onBack = close)
@@ -151,6 +165,9 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             contentPadding = PaddingValues(start = inset, end = inset, bottom = inset),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ArcanumInternalHeader("Histórico de Compras", close) }
+            collection?.let { selected ->
+                item { ArcanumActionRow("Limpar seleção · " + selected.name) { selectedCollection = null } }
+            }
             item {
                 val omitted = data?.incompatible ?: 0
                 if (omitted > 0) Text("$omitted registro(s) incompatível(is), preservados no backup.")
@@ -163,19 +180,19 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Comprados", style = MaterialTheme.typography.headlineSmall)
                     FinanceCard {
-                        Text("TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
+                        Text(collection?.name ?: "TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
                         Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
                         val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${active.size} aquisições", style = MaterialTheme.typography.bodySmall)
+                            Text("${active.sumOf { it.productCosts.size.coerceAtLeast(1) }} produtos", style = MaterialTheme.typography.bodySmall)
                             Text("Neste mês  ${formatMoney(thisMonth)}", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     FinanceCard {
                         var cumulative by rememberSaveable { mutableStateOf(true) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val ranges = listOf(3, 6, 12, 0)
-                            HistoryModes(listOf("3M", "6M", "12M", "Tudo"), ranges.indexOf(months), Modifier.weight(1.15f)) {
+                            val ranges = if (months == 12) listOf(3, 6, 12, 0) else listOf(3, 6, 0)
+                            HistoryModes(ranges.map { if (it == 0) "Tudo" else "${it}M" }, ranges.indexOf(months), Modifier.weight(1.15f)) {
                                 months = ranges[it]
                             }
                             HistoryModes(listOf("Acumulado", "Mensal"), if (cumulative) 0 else 1, Modifier.weight(1f)) {
@@ -184,6 +201,43 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                         }
                         if (showMonthlyCosts) {
                             PurchaseSeries(slice.months, cumulative)
+                        }
+                    }
+                    if (collections.isNotEmpty()) {
+                        val (base, spent) = remember(data) {
+                            val all = data?.entries.orEmpty().filterNot { it.reversed }
+                            all.sumOf { it.total }.coerceAtLeast(1L) to
+                                all.flatMap { it.productCosts }.groupBy { it.productId }
+                                    .mapValues { (_, lines) -> lines.sumOf { it.cents } }
+                        }
+                        FinanceCard {
+                            Text("SUAS COLEÇÕES", style = MaterialTheme.typography.labelSmall)
+                            if (members.values.flatten().groupingBy { it }.eachCount().any { it.value > 1 }) {
+                                Text("Um produto pode aparecer em mais de uma coleção.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            collections.forEach { group ->
+                                val cents = members[group.id].orEmpty().sumOf { spent[it] ?: 0L }
+                                val fraction = (cents.toDouble() / base).coerceIn(0.0, 1.0).toFloat()
+                                val ink = if (carbonShopping()) group.tint?.let { androidx.compose.ui.graphics.Color(it) }
+                                    ?: MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+                                Surface(onClick = { selectedCollection = group.id.takeUnless { it == collection?.id } },
+                                    color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row {
+                                            Text(group.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                            Text("${formatMoney(cents)} · ${(fraction * 100).roundToInt()}%",
+                                                style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant,
+                                            androidx.compose.foundation.shape.CircleShape)) {
+                                            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(
+                                                ink.copy(alpha = if (collection == null || collection.id == group.id) 1f else .4f),
+                                                androidx.compose.foundation.shape.CircleShape))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     FinanceCard {
@@ -347,7 +401,7 @@ private fun HistoryModes(labels: List<String>, selected: Int, modifier: Modifier
         Row(Modifier.padding(2.dp)) {
             labels.forEachIndexed { i, label ->
                 Surface(onClick = { choose(i) }, modifier = Modifier.weight(label.length.toFloat().coerceAtLeast(3f)),
-                    color = if (selected == i) colors.primary else colors.surfaceContainerHigh,
+                    color = if (selected == i) colors.surface else colors.surfaceContainerHigh,
                     shape = MaterialTheme.shapes.small) {
                     Box(Modifier.heightIn(min = 30.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(label, style = MaterialTheme.typography.labelSmall)
