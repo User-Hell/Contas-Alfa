@@ -2,6 +2,8 @@ package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -167,4 +169,52 @@ internal fun ReferenceBudgetAxes(limits: List<Pair<CategoryLimit, Long>>) {
         }
     }
     OverviewLine(rows[focus].first.name, "Margem restante", formatMoney(series[focus].last()))
+}
+
+@Composable
+internal fun LedgerSeries(values: List<Long>, label: String) {
+    if (values.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val low = minOf(0L, values.min()).toDouble()
+    val high = maxOf(1L, values.max()).toDouble()
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(330f / 130f).semantics { contentDescription = label }) {
+            val unit = size.width / 330f
+            fun y(v: Long) = (125f - 106f * ((v - low) / (high - low)).toFloat()) * unit
+            for (ordinate in listOf(y(0L), 19 * unit, 72 * unit)) {
+                drawLine(colors.outlineVariant, Offset(24 * unit, ordinate), Offset(306 * unit, ordinate), unit)
+            }
+            val path = Path()
+            values.forEachIndexed { i, value ->
+                val x = (24f + 282f * i / (values.size - 1).coerceAtLeast(1)) * unit
+                if (i == 0) path.moveTo(x, y(value)) else path.lineTo(x, y(value))
+            }
+            drawPath(path, colors.primary, style = Stroke(width = 3 * unit))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("INÍCIO", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text("FINAL", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Text("━  ", color = colors.primary)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun LedgerMeasure(label: String, cents: Long, peak: Double) {
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Text(br.com.contasalfa.finance.formatMoney(cents), style = MaterialTheme.typography.labelMedium)
+        }
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { (kotlin.math.abs(cents.toDouble()) / peak).toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(6.dp),
+            color = if (cents < 0L) colors.error else colors.primary,
+            trackColor = colors.surfaceVariant,
+        )
+    }
 }

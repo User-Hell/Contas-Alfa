@@ -224,22 +224,23 @@ internal fun InsightsScreen(
                         Text("Evolução e comparação", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
                     }
-                    ReferenceBalanceTrace(series, "Saldo acumulado na competência")
+                    LedgerSeries(series, "Resultado acumulado")
                     dates.forEach { i ->
                         val end = days[i].date
-                        OverviewLine("Até ${end.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", brazil))}", "", formatMoney(series[i]))
-                        androidx.compose.material3.LinearProgressIndicator(progress = { (kotlin.math.abs(series[i].toDouble()) / peak).toFloat() },
-                            modifier = Modifier.fillMaxWidth(), color = if (series[i] < 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        val day = end.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", brazil)).removeSuffix(".")
+                        LedgerMeasure("Até $day", series[i], peak)
                     }
                 }
                 FinanceCard(compact = true) {
                     InsightHeading("Entradas e saídas por intervalo")
-                    dates.forEachIndexed { index, i ->
+                    val intervals = dates.flatMapIndexed { index, i ->
                         val slice = days.subList(if (index == 0) 0 else dates[index - 1] + 1, i + 1)
-                        val label = "Até ${days[i].date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", brazil))}"
-                        OverviewLine("$label · Entradas", "", formatMoney(slice.sumOf { it.incomeCents }))
-                        OverviewLine("$label · Saídas", "", formatMoney(slice.sumOf { it.expenseCents }))
+                        val label = "Até ${days[i].date.dayOfMonth}"
+                        listOf("$label · Entradas" to slice.sumOf { it.incomeCents },
+                            "$label · Saídas" to -slice.sumOf { it.expenseCents })
                     }
+                    val maximum = intervals.maxOf { kotlin.math.abs(it.second.toDouble()) }.coerceAtLeast(1.0)
+                    intervals.forEach { (label, cents) -> LedgerMeasure(label, cents, maximum) }
                 }
             }
             if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
@@ -571,7 +572,14 @@ internal fun InsightsScreen(
                                     verticalArrangement = Arrangement.SpaceBetween) {
                                     listOf(100, 75, 50, 25, 0).forEach { Text("$it%", style = MaterialTheme.typography.labelSmall) }
                                 }
-                            Canvas(Modifier.weight(1f).height(112.dp).semantics {
+                            Canvas(Modifier.weight(1f).height(112.dp)
+                                .pointerInput(visible, selectedCategory) {
+                                    detectTapGestures { tap ->
+                                        val edge = 8.dp.toPx()
+                                        val fraction = ((tap.x - edge) / (size.width - 2 * edge).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                        select(visible[Math.round(fraction * visible.lastIndex)].category)
+                                    }
+                                }.semantics {
                                 contentDescription = "Curva acumulada de despesas por categoria"
                             }) {
                                 val pad = 8.dp.toPx()
@@ -592,25 +600,29 @@ internal fun InsightsScreen(
                                         drawLine(colors.primary, previous, step, 2.dp.toPx())
                                         drawLine(colors.primary, step, point, 2.dp.toPx())
                                     }
-                                    drawCircle(colors.primary, if (visible[index].category == focus.category) 6.dp.toPx() else 4.dp.toPx(), point)
+                                    drawCircle(if (visible[index] == focus) colors.onSurface else colors.primary, if (visible[index].category == focus.category) 6.dp.toPx() else 4.dp.toPx(), point)
                                 }
                             }
                             }
                             Row(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 visible.indices.forEach { Text("${it + 1}", style = MaterialTheme.typography.labelSmall) }
                             }
-                            androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             OverviewLine(focus.category.ifBlank { "Sem categoria" }, "",
                                 "${kotlin.math.round(focus.cents.toDouble() / total * 100).toInt()}% do total")
                             ranked.forEachIndexed { index, category ->
                                 val name = category.category.ifBlank { "Sem categoria" }
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { select(category.category) }, modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("${index + 1}. $name", Modifier.weight(1f))
-                                    Text(formatMoney(category.cents))
+                                val active = category == focus
+                                Row(Modifier.fillMaxWidth()
+                                    .background(if (active) colors.primary.copy(alpha = .10f) else Color.Transparent,
+                                        androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                    .clickable { select(category.category) }
+                                    .padding(horizontal = 8.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${index + 1}. $name", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    Text(formatMoney(category.cents), style = MaterialTheme.typography.labelMedium)
                                 }
                             }
+                            androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             }
                         } else {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -680,12 +692,7 @@ internal fun InsightsScreen(
                                         br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
                                             .runningFold(0L) { total, day -> total + day.incomeCents - day.expenseCents }.drop(1)
                                     }
-                                    ReferenceBalanceTrace(daily)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("INÍCIO", style = MaterialTheme.typography.labelSmall)
-                                        Text("FINAL", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    Text("━  Fluxo acumulado por dia", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                    LedgerSeries(daily, "Fluxo acumulado por dia")
                                 }
                             }
                             1 -> {
