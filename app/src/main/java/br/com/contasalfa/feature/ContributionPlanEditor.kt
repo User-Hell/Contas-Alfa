@@ -36,7 +36,7 @@ internal fun ReserveDestination(
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = AlfaTokens.ScreenPadding)) {
-                ReferenceHeader(onDismissRequest, null) { Text("Reserva") }
+                ReferenceHeader(onDismissRequest, null) { ProvideTextStyle(MaterialTheme.typography.titleMedium, title) }
                 ReserveBar(innerTitle, onDismissRequest, help)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp), content = text)
@@ -76,10 +76,10 @@ internal fun ContributionPlanEditor(
     var fullTarget by rememberSaveable { mutableStateOf(account.referenceCents == account.targetCents) }
     var ending by rememberSaveable { mutableStateOf(false) }
     val recoveryTarget = if (fullTarget) account.targetCents else account.referenceCents
-    ReserveDestination(target || recover, innerTitle = title, help = if (target) "Escolha quantos meses de despesas essenciais deseja cobrir." else "Escolha até onde recompor a reserva e quanto guardar por mês.", onDismissRequest = close, title = { Text(title) }, text = {
+    ReserveDestination(target || recover, innerTitle = if (target) "Objetivo de proteção" else title, help = if (target) "Escolha quantos meses de despesas essenciais deseja cobrir." else "Escolha até onde recompor a reserva e quanto guardar por mês.", onDismissRequest = close, title = { Text(if (recover) "Plano de Recomposição" else title) }, text = {
         if (target) {
             val goal = parsed ?: account.targetCents
-            FinanceCard(compact = true) {
+            ProtectionPanel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("OBJETIVO DE PROTEÇÃO", style = MaterialTheme.typography.labelSmall)
@@ -124,13 +124,7 @@ internal fun ContributionPlanEditor(
                     val amber = androidx.compose.ui.graphics.Color(0xFFE9C77D)
                     Text("Utilizado da proteção", color = amber, style = MaterialTheme.typography.titleSmall)
                     Text(formatMoney(ReserveReplenishment(previous).deficitCents(balance.savedCents)), style = MaterialTheme.typography.headlineMedium)
-                    val scale = maxOf(account.targetCents, previous, balance.savedCents, 1L).toFloat()
-                    Box(Modifier.fillMaxWidth().height(10.dp)) {
-                        LinearProgressIndicator(progress = { previous / scale }, modifier = Modifier.fillMaxSize(),
-                            color = amber.copy(alpha = .28f), trackColor = MaterialTheme.colorScheme.outlineVariant)
-                        LinearProgressIndicator(progress = { balance.savedCents / scale }, modifier = Modifier.fillMaxSize(),
-                            trackColor = androidx.compose.ui.graphics.Color.Transparent)
-                    }
+                    RecoveryTrack(balance.savedCents, previous, account.targetCents)
                     fun autonomy(cents: Long) = cost?.takeIf { it > 0L }?.let { reserveCoverageMonths(cents, it) }
                         ?.setScale(1, RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')?.let { "$it meses" } ?: formatMoney(cents)
                     OverviewLine("Anterior  ${autonomy(previous)}", "", "Atual  ${autonomy(balance.savedCents)}")
@@ -159,15 +153,15 @@ internal fun ContributionPlanEditor(
                             }
                         }
                     }
-                    Slider((parsed ?: account.monthlyCents).coerceIn(0L, 250000L).toFloat(),
-                        { amount = moneyInput((it / 5000).roundToLong() * 5000L) }, steps = 49,
+                    ReferenceRange((parsed ?: account.monthlyCents).coerceIn(0L, 250000L).toFloat(),
+                        { amount = moneyInput((it / 5000).roundToLong() * 5000L) }, tint = MaterialTheme.colorScheme.primary,
                         enabled = !busy, valueRange = 0f..250000f)
                     OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
                 } else SheetMoneyField(amount, { amount = it }, "Aporte mensal", !busy)
             }
         }
         if (action == "replenish") {
-            Text("Deixe vazio para usar o aporte habitual. R$ 0 pausa o aporte temporário.")
+            Text("Deixe vazio para usar o aporte habitual. R$ 0 pausa o aporte temporário.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val reference = recoveryTarget
             val monthly = parsed ?: account.monthlyCents
             if (reference != null && validAmount) {

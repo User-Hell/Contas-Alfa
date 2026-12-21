@@ -120,7 +120,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         // The parent ledger already scrolls. A dialog gives the editor its own bounded viewport.
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { if (!busy) editingEssentials = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true),
         ) {
             EssentialCostsEditor(reserve.account, essentialSources, period, reserve.savedCents, busy, error, { editingEssentials = false }) { costs ->
                 write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
@@ -867,28 +867,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 visibleMovements.sortedByDescending { it.epochDay }.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) }
                     .forEach { (date, entries) ->
                         val net = reserveMonthlyTotals(entries.map { it.cents }).net
-                        OverviewLine(monthLabel(date).uppercase(), "", formatMoney(net))
-                        entries.forEach { item ->
-                            val day = LocalDate.ofEpochDay(item.epochDay)
-                            val deposit = item.cents > 0
-                            val ink = if (deposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                            FinanceCard(compact = true) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Surface(color = ink.copy(alpha = .12f), shape = RoundedCornerShape(12.dp)) {
-                                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                                            Text(if (deposit) "↑" else "↓", color = ink, style = MaterialTheme.typography.titleLarge)
-                                        }
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(if (deposit) "Aporte" else "Retirada", style = MaterialTheme.typography.titleSmall)
-                                        Text(day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.forLanguageTag("pt-BR"))),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Text((if (deposit) "+ " else "− ") + formatMoney(kotlin.math.abs(item.cents)),
-                                        color = ink, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        }
+                        ReserveHistoryMonth(monthLabel(date), entries, net)
                     }
                 totalsCard()
             } else visibleMovements.forEach { movement ->
@@ -1195,7 +1174,7 @@ internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) 
     ReferenceHeader(back, null) {
         val ink = androidx.compose.material3.LocalContentColor.current
         TextButton(onClick = { expanded = !expanded }) {
-            Text(if (title == "Reserva de emergência") "Reserva" else title, style = MaterialTheme.typography.titleMedium, color = ink)
+            Text(when (title) { "Reserva de emergência" -> "Reserva"; "Detalhes da meta" -> "Detalhes da Meta"; else -> title }, style = MaterialTheme.typography.titleMedium, color = ink)
         }
     }
     if (expanded) MonthPill(month, true, change)

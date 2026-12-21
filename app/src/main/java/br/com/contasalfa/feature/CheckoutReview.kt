@@ -368,7 +368,8 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
               shape = RoundedCornerShape(2.dp), color = colors.onSurface.copy(alpha = .18f)) {}
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
               Text("Marcar como comprado?", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-              FilledTonalIconButton(onClick = ::back, enabled = !busy, modifier = Modifier.size(32.dp)) { Text("×", fontSize = 20.sp) }
+              FilledTonalIconButton(onClick = ::back, enabled = !busy, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.surface, contentColor = colors.onSurfaceVariant),
+                  modifier = Modifier.size(32.dp)) { Text("×", fontSize = 20.sp) }
           }
           HorizontalDivider()
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -541,7 +542,9 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (reviewingPayment) {
-                OutlinedButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Voltar") }
+                OutlinedButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.onSurface.copy(alpha = .8f))) { Text("Voltar") }
                 Button(enabled = !busy && !saveFailed && savedContent == pendingContent &&
                     preview != null && limitError == null && blockedInvoice == null && !goalDateError,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp),
@@ -568,10 +571,11 @@ private fun CheckoutSummary(
         color = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineLarge,
+            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
                 modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall)
             scopeLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            HorizontalDivider(Modifier.padding(vertical = 6.dp))
             content()
         }
     }

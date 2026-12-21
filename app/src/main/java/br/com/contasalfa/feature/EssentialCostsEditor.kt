@@ -45,16 +45,16 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             Text("Salvar despesas essenciais")
         }
     }) {
-        ArcanumInternalHeader("Reserva", { if (!busy) close() })
+        ArcanumInternalHeader("Despesas Essenciais", { if (!busy) close() })
         ReserveBar("Despesas essenciais", { if (!busy) close() }, "Inclua os gastos necessários para calcular o custo mensal da sua proteção.")
-        FinanceCard {
+        ProtectionPanel {
             Text("CUSTO ESSENCIAL MENSAL", style = MaterialTheme.typography.labelMedium)
             Text(total?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineLarge)
             if (total != null && total > 0L) {
                 Row(Modifier.fillMaxWidth().height(9.dp)) {
                     costs.activeIn(period).filter { it.cents > 0 }.forEachIndexed { i, cost ->
                         Surface(Modifier.weight(cost.cents.toFloat()).fillMaxHeight(),
-                            color = androidx.compose.ui.graphics.Color(listOf(0xFF5CD3A3, 0xFF88AAFF, 0xFFCE9DFF, 0xFFEDCE78, 0xFFFF909D)[i % 5])) {}
+                            color = androidx.compose.ui.graphics.Color(listOf(0xFF5CD3A3, 0xFF88AAFF, 0xFFEDCE78, 0xFFCE9DFF, 0xFFFF909D)[i % 5])) {}
                     }
                 }
                 Text("${costs.activeIn(period).size} despesas consideradas", style = MaterialTheme.typography.bodySmall)
@@ -135,6 +135,10 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Despesas consideradas", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text(costs.activeIn(period).size.toString(), Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
         FilledTonalButton(enabled = !busy, onClick = {
             expanded = names.size
             names = ArrayList(names + "")
@@ -155,8 +159,26 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                                 Text(if (parseMoney(values[index]) != null) "✓" else "!", color = MaterialTheme.colorScheme.background)
                             }
                         }
-                        Text(names[index].ifBlank { "Nova despesa" }, Modifier.weight(1f).padding(horizontal = 8.dp),
-                            style = MaterialTheme.typography.titleSmall)
+                        val name = names[index]
+                        val tint = androidx.compose.ui.graphics.Color(listOf(0xFF5CD3A3, 0xFF88AAFF, 0xFFEDCE78, 0xFFCE9DFF, 0xFFFF909D)[index % 5])
+                        val source = sources[sourceIds[index]]
+                        val origin = when {
+                            lastDates[index].isNotBlank() -> "Parcela"
+                            source?.historyMonths != null -> "Categoria"
+                            source != null -> "Fixo"
+                            sourceIds[index].isNotBlank() -> "Valor salvo"
+                            else -> "Manual"
+                        }
+                        Surface(modifier = Modifier.padding(start = 10.dp),
+                            color = tint.copy(alpha = .12f), shape = MaterialTheme.shapes.medium) {
+                            Box(Modifier.size(36.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                ReferenceItemGlyph(name, Modifier.size(20.dp), tint)
+                            }
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 10.dp)) {
+                            Text(name.ifBlank { "Nova despesa" }, style = MaterialTheme.typography.titleSmall)
+                            Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(parseMoney(values[index])?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.labelMedium)
                         Text(if (expanded == index) "  ⌃" else "  ›")
                     }

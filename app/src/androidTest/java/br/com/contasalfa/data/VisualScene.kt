@@ -143,7 +143,13 @@ internal object VisualScene {
     suspend fun seedReserve(db: ContasAlfaDatabase) {
                 db.reserveLedgerDao().save(account)
                 db.reserveLedgerDao().insert(listOf(
-                    ReserveMovement("opening", id, december.minusMonths(5).atDay(2).toEpochDay(), 360000L),
+                    ReserveMovement("m1", id, LocalDate.of(2026, 1, 8).toEpochDay(), 60000L),
+                    ReserveMovement("m2", id, LocalDate.of(2026, 2, 7).toEpochDay(), 50000L),
+                    ReserveMovement("m3", id, LocalDate.of(2026, 3, 6).toEpochDay(), 60000L),
+                    ReserveMovement("m4", id, LocalDate.of(2026, 4, 8).toEpochDay(), 50000L),
+                    ReserveMovement("m5", id, LocalDate.of(2026, 5, 5).toEpochDay(), 60000L),
+                    ReserveMovement("m6", id, LocalDate.of(2026, 6, 9).toEpochDay(), 40000L),
+                    ReserveMovement("m7", id, LocalDate.of(2026, 7, 6).toEpochDay(), 40000L),
                     ReserveMovement("august", id, december.minusMonths(4).atDay(8).toEpochDay(), 50000L),
                     ReserveMovement("september", id, december.minusMonths(3).atDay(7).toEpochDay(), 30000L),
                     ReserveMovement("october", id, december.minusMonths(2).atDay(5).toEpochDay(), 40000L),

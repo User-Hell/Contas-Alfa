@@ -8,6 +8,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -120,3 +122,57 @@ internal fun RecoveryTrack(saved: Long, reference: Long, target: Long) {
 @Composable
 internal fun protectionIconColors() = IconButtonDefaults.filledTonalIconButtonColors(
     containerColor = Color(0xFF242B28), contentColor = Color(0xFFECEFEB))
+
+
+@Composable
+internal fun ReserveHistoryMonth(label: String, entries: List<br.com.contasalfa.data.ReserveMovement>, net: Long) {
+    val c = MaterialTheme.colorScheme
+    fun signed(value: Long) = (if (value > 0) "+" else "") + formatMoney(value)
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(label) {
+        androidx.compose.runtime.mutableStateOf<String?>(null)
+    }
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.forLanguageTag("pt-BR"))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            Text(signed(net), style = MaterialTheme.typography.labelLarge, color = if (net >= 0) c.primary else c.error)
+        }
+        Surface(shape = RoundedCornerShape(20.dp), color = c.surface, border = BorderStroke(1.dp, c.outlineVariant)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                entries.forEachIndexed { index, movement ->
+                    if (index > 0) HorizontalDivider()
+                    val deposit = movement.cents > 0
+                    val ink = if (deposit) c.primary else c.error
+                    Surface(onClick = { selected = movement.operationId }, color = c.surface) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(color = ink.copy(alpha = .12f), shape = RoundedCornerShape(12.dp)) {
+                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                    Text(if (deposit) "↑" else "↓", color = ink, style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(if (deposit) "Aporte" else "Retirada", style = MaterialTheme.typography.titleSmall)
+                                Text(java.time.LocalDate.ofEpochDay(movement.epochDay).format(formatter),
+                                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                            }
+                            Text(signed(movement.cents), color = ink, style = MaterialTheme.typography.labelLarge)
+                            Text("›", color = c.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    entries.firstOrNull { it.operationId == selected }?.let { movement ->
+        ArcanumSheet(onDismissRequest = { selected = null }, title = { Text("Detalhes da movimentação") }, text = {
+            val deposit = movement.cents > 0
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (deposit) "Aporte" else "Retirada", style = MaterialTheme.typography.labelLarge)
+                Text(signed(movement.cents), style = MaterialTheme.typography.headlineLarge,
+                    color = if (deposit) c.primary else c.error)
+            }
+            FinanceCard { OverviewLine("Data", "", java.time.LocalDate.ofEpochDay(movement.epochDay).format(formatter)) }
+        })
+    }
+}
