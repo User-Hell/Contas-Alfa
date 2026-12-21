@@ -81,6 +81,9 @@ internal fun FixedCenter(
         modules.Header("Fixos e recorrências") {
             ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
         }
+        if ((items.isEmpty() && subscriptions.isEmpty()) || 0 !in modules.visible) {
+            androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
+        }
         if (items.isEmpty() && subscriptions.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",
                 "Cadastre aluguel, internet e outras contas que se repetem.",

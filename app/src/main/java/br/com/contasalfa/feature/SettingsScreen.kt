@@ -263,16 +263,17 @@ internal fun SettingsScreen(
             onOpenDiagnostics?.let { SettingItem("Análises e diagnóstico", "Indicadores e sensibilidade", ArcanumLineIcons.Chart, cyan, open = it) },
             onAddCategory?.let { SettingItem("Categorias", "Despesas e receitas", ArcanumLineIcons.List, amber, open = it) },
         ),
+        "Experiência" to listOfNotNull(
+            notificationConfig?.let { SettingItem("Notificações", "Lembretes e alertas locais", ArcanumLineIcons.Calendar, blue) { sheet = "notices" } },
+            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal", ArcanumLineIcons.Calendar, blue) { sheet = "home" },
+            SettingItem("Estilo dos ícones", iconStyle.label, ArcanumLineIcons.Settings, violet) { sheet = "icons" },
+        ),
         "Dados" to listOfNotNull(
             onOpenData?.let { SettingItem("Backup e restauração", "Arquivo ZIP", ArcanumLineIcons.Shield, violet, open = it) },
             onOpenStorage?.let { SettingItem("Dados e aplicativo", "Armazenamento e diagnóstico", ArcanumLineIcons.Card, blue, open = it) },
             onOpenExports?.let { SettingItem("Exportar relatórios", "CSV e PDF no Extrato", ArcanumLineIcons.Chart, green, open = it) },
         ),
-        "Outros controles" to listOfNotNull(
-            notificationConfig?.let { SettingItem("Notificações", "Lembretes e alertas locais", ArcanumLineIcons.Calendar, blue) { sheet = "notices" } },
-            SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal", ArcanumLineIcons.Calendar, blue) { sheet = "home" },
-            SettingItem("Estilo dos ícones", iconStyle.label, ArcanumLineIcons.Settings, violet) { sheet = "icons" },
-        ),
+
     )
     val colors = MaterialTheme.colorScheme
     val background = colors.background
@@ -299,10 +300,10 @@ internal fun SettingsScreen(
                 panels.Block(group) {
                     Text("$name (${visible.size})", color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 14.dp)) {
                             visible.forEachIndexed { index, item ->
-                                if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp), color = border)
-                                SettingsItemRow(item, foreground, muted, dark)
+                                if (index > 0) HorizontalDivider(color = border)
+                                SettingsItemRow(item, foreground, muted, dark, index == 0, index == visible.lastIndex)
                             }
                         }
                     }
@@ -379,14 +380,14 @@ private data class SettingItem(
 )
 
 @Composable
-private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, dark: Boolean) {
+private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, dark: Boolean, first: Boolean, last: Boolean) {
     val tint = if (dark) item.accent else androidx.compose.ui.graphics.lerp(item.accent, Color.Black, .56f)
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = item.open)
-        .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        .heightIn(min = 48.dp).padding(top = if (first) 2.dp else 11.dp, bottom = if (last) 2.dp else 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text(item.detail, color = muted, fontSize = 11.5.sp)
+            Text(item.title, color = foreground, fontSize = 13.5.sp, lineHeight = 18.sp)
+            Text(item.detail, color = muted, fontSize = 11.5.sp, lineHeight = 16.sp)
         }
         item.indicator?.let { active -> Switch(checked = active, onCheckedChange = null) }
         item.badge?.let { badge ->
@@ -459,7 +460,8 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         "Grafite" to 0xFF626673.toInt(), "Âmbar" to 0xFFB17620.toInt())
     FinanceScreen(title = null) {
         ReferenceHeader(close, tools) { Text("Aparência e Paletas", style = MaterialTheme.typography.titleMedium) }
-        AlfaSegments(listOf("Claro", "Escuro", "Sistema"), mode) { mode = it }
+        val modeOrder = listOf(1, 0, 2)
+        AlfaSegments(listOf("Escuro", "Claro", "Sistema"), modeOrder.indexOf(mode)) { mode = modeOrder[it] }
         if (mode == 2) {
             Text("Editar variante", style = MaterialTheme.typography.labelLarge)
             AlfaSegments(listOf("Paleta clara", "Paleta escura"), if (systemPreviewLight) 0 else 1) {

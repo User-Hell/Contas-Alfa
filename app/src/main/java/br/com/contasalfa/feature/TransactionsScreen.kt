@@ -98,6 +98,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.defaultLimitIcon
 import br.com.contasalfa.data.LedgerExpenseSource
@@ -361,23 +362,19 @@ fun TransactionsScreen(
         }
         groups.forEach { (day, entries) ->
             val date = LocalDate.ofEpochDay(day)
-            val label = when (date) {
-                today -> "Hoje · ${date.format(DateTimeFormatter.ofPattern("d MMM", brazil))}"
-                today.minusDays(1) -> "Ontem · ${date.format(DateTimeFormatter.ofPattern("d MMM", brazil))}"
-                else -> date.format(DateTimeFormatter.ofPattern("d MMM", brazil))
-            }
+            val label = date.format(DateTimeFormatter.ofPattern("dd MMM", brazil)).removeSuffix(".")
             item(key = "day-$day") {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    Text(label, modifier = Modifier.weight(1f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val daily = calculateMonthlyBudget(summaryFromRealizedLedger(month, entries), today).realBalanceCents
                     Text(
                         (if (daily > 0) "+" else "") + formatMoney(daily),
-                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -604,10 +601,12 @@ internal fun TransactionList(
         var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().then(rowStyle)
-                .then(action).padding(start = if (showDate || integrated) 0.dp else 12.dp,
+                .then(if (integrated && deleteEntry != null) {
+                    Modifier.clickable(onClickLabel = "Opções do lançamento") { menuOpen = true }
+                } else action).padding(start = if (showDate || integrated) 0.dp else 12.dp,
                     end = if (integrated) 0.dp else if (deleteEntry == null) 12.dp else 5.dp,
-                    top = if (integrated) 5.dp else 10.dp, bottom = if (integrated) 5.dp else 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (integrated) 6.dp else 10.dp),
+                    top = if (integrated) 11.dp else 10.dp, bottom = if (integrated) 11.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (integrated) 12.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val symbol = when {
@@ -615,7 +614,7 @@ internal fun TransactionList(
                 income -> ArcanumLineIcons.Plus
                 else -> ArcanumLineIcons.category(categoryIcon ?: defaultLimitIcon(transaction.category))
             }
-            br.com.contasalfa.app.ArcanumGlassIcon(symbol, if (integrated) 32.dp else 38.dp, accent = tint)
+            br.com.contasalfa.app.ArcanumGlassIcon(symbol, if (integrated) 36.dp else 38.dp, accent = tint)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (integrated) 2.dp else 5.dp)) {
                 Text(transaction.description.ifBlank {
                     transaction.category.takeUnless { it == "Sem categoria" }.orEmpty()
@@ -646,12 +645,19 @@ internal fun TransactionList(
             }
             if (deleteEntry != null) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }) {
+                    if (!integrated) IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "Opções do lançamento")
                     }
                     if (menuOpen) ArcanumSheet(
                         onDismissRequest = { menuOpen = false },
                         title = { Text("Opções do lançamento") },
+                        text = {
+                            Column {
+                                Text(transaction.description.ifBlank { transaction.category })
+                                Text(formatMoney(transaction.amountCents), fontWeight = FontWeight.Bold)
+                                Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
+                            }
+                        },
                         confirmButton = {
                             if (onEdit != null) SheetButton(onClick = {
                                 menuOpen = false
