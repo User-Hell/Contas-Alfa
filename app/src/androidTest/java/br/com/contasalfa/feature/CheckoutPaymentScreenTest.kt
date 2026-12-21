@@ -77,6 +77,7 @@ class CheckoutPaymentScreenTest {
             capture("compras-revisao")
             compose.onNodeWithText("Revisar e confirmar compra").performClick()
             compose.onNodeWithTag("purchase-only").assertIsSelected()
+            compose.onNodeWithText("Confirmar comprado").assertIsDisplayed()
             compose.onNodeWithTag("purchase-record").performScrollTo().performClick().assertIsSelected()
             compose.onNodeWithTag("purchase-only").performClick().assertIsSelected()
             compose.onNodeWithTag("purchase-record").performClick().assertIsSelected()
@@ -110,9 +111,9 @@ class CheckoutPaymentScreenTest {
                 assertTrue(db.financeDao().cashTransactions(today, today + 1).isEmpty())
                 assertTrue(db.cardsDao().purchases().isEmpty())
             }
-            val confirm = compose.onNodeWithText("Confirmar compra").assertIsDisplayed()
+            val confirm = compose.onNodeWithText("Confirmar e lançar").assertIsDisplayed()
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithText("Confirmar compra").fetchSemanticsNodes().any { node ->
+                compose.onAllNodesWithText("Confirmar e lançar").fetchSemanticsNodes().any { node ->
                     androidx.compose.ui.semantics.SemanticsProperties.Disabled !in node.config
                 }
             }

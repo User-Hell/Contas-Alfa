@@ -718,3 +718,89 @@ private fun ProjectionSavingsPanel(
         }
     }
 }
+
+@Composable
+internal fun ForecastRail(budget: br.com.contasalfa.finance.MonthlyBudget, simulate: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val labels = listOf("Saldo real", "Entradas pendentes", "Obrigações em aberto", "Saldo previsto")
+    val tints = listOf(colors.primary, incomeAccent(), colors.error, colors.tertiary)
+    val actual = budget.realBalanceCents
+    val afterIncome = actual + budget.futureIncomeCents
+    val forecast = budget.plannedBalanceCents
+    val ends = listOf(actual, afterIncome, forecast, forecast)
+    val amounts = listOf(actual, budget.futureIncomeCents, -budget.periodOpenObligationsCents, forecast)
+    var stage by rememberSaveable { mutableIntStateOf(3) }
+    val low = minOf(0L, ends.min()).toDouble()
+    val scale = (maxOf(0L, ends.max()) - low).coerceAtLeast(1.0)
+    fun x(value: Long) = (30f + 260f * ((value - low) / scale).toFloat()) / 320f
+    FinanceCard {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Da posição atual ao saldo previsto", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            androidx.compose.material3.FilledTonalButton(onClick = simulate) { Text("Simular") }
+        }
+        Box(Modifier.fillMaxWidth().height(158.dp)) {
+            Canvas(Modifier.matchParentSize().pointerInput(ends) {
+                detectTapGestures { tap ->
+                    val mid = 89.dp.toPx()
+                    val targets = listOf(
+                        Offset(x(actual) * size.width, mid - 12.dp.toPx()),
+                        Offset((x(actual) + x(afterIncome)) * size.width / 2, mid - 39.dp.toPx()),
+                        Offset((x(afterIncome) + x(forecast)) * size.width / 2, mid + 37.dp.toPx()),
+                        Offset(x(forecast) * size.width, mid + 14.dp.toPx())
+                    )
+                    stage = targets.indices.minBy { (targets[it] - tap).getDistance() }
+                }
+            }) {
+                val y = 89.dp.toPx()
+                val zero = size.width * x(0L)
+                drawLine(colors.outlineVariant, Offset(size.width * .06f, y), Offset(size.width * .94f, y))
+                drawLine(colors.outlineVariant, Offset(zero, 73.dp.toPx()), Offset(zero, 112.dp.toPx()))
+                for (i in 1..2) {
+                    val a = x(ends[i - 1]) * size.width
+                    val b = x(ends[i]) * size.width
+                    if (a == b) continue
+                    val top = (if (i == 1) 10 else 163).dp.toPx()
+                    val arc = Path().apply {
+                        moveTo(a, y)
+                        quadraticBezierTo((a + b) / 2, top, b, y)
+                    }
+                    drawPath(arc, tints[i], style = Stroke(if (i == stage) 3.dp.toPx() else 2.dp.toPx()))
+                    val delta = Offset((b - a) / 2, y - top)
+                    val arrow = delta * (9.dp.toPx() / delta.getDistance())
+                    val base = Offset(b, y) - arrow
+                    val wing = Offset(-arrow.y, arrow.x) * .45f
+                    drawPath(Path().apply {
+                        moveTo(b, y)
+                        lineTo(base.x + wing.x, base.y + wing.y)
+                        lineTo(base.x - wing.x, base.y - wing.y)
+                        close()
+                    }, tints[i])
+                }
+                for (i in listOf(0, 3)) {
+                    val cx = x(ends[i]) * size.width
+                    val dot = Offset(cx, (if (i == 0) 77 else 103).dp.toPx())
+                    drawLine(tints[i], Offset(cx, y), dot, 1.5.dp.toPx())
+                    drawCircle(tints[i], (if (i == stage) 6 else 4).dp.toPx(), dot)
+                }
+            }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                Text("R$ 0", Modifier.padding(start = maxWidth * x(0L) - 12.dp, top = 113.dp),
+                    style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        labels.chunked(2).forEachIndexed { row, pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pair.forEachIndexed { col, label ->
+                    val index = row * 2 + col
+                    Surface(onClick = { stage = index }, modifier = Modifier.semantics { selected = stage == index },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = if (stage == index) colors.primary else colors.surfaceVariant) {
+                        Text(label, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+        OverviewLine(labels[stage], "", formatMoney(amounts[stage]))
+        if (stage in 1..2) OverviewLine("Saldo ao final da etapa", "", formatMoney(ends[stage]))
+    }
+}

@@ -89,6 +89,7 @@ class FinancialScreensTest {
         fun capture(name: String) {
             compose.waitForIdle()
             val automation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.waitForIdle(300L, 5000L)
             val bitmap = checkNotNull(automation.takeScreenshot())
             java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))

@@ -663,7 +663,8 @@ fun ContasAlfaApp(
                                 ledgerMonth(model, overviewMonth)?.summary?.let { calculateMonthlyBudget(it, br.com.contasalfa.DemoEnvironment.today()) }
                             } else currentBudget
                             ToolDetail(page, config, budget, due, projection, frequent,
-                                back = { nav.popBackStack() }, toggle = toggleTool, setLead = tools::setLead)
+                                back = { nav.popBackStack() }, toggle = toggleTool, setLead = tools::setLead,
+                                simulate = { openDetail(GENERAL_SIMULATOR_ROUTE) })
                         }
                     }
 

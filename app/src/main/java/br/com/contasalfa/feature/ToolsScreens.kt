@@ -305,7 +305,7 @@ private fun PaymentLine(payment: UpcomingPayment) {
 internal fun ToolDetail(
     page: ToolPage, config: ToolSettings, budget: MonthlyBudget?, due: List<UpcomingPayment>,
     projection: ShoppingProjection?, frequent: List<TransactionEntity>,
-    back: () -> Unit, toggle: (ToolSetting, Boolean) -> Unit, setLead: (String?, Int?) -> Unit,
+    back: () -> Unit, toggle: (ToolSetting, Boolean) -> Unit, setLead: (String?, Int?) -> Unit, simulate: () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     FinanceScreen(null, referencePalette = if (page == ToolPage.PROJECTION) ReferencePalette.SWISS else null) {
@@ -318,6 +318,7 @@ internal fun ToolDetail(
             ToolPage.CARDS -> return@FinanceScreen
         }
         if (page == ToolPage.PROJECTION) {
+            budget?.let { ForecastRail(it, simulate) }
             projection?.let { FinancialProjectionCard(it) } ?: ArcanumEmptyMessage("Sem projeção disponível.")
         }
         SectionCard {

@@ -126,7 +126,7 @@ internal fun PlanEditor(
                 }
             }
         }
-        Text("Compromissos", style = MaterialTheme.typography.titleMedium)
+        Text("Compromissos (atualizados)", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanCommitment("Contas fixas", budget.plannedFixedCents, Modifier.weight(1f), onFixed)
             PlanCommitment("Cartões e parcelas", budget.plannedOtherObligationsCents, Modifier.weight(1f), onCards)
@@ -175,6 +175,9 @@ private fun PlanCommitment(label: String, amount: Long, modifier: Modifier, open
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, style = MaterialTheme.typography.bodySmall)
             Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall)
+            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                Text("Gerenciar  ›", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

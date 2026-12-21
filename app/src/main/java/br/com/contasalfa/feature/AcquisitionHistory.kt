@@ -144,20 +144,24 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     FinanceCard {
                         Text("TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
                         Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
-                        Text("${active.size} aquisições", style = MaterialTheme.typography.bodySmall)
-                        OverviewLine("Ticket médio", "", formatMoney(total / active.size.coerceAtLeast(1)))
+                        val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }
+                        OverviewLine("${active.size} aquisições", "Neste mês", formatMoney(thisMonth))
                     }
                     FinanceCard {
-                        AlfaSegments(listOf("3M", "6M", "12M", "Tudo"), listOf(3, 6, 12, 0).indexOf(months)) {
-                            months = listOf(3, 6, 12, 0)[it]
-                        }
                         var cumulative by rememberSaveable { mutableStateOf(true) }
-                        AlfaSegments(listOf("Acumulado", "Mensal"), if (cumulative) 0 else 1) { cumulative = it == 0 }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val ranges = listOf(3, 6, 12, 0)
+                            HistoryModes(listOf("3M", "6M", "12M", "Tudo"), ranges.indexOf(months), Modifier.weight(1.15f)) {
+                                months = ranges[it]
+                            }
+                            HistoryModes(listOf("Acumulado", "Mensal"), if (cumulative) 0 else 1, Modifier.weight(1f)) {
+                                cumulative = it == 0
+                            }
+                        }
                         if (showMonthlyCosts) {
                             val amounts = slice.months.map { it.second }
                             val plotted = if (cumulative) amounts.runningFold(0L) { sum, value -> sum + value }.drop(1) else amounts
-                            OverviewLine("Evolução", "", formatMoney(plotted.last()))
-                            ReferenceBalanceTrace(plotted, "Evolução das aquisições")
+                            ReferenceBalanceTrace(plotted, "Evolução das aquisições", purchases = true)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 slice.months.forEach { (month, _) ->
                                     Text(month.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag("pt-BR")).take(3),
@@ -165,17 +169,21 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                 }
                             }
                         }
-                        TextButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
-                            Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
-                        }
                     }
                     FinanceCard {
                         Text("MAIS COMPRADOS", style = MaterialTheme.typography.labelSmall)
                         val categories = active.flatMap { it.categoryTotals.entries }.groupBy { it.key }
                             .mapValues { (_, rows) -> rows.sumOf { it.value } }.toList().sortedByDescending { it.second }
-                        categories.forEach { (name, value) ->
+                        categories.forEachIndexed { index, (name, value) ->
                             OverviewLine(name, "", formatMoney(value))
-                            LinearProgressIndicator(progress = { value.toFloat() / total.coerceAtLeast(1L) }, modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(progress = { value.toFloat() / total.coerceAtLeast(1L) }, modifier = Modifier.fillMaxWidth(),
+                                color = if (carbonShopping()) androidx.compose.ui.graphics.Color(
+                                    listOf(0xFFA9ABFF, 0xFF86B7FF, 0xFFECAC79, 0xFF5FD3A4)[index % 4]
+                                ) else MaterialTheme.colorScheme.primary)
+                        }
+                        OverviewLine("Ticket médio", "", formatMoney(total / active.size.coerceAtLeast(1)))
+                        TextButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
+                            Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
                         }
                     }
                 }
@@ -257,3 +265,21 @@ private fun Set<Map.Entry<YearMonth, List<AcquisitionEntry>>>.takeLastMonths(): 
     toList().takeLast(12).map { (month, entries) ->
         month to entries.fold(0L) { sum, entry -> sum + entry.total.coerceAtMost(Long.MAX_VALUE - sum) }
     }
+
+@Composable
+private fun HistoryModes(labels: List<String>, selected: Int, modifier: Modifier, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
+        Row(Modifier.padding(2.dp)) {
+            labels.forEachIndexed { i, label ->
+                Surface(onClick = { choose(i) }, modifier = Modifier.weight(label.length.toFloat().coerceAtLeast(3f)),
+                    color = if (selected == i) colors.primary else colors.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.small) {
+                    Box(Modifier.heightIn(min = 30.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
