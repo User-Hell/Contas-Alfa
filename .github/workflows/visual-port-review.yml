@@ -96,6 +96,11 @@ jobs:
       - name: Indexar as 45 rotas da conferência
         run: python3 .github/scripts/collect-routes.py
 
+      - name: Conferir isolamento da demonstração no pacote descartável
+        run: |
+          set -euo pipefail
+          adb shell am instrument -w -r -e class br.com.contasalfa.data.DemonstrationIsolationTest br.com.contasalfa.cadastros.test.test/androidx.test.runner.AndroidJUnitRunner | tee demo.txt
+          grep -Fx 'OK (1 test)' demo.txt
       - uses: actions/upload-artifact@v4
         if: always() && github.ref == 'refs/heads/fix/arcanum-r4-paletas'
         with:
@@ -105,4 +110,7 @@ jobs:
             Arcanum-Estados-Vazios-Teste.apk
             SHA256SUMS.txt
             invoices.txt
+            demo.txt
+            settings.txt
+            app/build/test-results/testDebugUnitTest/*.xml
             visual-review/

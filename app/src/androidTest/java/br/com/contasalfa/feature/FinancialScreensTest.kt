@@ -98,6 +98,8 @@ class FinancialScreensTest {
             capture("extrato-filtros")
             compose.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
             compose.onNodeWithText(expenseName).performScrollTo().performClick()
+            compose.onNodeWithText("Opções do lançamento").assertIsDisplayed()
+            compose.onNodeWithText("Editar").revealControl().performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithText("Editar lançamento").fetchSemanticsNodes().isNotEmpty()
             }

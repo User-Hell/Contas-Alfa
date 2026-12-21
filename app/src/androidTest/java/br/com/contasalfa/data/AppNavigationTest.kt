@@ -377,6 +377,48 @@ class PopulatedRouteInventoryTest {
     @get:Rule(order = 0) val visualClock = br.com.contasalfa.data.SceneClock()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun verifyReminderPicker(activity: MainActivity) {
+        val app = activity.application as ContasAlfaApplication
+        val tools = app.financeTools
+        val initial = tools.settings.value
+        val prefs = app.getSharedPreferences("finance_tools", android.content.Context.MODE_PRIVATE)
+        val key = br.com.contasalfa.tools.REMINDER_MINUTE_KEY
+        val saved = prefs.all[key] as? Int
+        val label = initial.reminderMinute?.let {
+            "%02d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60)
+        } ?: "Definir horário"
+        try {
+            compose.onNodeWithText(label).revealControl().performClick()
+            compose.waitForIdle()
+            androidx.test.espresso.Espresso.onView(
+                androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.TimePicker::class.java)
+            ).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(object : androidx.test.espresso.ViewAction {
+                override fun getConstraints() = androidx.test.espresso.matcher.ViewMatchers.isDisplayed()
+                override fun getDescription() = "Escolher 16:37 no relógio do Android"
+                override fun perform(controller: androidx.test.espresso.UiController, view: android.view.View) {
+                    val picker = view as android.widget.TimePicker
+                    picker.hour = 16
+                    picker.minute = 37
+                    controller.loopMainThreadUntilIdle()
+                }
+            })
+            androidx.test.espresso.Espresso.onView(
+                androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1)
+            ).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(androidx.test.espresso.action.ViewActions.click())
+            compose.onNodeWithText("16:37").performScrollTo().assertIsDisplayed()
+            assertEquals(initial.copy(reminderMinute = 997), tools.settings.value)
+            if (!br.com.contasalfa.DemoEnvironment.active) assertEquals(997, prefs.getInt(key, -1))
+        } finally {
+            compose.runOnIdle {
+                if (!br.com.contasalfa.DemoEnvironment.active) {
+                    if (saved == null) prefs.edit().remove(key).apply()
+                    else prefs.edit().putInt(key, saved).apply()
+                }
+                tools.settings.value = initial
+            }
+        }
+    }
+
     // Runs last, on the disposable test package provisioned by visual-port-review.
     @Test
     fun visualRouteInventoryOnIsolatedBuild() {
