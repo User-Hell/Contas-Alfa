@@ -420,15 +420,15 @@ internal fun PlanningScreen(
                         val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
                         val plotted = segments.sumOf { it.second.cents }
                         val free = (effective - plotted).coerceAtLeast(0L)
-                        Surface(shape = RoundedCornerShape(14.dp), color = colors.background,
+                        Surface(shape = RoundedCornerShape(20.dp), color = colors.background,
                             border = BorderStroke(1.dp, colors.outlineVariant)) {
-                            Column(Modifier.width(92.dp).padding(8.dp),
+                            Column(Modifier.width(96.dp).padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                Column(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Column(Modifier.fillMaxWidth().height(146.dp).clip(RoundedCornerShape(12.dp)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
                                         .background(br.com.contasalfa.app.incomeAccent().copy(alpha = .55f)))
-                                    segments.forEach { (limit, spending) ->
-                                        if (spending.cents > 0) Box(Modifier.fillMaxWidth().weight(spending.cents.toFloat())
+                                    segments.asReversed().forEach { (limit, spending) ->
+                                        if (spending.cents > 0) Box(Modifier.fillMaxWidth().weight(spending.cents.toFloat()).clip(RoundedCornerShape(6.dp))
                                             .background(if (selectedLimit != null && used > effective) colors.error
                                                 else categoryColor(limit.name))
                                             .clickable(onClickLabel = limit.name) { select(limit.name) })

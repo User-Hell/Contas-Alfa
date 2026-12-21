@@ -77,6 +77,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     val currentMonth = month == financialCompetence(br.com.contasalfa.DemoEnvironment.today(), financialMonthStart)
     val accounts by repository.state.collectAsStateWithLifecycle(emptyList())
     var editingEssentials by rememberSaveable { mutableStateOf(false) }
+    var simulatedMonthly by rememberSaveable(detailId) { mutableStateOf<Long?>(null) }
     var focusedEditor by rememberSaveable { mutableStateOf<String?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var movementId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -311,12 +312,12 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             activeGoals.forEachIndexed { goalIndex, goal ->
                 val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
                 val colors = MaterialTheme.colorScheme
-                Column(Modifier.width(96.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
+                Column(Modifier.width(94.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
                     selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
                 }), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(19.dp))
+                    Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(20.dp))
                         .background(colors.surfaceVariant)
-                        .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(19.dp)) else Modifier),
+                        .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(20.dp)) else Modifier),
                         contentAlignment = Alignment.Center) {
                         val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
                             androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
@@ -551,6 +552,15 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         val detail = goals.firstOrNull { it.account.id == detailId }
         if (detail != null) {
             val context = LocalContext.current
+            if (detail.account.status == GoalStatus.COMPLETED.name ||
+                (detail.account.targetCents > 0 && detail.savedCents >= detail.account.targetCents)) {
+                FinanceCard {
+                    Text("OBJETIVO CONCLUÍDO", color = br.com.contasalfa.app.incomeAccent(), style = MaterialTheme.typography.labelSmall)
+                    Text(detail.account.name, style = MaterialTheme.typography.titleLarge)
+                    Text("Valor guardado", style = MaterialTheme.typography.bodySmall)
+                    Text(formatMoney(detail.savedCents), style = MaterialTheme.typography.headlineMedium)
+                }
+            }
             val photo by remember(repository, detailId) { repository.observeGoalPhoto(detailId) }
                 .collectAsStateWithLifecycle(null)
             val bitmap = rememberProductBitmap(photo?.jpeg)
@@ -580,13 +590,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }) { Text("Remover foto") } },
                 dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } },
             )
-            GoalWhatIf(detail)
-            ReserveEvolution("Evolução da meta", history, detailId, month, financialMonthStart)
+            GoalWhatIf(detail, month) {
+                simulatedMonthly = it
+                error = null
+                focusedEditor = "goal"
+            }
             SectionCard {
                 Text("Planejamento", style = MaterialTheme.typography.titleMedium)
                 GoalPlanSummary(detail, goalMoves, month, financialMonthStart)
                 TextButton(enabled = detail.account.status != GoalStatus.ARCHIVED.name,
-                    onClick = { error = null; focusedEditor = "goal" }) { Text("Ajustar planejamento") }
+                    onClick = { simulatedMonthly = null; error = null; focusedEditor = "goal" }) { Text("Ajustar planejamento") }
             }
             SectionCard {
                 Text("Movimentações", style = MaterialTheme.typography.titleMedium)
@@ -598,13 +611,17 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
                 androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
             }
+            ReserveEvolution("Evolução da meta", history, detailId, month, financialMonthStart)
         }
     }
 
     focusedEditor?.let { action ->
         val value = if (action == "goal") goals.firstOrNull { it.account.id == detailId } else reserve
         if (value != null) key(action, value.account.id) {
-            ContributionPlanEditor(action, value, value.account.effectiveEssentialCost(period), busy, error,
+            val preview = simulatedMonthly?.takeIf { action == "goal" }?.let {
+                value.copy(account = value.account.copy(monthlyCents = it))
+            } ?: value
+            ContributionPlanEditor(action, preview, value.account.effectiveEssentialCost(period), busy, error,
                 close = { if (!busy) focusedEditor = null },
                 configureRecovery = { temporary, fullTarget, end ->
                     write({ focusedEditor = null }) { repository.configureRecovery(value.account, temporary, fullTarget, end) }
@@ -1107,29 +1124,100 @@ internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) 
 }
 
 
+private data class GoalCurve(val points: List<Float>, val months: Int?)
+
+// Only a preview. Neither the hypothetical return nor the extra deposit enters the ledger.
+private fun goalCurve(balance: ReserveAccountBalance, monthly: Long, extra: Long, halfPercent: Long): GoalCurve {
+    val target = balance.account.targetCents.toDouble()
+    val factor = Math.pow(1.0 + halfPercent / 200.0, 1.0 / 12.0)
+    var saved = balance.savedCents.toDouble() + extra
+    val points = mutableListOf<Float>()
+    for (elapsed in 0..120) {
+        points.add((saved / target).toFloat().coerceIn(0f, 1f))
+        if (saved >= target) return GoalCurve(points, elapsed)
+        if (monthly == 0L && halfPercent == 0L) break
+        saved = saved * factor + monthly
+    }
+    return GoalCurve(points, null)
+}
+
 @Composable
-private fun GoalWhatIf(balance: ReserveAccountBalance) {
+private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review: (Long) -> Unit) {
     val account = balance.account
-    val outstanding = (account.targetCents - balance.savedCents).coerceAtLeast(0L)
-    if (outstanding == 0L || account.status == GoalStatus.ARCHIVED.name) return
+    if (account.targetCents <= 0 || balance.savedCents >= account.targetCents ||
+        account.status in listOf(GoalStatus.COMPLETED.name, GoalStatus.ARCHIVED.name)) return
     var amount by rememberSaveable(account.id, account.monthlyCents) {
-        mutableLongStateOf(account.monthlyCents.coerceAtMost(outstanding))
+        mutableLongStateOf(account.monthlyCents.takeIf { it > 0 } ?: 25000L)
     }
-    val adjusted = amount.coerceIn(0L, outstanding)
-    val duration = remember(account.targetCents, balance.savedCents, adjusted) {
-        if (adjusted == 0L) null else goalSchedule(account.targetCents, balance.savedCents, adjusted, emptyList()).planMonths
-    }
+    var extra by rememberSaveable(account.id) { mutableLongStateOf(0L) }
+    var rate by rememberSaveable(account.id) { mutableLongStateOf(0L) }
+    val base = remember(balance) { goalCurve(balance, account.monthlyCents, 0, 0) }
+    val scenario = remember(balance, amount, extra, rate) { goalCurve(balance, amount, extra, rate) }
+    val colors = MaterialTheme.colorScheme
+    val accent = roleColor(ColorRole.GOAL, colors.primary)
+    fun eta(count: Int?): String = count?.let {
+        val date = month.plusMonths(it.toLong())
+        "${date.monthValue}/${date.year} (${it}m)"
+    } ?: if (account.monthlyCents == 0L) "Sem plano" else "> 120m"
     FinanceCard {
-        OverviewLine("Simulador “E se?”", "Sem alterar o plano", duration?.let { "$it meses" } ?: "Sem previsão")
-        val n = (duration ?: 1L).coerceIn(1L, 12L).toInt()
-        val points = (0..n).map { i ->
-            val elapsed = ((duration ?: 0L) * i / n)
-            (balance.savedCents + elapsed * adjusted).coerceAtMost(account.targetCents)
+        OverviewLine("Simulador “E se?”", "", "Não altera saldos")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Plano atual", style = MaterialTheme.typography.labelSmall)
+                Text(eta(base.months), style = MaterialTheme.typography.titleSmall)
+            }
+            if (scenario.months != null && base.months != null) {
+                val delta = scenario.months - base.months
+                Text(when {
+                    delta == 0 -> "Mesmo prazo"
+                    delta > 0 -> "+${delta}m"
+                    else -> "${delta}m"
+                }, color = accent, style = MaterialTheme.typography.labelMedium)
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text("Simulado", style = MaterialTheme.typography.labelSmall)
+                Text(if (scenario.months == null) "—" else eta(scenario.months),
+                    color = accent, style = MaterialTheme.typography.titleSmall)
+            }
         }
-        ReferenceBalanceTrace(points, "Evolução simulada da meta")
-        OverviewLine("Aporte mensal", "", formatMoney(adjusted))
-        androidx.compose.material3.Slider(value = adjusted.toFloat(), onValueChange = {
-            amount = it.toLong().coerceIn(0L, outstanding)
-        }, valueRange = 0f..outstanding.toFloat())
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(90.dp).padding(4.dp)) {
+            val span = maxOf(1, scenario.points.lastIndex, base.points.lastIndex)
+            listOf(base, scenario).forEachIndexed { index, curve ->
+                val path = androidx.compose.ui.graphics.Path()
+                curve.points.forEachIndexed { i, value ->
+                    val x = size.width * i / span
+                    val y = size.height * (1f - value)
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(path, if (index == 0) colors.onSurface.copy(alpha = .4f) else accent,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = if (index == 0) 1.8.dp.toPx() else 2.5.dp.toPx(),
+                        pathEffect = if (index == 0) androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(4.dp.toPx(), 4.dp.toPx())) else null))
+            }
+        }
+        GoalSlider("Aporte mensal", amount, 2500, maxOf(150000, account.monthlyCents), formatMoney(amount)) { amount = it }
+        GoalSlider("Aporte extra hoje", extra, 5000, 250000, formatMoney(extra)) { extra = it }
+        GoalSlider("Rendimento est. (a.a.)", rate, 1, 36, "${rate / 2}${if (rate % 2 == 0L) "" else ",5"}%") { rate = it }
+        androidx.compose.material3.Button(onClick = { review(amount) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Aplicar ${formatMoney(amount)}/mês ao plano")
+        }
+    }
+}
+
+@Composable
+private fun GoalSlider(label: String, value: Long, step: Long, limit: Long, display: String, change: (Long) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            androidx.compose.material3.IconButton(onClick = { change((value - step).coerceAtLeast(0)) },
+                enabled = value > 0) { Text("−") }
+            Text(display, style = MaterialTheme.typography.titleSmall)
+            androidx.compose.material3.IconButton(onClick = { change((value + step).coerceAtMost(limit)) },
+                enabled = value < limit) { Text("+") }
+        }
+        androidx.compose.material3.Slider(value = value.toFloat(), onValueChange = {
+            change(if (it >= limit.toFloat()) limit else (Math.round(it.toDouble() / step) * step).coerceIn(0L, limit))
+        }, valueRange = 0f..limit.toFloat())
     }
 }
