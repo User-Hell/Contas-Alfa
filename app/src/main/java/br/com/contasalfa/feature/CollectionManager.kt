@@ -91,24 +91,35 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     }
     ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Gerenciar coleções") }, text = {
         if (collections.isEmpty()) ArcanumEmptyMessage("Nenhuma coleção", ArcanumLineIcons.Cart)
-        collections.forEach { group ->
+        collections.forEachIndexed { index, group ->
             key(group.id) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(22.dp),
-                        group.tint?.let { Color(it) } ?: MaterialTheme.colorScheme.primary)
-                    else Text(group.icon.orEmpty())
-                    Column(Modifier.weight(1f)) {
-                        Text(group.name, style = MaterialTheme.typography.titleSmall)
-                        Text("${links.count { it.collectionId == group.id }} produtos", style = MaterialTheme.typography.labelSmall)
-                    }
-                    TextButton(onClick = { editing = group.id; name = group.name; icon = group.icon; tint = group.tint },
-                        enabled = !busy) { Text("Editar") }
-                    TextButton(onClick = { removing = group.id }, enabled = !busy) {
-                        Text("Excluir", color = MaterialTheme.colorScheme.error)
+                val colors = MaterialTheme.colorScheme
+                val accent = group.tint?.let { Color(it) } ?: shoppingColor(
+                    listOf(0xFFA992FA, 0xFF80B9FF, 0xFF5FD3A4, 0xFFF0C46B)[index % 4], colors.primary)
+                FinanceCard(compact = true) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(color = accent.copy(alpha = .17f), shape = MaterialTheme.shapes.medium) {
+                            Box(Modifier.size(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(21.dp), accent)
+                                else Text(group.icon.orEmpty(), color = accent)
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(group.name, style = MaterialTheme.typography.titleSmall)
+                            val count = links.count { it.collectionId == group.id }
+                            Text(if (count == 1) "1 produto" else "$count produtos",
+                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        }
+                        IconButton(onClick = { editing = group.id; name = group.name; icon = group.icon; tint = group.tint },
+                            enabled = !busy) {
+                            Icon(ArcanumLineIcons.Edit, "Editar ${group.name}", Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = { removing = group.id }, enabled = !busy) {
+                            Icon(ArcanumLineIcons.Trash, "Excluir ${group.name}", Modifier.size(18.dp), tint = colors.error)
+                        }
                     }
                 }
-                HorizontalDivider()
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

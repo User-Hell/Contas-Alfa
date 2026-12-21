@@ -257,8 +257,8 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     }
                 }
             }
-            FinanceCard {
-                Surface(onClick = { expandedItems = !expandedItems }, color = colors.surfaceContainerHigh,
+            FinanceCard(compact = true) {
+                Surface(onClick = { expandedItems = !expandedItems }, color = colors.surface,
                     shape = RoundedCornerShape(10.dp)) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -268,8 +268,12 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 }
                 if (expandedItems) items.forEach { item ->
                     key(item.id) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy)
+                        HorizontalDivider()
+                        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
+                                Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy,
+                                    colors = CheckboxDefaults.colors(checkedColor = colors.primary, checkmarkColor = colors.onPrimary))
+                            }
                             val photo by remember(repository, item.id) { repository.observeProductPhoto(item.id) }
                                 .collectAsStateWithLifecycle(null)
                             ShoppingThumbnail(rememberProductBitmap(photo?.jpeg), item.name, 42.dp)
@@ -293,11 +297,25 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     Box(Modifier.weight(1f)) { CheckoutField("Desconto", discount, !busy) { discount = it } }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(components.isEmpty(), { if (components.isNotEmpty()) confirmCash = true },
-                    label = { Text("À vista") }, enabled = !busy, modifier = Modifier.weight(1f))
-                FilterChip(components.isNotEmpty(), { if (components.isEmpty()) addCard() },
-                    label = { Text("Crédito") }, enabled = !busy && cards.cards.isNotEmpty(), modifier = Modifier.weight(1f))
+            Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerHigh, shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(3.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("À vista", "Crédito").forEachIndexed { index, label ->
+                        val active = (index == 0) == components.isEmpty()
+                        val available = !busy && (index == 0 || cards.cards.isNotEmpty())
+                        Surface(Modifier.weight(1f).selectable(active, enabled = available,
+                            role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                if (!active) {
+                                    if (index == 0) confirmCash = true else addCard()
+                                }
+                            }, shape = RoundedCornerShape(11.dp),
+                            color = if (active) colors.primary else colors.surfaceContainerHigh) {
+                            Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                                Text(label, style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) colors.onPrimary else colors.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
             if (eligible.isNotEmpty() || usingGoals) {
                 if (!record) ArcanumActionRow("Marcar e lançar nas finanças", { record = true }, enabled = !busy)
@@ -603,6 +621,10 @@ private fun String.zeroOrMoney() = if (isBlank()) 0L else requireNotNull(parseMo
 @Composable
 private fun CheckoutField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
         label = { Text(label) })
 }
 

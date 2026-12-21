@@ -107,10 +107,10 @@ internal fun ReferenceCommitmentClock(calendar: FinancialCalendar?) {
 }
 
 @Composable
-internal fun ReferenceBalanceTrace(values: List<Long>, description: String = "Saldo acumulado por dia", purchases: Boolean = false) {
+internal fun ReferenceBalanceTrace(values: List<Long>, description: String = "Saldo acumulado por dia") {
     if (values.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    val trace = if (purchases) shoppingColor(0xFF5FD3A4, colors.primary) else colors.primary
+    val trace = colors.primary
     Canvas(Modifier.fillMaxWidth().height(128.dp).semantics { contentDescription = description }) {
         val floor = minOf(values.min(), 0L).toDouble()
         val ceiling = maxOf(0.0, values.max().toDouble(), floor + 1.0)
@@ -125,20 +125,7 @@ internal fun ReferenceBalanceTrace(values: List<Long>, description: String = "Sa
                 if (index == 0) moveTo(x, y(amount)) else lineTo(x, y(amount))
             }
         }
-        if (purchases && values.size > 1) {
-            val area = Path().apply {
-                addPath(line)
-                lineTo(size.width, y(0L))
-                lineTo(0f, y(0L))
-                close()
-            }
-            drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(trace.copy(alpha = .22f), trace.copy(alpha = .01f))))
-        }
-        if (purchases || values.size == 1) values.forEachIndexed { i, amount ->
-            val x = if (values.size == 1) size.width / 2 else size.width * i / values.lastIndex
-            drawCircle(trace, 3.dp.toPx(), Offset(x, y(amount)))
-        }
+        if (values.size == 1) drawCircle(trace, 3.dp.toPx(), Offset(size.width / 2, y(values.first())))
         drawPath(line, trace, style = Stroke(width = 2.4.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }

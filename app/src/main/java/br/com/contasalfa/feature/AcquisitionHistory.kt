@@ -1,6 +1,17 @@
 package br.com.contasalfa.feature
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
@@ -120,8 +131,16 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     when (filter) { 1 -> !it.reversed; 2 -> it.reversed; 3 -> !it.recorded; else -> true } &&
                     it.title.contains(query.trim(), ignoreCase = true)
             }
-            val series = entries.filterNot { it.reversed }.groupBy { YearMonth.from(it.date) }
-                .toSortedMap().entries.takeLastMonths()
+            val current = br.com.contasalfa.DemoEnvironment.month()
+            val grouped = entries.filterNot { it.reversed }.groupBy { YearMonth.from(it.date) }
+            val span = if (months == 0) {
+                val first = grouped.keys.minOrNull() ?: current
+                (java.time.temporal.ChronoUnit.MONTHS.between(first, current) + 1).coerceIn(6, 12).toInt()
+            } else months
+            val series = if (grouped.isEmpty()) emptyList() else (span - 1 downTo 0).map { offset ->
+                val key = current.minusMonths(offset.toLong())
+                key to grouped[key].orEmpty().fold(0L) { sum, entry -> sum + entry.total.coerceAtMost(Long.MAX_VALUE - sum) }
+            }
             HistorySlice(entries, series)
         }
     }
@@ -141,11 +160,16 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                 else if (slice.months.isNotEmpty()) {
                     val active = slice.entries.filterNot { it.reversed }
                     val total = active.sumOf { it.total }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Comprados", style = MaterialTheme.typography.headlineSmall)
                     FinanceCard {
                         Text("TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
                         Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
                         val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }
-                        OverviewLine("${active.size} aquisições", "Neste mês", formatMoney(thisMonth))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${active.size} aquisições", style = MaterialTheme.typography.bodySmall)
+                            Text("Neste mês  ${formatMoney(thisMonth)}", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                     FinanceCard {
                         var cumulative by rememberSaveable { mutableStateOf(true) }
@@ -159,15 +183,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                             }
                         }
                         if (showMonthlyCosts) {
-                            val amounts = slice.months.map { it.second }
-                            val plotted = if (cumulative) amounts.runningFold(0L) { sum, value -> sum + value }.drop(1) else amounts
-                            ReferenceBalanceTrace(plotted, "Evolução das aquisições", purchases = true)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                slice.months.forEach { (month, _) ->
-                                    Text(month.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag("pt-BR")).take(3),
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
+                            PurchaseSeries(slice.months, cumulative)
                         }
                     }
                     FinanceCard {
@@ -185,6 +201,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                         TextButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
                             Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
                         }
+                    }
                     }
                 }
             }
@@ -261,10 +278,67 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     }
 }
 
-private fun Set<Map.Entry<YearMonth, List<AcquisitionEntry>>>.takeLastMonths(): List<Pair<YearMonth, Long>> =
-    toList().takeLast(12).map { (month, entries) ->
-        month to entries.fold(0L) { sum, entry -> sum + entry.total.coerceAtMost(Long.MAX_VALUE - sum) }
+@Composable
+private fun PurchaseSeries(periods: List<Pair<YearMonth, Long>>, cumulative: Boolean) {
+    if (periods.isEmpty()) return
+    var focus by rememberSaveable(periods.first().first.toString(), periods.size) { mutableIntStateOf(periods.lastIndex) }
+    val index = focus.coerceIn(periods.indices)
+    var sum = 0L
+    val amounts = periods.map { (_, amount) ->
+        sum += amount.coerceAtMost(Long.MAX_VALUE - sum)
+        if (cumulative) sum else amount
     }
+    val tint = shoppingColor(0xFF5FD3A4, MaterialTheme.colorScheme.primary)
+    val guide = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(monthLabel(periods[index].first), style = MaterialTheme.typography.labelMedium)
+        Text(formatMoney(amounts[index]), color = tint, style = MaterialTheme.typography.labelLarge)
+    }
+    Canvas(Modifier.fillMaxWidth().height(104.dp).pointerInput(periods.size) {
+        detectTapGestures { tap ->
+            focus = ((tap.x / size.width * periods.size) - .5f).roundToInt().coerceIn(periods.indices)
+        }
+    }) {
+        val step = size.width / periods.size
+        val maximum = maxOf(10000L, amounts.max())
+        val points = amounts.mapIndexed { i, value ->
+            Offset((i + .5f) * step, size.height - (size.height - 14.dp.toPx()) * (value.toFloat() / maximum))
+        }
+        if (cumulative) {
+            val curve = Path().apply {
+                points.forEachIndexed { i, pt -> if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y) }
+            }
+            val area = Path().apply {
+                addPath(curve)
+                lineTo(points.last().x, size.height)
+                lineTo(points.first().x, size.height)
+                close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(tint.copy(alpha = .28f), tint.copy(alpha = .01f))))
+            drawPath(curve, tint, style = Stroke(2.2.dp.toPx()))
+            val x = points[index].x
+            drawLine(guide, Offset(x, 0f), Offset(x, size.height), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+            points.forEachIndexed { i, pt -> drawCircle(tint, (if (i == index) 5 else 3).dp.toPx(), pt) }
+        } else {
+            val width = minOf(step * .58f, 26.dp.toPx())
+            points.forEachIndexed { i, pt ->
+                val h = maxOf(4.dp.toPx(), size.height - pt.y)
+                drawRoundRect(tint.copy(alpha = if (i == index) 1f else .36f),
+                    Offset(pt.x - width / 2, size.height - h), Size(width, h), CornerRadius(6.dp.toPx()))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth()) {
+        periods.forEachIndexed { i, (month, _) ->
+            Surface(onClick = { focus = i }, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surface) {
+                Box(Modifier.heightIn(min = 26.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text(monthLabel(month).take(3), color = if (index == i) MaterialTheme.colorScheme.onSurface else guide,
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun HistoryModes(labels: List<String>, selected: Int, modifier: Modifier, choose: (Int) -> Unit) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -82,7 +83,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var grid by rememberSaveable { mutableStateOf(false) }
-    var sort by rememberSaveable { mutableStateOf(ShoppingSort.RECENT) }
+    var sort by rememberSaveable { mutableStateOf(ShoppingSort.DEFAULT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var acquisitionHistory by rememberSaveable { mutableStateOf(false) }
@@ -162,7 +163,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     if (showingFilters) {
         ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
-            initialSort = sort, onSort = { sort = it }, onClose = { showingFilters = false }) { status, priority, selectedCategory, selectedPlatform ->
+            source = list, query = query, resetSearch = { query = "" }, initialSort = sort, onSort = { sort = it }, onClose = { showingFilters = false }) { status, priority, selectedCategory, selectedPlatform ->
             filter = status
             priorityFilter = priority
             category = selectedCategory
@@ -232,13 +233,17 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     product.Block(index) {
                         when (index) {
                             0 -> {
-                                Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(18.dp))
+                                Box(Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(20.dp))
                                     .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
                                     if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    else ReferenceItemGlyph(detail.name, Modifier.size(48.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
+                                    else ReferenceItemGlyph(detail.name, Modifier.size(58.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
                                     Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-                                        FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                                        FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
+                                                contentColor = MaterialTheme.colorScheme.onBackground)) {
                                             Text("Alterar foto", style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
@@ -368,7 +373,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text("Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
                         style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
                     if (records.isNotEmpty()) {
-                        IconButton(enabled = visible.isNotEmpty(), onClick = {
+                        FilledTonalIconButton(enabled = visible.isNotEmpty(), onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
@@ -383,7 +388,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                         }
                         Button(onClick = { editorId = 0 }, enabled = !busy,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            shape = AlfaTokens.Card) { Text("+ Novo") }
+                            shape = androidx.compose.foundation.shape.CircleShape) { Text("+ Novo") }
                     }
                 }
             }
@@ -432,7 +437,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     query = query,
                                     onQueryChange = { query = it },
                                     onFilters = { showingFilters = true },
-                                    activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size,
+                                    activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size + if (sort == ShoppingSort.DEFAULT) 0 else 1,
                                     grid = grid, onGrid = { grid = it },
                                 )
                             }
@@ -491,7 +496,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         if (visible.isEmpty()) item {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Nenhum item com esses filtros",
                 "Amplie a busca para ver mais itens da lista.", secondaryLabel = "Limpar busca e filtros",
-                onSecondary = { query = ""; filter = null; priorityFilter = null; category = null; platform = null; collectionId = null })
+                onSecondary = { query = ""; filter = null; priorityFilter = null; category = null; platform = null; collectionId = null; sort = ShoppingSort.DEFAULT })
         }
         val byStage = visible.groupBy { it.status }
         listOf(ListStatus.CART, ListStatus.OPEN, ListStatus.BOUGHT).forEach { stage ->
@@ -517,7 +522,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                         var showSort by remember { mutableStateOf(false) }
             Box {
                 androidx.compose.material3.FilledTonalButton(onClick = { showSort = true }, modifier = Modifier.semantics { contentDescription = "Ordenar lista" }) {
-                        Text(if (sort == ShoppingSort.RECENT) "Padrão ↕" else sort.label, style = MaterialTheme.typography.labelMedium)
+                        Text(if (sort == ShoppingSort.DEFAULT) "Padrão ↕" else sort.label, style = MaterialTheme.typography.labelMedium)
                     }
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                     ShoppingSort.entries.forEach { option ->
@@ -977,7 +982,7 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
 private fun ShoppingSelectionSheet(
     initialStatus: ListStatus?, initialPriority: ListPriority?,
     categories: List<String>, initialCategory: String?, platforms: List<String>, initialPlatform: String?,
-    initialSort: ShoppingSort, onSort: (ShoppingSort) -> Unit,
+    source: List<ShoppingItem>, query: String, resetSearch: () -> Unit, initialSort: ShoppingSort, onSort: (ShoppingSort) -> Unit,
     onClose: () -> Unit, apply: (ListStatus?, ListPriority?, String?, String?) -> Unit,
 ) {
     var order by rememberSaveable { mutableStateOf(initialSort) }
@@ -985,15 +990,38 @@ private fun ShoppingSelectionSheet(
     var priority by rememberSaveable { mutableStateOf(initialPriority) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var platform by rememberSaveable { mutableStateOf(initialPlatform) }
-    val statuses = ListStatus.entries
-    val priorities = ListPriority.entries
+    val statuses = listOf(ListStatus.CART, ListStatus.OPEN, ListStatus.BOUGHT)
+    val priorities = ListPriority.entries.reversed()
+    val matches = remember(source, query, status, priority, category, platform) {
+        filterShoppingItems(source, status, category, query, ShoppingSort.DEFAULT).count {
+            (priority == null || it.priority == priority) && (platform == null || shoppingStoreKey(it.platform) == platform)
+        }
+    }
     ArcanumSheet(onDismissRequest = onClose, title = { Text("Filtros e ordenação") }, text = {
         Text("ORDENAR POR", style = MaterialTheme.typography.labelSmall)
-        FinanceCard {
-            ShoppingSort.entries.forEach { option ->
-                Row(Modifier.fillMaxWidth().clickable { order = option }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    RadioButton(selected = order == option, onClick = { order = option })
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+            Column {
+                ShoppingSort.entries.forEachIndexed { index, option ->
+                    val (glyph, title, subtitle) = when (option) {
+                        ShoppingSort.DEFAULT -> Triple("≡", "Ordem padrão", "Agrupado por status")
+                        ShoppingSort.PRICE_ASC -> Triple("↓", "Menor preço", "Mais baratos primeiro")
+                        ShoppingSort.PRICE_DESC -> Triple("↑", "Maior preço", "Mais caros primeiro")
+                        ShoppingSort.PRIORITY -> Triple("◇", "Maior prioridade", "Alta → Média → Baixa")
+                        ShoppingSort.RECENT -> Triple("◷", "Mais recentes", "Adicionados por último")
+                        ShoppingSort.NAME -> Triple("Aa", "Ordem alfabética (A–Z)", "Por nome do produto")
+                    }
+                    if (index != 0) HorizontalDivider(Modifier.padding(start = 48.dp))
+                    Row(Modifier.fillMaxWidth().selectable(order == option,
+                        role = androidx.compose.ui.semantics.Role.RadioButton) { order = option }
+                        .heightIn(min = 55.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(glyph, Modifier.width(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall)
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (order == option) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -1017,11 +1045,21 @@ private fun ShoppingSelectionSheet(
                 platform = shoppingStoreKey(platforms[it]).takeUnless { choice -> choice == platform }
             }
         }
-        OutlinedButton(onClick = { order = ShoppingSort.RECENT; status = null; priority = null; category = null; platform = null }) {
+        OutlinedButton(onClick = { order = ShoppingSort.DEFAULT; status = null; priority = null; category = null; platform = null }) {
             Text("Limpar seleção")
         }
     }, confirmButton = {
-        SheetButton(onClick = { onSort(order); apply(status, priority, category, platform) }) { Text("Aplicar filtros") }
+        if (matches == 0) FilledTonalButton(onClick = {
+            order = ShoppingSort.DEFAULT
+            status = null
+            priority = null
+            category = null
+            platform = null
+            if (query.isNotBlank()) resetSearch()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Nenhum produto encontrado · Limpar") }
+        else SheetButton(onClick = { onSort(order); apply(status, priority, category, platform) }) {
+            Text(if (matches == 1) "Ver 1 produto" else "Ver $matches produtos")
+        }
     })
 }
 

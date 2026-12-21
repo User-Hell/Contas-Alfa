@@ -7,10 +7,12 @@ import java.text.Normalizer
 import java.util.Locale
 
 internal enum class ShoppingSort(val label: String) {
-    RECENT("Recentes"),
-    PRIORITY("Prioridade"),
+    DEFAULT("Padrão"),
     PRICE_ASC("Menor preço"),
     PRICE_DESC("Maior preço"),
+    PRIORITY("Prioridade"),
+    RECENT("Recentes"),
+    NAME("A–Z"),
 }
 
 private val searchSpaces = Regex("\\s+")
@@ -40,7 +42,9 @@ internal fun filterShoppingItems(
             (words.isEmpty() || words.all(shoppingSearchText(item)::contains))
     }
     return when (sort) {
-        ShoppingSort.RECENT -> filtered.sortedByDescending(ShoppingItem::id)
+        ShoppingSort.NAME -> filtered.sortedWith(compareBy<ShoppingItem> { transactionSearchKey(it.name) }
+            .thenByDescending { it.id })
+        ShoppingSort.DEFAULT, ShoppingSort.RECENT -> filtered.sortedByDescending(ShoppingItem::id)
         ShoppingSort.PRIORITY -> filtered.sortedWith(compareByDescending(ShoppingItem::priority)
             .thenByDescending(ShoppingItem::id))
         ShoppingSort.PRICE_ASC -> filtered.sortedWith(compareBy<ShoppingItem> { it.price == null }

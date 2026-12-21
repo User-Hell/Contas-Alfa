@@ -26,27 +26,33 @@ internal fun ArcanumSheet(
     dismissButton: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    val shopping = LocalShoppingPalette.current
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = AlfaTokens.Sheet,
-        containerColor = MaterialTheme.colorScheme.surface,
+        shape = if (shopping) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else AlfaTokens.Sheet,
+        dragHandle = {
+            if (shopping) Surface(Modifier.padding(top = 10.dp, bottom = 4.dp).size(36.dp, 4.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = .20f), shape = RoundedCornerShape(2.dp)) {}
+            else BottomSheetDefaults.DragHandle()
+        },
+        containerColor = if (shopping) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
     ) {
         if (content != null) {
             content()
         } else {
             Column(
-                Modifier.fillMaxWidth().imePadding()
+                Modifier.fillMaxWidth().then(if (shopping) Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .83f).dp) else Modifier).imePadding()
                     .padding(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (title != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Box(Modifier.align(Alignment.Center).padding(horizontal = 48.dp)) {
+                        Box(Modifier.align(if (shopping) Alignment.CenterStart else Alignment.Center).padding(start = if (shopping) 0.dp else 48.dp, end = 48.dp)) {
                             ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
+                                textAlign = if (shopping) TextAlign.Start else TextAlign.Center,
                             )) { title() }
                         }
                         IconButton(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd)) {
