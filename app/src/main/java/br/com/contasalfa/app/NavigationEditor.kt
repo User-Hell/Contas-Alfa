@@ -30,14 +30,17 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
         FinanceCard {
             Text("Destinos ativos (3–5 · Home obrigatória)", style = MaterialTheme.typography.titleSmall)
             options.tabs.forEachIndexed { index, tab ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (index > 0) HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    if (tab == AppTab.HOME) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text("Obrigatório", Modifier.padding(5.dp), style = MaterialTheme.typography.labelSmall)
+                    if (tab == AppTab.HOME) {
+                        Surface(shape = MaterialTheme.shapes.large, color = incomeAccent().copy(alpha = .12f)) {
+                            Text("Obrigatória", Modifier.padding(5.dp), style = MaterialTheme.typography.labelSmall, color = incomeAccent())
+                        }
                     }
-                    IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
+                    if (index > 0) NavigationStep(onClick = { move(index, index - 1) },
                         modifier = Modifier.semantics { contentDescription = "Subir ${tab.label}" }) { Text("↑") }
-                    IconButton(enabled = index < options.tabs.lastIndex, onClick = { move(index, index + 1) },
+                    if (index < options.tabs.lastIndex) NavigationStep(onClick = { move(index, index + 1) },
                         modifier = Modifier.semantics { contentDescription = "Descer ${tab.label}" }) { Text("↓") }
                     if (tab != AppTab.HOME) IconButton(enabled = options.tabs.size > 3,
                         onClick = { encoded = options.copy(tabs = options.tabs - tab).encode() },
@@ -46,7 +49,7 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
             }
             if (options.tabs.size == 5) Text("A barra está com cinco destinos. Remova um para adicionar outro.")
             AppTab.entries.filterNot { it in options.tabs }.forEach { tab ->
-                TextButton(enabled = options.tabs.size < 5,
+                FilledTonalButton(enabled = options.tabs.size < 5,
                     onClick = { encoded = options.copy(tabs = options.tabs + tab).encode() }) {
                     Text("Adicionar ${tab.label}")
                 }
@@ -59,7 +62,13 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                 Switch(options.labels, { encoded = options.copy(labels = it).encode() })
             }
         }
-        TextButton(onClick = { encoded = NavigationOptions().encode() }) { Text("Restaurar navegação original") }
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { encoded = NavigationOptions().encode() }) { Text("Restaurar navegação original") }
         Button(onClick = { save(options) }, modifier = Modifier.fillMaxWidth()) { Text("Aplicar navegação") }
     }
+}
+
+@Composable
+private fun NavigationStep(onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier.size(42.dp), contentPadding = PaddingValues(0.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { content() }
 }

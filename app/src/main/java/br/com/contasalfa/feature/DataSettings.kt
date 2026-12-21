@@ -136,12 +136,12 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Último backup", style = MaterialTheme.typography.titleMedium)
-                            Text(last, style = MaterialTheme.typography.bodyMedium)
+                            Text("Último backup", style = MaterialTheme.typography.labelMedium, color = verified)
+                            Text(last, style = MaterialTheme.typography.titleLarge)
                         }
                         if (lastBackup != 0L) Icon(Icons.Default.Check, contentDescription = null, tint = verified)
                     }
-                    Text("Arquivo ZIP com finanças, compras, metas, cenários e personalizações.",
+                    Text("Inclui finanças, compras, metas, reserva, cenários e mídias Kyu.",
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

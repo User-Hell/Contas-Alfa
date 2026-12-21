@@ -131,24 +131,29 @@ internal fun SettingsScreen(
         androidx.activity.compose.BackHandler { sheet = null }
         FinanceScreen(title = null) {
             ReferenceHeader({ sheet = null }, tools) { Text("Preferências gerais", style = MaterialTheme.typography.titleMedium) }
-            FinanceCard {
-                Text("Períodos e datas", style = MaterialTheme.typography.titleMedium)
-                Text("Dia $financialMonthStart do mês financeiro", style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween) {
-                    OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
-                        enabled = financialMonthStart > 1) { Text("−") }
-                    Text("Início no dia $financialMonthStart")
-                    OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
-                        enabled = financialMonthStart < 31) { Text("+") }
+            var showPeriod by rememberSaveable { mutableStateOf(false) }
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    SettingsDestination("Períodos e datas", "Dia $financialMonthStart do mês financeiro") {
+                        showPeriod = !showPeriod
+                    }
+                    if (showPeriod) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                                enabled = financialMonthStart > 1) { Text("−") }
+                            Text("Início no dia $financialMonthStart")
+                            OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                                enabled = financialMonthStart < 31) { Text("+") }
+                        }
+                    }
+                    onOpenFixed?.let { HorizontalDivider(); SettingsDestination("Compromissos financeiros", "Fixos e recorrências", it) }
+                    onAddCategory?.let { HorizontalDivider(); SettingsDestination("Categorias", "Despesas e receitas", it) }
+                    onOpenDiagnostics?.let { HorizontalDivider(); SettingsDestination("Análises e diagnóstico", "Indicadores e sensibilidade", it) }
+                    onOpenNavigation?.let { HorizontalDivider(); SettingsDestination("Interface e acessibilidade", "Navegação e nomes dos destinos", it) }
+                    onOpenStorage?.let { HorizontalDivider(); SettingsDestination("Dados e utilitários", "Armazenamento e diagnóstico", it) }
                 }
-            }
-            FinanceCard(compact = true) {
-                onOpenFixed?.let { SettingsDestination("Compromissos financeiros", "Fixos e recorrências", it) }
-                onAddCategory?.let { SettingsDestination("Categorias", "Despesas e receitas", it) }
-                onOpenDiagnostics?.let { SettingsDestination("Análises e diagnóstico", "Indicadores e sensibilidade", it) }
-                onOpenNavigation?.let { SettingsDestination("Interface e acessibilidade", "Navegação e nomes dos destinos", it) }
-                onOpenStorage?.let { SettingsDestination("Dados e utilitários", "Armazenamento e diagnóstico", it) }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -163,8 +168,8 @@ internal fun SettingsScreen(
                 FinanceCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(108.dp), framed = false, style = avatar)
-                        Text(phrase, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(96.dp), framed = false, style = avatar)
+                        Text(phrase, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         expressionEditor?.let { open ->
                             androidx.compose.material3.Button(onClick = { sheet = null; open(presentation.expression) }) {
                                 Text("Editar expressão e frases")
@@ -216,7 +221,7 @@ internal fun SettingsScreen(
                 Surface(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onHomeLayout(option) },
                     shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(when (option) {
                                 HomeLayout.ESSENTIAL -> "Original · Essencial"
@@ -224,9 +229,9 @@ internal fun SettingsScreen(
                                 HomeLayout.AGENDA -> "B · Agenda"
                                 HomeLayout.ANALYTICAL -> "D · Analítico"
                             }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            if (active) Text("Ativo", Modifier.background(MaterialTheme.colorScheme.surfaceVariant,
+                            if (active) Text("Ativo", Modifier.background(br.com.contasalfa.app.incomeAccent().copy(alpha = .12f),
                                 RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                color = br.com.contasalfa.app.incomeAccent(), style = MaterialTheme.typography.labelSmall)
                         }
                         Text(when (option) {
                             HomeLayout.ESSENTIAL -> "Saldo em destaque, Kyu, previsão do mês, atalhos e compromissos."
@@ -420,17 +425,17 @@ private fun SettingsIdentity() {
 internal fun SettingsDestination(title: String, supporting: String, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(supporting, style = MaterialTheme.typography.bodySmall,
+                Text(title, fontSize = 13.5.sp, lineHeight = 18.sp)
+                Text(supporting, fontSize = 11.5.sp, lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null,
-                modifier = Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
+                modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

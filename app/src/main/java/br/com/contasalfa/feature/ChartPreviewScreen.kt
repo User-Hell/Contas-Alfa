@@ -94,7 +94,7 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                     val colors = MaterialTheme.colorScheme
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { amounts.chunked(7).forEach { week ->
                       Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { week.forEach { (day, value) ->
-                            val alpha = (.12 + .58 * kotlin.math.abs(value.toDouble()) / max).toFloat()
+                            val alpha = (.06 + .64 * kotlin.math.abs(value.toDouble()) / max).toFloat()
                             Text(day, Modifier.weight(1f).background(colors.primary.copy(alpha = alpha), RoundedCornerShape(6.dp))
                                 .semantics { contentDescription = "Dia $day, ${formatMoney(value)}" }.padding(vertical = 7.dp), textAlign = TextAlign.Center)
                         }
@@ -132,6 +132,17 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                             OverviewLine(amounts[stage].first, "", formatMoney(amounts[stage].second))
                         }
                         PreviewFamily.LINE -> Text("Saldo acumulado por dia", style = MaterialTheme.typography.labelMedium)
+                        PreviewFamily.COLUMN -> {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                                amounts.indices.forEach { i ->
+                                    Text((i + 1).toString(), Modifier.weight(1f), textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            amounts.forEachIndexed { i, (label, amount) ->
+                                OverviewLine("${i + 1}. $label", "", formatMoney(amount))
+                            }
+                        }
                         else -> amounts.forEach { (label, amount) -> OverviewLine(label, "", formatMoney(amount)) }
                     }
                 }
@@ -157,7 +168,8 @@ private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit)
 private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, Long>>, selectedIndex: Int) {
     val colors = MaterialTheme.colorScheme
     val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
-    Canvas(Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = family.label }) {
+    Canvas(Modifier.fillMaxWidth().then(if (family == PreviewFamily.RING) Modifier.height(160.dp)
+        else Modifier.aspectRatio(320f / 124f)).semantics { contentDescription = family.label }) {
         val values = amounts.map { it.second.toDouble() }
         val low = minOf(0.0, values.min())
         val high = maxOf(1.0, values.max())
@@ -205,8 +217,9 @@ private fun IndicatorPreview(family: PreviewFamily, amounts: List<Pair<String, L
                 values.forEachIndexed { index, value ->
                     val point = Offset(pad + (index + .5f) * step, y(value))
                     if (family == PreviewFamily.COLUMN) {
-                        drawRect(colors.primary, Offset(point.x - step * .3f, point.y),
-                            Size(step * .6f, y(0.0) - point.y))
+                        val bar = (step - 5.dp.toPx()).coerceAtLeast(1f)
+                        drawRoundRect(colors.primary, Offset(point.x - bar / 2, point.y),
+                            Size(bar, y(0.0) - point.y), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
                     } else {
                         previous?.let { from ->
                             drawLine(colors.primary, from, point, 2.dp.toPx())
