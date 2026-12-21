@@ -162,6 +162,71 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             }
         } else {
             val colors = MaterialTheme.colorScheme
+            val months = remember(active) { active.months().take(active.displayHorizon) }
+            val pressure = remember(months) { months.scenarioPressure() }
+            val lowest = pressure.lowest
+            val editorOpen = editingIndex != null || purchaseIndex != null || advanceIndex != null || sourceIndex != null
+            val hypothesisStatuses = remember(active) { active.changeStatuses() }
+            val totals = remember(months) { months.accumulatedScenarioMargins().lastOrNull() }
+            SectionCard {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Ambiente isolado · Sem escrita real", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                        color = colors.tertiary)
+                    androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = {
+                        resetHypothesis()
+                        selected = null
+                    }) { Text("Cenários (${scenarios.size})") }
+                }
+                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.background) {
+                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Original (${months.size}m)", style = MaterialTheme.typography.labelSmall)
+                            Text(totals?.originalCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleSmall)
+                        }
+                        Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                            Text("Simulado (${months.size}m)", style = MaterialTheme.typography.labelSmall)
+                            Text(totals?.simulatedCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                }
+                OverviewLine("Impacto líquido", active.name, totals?.impactCents()?.let(::formatMoney) ?: "Sem base")
+            }
+            SectionCard {
+                Text("Trajetória Original × Simulada", style = MaterialTheme.typography.titleMedium)
+                ScenarioImpactChart(active, months)
+            }
+            SectionCard {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Hipóteses do cenário", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.material3.FilledTonalButton(enabled = !busy && !editorOpen, onClick = { addingHypothesis = true }) {
+                        Text("+ Nova hipótese")
+                    }
+                }
+                if (active.changes.isEmpty()) Text("Sem hipóteses neste cenário.")
+                active.changes.forEachIndexed { index, item ->
+                        val collides = item.advance?.let { move ->
+                            active.changes.withIndex().any { (otherIndex, other) ->
+                                otherIndex != index && other.enabled && other.advance?.let(move::conflictsWith) == true
+                            }
+                        } ?: active.changes.withIndex().any { (otherIndex, other) ->
+                            otherIndex != index && other.enabled && other.officialChange != null &&
+                                item.officialChange?.conflictsWith(other.officialChange) == true
+                        }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.description, style = MaterialTheme.typography.titleSmall)
+                            Text(hypothesisStatuses[index].label, style = MaterialTheme.typography.bodySmall)
+                        }
+                        androidx.compose.material3.Checkbox(checked = item.enabled, enabled = !busy && !editorOpen && (item.enabled || !collides),
+                            onCheckedChange = { enabled ->
+                                val changes = active.changes.mapIndexed { i, change ->
+                                    if (i == index) change.copy(enabled = enabled) else change
+                                }
+                                persist { store.save(active.copy(changes = changes)) }
+                            })
+                    }
+                }
+            }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
@@ -181,13 +246,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     Text("As hipóteses são salvas apenas neste cenário.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-            val months = remember(active) { active.months().take(active.displayHorizon) }
-            val pressure = remember(months) { months.scenarioPressure() }
-            val lowest = pressure.lowest
-            SectionCard {
-                Text("Trajetória original × simulada", style = MaterialTheme.typography.titleMedium)
-                ScenarioImpactChart(active, months)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
@@ -261,14 +319,12 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             }
             if (months.isNotEmpty()) ScenarioBudgetPressure(months)
-            val editorOpen = editingIndex != null || purchaseIndex != null || advanceIndex != null || sourceIndex != null
             if (editorOpen) {
                 LaunchedEffect(active.id, editingIndex, purchaseIndex, advanceIndex, sourceIndex) {
                     withFrameNanos { }
                     editTarget.bringIntoView()
                 }
             }
-            val hypothesisStatuses = remember(active) { active.changeStatuses() }
             val editing = editingIndex?.let(active.changes::getOrNull)
             val purchaseEditing = purchaseIndex
             val advanceEditing = advanceIndex
@@ -514,21 +570,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             expense = item.deltaCents < 0
                             amount = formatBalance(kotlin.math.abs(item.deltaCents))
                         }) { Text("Editar") }
-                        val collides = item.advance?.let { move ->
-                            active.changes.withIndex().any { (otherIndex, other) ->
-                                otherIndex != index && other.enabled && other.advance?.let(move::conflictsWith) == true
-                            }
-                        } ?: active.changes.withIndex().any { (otherIndex, other) ->
-                            otherIndex != index && other.enabled && other.officialChange != null &&
-                                item.officialChange?.conflictsWith(other.officialChange) == true
-                        }
-                        TextButton(enabled = !busy && editingIndex == null && purchaseIndex == null &&
-                            advanceIndex == null && sourceIndex == null && (item.enabled || !collides), onClick = {
-                            val changes = active.changes.mapIndexed { i, change ->
-                                if (i == index) change.copy(enabled = !item.enabled) else change
-                            }
-                            persist { store.save(active.copy(changes = changes)) }
-                        }) { Text(if (item.enabled) "Desativar" else "Ativar") }
                         OutlinedButton(enabled = !busy && !editorOpen, onClick = { removalIndex = index }) {
                             Text("Remover", color = MaterialTheme.colorScheme.error)
                         }

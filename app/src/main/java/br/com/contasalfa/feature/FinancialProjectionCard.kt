@@ -51,9 +51,9 @@ import br.com.contasalfa.finance.ShoppingProjection
 import br.com.contasalfa.finance.formatMoney
 
 @Composable
-internal fun FinancialProjectionCard(projection: ShoppingProjection) {
+internal fun FinancialProjectionCard(projection: ShoppingProjection, horizonPage: Boolean = false) {
     val horizons = listOf(3, 6, 12)
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(if (horizonPage) 1 else 0) }
     var showCompetences by rememberSaveable { mutableStateOf(true) }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var composition by rememberSaveable { mutableIntStateOf(0) }
@@ -75,7 +75,18 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
         val periods = originals.map { original ->
             if (original.month.toString() == assumptionMonth) original.withAssumptions(changes) else original
         }
-        FinanceCard { ProjectionHorizon(periods) }
+        if (horizonPage) {
+            val margins = periods.mapNotNull { it.freeMarginCents }
+            FinanceCard {
+                Text("Resultado livre projetado (${periods.size}m)", style = MaterialTheme.typography.labelMedium)
+                if (margins.isNotEmpty() && margins.size == periods.size) {
+                    val sum = margins.sum()
+                    Text(formatMoney(sum), style = MaterialTheme.typography.headlineLarge)
+                    Text("Média ${formatMoney(sum / margins.size)}/mês · Não equivale a saldo disponível",
+                        style = MaterialTheme.typography.bodySmall)
+                } else Text("Sem base para todo o período.")
+            }
+        } else FinanceCard { ProjectionHorizon(periods) }
         val active = periods.firstOrNull { it.month.toString() == expanded }
             ?: periods.firstOrNull { it.freeMarginCents != null }
         val editable = active ?: originals.firstOrNull { it.budget != null }
@@ -105,6 +116,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
                 })
         }
         ProjectionCorridor(periods, active) { expanded = it }
+        if (horizonPage) FinanceCard { ProjectionHorizon(periods) }
         ProjectionPanel("Liberação de compromissos") {
             val commitments = periods.map { it.budget?.plannedCommitmentsCents?.toDouble() }
             ProjectionSeries(commitments, periods.indexOfFirst { it.month == active?.month },

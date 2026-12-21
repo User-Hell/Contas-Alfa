@@ -29,42 +29,50 @@ internal fun PlanComparison(
         PlanLine("Outros compromissos", budget.plannedOtherObligationsCents, budget.realizedOtherObligationsCents),
     )
     val income = PlanLine("Entradas", budget.plannedIncomeCents, budget.receivedIncomeCents, true)
-    val variable = budget.plannedEverydayLimitCents?.let { PlanLine("Gastos variáveis", it, budget.everydayCents) }
-    val rows = if (filter == 0) categories else fixed + listOfNotNull(variable, income)
+    val variablePlan = budget.plannedEverydayLimitCents ?: usage.takeIf { it.isNotEmpty() }?.sumOf { it.first.cents }
+    val rows = if (filter == 0) listOfNotNull(
+        PlanLine("Fixos", budget.plannedFixedCents, budget.realizedFixedCents),
+        variablePlan?.let { PlanLine("Variáveis", it, budget.everydayCents) }, income
+    ) else listOf(
+        PlanLine("Saldo", budget.plannedBalanceCents, budget.realBalanceCents, true),
+        PlanLine("Obrigações", budget.periodOpenObligationsCents, budget.realizedFixedCents),
+        PlanLine("Receitas", budget.plannedIncomeCents, budget.receivedIncomeCents, true)
+    )
     val colors = MaterialTheme.colorScheme
-    val positive = br.com.contasalfa.app.incomeAccent()
     FinanceCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Planejamento × Realidade", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             if (edit != null) androidx.compose.material3.FilledTonalButton(onClick = edit) { Text("Ajustar plano") }
         }
         AlfaSegments(listOf("Categorias", "Resumo"), if (filter == 0) 0 else 1) { filter = it }
-        Text("No plano", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall)
-        if (rows.isEmpty()) ArcanumEmptyMessage("Não há limite definido para esta comparação.")
-        val range = rows.maxOfOrNull { maxOf(it.actual.toDouble(), it.planned.toDouble()) }?.coerceAtLeast(1.0) ?: 1.0
+        val range = rows.maxOf { kotlin.math.abs(it.actual.toDouble() - it.planned) }.coerceAtLeast(1.0)
         rows.forEach { row ->
             val difference = row.actual.toDouble() - row.planned
-            val tint = when {
-                difference == 0.0 -> colors.primary
-                (difference > 0.0) == row.income -> positive
-                else -> colors.error
-            }
+            val tint = if (difference < 0) colors.tertiary else colors.primary
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                Canvas(Modifier.weight(2f).height(22.dp)) {
-                val y = size.height / 2
-                val x = size.width / 2
-                val end = x + (x - 5.dp.toPx()) * (difference / range).toFloat()
-                drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-                drawLine(colors.outline, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                drawLine(tint, Offset(x, y), Offset(end, y), 2.dp.toPx(), StrokeCap.Round)
-                drawCircle(tint, 3.dp.toPx(), Offset(end, y))
+                Text(row.name, Modifier.weight(.23f), style = MaterialTheme.typography.labelSmall)
+                Canvas(Modifier.weight(.77f).height(27.dp)) {
+                    val y = size.height / 2
+                    val x = size.width * .46f
+                    val end = x + size.width * .425f * (difference / range).toFloat()
+                    drawLine(colors.outlineVariant, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    drawLine(colors.outline, Offset(x, y), Offset(end, y), 1.dp.toPx(), StrokeCap.Round)
+                    val radius = 5.5.dp.toPx()
+                    drawPath(androidx.compose.ui.graphics.Path().apply {
+                        moveTo(end, y - radius)
+                        lineTo(end + radius, y)
+                        lineTo(end, y + radius)
+                        lineTo(end - radius, y)
+                        close()
+                    }, tint)
                 }
             }
         }
+        Text("No plano", Modifier.align(Alignment.CenterHorizontally).padding(start = 48.dp),
+            style = MaterialTheme.typography.labelSmall)
         Text("À esquerda, valores abaixo do plano. À direita, acima do plano.", style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant)
-        val details = fixed + listOfNotNull(variable, income)
+        val details = rows + fixed.drop(1) + if (filter == 0) categories else emptyList()
         details.forEach { row ->
             var open by rememberSaveable(row.name) { mutableStateOf(false) }
             Surface(onClick = { open = !open }, color = colors.surface, modifier = Modifier.fillMaxWidth()) {

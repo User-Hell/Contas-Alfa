@@ -319,7 +319,7 @@ internal fun ToolDetail(
         }
         if (page == ToolPage.PROJECTION) {
             budget?.let { ForecastRail(it, simulate) }
-            projection?.let { FinancialProjectionCard(it) } ?: ArcanumEmptyMessage("Sem projeção disponível.")
+            projection?.let { FinancialProjectionCard(it, horizonPage = true) } ?: ArcanumEmptyMessage("Sem projeção disponível.")
         }
         SectionCard {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {

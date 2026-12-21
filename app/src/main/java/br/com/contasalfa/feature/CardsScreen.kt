@@ -186,10 +186,12 @@ internal fun CardsScreen(
                         }
                     }
                     if (overdue.isNotEmpty()) {
+                        var expandedOverdue by rememberSaveable { mutableStateOf(false) }
                         Surface(shape = AlfaTokens.Card, color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.error, .07f)) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             val colors = MaterialTheme.colorScheme
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { expandedOverdue = !expandedOverdue },
+                                verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Faturas em atraso", style = MaterialTheme.typography.titleSmall, color = colors.error)
                                     Text(if (overdue.size == 1) "1 fatura em aberto" else "${overdue.size} faturas em aberto",
@@ -197,8 +199,9 @@ internal fun CardsScreen(
                                 }
                                 Text(formatMoney(overdue.sumOf { it.remainingCents }),
                                     style = MaterialTheme.typography.titleMedium, color = colors.error)
+                                Text(if (expandedOverdue) "  ⌃" else "  ⌄", color = colors.error)
                             }
-                            overdue.forEach { past ->
+                            if (expandedOverdue) overdue.forEach { past ->
                                 HorizontalDivider(color = colors.outlineVariant)
                                 InvoiceHistoryAction(past.card.name, "${monthLabel(past.month)} · Em atraso",
                                     formatMoney(past.remainingCents), overdue = true) {
@@ -244,6 +247,30 @@ internal fun CardsScreen(
                                     }
                                     4 -> {
                                         FinanceCard {
+                                            if (allCards) {
+                                                Text("Posição dos cartões no limite", style = MaterialTheme.typography.titleMedium)
+                                                val palette = listOf(MaterialTheme.colorScheme.primary, incomeAccent(),
+                                                    MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary)
+                                                val axis = MaterialTheme.colorScheme.outlineVariant
+                                                ordered.forEachIndexed { position, entry ->
+                                                    val used = entry.exposure.utilization
+                                                    Row(Modifier.fillMaxWidth().heightIn(min = 35.dp).clickable {
+                                                        selected = entry.card.id
+                                                        allCards = false
+                                                    }, verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Text(entry.card.name, Modifier.weight(.40f), style = MaterialTheme.typography.labelMedium)
+                                                        Canvas(Modifier.weight(.60f).height(24.dp)) {
+                                                            val r = 5.dp.toPx()
+                                                            drawLine(axis, center.copy(x = r), center.copy(x = size.width - r), 2.dp.toPx())
+                                                            if (used != null) drawCircle(palette[position % palette.size], r,
+                                                                center.copy(x = r + (size.width - r * 2) * used.coerceIn(0f, 1f)))
+                                                        }
+                                                        Text(used?.let { "${kotlin.math.round(it * 100).toInt()}%" } ?: "—",
+                                                            style = MaterialTheme.typography.labelMedium)
+                                                    }
+                                                }
+                                            }
                                             OverviewLine("Em aberto na carteira", "Inclui outras competências", formatMoney(wallet.outstandingCents))
                                             OverviewLine("Faturas no mês", monthLabel(month), formatMoney(wallet.invoiceRemainingCents))
                                             OverviewLine("Crédito disponível", "${wallet.configuredCards} de ${wallet.entries.size} cartões com limite",
@@ -587,7 +614,10 @@ private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
 
 @Composable
 private fun WalletCardFace(name: String, limitCents: Long?, background: Color, foreground: Color) {
-    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    val shade = if (foreground == Color.White) Color(0xFF060B15) else Color.White
+    Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(background, lerp(background, shade, .48f)))).padding(18.dp),
+        verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)

@@ -612,7 +612,7 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
     val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, if (br.com.contasalfa.app.LocalLinha.current) colors.primary else incomeAccent())
-    val track = lerp(colors.surface, accent, if (negative) .30f else .18f)
+    val track = lerp(colors.surface, accent, if (negative) .30f else .23f)
     BoxWithConstraints(
         Modifier.fillMaxWidth().semantics {
             stateDescription = when {
@@ -624,9 +624,9 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         contentAlignment = Alignment.TopCenter,
     ) {
         val linha = br.com.contasalfa.app.LocalLinha.current
-        val diameter = if (linha) (maxWidth * .72f).coerceAtMost(242.dp)
+        val diameter = if (linha) (maxWidth * .69f).coerceAtMost(232.dp)
             else (maxWidth * .68f).coerceAtMost(212.dp)
-        val avatarSize = diameter * if (linha) .49f else .78f
+        val avatarSize = diameter * if (linha) .46f else .78f
         Box(Modifier.size(diameter, diameter * (if (linha) .875f else .90f)), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
                 val unit = size.width / 232f
@@ -645,8 +645,10 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
                 }
                 val inset = stroke / 2
                 val area = Size(size.width - stroke, size.width - stroke)
-                val style = Stroke(width = stroke, cap = StrokeCap.Round)
-                drawArc(track, start, sweep, false, Offset(inset, inset), area, style = style)
+                val style = if (negative && linha) Stroke(width = stroke, cap = StrokeCap.Butt,
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f * unit, 2f * unit)))
+                    else Stroke(width = stroke, cap = StrokeCap.Round)
+                drawArc(if (negative && linha) accent.copy(alpha = .66f) else track, start, sweep, false, Offset(inset, inset), area, style = style)
                 if (!negative && progress.value > 0f) {
                     drawArc(accent, start, sweep * progress.value, false,
                         Offset(inset, inset), area, style = style)

@@ -63,8 +63,9 @@ internal fun FixedCenter(
     error: String?,
     tools: (() -> Unit)? = null,
 ) {
+    var classic by rememberSaveable { mutableStateOf(false) }
     var kind by rememberSaveable { mutableStateOf(FixedKind.ALL) }
-    var status by rememberSaveable { mutableStateOf(FixedStatus.OPEN) }
+    var status by rememberSaveable { mutableStateOf(FixedStatus.ALL) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val expenses = items.filter { !it.income && it.displayCompetence == month }
@@ -79,11 +80,6 @@ internal fun FixedCenter(
         val modules = rememberScreenModules("Total comprometido", "Atalhos", "Recorrências do mês")
         modules.Header("Fixos e recorrências") {
             ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = onHistory,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Histórico") }
         }
         if (items.isEmpty() && subscriptions.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",
@@ -100,14 +96,20 @@ internal fun FixedCenter(
                     when (index) {
                         0 -> {
                             FinanceCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Fixos e recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            androidx.compose.material3.FilledTonalButton(onClick = onHistory,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Histórico") }
+        }
                                 Text("Total comprometido em despesas", style = MaterialTheme.typography.labelMedium)
                                 Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineMedium)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FixedSummaryValue("Em aberto", remaining, outstanding, Modifier.weight(1f))
                                     FixedSummaryValue("Já pago", paid, positive, Modifier.weight(1f))
-                                }
-                                Surface(onClick = { kind = FixedKind.INCOME }, shape = MaterialTheme.shapes.medium) {
-                                    FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
+                                    Surface(onClick = { kind = FixedKind.INCOME }, modifier = Modifier.weight(1f),
+                                        shape = MaterialTheme.shapes.medium) {
+                                        FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
+                                    }
                                 }
                             }
                         }
@@ -119,6 +121,9 @@ internal fun FixedCenter(
                                 androidx.compose.material3.Button(onClick = { adding = true }) { Text("Nova recorrência") }
                                 androidx.compose.material3.FilledTonalButton(onClick = onSubscriptions) { Text("Assinaturas") }
                                 androidx.compose.material3.OutlinedButton(onClick = onLimits) { Text("Limites do mês") }
+                            }
+                            androidx.compose.material3.FilledTonalButton(onClick = { classic = !classic }) {
+                                Text(if (classic) "Apresentação por data" else "Apresentação anterior")
                             }
                             if (active.isNotEmpty()) Text("$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
                                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -148,14 +153,23 @@ internal fun FixedCenter(
                                     },
                                     confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })
                                 if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
-                                visible.groupBy { it.due }.forEach { (day, group) ->
+                                val ordered = if (classic) visible.sortedBy { it.name } else visible
+                                ordered.groupBy { it.due }.forEach { (day, group) ->
                                     if (day == null) Text("Sem data", style = MaterialTheme.typography.labelLarge)
                                     group.forEachIndexed { index, item ->
                                         key(item.id, item.competence) {
                                             if (index > 0) androidx.compose.material3.HorizontalDivider()
                                             val key = "${item.id}:${item.competence}"
                                             val expanded = expandedId == key
-                                            FixedAgendaRow(item, !busy, expanded, { expandedId = if (expanded) null else key },
+                                            if (classic) {
+                                                Surface(onClick = { expandedId = if (expanded) null else key }, enabled = !busy,
+                                                    color = colors.surface) {
+                                                    OverviewLine(item.name, item.due?.format(transactionDateFormat).orEmpty(),
+                                                        formatMoney(item.paidCents + item.remainingCents))
+                                                }
+                                                if (expanded) FixedAgendaRow(item, !busy, true, { expandedId = null },
+                                                    { checked -> onPaid(item, checked) })
+                                            } else FixedAgendaRow(item, !busy, expanded, { expandedId = if (expanded) null else key },
                                                 { checked -> onPaid(item, checked) })
                                             if (expanded) {
                                                 OverviewLine("Competência", "", monthLabel(item.displayCompetence))

@@ -214,13 +214,13 @@ class FinancialScreensTest {
                 }
             }
         }
-        compose.onNodeWithText("Custo das assinaturas").assertIsDisplayed()
+        compose.onNodeWithText("Total da competência").assertIsDisplayed()
         val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
         java.io.File(compose.activity.cacheDir, "rev2-assinaturas.png").outputStream().use {
             check(snapshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
-        compose.onNodeWithText("Anual").performClick()
-        compose.onNodeWithText(formatMoney(active.annualCents + annual.annualCents)).assertIsDisplayed()
+        compose.onNodeWithText("Anual").revealControl().performClick()
+        compose.onNodeWithText(formatMoney(active.annualCents + annual.annualCents)).revealControl()
         compose.onNodeWithTag("subscription-cost-c").performScrollTo().assertIsDisplayed()
             .assertTextEquals(formatMoney(annual.annualCents))
         compose.onNodeWithText("Encerradas").performScrollTo().performClick()

@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -68,36 +69,53 @@ internal fun SubscriptionsScreen(
                 modules.Block(index) {
                     when (index) {
                         0 -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                color = colors.primaryContainer,
-                                contentColor = colors.onPrimaryContainer,
-                            ) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Custo das assinaturas", style = MaterialTheme.typography.titleMedium)
-                                    AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
-                                    val monthly = active.sumOf { it.monthlyCents }
-                                    val yearly = active.sumOf { it.annualCents }
-                                    Text(formatMoney(if (annual) yearly else monthly), style = MaterialTheme.typography.headlineSmall)
-                                    OverviewLine(if (annual) "Equivalente mensal estimado" else "Equivalente anual estimado",
-                                        "${active.size} ativas", formatMoney(if (annual) monthly else yearly))
-                                    SubscriptionCostBreakdown(active, annual)
+                            SectionCard {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Assinaturas", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
                                 }
+                                val monthly = active.sumOf { it.monthlyCents }
+                                val yearly = active.sumOf { it.annualCents }
+                                OverviewLine(if (annual) "Equivalente anual" else "Total da competência", "",
+                                    formatMoney(if (annual) yearly else monthly))
+                                if (active.isEmpty()) ArcanumEmptyMessage("Sem assinaturas ativas nesta competência.")
+                                else SubscriptionCostBreakdown(active, annual)
                             }
                         }
                         1 -> {
-                            if (upcoming.isNotEmpty()) SectionCard {
+                            SectionCard {
                                 Text("Próximas cobranças", style = MaterialTheme.typography.titleMedium)
-                                upcoming.forEach { item ->
-                                    OverviewLine(item.name, checkNotNull(item.due).format(transactionDateFormat), formatMoney(item.remainingCents))
-                                    androidx.compose.material3.FilledTonalButton(onClick = { onManage(item) }) {
-                                        Text(if (item.remainingCents > 0L) "Pagar" else "Detalhes")
+                                if (upcoming.isEmpty()) ArcanumEmptyMessage("Nenhuma cobrança prevista.")
+                                upcoming.forEachIndexed { i, item ->
+                                    if (i != 0) HorizontalDivider()
+                                    val due = checkNotNull(item.due)
+                                    val service = active.firstOrNull { it.next == item }
+                                    val cycle = when {
+                                        service?.intervalDays == 7 -> "Semanal"
+                                        service?.intervalDays == 14 -> "Quinzenal"
+                                        service?.intervalMonths == 1 -> "Mensal"
+                                        else -> due.format(transactionDateFormat)
+                                    }
+                                    Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { onManage(item) },
+                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceVariant) {
+                                            Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(due.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
+                                                Text(monthLabel(YearMonth.from(due)).take(3).uppercase(), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text(item.name, style = MaterialTheme.typography.titleSmall)
+                                            Text(cycle, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(formatMoney(item.remainingCents), style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
+                                androidx.compose.material3.Button(onClick = { adding = true }, enabled = !busy) { Text("Cadastrar recorrência") }
                             }
                         }
                         2 -> {
+                            AlfaSegments(listOf("Mensal", "Anual"), if (annual) 1 else 0) { annual = it == 1 }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text("Seus serviços", style = MaterialTheme.typography.titleMedium)
@@ -165,6 +183,8 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
     if (amounts.none { it > 0L }) return
 
     val colors = MaterialTheme.colorScheme
+    var focus by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = services.indexOfFirst { it.id == focus }.takeIf { it >= 0 } ?: 0
     val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -175,18 +195,19 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
                 amounts.forEachIndexed { index, amount ->
                     val sweep = 360f * amount / total
                     if (sweep > 0f) drawArc(palette[index % palette.size], start, (sweep - 1f).coerceAtLeast(.1f), false,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(12.dp.toPx()))
+                        style = androidx.compose.ui.graphics.drawscope.Stroke((if (index == selected) 14 else 10).dp.toPx()))
                     start += sweep
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${kotlin.math.round(amounts.max().toDouble() * 100 / amounts.sum()).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                Text("${kotlin.math.round(amounts[selected].toDouble() * 100 / amounts.sum()).toInt()}%", style = MaterialTheme.typography.titleMedium)
                 Text("do total", style = MaterialTheme.typography.labelSmall)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     services.forEachIndexed { index, service ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { focus = service.id }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(palette[index % palette.size]))
             Text(service.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             Text(formatMoney(amounts[index]), Modifier.testTag("subscription-cost-${service.id}"),

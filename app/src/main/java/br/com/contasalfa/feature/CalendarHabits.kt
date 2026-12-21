@@ -1,6 +1,11 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
@@ -130,15 +135,23 @@ internal fun CalendarHabits(
     }
     var weekday by rememberSaveable { mutableStateOf(-1) }
     var slot by rememberSaveable { mutableStateOf(-1) }
-    val habits = key(data, start, endExclusive, today, limited, thresholdCents, category, store, weekday, slot) {
+    val all = key(data, start, endExclusive, today, limited, thresholdCents, category, store) {
         val result by produceState<HabitsPeriod?>(initialValue = null) {
             if (data != null && (!limited || thresholdCents != null)) {
                 value = withContext(Dispatchers.Default) {
-                    calendarHabits(data.first.filter { entry ->
-                        (weekday < 0 || entry.date.dayOfWeek.value == weekday + 1) &&
-                            (slot < 0 || (entry.minuteOfDay?.div(360) ?: 4) == slot)
-                    }, start, endExclusive, today, thresholdCents.takeIf { limited }, category, store)
+                    calendarHabits(data.first, start, endExclusive, today, thresholdCents.takeIf { limited }, category, store)
                 }
+            }
+        }
+        result
+    }
+    val habits = if (weekday < 0 && slot < 0) all else key(all, weekday, slot, category, store, thresholdCents, limited) {
+        val result by produceState<HabitsPeriod?>(initialValue = null) {
+            if (data != null && all != null) value = withContext(Dispatchers.Default) {
+                calendarHabits(data.first.filter { entry ->
+                    (weekday < 0 || entry.date.dayOfWeek.value == weekday + 1) &&
+                        (slot < 0 || (entry.minuteOfDay?.div(360) ?: 4) == slot)
+                }, start, endExclusive, today, thresholdCents.takeIf { limited }, category, store)
             }
         }
         result
@@ -160,7 +173,18 @@ internal fun CalendarHabits(
         AlfaSegments(listOf("Compras", "Valor"), if (metric == HabitMetric.VALUE) 1 else 0) {
             metricName = if (it == 0) HabitMetric.FREQUENCY.name else HabitMetric.VALUE.name
         }
-        if (habits != null && habits.total.entries.isNotEmpty()) HabitFlow(habits, metric)
+        if (all != null && all.total.entries.isNotEmpty()) {
+            HabitFlow(all, metric, weekday, slot) { day, hour ->
+                if (day == weekday && hour == slot) {
+                    weekday = -1
+                    slot = -1
+                } else {
+                    weekday = day
+                    slot = hour
+                }
+            }
+        } else if (all != null) ArcanumEmptyMessage("Nenhuma compra neste recorte.")
+        if (weekday >= 0 || slot >= 0) TextButton(onClick = { weekday = -1; slot = -1 }) { Text("Limpar seleção") }
         CalendarFilterPicker("Dia da semana", weekday, listOf(-1 to "Todos") + weekNames.mapIndexed { i, label -> i to label }) { weekday = it }
         CalendarFilterPicker("Faixa de horário", slot, listOf(-1 to "Todas") + slotNames.mapIndexed { i, label -> i to label }) { slot = it }
         Text("Aquisições registradas em Compras, na data da aquisição.", style = MaterialTheme.typography.bodySmall)
@@ -237,7 +261,8 @@ private val weekNames = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 private val slotNames = listOf("00–05h", "06–11h", "12–17h", "18–23h", "Sem hora")
 
 @Composable
-private fun HabitFlow(period: HabitsPeriod, metric: HabitMetric) {
+private fun HabitFlow(period: HabitsPeriod, metric: HabitMetric, selectedDay: Int, selectedSlot: Int,
+    select: (Int, Int) -> Unit) {
     val matrix = Array(7) { LongArray(5) }
     for (entry in period.total.entries) {
         matrix[entry.date.dayOfWeek.value - 1][entry.minuteOfDay?.div(360) ?: 4] +=
@@ -253,38 +278,79 @@ private fun HabitFlow(period: HabitsPeriod, metric: HabitMetric) {
             "${weekNames[day]} · ${slotNames[slot]} · ${if (metric == HabitMetric.VALUE) formatMoney(it) else it.toString()}"
         }
     } }.joinToString("; ")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.height(182.dp), verticalArrangement = Arrangement.SpaceAround) {
-            weekNames.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
-        }
-        Canvas(Modifier.weight(1f).height(182.dp).semantics { contentDescription = description }) {
-            val maxBand = minOf(size.height / 7f / days.max().coerceAtLeast(1), size.height / 5f / slots.max().coerceAtLeast(1)) * .8f
-            val left = days.mapIndexed { i, v -> size.height * (i + .5f) / 7 - v * maxBand / 2 }.toMutableList()
-            val right = slots.mapIndexed { i, v -> size.height * (i + .5f) / 5 - v * maxBand / 2 }.toMutableList()
-            val w = size.width
-            matrix.forEachIndexed { day, flows ->
-                flows.forEachIndexed { slot, weight ->
-                    if (weight > 0L) {
-                        val a = left[day]
-                        val b = right[slot]
-                        val h = weight * maxBand
-                        val band = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(0f, a)
-                            cubicTo(w * .48f, a, w * .52f, b, w, b)
-                            lineTo(w, b + h)
-                            cubicTo(w * .52f, b + h, w * .48f, a + h, 0f, a + h)
-                            close()
-                        }
-                        drawPath(band, androidx.compose.ui.graphics.Color(colors[day]).copy(alpha = .8f))
-                        left[day] = a + h
-                        right[slot] = b + h
-                    }
+    val unit = 100f / sum
+    val left = days.indices.map { i -> i * 12f + days.take(i).sum() * unit }
+    val right = slots.indices.map { i -> 12f + i * 12f + slots.take(i).sum() * unit }
+    data class Ribbon(val day: Int, val slot: Int, val from: Float, val to: Float, val height: Float)
+    val ribbons = buildList {
+        val starts = left.toMutableList()
+        val ends = right.toMutableList()
+        matrix.forEachIndexed { day, row ->
+            row.forEachIndexed { hour, weight ->
+                if (weight > 0) {
+                    val h = weight * unit
+                    add(Ribbon(day, hour, starts[day], ends[hour], h))
+                    starts[day] += h
+                    ends[hour] += h
                 }
             }
         }
-        Column(Modifier.height(182.dp), verticalArrangement = Arrangement.SpaceAround) {
-            slotNames.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
+    }
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val labelSize = with(androidx.compose.ui.platform.LocalDensity.current) {
+        MaterialTheme.typography.labelSmall.fontSize.toPx()
+    }
+    Canvas(Modifier.fillMaxWidth().height(218.dp).semantics { contentDescription = description }
+        .pointerInput(ribbons, selectedDay, selectedSlot) {
+            detectTapGestures { point ->
+                val u = ((point.x - 36.dp.toPx()) / (size.width - 102.dp.toPx()).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                val t = u * u * (3f - 2f * u)
+                val y = point.y / size.height * 198f - 9f
+                val hit = ribbons.firstOrNull {
+                    val top = it.from + (it.to - it.from) * t
+                    y >= top && y <= top + it.height
+                }
+                if (hit == null) select(-1, -1)
+                else if (u == 0f) select(hit.day, -1)
+                else if (u == 1f) select(-1, hit.slot)
+                else select(hit.day, hit.slot)
+            }
+        }) {
+        val k = size.height / 198f
+        val x = 36.dp.toPx()
+        val end = size.width - 66.dp.toPx()
+        val mid = (x + end) / 2
+        ribbons.forEach { band ->
+            val a = (9 + band.from) * k
+            val b = (9 + band.to) * k
+            val h = band.height * k
+            val highlighted = (selectedDay < 0 || selectedDay == band.day) && (selectedSlot < 0 || selectedSlot == band.slot)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x, a)
+                cubicTo(mid, a, mid, b, end, b)
+                lineTo(end, b + h)
+                cubicTo(mid, b + h, mid, a + h, x, a + h)
+                close()
+            }
+            drawPath(path, androidx.compose.ui.graphics.Color(colors[band.day]).copy(alpha = if (highlighted) .83f else .10f))
         }
+        val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor.toArgb()
+            textSize = labelSize
+        }
+        fun labels(names: List<String>, weights: List<Long>, origins: List<Float>, start: Boolean) {
+            names.forEachIndexed { i, name ->
+                val top = (origins[i] + 9) * k
+                val h = weights[i] * unit * k
+                val tint = if (start) androidx.compose.ui.graphics.Color(colors[i]) else textColor
+                drawRect(tint, Offset(if (start) x - 4.dp.toPx() else end, top),
+                    Size(4.dp.toPx(), h.coerceAtLeast(1f)))
+                drawContext.canvas.nativeCanvas.drawText(name, if (start) 0f else end + 7.dp.toPx(),
+                    top + h / 2 + labelSize * .33f, ink)
+            }
+        }
+        labels(weekNames, days, left, true)
+        labels(slotNames, slots, right, false)
     }
     fun peak(values: List<Long>, labels: List<String>): String =
         if (values.max() == 0L) "—" else labels.filterIndexed { i, _ -> values[i] == values.max() }.joinToString(" / ")
