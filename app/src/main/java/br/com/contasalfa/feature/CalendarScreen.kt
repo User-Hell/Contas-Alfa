@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.data.ShoppingRepository
 import br.com.contasalfa.finance.CalendarProjectionFilter
@@ -465,14 +466,19 @@ private fun CalendarCell(
         }
         if (!realizedOnly || !future) {
             if (day.ledger.incomeCents > 0) add(AlfaTokens.Income)
-            if (day.ledger.expenseCents > 0) add(if (realizedOnly) colors.error else colors.primary)
+            if (day.ledger.expenseCents > 0) add(colors.error)
         }
         if (!realizedOnly) {
             val scheduled = day.events.filter {
                 it.type != CalendarEventType.PAYMENT && it.type != CalendarEventType.INCOME_RECEIVED
             }
-            if (scheduled.any { it.overdue }) add(colors.error)
-            if (scheduled.any { !it.overdue }) add(colors.tertiary)
+            scheduled.forEach { event ->
+                add(when {
+                    event.type == CalendarEventType.EXPECTED_INCOME -> AlfaTokens.Income
+                    event.overdue || event.type == CalendarEventType.INVOICE_DUE -> colors.error
+                    else -> colors.tertiary
+                })
+            }
         }
     }
     Surface(
@@ -490,10 +496,10 @@ private fun CalendarCell(
                 }
                 contentDescription = "${day.date.format(transactionDateFormat)}. $detail"
             },
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
         border = when {
             isSelected && habitMode -> androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface)
-            today && !isSelected -> androidx.compose.foundation.BorderStroke(1.dp, colors.outline)
+            today && !isSelected -> androidx.compose.foundation.BorderStroke(1.dp, colors.primary)
             else -> null
         },
         color = when {
@@ -508,13 +514,13 @@ private fun CalendarCell(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(day.date.dayOfMonth.toString(),
-                fontWeight = if (today || isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 16.sp,
                 color = if (isSelected && !habitMode) colors.onPrimary else if (today) colors.primary else colors.onSurface)
             if (habitLabel != null) {
                 Text(habitLabel, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            } else if (!habitMode) Row(Modifier.width(23.dp).heightIn(min = 7.dp), horizontalArrangement = Arrangement.Center) {
-                markers.forEach { color ->
-                    Box(Modifier.padding(horizontal = 1.dp).size(3.dp).background(color, CircleShape))
+            } else if (!habitMode) Row(Modifier.width(23.dp).padding(top = 3.dp).heightIn(min = 5.dp), horizontalArrangement = Arrangement.Center) {
+                markers.distinct().forEach { color ->
+                    Box(Modifier.padding(horizontal = 1.dp).size(5.dp).background(color, CircleShape))
                 }
             }
         }

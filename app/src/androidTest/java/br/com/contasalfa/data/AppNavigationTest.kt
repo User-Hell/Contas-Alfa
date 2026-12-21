@@ -435,6 +435,11 @@ class PopulatedRouteInventoryTest {
                 compose.onNodeWithText("Simulador financeiro").performScrollTo()
                 compose.waitForIdle()
             }
+            if (path == "calendar") {
+                // The HTML selects the 18th, independently of today's marker on December 16.
+                compose.onNodeWithTag("calendar-day-18").performScrollTo().performClick()
+                compose.waitForIdle()
+            }
             captureArcanumRoute(index, path)
             if (path == "calendar") {
                 compose.onNodeWithText("Hábitos").performScrollTo().performClick()

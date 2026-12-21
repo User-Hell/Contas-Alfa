@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,6 +85,7 @@ import kotlinx.coroutines.withContext
 private data class InsightScreenData(
     val insights: MonthlyInsights,
     val comparison: RecordedSpendingComparison?,
+    val earlierCategories: List<CategorySpending>?,
     val earlierDays: List<br.com.contasalfa.finance.InsightSpendingDay>,
 )
 
@@ -128,14 +130,15 @@ internal fun InsightsScreen(
     LaunchedEffect(result) {
         result.value = withContext(Dispatchers.Default) {
             val current = monthlyInsights(summary, transactions, previous)
-            val earlierDays = if (previous != null && previousTransactions != null &&
+            val earlierPeriod = if (previous != null && previousTransactions != null &&
                 previous.month == month.minusMonths(1) &&
                 previous.financialMonthStartDay == summary.financialMonthStartDay
-            ) monthlyInsights(previous, previousTransactions, null).dailySpending.takeLast(7) else emptyList()
+            ) monthlyInsights(previous, previousTransactions, null) else null
             InsightScreenData(
                 current,
                 recordedSpendingComparison(summary, current, previous, previousTransactions, today),
-                earlierDays,
+                earlierPeriod?.categories,
+                earlierPeriod?.dailySpending?.takeLast(7).orEmpty(),
             )
         }
     }
@@ -503,21 +506,32 @@ internal fun InsightsScreen(
         }
         if (section == 1) {
             AlfaSegments(listOf("Por categoria", "Por semana", "Gastos"), view) { view = it }
-            onOpenCalendarHabits?.let { androidx.compose.material3.FilledTonalButton(onClick = it) { Text("Ver hábitos no Calendário") } }
+            if (view == 0) {
+                val colors = MaterialTheme.colorScheme
+                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                    color = if (colors.background.luminance() < .5f) Color(0xFF352630)
+                        else androidx.compose.ui.graphics.lerp(colors.surface, colors.error, .08f)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Despesas realizadas", color = colors.error, style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(budget.cashExpenseCents), style = MaterialTheme.typography.headlineMedium)
+                        Text("${insights.recordedExpenses} movimentações no mês", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
         @Composable fun CompositionChart() {
             FinanceCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    InsightHeading(if (isOverview) "Composição das despesas" else "Distribuição dos gastos")
+                    InsightHeading(if (isOverview) "Composição das despesas" else "Onde você gasta")
                     if (isOverview) androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
                 }
                 if (insights.categories.isEmpty()) {
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    val count = insights.recordedExpenses
-                    if (!isOverview) Text(if (count == 1) "1 saída registrada" else "$count saídas registradas",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val chartCategories = insights.categories.filter { it.cents > 0 }
+                    val buckets = if (isOverview) emptyList() else limitUsage.mapNotNull { (limit, used) ->
+                        if (used > 0L) CategorySpending(limit.name, used, 0) else null
+                    }
+                    val chartCategories = buckets.ifEmpty { insights.categories.filter { it.cents > 0 } }
                     val total = chartCategories.sumOf { it.cents }
                     val selected = chartCategories.firstOrNull { it.category == selectedCategory }
                     if (total > 0) {
@@ -628,9 +642,9 @@ internal fun InsightsScreen(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { donut() }
-                                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    chartCategories.take(6).forEachIndexed { index, category ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    chartCategories.forEachIndexed { index, category ->
+                                        Row(Modifier.clickable { select(category.category) }, verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(9.dp).background(palette[index % palette.size], androidx.compose.foundation.shape.CircleShape))
                                             Text(category.category, Modifier.weight(1f).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall)
                                             Text(formatMoney(category.cents), style = MaterialTheme.typography.labelSmall)
@@ -640,14 +654,6 @@ internal fun InsightsScreen(
                             }
                         }
                         if (!isOverview && selected != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
-                    }
-                    val greatest = insights.categories.first().cents
-                    val listed = if (isOverview && selected != null) listOf(selected) else insights.categories
-                    if (!isOverview) listed.forEach { category ->
-                        if (!isOverview || chartCategories.indexOf(category) >= 5) FilterChip(selected = selectedCategory == category.category,
-                            onClick = { selectedCategory = category.category.takeUnless { it == selectedCategory } },
-                            label = { Text(category.category) })
-                        InsightCategoryRow(category, greatest) { onOpenTransactions(category.category) }
                     }
                 }
                 if (isOverview) {
@@ -667,10 +673,21 @@ internal fun InsightsScreen(
         }
         if (section == 1 && view == 0) {
             CompositionChart()
+            CategoryChanges(insights.categories, result.value?.earlierCategories)
+            if (insights.categories.isNotEmpty()) FinanceCard {
+                InsightHeading("Todas as saídas por categoria")
+                val greatest = insights.categories.maxOf { it.cents }
+                insights.categories.forEach { category ->
+                    InsightCategoryRow(category, greatest) { onOpenTransactions(category.category) }
+                }
+            }
         } else if (section == 1 && view == 1) {
             WeeklySpendingPace(insights, today, result.value?.earlierDays.orEmpty())
         } else if (section == 1) {
             InsightSpendingPatterns(insights, result.value?.comparison, onOpenSpendingDay)
+        }
+        if (section == 1) onOpenCalendarHabits?.let {
+            androidx.compose.material3.FilledTonalButton(onClick = it) { Text("Ver hábitos no Calendário") }
         }
         if (isOverview) {
             dashboard.visible.forEach { index ->
@@ -792,7 +809,7 @@ private fun SpendingDonut(
     }
     val currentSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
     Box(contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(if (percentage) 100.dp else 132.dp).pointerInput(categories, sweeps) {
+        Canvas(Modifier.size(if (percentage) 100.dp else 112.dp).pointerInput(categories, sweeps) {
             detectTapGestures { point ->
                 val x = point.x - size.width / 2f
                 val y = point.y - size.height / 2f
@@ -811,7 +828,7 @@ private fun SpendingDonut(
             }
         }) {
             var start = -90f
-            val stroke = Stroke(if (percentage) 9.dp.toPx() else 16.dp.toPx())
+            val stroke = Stroke(if (percentage) 9.dp.toPx() else 13.dp.toPx())
             sweeps.forEachIndexed { index, sweep ->
                 val gap = minOf(2f, sweep / 4f)
                 drawArc(
@@ -1140,6 +1157,56 @@ private fun DiagnosticFilterTabs(selected: Int, onSelect: (Int) -> Unit) {
                 Box(Modifier.padding(horizontal = 3.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                     Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
                         color = if (active) colors.onPrimaryContainer else colors.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryChanges(current: List<CategorySpending>, prior: List<CategorySpending>?) {
+    var percentage by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val previous = prior.orEmpty().associate { it.category to it.cents }
+    val now = current.associate { it.category to it.cents }
+    val changes = (now.keys + previous.keys).associateWith { name ->
+        (now[name] ?: 0L) - (previous[name] ?: 0L)
+    }
+    val scale = changes.values.maxOfOrNull { kotlin.math.abs(it.toDouble()) }?.coerceAtLeast(1.0) ?: 1.0
+    FinanceCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("O que mudou?", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (!prior.isNullOrEmpty()) androidx.compose.material3.FilledTonalButton(onClick = { percentage = !percentage }) {
+                Text(if (percentage) "Em R$" else "Em %")
+            }
+        }
+        if (prior.isNullOrEmpty()) {
+            ArcanumEmptyMessage("Sem saídas no mês anterior para comparar.")
+        } else changes.forEach { (name, delta) ->
+            val base = previous[name] ?: 0L
+            val tint = when {
+                delta < 0 -> br.com.contasalfa.app.incomeAccent()
+                delta > 0 -> colors.error
+                else -> colors.onSurfaceVariant
+            }
+            val value = when {
+                !percentage -> (if (delta > 0) "+" else "") + formatMoney(delta)
+                base == 0L -> "—"
+                else -> (if (delta > 0) "+" else "") + Math.round(100.0 * delta / base) + "%"
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text(value, color = tint, style = MaterialTheme.typography.labelMedium)
+                }
+                Canvas(Modifier.fillMaxWidth().height(14.dp)
+                    .background(colors.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(7.dp))) {
+                    val dx = (delta / scale * size.width * .48).toFloat()
+                    val inset = 2.dp.toPx()
+                    if (delta != 0L) drawRoundRect(tint, Offset(center.x + minOf(0f, dx), inset),
+                        androidx.compose.ui.geometry.Size(kotlin.math.abs(dx), size.height - 2 * inset),
+                        androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+                    drawLine(colors.onSurfaceVariant, Offset(center.x, 0f), Offset(center.x, size.height), 1.5.dp.toPx())
                 }
             }
         }

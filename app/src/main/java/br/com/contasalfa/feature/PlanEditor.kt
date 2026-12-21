@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
 import br.com.contasalfa.finance.MonthlySummary
@@ -102,7 +103,7 @@ internal fun PlanEditor(
         val receipts = fixed.filter { it.income && it.competence == summary.month }.sortedBy { it.due }
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Column(Modifier.padding(horizontal = 12.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                 if (receipts.isEmpty()) ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cash, "Sem receitas recorrentes",
                     "Cadastre salário e outras entradas fixas.", primaryLabel = "Nova receita recorrente",
                     onPrimary = if (!busy) ({ adding = true }) else null)
@@ -110,12 +111,13 @@ internal fun PlanEditor(
                     if (index != 0) HorizontalDivider()
                     Surface(onClick = { onIncome(item) }, enabled = !busy,
                         color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp),
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = if (index == 0) 2.dp else 11.dp,
+                            bottom = if (index == receipts.lastIndex) 2.dp else 11.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.titleSmall)
-                                Text(listOfNotNull(item.due?.format(transactionDateFormat),
+                                Text(item.name, fontSize = 13.5.sp, lineHeight = 18.sp)
+                                Text(listOfNotNull(item.due?.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", java.util.Locale.forLanguageTag("pt-BR")))?.removeSuffix("."),
                                     if (item.settled) "Recebida" else "Prevista").joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall)
                             }
@@ -135,6 +137,7 @@ internal fun PlanEditor(
         SectionCard {
             OverviewLine("Limites de gastos", "", budget.plannedEverydayLimitCents?.let(::formatMoney) ?: "Sem limite")
             ArcanumActionRow("Ajustar categorias", onLimits)
+            OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
             if (savingCeiling > 0L) Slider(
                 value = currentSaving.toFloat(),
                 onValueChange = { target = moneyInput(it.roundToLong().coerceIn(0L, savingCeiling)) },
@@ -145,7 +148,6 @@ internal fun PlanEditor(
             SheetMoneyField(target, { target = it }, "Meta de dinheiro a guardar", !busy)
             if (!valid) Text("Informe um valor válido.", color = MaterialTheme.colorScheme.error)
             ArcanumActionRow("Ver metas", onGoals)
-            OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(monthLabel(summary.month), style = MaterialTheme.typography.titleSmall)
@@ -174,7 +176,7 @@ private fun PlanCommitment(label: String, amount: Long, modifier: Modifier, open
         color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, style = MaterialTheme.typography.bodySmall)
-            Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall)
+            Text(formatMoney(amount), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
                 Text("Gerenciar  ›", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium)
             }
