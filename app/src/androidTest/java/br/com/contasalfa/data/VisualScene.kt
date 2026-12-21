@@ -200,11 +200,15 @@ internal object VisualScene {
         seedShopping(app.shoppingRepository)
         seedGoals(db)
         seedReserve(db)
+        seedAcquisitions(db, app.shoppingRepository)
+    }
+
+    suspend fun seedAcquisitions(db: ContasAlfaDatabase, repo: ShoppingRepository) {
         acquisitions.forEachIndexed { index, order ->
             val product = 9000L + index
             db.shoppingDao().insert(ShoppingItem(order.name, ListKind.SHOPPING, order.amount,
                 order.category, order.priority, order.store, "", "", id = product))
-            app.shoppingRepository.confirmCheckout(CheckoutConfirmation("visual-order-$index", mapOf(product to order.amount),
+            repo.confirmCheckout(CheckoutConfirmation("visual-order-$index", mapOf(product to order.amount),
                 0, 0, order.amount, emptyList(), emptyMap(), LocalDate.parse(order.date), false))
         }
     }

@@ -30,6 +30,7 @@ import java.util.Locale
 internal fun ProtectionShield(progress: Float, modifier: Modifier = Modifier.size(96.dp, 112.dp)) {
     val colors = MaterialTheme.colorScheme
     Canvas(modifier) {
+        val large = size.width > 40.dp.toPx()
         withTransform({ scale(size.width / 100f, size.height / 116f, Offset.Zero) }) {
             val outline = Path().apply {
                 moveTo(50f, 4f)
@@ -42,7 +43,7 @@ internal fun ProtectionShield(progress: Float, modifier: Modifier = Modifier.siz
                 close()
             }
             val edge = 112f - 108f * progress.coerceIn(0f, 1f)
-            drawPath(outline, colors.primary.copy(alpha = .12f))
+            drawPath(outline, colors.onSurface.copy(alpha = if (large) .035f else .015f))
             clipPath(outline) {
                 if (edge < 112f) {
                     drawRect(Brush.verticalGradient(listOf(colors.primary.copy(alpha = .85f),
@@ -51,8 +52,9 @@ internal fun ProtectionShield(progress: Float, modifier: Modifier = Modifier.siz
                     drawLine(colors.primary, Offset(0f, edge), Offset(100f, edge), 1.5f)
                 }
             }
-            drawPath(outline, colors.primary, style = Stroke(2.2f))
-            if (size.width > 40.dp.toPx()) {
+            drawPath(outline, colors.onSurface.copy(alpha = .24f), style = Stroke(if (large) 2f else 4f,
+                pathEffect = if (!large && progress == 0f) PathEffect.dashPathEffect(floatArrayOf(7f, 6f)) else null))
+            if (large) {
             drawRoundRect(colors.onSurface, Offset(57f, 81f), androidx.compose.ui.geometry.Size(36f, 28f),
                 androidx.compose.ui.geometry.CornerRadius(4f))
             drawArc(colors.onSurface, 180f, 180f, false, Offset(64f, 65f),

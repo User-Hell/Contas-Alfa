@@ -1008,7 +1008,7 @@ private fun ShoppingSelectionSheet(
     ArcanumSheet(onDismissRequest = onClose, title = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Filtros e ordenação", Modifier.weight(1f))
-            TextButton(onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
+            TextButton(enabled = order != ShoppingSort.DEFAULT || status != null || priority != null || category != null || platform != null, onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
         }
     }, text = {
         Text("ORDENAR POR", style = MaterialTheme.typography.labelSmall)
@@ -1026,14 +1026,20 @@ private fun ShoppingSelectionSheet(
                     if (index != 0) HorizontalDivider(Modifier.padding(start = 48.dp))
                     Row(Modifier.fillMaxWidth().selectable(order == option,
                         role = androidx.compose.ui.semantics.Role.RadioButton) { order = option }
-                        .heightIn(min = 55.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        .heightIn(min = 59.dp).padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(glyph, Modifier.width(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(Modifier.weight(1f)) {
                             Text(title, style = MaterialTheme.typography.titleSmall)
                             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (order == option) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(18.dp))
+                        Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                            color = if (order == option) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.size(20.dp)) {
+                            if (order == option) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null,
+                                Modifier.padding(3.dp), tint = MaterialTheme.colorScheme.surface)
+                        }
                     }
                 }
             }

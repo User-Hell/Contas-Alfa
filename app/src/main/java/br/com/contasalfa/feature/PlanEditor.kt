@@ -15,6 +15,9 @@ import br.com.contasalfa.app.incomeAccent
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -115,6 +118,10 @@ internal fun PlanEditor(
                             bottom = if (index == receipts.lastIndex) 2.dp else 11.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = MaterialTheme.shapes.medium, color = incomeAccent().copy(alpha = .10f)) {
+                                androidx.compose.material3.Icon(br.com.contasalfa.app.ArcanumLineIcons.Cash, null,
+                                    Modifier.size(38.dp).padding(9.dp), tint = incomeAccent())
+                            }
                             Column(Modifier.weight(1f)) {
                                 Text(item.name, fontSize = 13.5.sp, lineHeight = 18.sp)
                                 Text(listOfNotNull(item.due?.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", java.util.Locale.forLanguageTag("pt-BR")))?.removeSuffix("."),
@@ -128,7 +135,7 @@ internal fun PlanEditor(
                 }
             }
         }
-        Text("Compromissos (atualizados)", style = MaterialTheme.typography.titleMedium)
+        Text("Compromissos (derivados)", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanCommitment("Contas fixas", budget.plannedFixedCents, Modifier.weight(1f), onFixed)
             PlanCommitment("Cartões e parcelas", budget.plannedOtherObligationsCents, Modifier.weight(1f), onCards)
@@ -198,14 +205,36 @@ private fun PlanCommitment(label: String, amount: Long, modifier: Modifier, open
 private fun PlanRange(label: String, amount: Long, ceiling: Long, enabled: Boolean, value: String, floor: Long = 0L, change: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
-        Slider(value = amount.coerceIn(0L, ceiling).toFloat(),
+        ReferenceRange(value = amount.coerceIn(0L, ceiling).toFloat(), tint = Color(0xFF0879FE),
             onValueChange = { raw ->
                 change(if (raw >= ceiling.toFloat()) ceiling else ((raw / 5000f).roundToLong() * 5000L).coerceIn(floor, ceiling))
             },
             valueRange = floor.toFloat()..ceiling.coerceAtLeast(1L).toFloat(), enabled = enabled && ceiling > 0,
             modifier = Modifier.semantics { contentDescription = "Ajustar " + label.lowercase() })
     }
+}
+
+@Composable
+internal fun ReferenceRange(value: Float, onValueChange: (Float) -> Unit, valueRange: ClosedFloatingPointRange<Float>,
+    tint: Color, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val ink = if (enabled) tint else MaterialTheme.colorScheme.outline
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
+    val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    Slider(value, onValueChange, valueRange = valueRange, enabled = enabled,
+        colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Color.Transparent,
+            activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent,
+            disabledThumbColor = Color.Transparent, disabledActiveTrackColor = Color.Transparent,
+            disabledInactiveTrackColor = Color.Transparent),
+        modifier = modifier.fillMaxWidth().drawBehind {
+            val inset = 8.dp.toPx()
+            val end = size.width - inset
+            val knob = Offset(inset + (end - inset) * fraction, center.y)
+            val start = Offset(inset, center.y)
+            drawLine(track, start, Offset(end, center.y), 7.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, start, knob, 7.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(ink, inset, knob)
+        })
 }

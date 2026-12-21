@@ -12,7 +12,7 @@ import br.com.contasalfa.data.decodeEssentialCosts
 import br.com.contasalfa.finance.*
 
 @Composable
-internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<EssentialFixedSource>, period: FinancialMonth,
+internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<EssentialFixedSource>, period: FinancialMonth, savedCents: Long,
     busy: Boolean, error: String?,
     close: () -> Unit, save: (List<EssentialCost>) -> Unit) {
     val initial = remember(account) {
@@ -48,7 +48,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         ArcanumInternalHeader("Reserva", { if (!busy) close() })
         ReserveBar("Despesas essenciais", { if (!busy) close() }, "Inclua os gastos necessários para calcular o custo mensal da sua proteção.")
         FinanceCard {
-            Text("Custo essencial mensal", style = MaterialTheme.typography.labelMedium)
+            Text("CUSTO ESSENCIAL MENSAL", style = MaterialTheme.typography.labelMedium)
             Text(total?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineLarge)
             if (total != null && total > 0L) {
                 Row(Modifier.fillMaxWidth().height(9.dp)) {
@@ -57,9 +57,19 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                             color = androidx.compose.ui.graphics.Color(listOf(0xFF5CD3A3, 0xFF88AAFF, 0xFFCE9DFF, 0xFFEDCE78, 0xFFFF909D)[i % 5])) {}
                     }
                 }
-                OverviewLine("Objetivo atual", monthLabel(period.competence), formatMoney(account.targetCents))
-                reserveCoverageMonths(account.targetCents, total)?.let {
-                    OverviewLine("Autonomia desejada", "", "${it.toPlainString().replace('.', ',')} meses")
+                Text("${costs.activeIn(period).size} despesas consideradas", style = MaterialTheme.typography.bodySmall)
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Reserva necessária", style = MaterialTheme.typography.labelSmall)
+                        Text(formatMoney(account.targetCents), style = MaterialTheme.typography.titleMedium)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Autonomia atual", style = MaterialTheme.typography.labelSmall)
+                        val coverage = reserveCoverageMonths(savedCents, total)
+                        Text(coverage?.setScale(1, java.math.RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')?.plus("m") ?: "—",
+                            style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             } else Text(monthLabel(period.competence), style = MaterialTheme.typography.bodySmall)
         }
@@ -133,8 +143,9 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             lastDates = ArrayList(lastDates + "")
         }) { Text("+ Adicionar") }
         }
-        names.indices.forEach { index ->
-            FinanceCard(compact = true) {
+        FinanceCard(compact = true) {
+            names.indices.forEach row@ { index ->
+                if (index > 0) HorizontalDivider()
                 Surface(onClick = { expanded = if (expanded == index) -1 else index }, enabled = !busy,
                     color = MaterialTheme.colorScheme.surface) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -150,7 +161,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                         Text(if (expanded == index) "  ⌃" else "  ›")
                     }
                 }
-                if (expanded != index && names[index].isNotBlank() && parseMoney(values[index]) != null) return@FinanceCard
+                if (expanded != index && names[index].isNotBlank() && parseMoney(values[index]) != null) return@row
                 val sourceId = sourceIds[index]
                 val source = sources[sourceId]
                 if (sourceId.isNotEmpty()) {

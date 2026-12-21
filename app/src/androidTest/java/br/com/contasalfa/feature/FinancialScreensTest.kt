@@ -368,8 +368,8 @@ class FinancialScreensTest {
                     }
                 }
             }
-            awaitText("Total reservado para metas")
-            compose.onNodeWithText("Total reservado para metas").performScrollTo().assertIsDisplayed()
+            awaitText("Total reservado")
+            compose.onNodeWithText("Total reservado").performScrollTo().assertIsDisplayed()
             fun capture(name: String) {
                 val snapshot = compose.onRoot().captureToImage().asAndroidBitmap()
                 java.io.File(compose.activity.cacheDir, "rev2-$name.png").outputStream().use {

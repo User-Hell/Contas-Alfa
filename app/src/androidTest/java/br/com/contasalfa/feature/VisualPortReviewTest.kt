@@ -257,6 +257,7 @@ class VisualPortReviewTest {
         try {
             runBlocking {
                 VisualScene.seedShopping(repo)
+                VisualScene.seedAcquisitions(db, repo)
             }
             val selectedId = androidx.compose.runtime.mutableStateOf<Long?>(null)
             val palette = androidx.compose.runtime.mutableStateOf(br.com.contasalfa.app.DefaultAccent)

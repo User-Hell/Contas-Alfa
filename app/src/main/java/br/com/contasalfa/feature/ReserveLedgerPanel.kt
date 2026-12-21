@@ -122,7 +122,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             onDismissRequest = { if (!busy) editingEssentials = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            EssentialCostsEditor(reserve.account, essentialSources, period, busy, error, { editingEssentials = false }) { costs ->
+            EssentialCostsEditor(reserve.account, essentialSources, period, reserve.savedCents, busy, error, { editingEssentials = false }) { costs ->
                 write({ editingEssentials = false }) { repository.saveEssentialCosts(costs) }
             }
         }
@@ -204,18 +204,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
-            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp), enabled = canMove, onClick = {
-                error = null
-                initialMovementDirection = 0
-                movementId = account.id
-            }) { Text("Aportar") }
-            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp), enabled = canMove && balance.savedCents > 0,
-                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer), onClick = {
-                error = null
-                initialMovementDirection = 1
-                movementId = account.id
-            }) { Text("Retirar") }
+            listOf("Aportar", "Retirar").forEachIndexed { direction, label ->
+                val ink = androidx.compose.ui.graphics.Color(if (direction == 0) 0xFF77E7BC else 0xFFF6ABB3)
+                OutlinedButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+                    enabled = canMove && !busy && (direction == 0 || balance.savedCents > 0L),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ink.copy(alpha = .35f)),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                        containerColor = ink.copy(alpha = .12f), contentColor = ink),
+                    onClick = { openMovement(account.id, direction) }) {
+                    Text(if (direction == 0) "↑  " else "↓  ")
+                    Text(label)
+                }
+            }
         }
     }
 
@@ -235,79 +235,81 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
     }
     var selectedGoalId by rememberSaveable { mutableStateOf<String?>(null) }
-    if (detailId == null && !emergencyOnly && goals.isNotEmpty()) SectionCard {
-        val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
-        val totals = selectedGoal?.let(::listOf) ?: goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
-        val summary = goalOverview(totals.map { it.savedCents to it.account.targetCents })
-        val included = totals.mapTo(mutableSetOf()) { it.account.id }
-        val net = remember(included, goalMoves, period) {
-            reserveMonthlyTotals(goalMoves.filter { it.accountId in included && LocalDate.ofEpochDay(it.epochDay) in period }
-                .map { it.cents }).net
-        }
-        val income = br.com.contasalfa.app.incomeAccent()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(selectedGoal?.account?.name ?: "Total reservado para metas", Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall)
-            if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
-            Text("${summary.percent}%", color = income, style = MaterialTheme.typography.titleSmall)
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f, fill = false))
-            Text("de ${formatMoney(summary.target)}", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Restante", style = MaterialTheme.typography.labelMedium)
-                Text(formatMoney(summary.remaining), style = MaterialTheme.typography.titleMedium)
+    if (detailId == null && !emergencyOnly && goals.isNotEmpty()) SectionCard(Modifier.padding(top = 6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
+            val totals = selectedGoal?.let(::listOf) ?: goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
+            val summary = goalOverview(totals.map { it.savedCents to it.account.targetCents })
+            val included = totals.mapTo(mutableSetOf()) { it.account.id }
+            val net = remember(included, goalMoves, period) {
+                reserveMonthlyTotals(goalMoves.filter { it.accountId in included && LocalDate.ofEpochDay(it.epochDay) in period }
+                    .map { it.cents }).net
             }
-            Column(Modifier.weight(1f)) {
-                Text("Líquido no mês", style = MaterialTheme.typography.labelMedium)
-                Text(formatMoney(net), color = if (net > 0) income else MaterialTheme.colorScheme.onSurface)
+            val income = br.com.contasalfa.app.incomeAccent()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(selectedGoal?.account?.name ?: "Total reservado", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall)
+                if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
+                Text("${summary.percent}%", color = income, style = MaterialTheme.typography.titleSmall)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f, fill = false))
+                Text("de ${formatMoney(summary.target)}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Restante", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(summary.remaining), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("Líquido no mês", style = MaterialTheme.typography.labelMedium)
+                    Text(formatMoney(net), color = if (net > 0) income else MaterialTheme.colorScheme.onSurface)
 
-            }
-        }
-        if (activeGoals.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            activeGoals.forEachIndexed { goalIndex, goal ->
-                val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
-                val colors = MaterialTheme.colorScheme
-                Column(Modifier.width(94.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
-                    selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
-                }), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(20.dp))
-                        .background(colors.surfaceVariant)
-                        .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(20.dp)) else Modifier),
-                        contentAlignment = Alignment.Center) {
-                        val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
-                            androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
-                        if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
-                            .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            ReferenceItemGlyph(goal.account.name, Modifier.size(24.dp), fill)
-                            Text("${kotlin.math.round(progress * 100).toInt()}%", color = colors.onSurface,
-                                style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                    Text(goal.account.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                 }
             }
+            HorizontalDivider()
+            if (activeGoals.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                activeGoals.forEachIndexed { goalIndex, goal ->
+                    val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
+                    val colors = MaterialTheme.colorScheme
+                    Column(Modifier.width(92.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
+                        selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
+                    }), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(20.dp))
+                            .background(colors.surfaceVariant)
+                            .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(20.dp)) else Modifier),
+                            contentAlignment = Alignment.Center) {
+                            val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
+                                androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
+                            if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
+                                .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                ReferenceItemGlyph(goal.account.name, Modifier.size(24.dp), fill)
+                                Text("${kotlin.math.round(progress * 100).toInt()}%", color = colors.onSurface,
+                                    style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        Text(goal.account.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = income, containerColor = income.copy(alpha = .10f)),
+                    enabled = currentMonth && movableGoals.isNotEmpty()) { Text("+  "); Text("Aportar") }
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color(0xFFE7B0D5), containerColor = androidx.compose.ui.graphics.Color(0xFF30272F)),
+                    enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { Text("−  "); Text("Retirar") }
+            }
+            ArcanumActionRow("Distribuir dinheiro", { error = null; distribute = true },
+                enabled = currentMonth && activeGoals.isNotEmpty())
         }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = income, containerColor = income.copy(alpha = .10f)),
-                enabled = currentMonth && movableGoals.isNotEmpty()) { Text("+  "); Text("Aportar") }
-            OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color(0xFFE7B0D5), containerColor = androidx.compose.ui.graphics.Color(0xFF30272F)),
-                enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { Text("−  "); Text("Retirar") }
-        }
-        TextButton(enabled = currentMonth && activeGoals.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
-            onClick = { error = null; distribute = true }) { Text("Distribuir dinheiro") }
     }
     if (goalMovementPicker) {
         val options = movableGoals.filter { initialMovementDirection == 0 || it.savedCents > 0L }
@@ -412,7 +414,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         var more by rememberSaveable { mutableStateOf(false) }
         var hidden by rememberSaveable { mutableStateOf(false) }
         ReserveBar("Reserva", { dispatcher?.onBackPressed() }) {
-            androidx.compose.material3.FilledTonalIconButton(onClick = { hidden = !hidden }, modifier = Modifier.size(36.dp)) {
+            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { hidden = !hidden }, modifier = Modifier.size(36.dp)) {
                 val ink = androidx.compose.material3.LocalContentColor.current
                 val label = if (hidden) "Mostrar saldo" else "Ocultar saldo"
                 androidx.compose.foundation.Canvas(Modifier.size(19.dp, 13.dp).semantics { contentDescription = label }) {
@@ -422,7 +424,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
             }
             Box {
-                androidx.compose.material3.FilledTonalIconButton(onClick = { more = true }, modifier = Modifier.size(36.dp)) { Text("•••") }
+                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { more = true }, modifier = Modifier.size(36.dp)) { Text("•••") }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                     DropdownMenuItem(text = { Text("Editar") }, onClick = { more = false; error = null; editorId = reserve.account.id })
                     DropdownMenuItem(text = { Text("Ver movimentações") }, onClick = { more = false; showHistory = true })
@@ -573,6 +575,37 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val total = goalOverview(listOf(detail.savedCents to account.targetCents))
             val canMove = currentMonth && !busy && state != GoalStatus.ARCHIVED
             var options by rememberSaveable(detailId) { mutableStateOf(false) }
+            val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(),
+                    onClick = { back?.onBackPressed() }, modifier = Modifier.size(36.dp)) {
+                    Icon(br.com.contasalfa.app.ArcanumLineIcons.Back, "Voltar às metas", Modifier.size(19.dp))
+                }
+                Text("Detalhes da meta", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Box {
+                            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { options = true },
+                                modifier = Modifier.size(36.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
+                            DropdownMenu(options, { options = false }) {
+                                DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
+                                    onClick = { options = false; error = null; editorId = detailId })
+                                if (photo != null) DropdownMenuItem(text = { Text("Remover foto da meta") }, enabled = !busy,
+                                    onClick = { options = false; removePhoto = true })
+                                if (state != GoalStatus.COMPLETED) DropdownMenuItem(
+                                    text = { Text(if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta") },
+                                    enabled = !busy, onClick = {
+                                        options = false
+                                        val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
+                                        write({}) { repository.changeGoalStatus(account.id, state, next) }
+                                    })
+                                if (state != GoalStatus.ARCHIVED) DropdownMenuItem(text = { Text("Arquivar meta") },
+                                    enabled = !busy && detail.savedCents == 0L,
+                                    onClick = { options = false; archiveGoalId = account.id })
+                                if (state != GoalStatus.ARCHIVED && detail.savedCents > 0L)
+                                    Text("Retire o saldo antes de arquivar.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+            }
             Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(18.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
                 Column(Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = .09f),
@@ -598,27 +631,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                             Text(account.name, fontSize = 19.sp, lineHeight = 23.sp,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                         }
-                        Box {
-                            IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, "Opções da meta") }
-                            DropdownMenu(options, { options = false }) {
-                                DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
-                                    onClick = { options = false; error = null; editorId = detailId })
-                                if (photo != null) DropdownMenuItem(text = { Text("Remover foto da meta") }, enabled = !busy,
-                                    onClick = { options = false; removePhoto = true })
-                                if (state != GoalStatus.COMPLETED) DropdownMenuItem(
-                                    text = { Text(if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta") },
-                                    enabled = !busy, onClick = {
-                                        options = false
-                                        val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
-                                        write({}) { repository.changeGoalStatus(account.id, state, next) }
-                                    })
-                                if (state != GoalStatus.ARCHIVED) DropdownMenuItem(text = { Text("Arquivar meta") },
-                                    enabled = !busy && detail.savedCents == 0L,
-                                    onClick = { options = false; archiveGoalId = account.id })
-                                if (state != GoalStatus.ARCHIVED && detail.savedCents > 0L)
-                                    Text("Retire o saldo antes de arquivar.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
+
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(formatMoney(detail.savedCents), Modifier.weight(1f, fill = false), fontSize = 28.sp,
@@ -637,7 +650,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("+ Guardar", "− Retirar").forEachIndexed { direction, label ->
                             val tint = if (direction == 0) green else colors.error
-                            FilledTonalButton(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                            FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
                                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                                     containerColor = tint.copy(alpha = .14f), contentColor = tint),
                                 enabled = canMove && (direction == 0 || detail.savedCents > 0),
@@ -1222,11 +1235,12 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
     val accent = roleColor(ColorRole.GOAL, colors.primary)
     fun eta(count: Int?): String = count?.let {
         val date = month.plusMonths(it.toLong())
-        "${date.monthValue}/${date.year} (${it}m)"
+        date.format(java.time.format.DateTimeFormatter.ofPattern("MMM yy", java.util.Locale.forLanguageTag("pt-BR")))
+            .replace(".", "").replaceFirstChar { ch -> ch.uppercase() } + " (${it}m)"
     } ?: if (account.monthlyCents == 0L) "Sem plano" else "> 120m"
     FinanceCard {
         OverviewLine("Simulador “E se?”", "", "Não altera saldos")
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Plano atual", style = MaterialTheme.typography.labelSmall)
                 Text(eta(base.months), style = MaterialTheme.typography.titleSmall)
@@ -1234,7 +1248,7 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
             if (scenario.months != null && base.months != null) {
                 val delta = scenario.months - base.months
                 Text(when {
-                    delta == 0 -> "Mesmo prazo"
+                    delta == 0 -> "Igual"
                     delta > 0 -> "+${delta}m"
                     else -> "${delta}m"
                 }, color = accent, style = MaterialTheme.typography.labelMedium)
@@ -1245,7 +1259,7 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
                     color = accent, style = MaterialTheme.typography.titleSmall)
             }
         }
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(90.dp).padding(4.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(100.dp).background(colors.background, RoundedCornerShape(14.dp)).padding(16.dp)) {
             val span = maxOf(1, scenario.points.lastIndex, base.points.lastIndex)
             listOf(base, scenario).forEachIndexed { index, curve ->
                 val path = androidx.compose.ui.graphics.Path()
@@ -1281,7 +1295,7 @@ private fun GoalSlider(label: String, value: Long, step: Long, limit: Long, disp
             androidx.compose.material3.IconButton(onClick = { change((value + step).coerceAtMost(limit)) },
                 enabled = value < limit) { Text("+") }
         }
-        androidx.compose.material3.Slider(value = value.toFloat(), onValueChange = {
+        ReferenceRange(value = value.toFloat(), tint = roleColor(ColorRole.GOAL, MaterialTheme.colorScheme.primary), onValueChange = {
             change(if (it >= limit.toFloat()) limit else (Math.round(it.toDouble() / step) * step).coerceIn(0L, limit))
         }, valueRange = 0f..limit.toFloat())
     }
