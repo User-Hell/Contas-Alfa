@@ -30,13 +30,7 @@ internal fun PlanComparison(
     )
     val income = PlanLine("Entradas", budget.plannedIncomeCents, budget.receivedIncomeCents, true)
     val variable = budget.plannedEverydayLimitCents?.let { PlanLine("Gastos variáveis", it, budget.everydayCents) }
-    val rows = when (filter) {
-        0 -> categories
-        1 -> fixed + listOfNotNull(variable, income)
-        2 -> fixed
-        3 -> listOfNotNull(variable)
-        else -> listOf(income)
-    }
+    val rows = if (filter == 0) categories else fixed + listOfNotNull(variable, income)
     val colors = MaterialTheme.colorScheme
     val positive = br.com.contasalfa.app.incomeAccent()
     FinanceCard {
@@ -47,7 +41,7 @@ internal fun PlanComparison(
         AlfaSegments(listOf("Categorias", "Resumo"), if (filter == 0) 0 else 1) { filter = it }
         Text("No plano", Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.labelSmall)
         if (rows.isEmpty()) ArcanumEmptyMessage("Não há limite definido para esta comparação.")
-        val range = rows.maxOfOrNull { kotlin.math.abs(it.actual.toDouble() - it.planned) }?.coerceAtLeast(1.0) ?: 1.0
+        val range = rows.maxOfOrNull { maxOf(it.actual.toDouble(), it.planned.toDouble()) }?.coerceAtLeast(1.0) ?: 1.0
         rows.forEach { row ->
             val difference = row.actual.toDouble() - row.planned
             val tint = when {
@@ -63,15 +57,15 @@ internal fun PlanComparison(
                 val end = x + (x - 5.dp.toPx()) * (difference / range).toFloat()
                 drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                 drawLine(colors.outline, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                drawLine(tint, Offset(x, y), Offset(end, y), 5.dp.toPx(), StrokeCap.Round)
-                drawCircle(tint, 4.dp.toPx(), Offset(end, y))
+                drawLine(tint, Offset(x, y), Offset(end, y), 2.dp.toPx(), StrokeCap.Round)
+                drawCircle(tint, 3.dp.toPx(), Offset(end, y))
                 }
             }
         }
         Text("À esquerda, valores abaixo do plano. À direita, acima do plano.", style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant)
-        FilterChipRow(listOf("Categorias", "Resumo", "Fixos", "Variáveis", "Entradas"), setOf(filter)) { filter = it }
-        rows.forEach { row ->
+        val details = fixed + listOfNotNull(variable, income)
+        details.forEach { row ->
             var open by rememberSaveable(row.name) { mutableStateOf(false) }
             Surface(onClick = { open = !open }, color = colors.surface, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(vertical = 8.dp)) {

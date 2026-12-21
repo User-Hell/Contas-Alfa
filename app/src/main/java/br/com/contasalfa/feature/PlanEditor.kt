@@ -70,39 +70,27 @@ internal fun PlanEditor(
     val total = budget.plannedIncomeCents - budget.freeMarginCents
     val currentSaving = if (valid) cents ?: 0L else summary.savingsTargetCents ?: 0L
     val savingCeiling = maxOf(budget.freeMarginCents + currentSaving, currentSaving).coerceIn(0L, MAX_AMOUNT_CENTS)
-    FinanceScreen(title = null) {
-        ArcanumInternalHeader("Ajustar plano", { if (!busy) onBack() })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(monthLabel(summary.month), style = MaterialTheme.typography.titleMedium)
-            TextButton(enabled = !busy, onClick = { target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
-                Text("Restaurar edição")
-            }
+    FinanceScreen(title = null, footer = {
+        SheetButton(enabled = valid && !busy && cents != summary.savingsTargetCents, onClick = { onSave(cents) }) {
+            Text("Salvar planejamento")
         }
-        SectionCard {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    }) {
+        ArcanumInternalHeader("Ajustar plano", { if (!busy) onBack() })
+        FinanceCard(compact = true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (budget.freeMarginCents < 0) "Plano furado" else "Disponível para distribuir")
-                    Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall,
-                        color = if (budget.freeMarginCents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                }
-                if (budget.plannedIncomeCents > 0L) {
-                    val ratio = limitUsageRatio(total, budget.plannedIncomeCents)
-                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(progress = { ratio.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize(),
-                            color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error else incomeAccent())
-                        Text("${(ratio * 100).toInt()}%")
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                        Text(if (budget.freeMarginCents < 0) "Plano furado" else "Equilibrado",
+                            Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall,
+                            color = if (budget.freeMarginCents < 0) MaterialTheme.colorScheme.error else incomeAccent())
                     }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Entradas previstas", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
+                    Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
+                    Text("Restante não alocado", style = MaterialTheme.typography.bodySmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Total planejado", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(total), style = MaterialTheme.typography.titleSmall)
+                    Text("Entradas: ${formatMoney(budget.plannedIncomeCents)}", style = MaterialTheme.typography.labelSmall)
+                    Text("Planejado: ${formatMoney(total)}", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -159,6 +147,12 @@ internal fun PlanEditor(
             ArcanumActionRow("Ver metas", onGoals)
             OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(monthLabel(summary.month), style = MaterialTheme.typography.titleSmall)
+            TextButton(enabled = !busy, onClick = { target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
+                Text("Restaurar edição")
+            }
+        }
         onPercentages?.let { open ->
             ArcanumActionRow("Ajustar percentuais", open, enabled = !busy)
         }
@@ -166,9 +160,7 @@ internal fun PlanEditor(
             ArcanumActionRow("Ver registros do plano", open, Modifier.testTag("plan-open-records"), !busy)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        SheetButton(enabled = valid && !busy && cents != summary.savingsTargetCents, onClick = { onSave(cents) }) {
-            Text("Salvar planejamento")
-        }
+
     }
     if (adding) FixedRegistration(fixedRegistration, income = true, busy = busy, error = error, close = { adding = false }) {
         adding = false

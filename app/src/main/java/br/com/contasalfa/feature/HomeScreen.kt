@@ -211,8 +211,8 @@ internal fun HomeScreen(
             }
         } else Column(
             Modifier.fillMaxWidth().then(if (!LocalAlfaDark.current) Modifier.background(
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(colors.surfaceVariant, colors.background))
-            ) else Modifier).padding(bottom = 10.dp),
+                androidx.compose.ui.graphics.Brush.linearGradient(0f to (br.com.contasalfa.app.LocalReferenceSwatch.current?.rail ?: colors.surfaceVariant), .77f to colors.background)
+            ) else Modifier).padding(top = 4.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
@@ -532,7 +532,7 @@ private fun HomeAmount(cents: Long, alert: Boolean) {
         val size = minOf(if (br.com.contasalfa.app.LocalLinha.current) 32f else 42f, maxWidth.value / (amount.length * .62f))
         Text(amount,
             style = MaterialTheme.typography.headlineLarge.copy(
-                fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
+                fontWeight = FontWeight(610), letterSpacing = (-.045f * size).sp, fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
             ),
             color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,

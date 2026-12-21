@@ -458,7 +458,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         "Ametista" to 0xFF9253AC.toInt(), "Floresta" to 0xFF228064.toInt(),
         "Grafite" to 0xFF626673.toInt(), "Âmbar" to 0xFFB17620.toInt())
     FinanceScreen(title = null) {
-        ReferenceHeader(close, tools) { Text("Aparência", style = MaterialTheme.typography.titleMedium) }
+        ReferenceHeader(close, tools) { Text("Aparência e Paletas", style = MaterialTheme.typography.titleMedium) }
         AlfaSegments(listOf("Claro", "Escuro", "Sistema"), mode) { mode = it }
         if (mode == 2) {
             Text("Editar variante", style = MaterialTheme.typography.labelLarge)
@@ -466,21 +466,24 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 systemPreviewLight = it == 0
             }
         }
-        Text(if (previewLight) "Paleta do tema claro" else "Paleta do tema escuro")
+        Text("Paletas do Arcanum", style = MaterialTheme.typography.titleSmall)
         val shell = MaterialTheme.colorScheme
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            palettes.chunked(2).forEach { row ->
+            palettes.chunked(2).forEachIndexed { index, row ->
+                if (index * 2 == br.com.contasalfa.app.referenceSwatches.size) {
+                    Text("Outras paletas", style = MaterialTheme.typography.titleSmall)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (name, color) ->
                         val sample = remember(color, previewLight) { br.com.contasalfa.app.appColorScheme(color, !previewLight) }
                         Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp), color = shell.surface,
                             border = BorderStroke(1.dp, if (seed == color) shell.primary else shell.outlineVariant)) {
-                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.Start,
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.Start,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    listOf(sample.background, sample.surfaceVariant, sample.primary).forEach { swatch ->
-                                        Surface(color = swatch, shape = CircleShape, modifier = Modifier.size(20.dp)) {}
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf(sample.background, sample.surface, sample.primary).forEach { swatch ->
+                                        Surface(color = swatch, shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, shell.outlineVariant), modifier = Modifier.size(18.dp)) {}
                                     }
                                 }
                                 Text(name, style = MaterialTheme.typography.labelMedium)

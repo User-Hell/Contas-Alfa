@@ -91,6 +91,7 @@ internal fun CardsScreen(
     var showWallet by rememberSaveable { mutableStateOf(false) }
     var allCards by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    br.com.contasalfa.app.HideTabsOnDetail(tab != 0)
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var invoicePanel by rememberSaveable(initialCardId, month.toString()) { mutableStateOf<InvoicePanel?>(null) }
     var createdCardId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -188,11 +189,15 @@ internal fun CardsScreen(
                         Surface(shape = AlfaTokens.Card, color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.error, .07f)) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             val colors = MaterialTheme.colorScheme
-                            Text("Faturas em atraso", style = MaterialTheme.typography.titleMedium, color = colors.error)
-                            Text(formatMoney(overdue.sumOf { it.remainingCents }),
-                                style = MaterialTheme.typography.headlineSmall, color = colors.error)
-                            Text(if (overdue.size == 1) "1 fatura em aberto" else "${overdue.size} faturas em aberto",
-                                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Faturas em atraso", style = MaterialTheme.typography.titleSmall, color = colors.error)
+                                    Text(if (overdue.size == 1) "1 fatura em aberto" else "${overdue.size} faturas em aberto",
+                                        style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                                }
+                                Text(formatMoney(overdue.sumOf { it.remainingCents }),
+                                    style = MaterialTheme.typography.titleMedium, color = colors.error)
+                            }
                             overdue.forEach { past ->
                                 HorizontalDivider(color = colors.outlineVariant)
                                 InvoiceHistoryAction(past.card.name, "${monthLabel(past.month)} · Em atraso",

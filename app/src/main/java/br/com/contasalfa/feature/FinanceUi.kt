@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,22 +55,22 @@ import java.util.Locale
 @Composable
 internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Pill, color = colors.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), color = colors.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             labels.forEachIndexed { index, label ->
                 val active = selected == index
                 Surface(
-                    modifier = Modifier.weight(1f).clip(AlfaTokens.Pill)
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                         .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
-                    shape = AlfaTokens.Pill,
-                    color = if (active && enabled) colors.primary else Color.Transparent,
+                    shape = RoundedCornerShape(11.dp),
+                    color = if (active && enabled) colors.surface else Color.Transparent,
                     contentColor = when {
                         !enabled -> colors.onSurface.copy(alpha = .40f)
-                        active -> colors.onPrimary
+                        active -> colors.onSurface
                         else -> colors.onSurfaceVariant
                     },
                 ) {
-                    Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 3.dp, vertical = 5.dp),
+                    Box(Modifier.heightIn(min = 38.dp).padding(horizontal = 3.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center) {
                         Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
@@ -150,13 +151,15 @@ internal fun FinanceScreen(
     bottomSpace: Dp = 24.dp,
     referencePalette: ReferencePalette? = null,
     scrollKey: Any? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = key(scrollKey) { rememberScrollState() }
     ReferenceTheme(referencePalette) {
         val canvas = Modifier.background(MaterialTheme.colorScheme.background)
+        Column(Modifier.fillMaxSize().then(canvas).then(if (footer == null) Modifier else Modifier.imePadding())) {
         Column(
-            modifier = modifier.fillMaxSize().then(canvas).verticalScroll(scroll)
+            modifier = modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .padding(PaddingValues(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding,
                     top = if (title == null) 0.dp else 12.dp, bottom = bottomSpace + LocalBottomBarClearance.current)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -166,6 +169,10 @@ internal fun FinanceScreen(
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                 content(column)
             }
+        }
+        if (footer != null) Box(Modifier.fillMaxWidth().padding(horizontal = AlfaTokens.ScreenPadding, vertical = 12.dp)) {
+            footer()
+        }
         }
     }
 }
@@ -180,7 +187,8 @@ internal fun FinanceCard(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
         shape = AlfaTokens.Card,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = if (br.com.contasalfa.app.LocalAlfaDark.current) 0.dp else 2.dp,
+        border = if (br.com.contasalfa.app.LocalAlfaDark.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp),
@@ -248,7 +256,7 @@ internal fun ReferenceHeader(
     val controlTint = if (day) swatch!!.accent else ink
     val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
-        Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
+        Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
             border = BorderStroke(1.dp, edge)) {
             IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
                 Icon(if (arrow) ArcanumLineIcons.Back else ArcanumLineIcons.Menu, label,
@@ -269,7 +277,7 @@ internal fun ReferenceHeader(
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
         if (toggle != null) {
-            Surface(shape = RoundedCornerShape(13.dp), color = if (day) tone else ink.copy(alpha = .07f),
+            Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
                 border = BorderStroke(1.dp, edge)) {
                 IconButton(onClick = toggle) {
                     androidx.compose.foundation.Canvas(Modifier.size(19.dp).then(

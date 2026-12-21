@@ -151,6 +151,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
 
     val shoppingModules = rememberScreenModules("Carrinho", "Coleções", "Busca e filtros")
     val detail = records.firstOrNull { it.id == detailId }
+    br.com.contasalfa.app.HideTabsOnDetail(detail != null || checkoutShown || acquisitionHistory)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     if (managingCollections) {
         CollectionManager(collections, memberships, busy, error, { managingCollections = false },

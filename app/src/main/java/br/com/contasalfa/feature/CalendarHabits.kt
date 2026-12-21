@@ -108,7 +108,7 @@ internal fun CalendarHabits(
             decoded to (records.size - decoded.size)
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(null)
-    var metricName by rememberSaveable { mutableStateOf(HabitMetric.VALUE.name) }
+    var metricName by rememberSaveable { mutableStateOf(HabitMetric.FREQUENCY.name) }
     val metric = HabitMetric.valueOf(metricName)
     var threshold by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable(selected.toString()) { mutableStateOf<String?>(null) }
@@ -128,11 +128,16 @@ internal fun CalendarHabits(
         data?.first.orEmpty().asSequence().filter { !it.reversed && it.date >= start && it.date < endExclusive && it.date <= today }
             .flatMap { it.productCosts.asSequence() }.mapNotNull { it.store }.distinctBy { it.lowercase() }.sorted().toList()
     }
-    val habits = key(data, start, endExclusive, today, limited, thresholdCents, category, store) {
+    var weekday by rememberSaveable { mutableStateOf(-1) }
+    var slot by rememberSaveable { mutableStateOf(-1) }
+    val habits = key(data, start, endExclusive, today, limited, thresholdCents, category, store, weekday, slot) {
         val result by produceState<HabitsPeriod?>(initialValue = null) {
             if (data != null && (!limited || thresholdCents != null)) {
                 value = withContext(Dispatchers.Default) {
-                    calendarHabits(data.first, start, endExclusive, today, thresholdCents.takeIf { limited }, category, store)
+                    calendarHabits(data.first.filter { entry ->
+                        (weekday < 0 || entry.date.dayOfWeek.value == weekday + 1) &&
+                            (slot < 0 || (entry.minuteOfDay?.div(360) ?: 4) == slot)
+                    }, start, endExclusive, today, thresholdCents.takeIf { limited }, category, store)
                 }
             }
         }
@@ -140,19 +145,26 @@ internal fun CalendarHabits(
     }
     SectionCard {
         Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
-        if (habits != null && habits.total.entries.isNotEmpty()) {
-            OverviewLine("Total no período", "${habits.total.count} aquisições", formatMoney(habits.total.total))
-            HabitFlow(habits.total, category, store)
-        }
-        Text("Aquisições registradas em Compras, na data da aquisição.")
-        onOpenDiagnostics?.let { TextButton(onClick = it) { Text("Explorar diagnósticos desta competência") } }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            HabitMetric.entries.take(2).forEach { option ->
-                androidx.compose.material3.FilterChip(
-                    selected = metric == option, onClick = { metricName = option.name }, label = { Text(option.label) },
-                )
+        if (habits != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Dias com compras", style = MaterialTheme.typography.labelSmall)
+                    Text(habits.days.size.toString(), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Total em compras", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(habits.total.total), style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
+        AlfaSegments(listOf("Compras", "Valor"), if (metric == HabitMetric.VALUE) 1 else 0) {
+            metricName = if (it == 0) HabitMetric.FREQUENCY.name else HabitMetric.VALUE.name
+        }
+        if (habits != null && habits.total.entries.isNotEmpty()) HabitFlow(habits, metric)
+        CalendarFilterPicker("Dia da semana", weekday, listOf(-1 to "Todos") + weekNames.mapIndexed { i, label -> i to label }) { weekday = it }
+        CalendarFilterPicker("Faixa de horário", slot, listOf(-1 to "Todas") + slotNames.mapIndexed { i, label -> i to label }) { slot = it }
+        Text("Aquisições registradas em Compras, na data da aquisição.", style = MaterialTheme.typography.bodySmall)
+        onOpenDiagnostics?.let { androidx.compose.material3.FilledTonalButton(onClick = it) { Text("Explorar diagnósticos desta competência") } }
         androidx.compose.material3.FilterChip(
             selected = limited, onClick = { metricName = HabitMetric.SMALL.name },
             label = { Text(HabitMetric.SMALL.label) },
@@ -221,48 +233,63 @@ internal fun CalendarHabits(
     }
 }
 
+private val weekNames = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+private val slotNames = listOf("00–05h", "06–11h", "12–17h", "18–23h", "Sem hora")
+
 @Composable
-private fun HabitFlow(day: HabitDay, selectedCategory: String?, selectedStore: String?) {
-    val products = day.entries.flatMap { it.productCosts }.filter {
-        it.cents > 0L && (selectedCategory == null || it.category.equals(selectedCategory, true)) &&
-            (selectedStore == null || it.store.equals(selectedStore, true))
+private fun HabitFlow(period: HabitsPeriod, metric: HabitMetric) {
+    val matrix = Array(7) { LongArray(5) }
+    for (entry in period.total.entries) {
+        matrix[entry.date.dayOfWeek.value - 1][entry.minuteOfDay?.div(360) ?: 4] +=
+            if (metric == HabitMetric.VALUE) entry.total else 1L
     }
-    if (products.isEmpty()) return
-    val categories = products.groupBy { it.category }.mapValues { it.value.sumOf { cost -> cost.cents } }
-    val stores = products.groupBy { it.store ?: "Sem loja" }.mapValues { it.value.sumOf { cost -> cost.cents } }
-    val sum = products.sumOf { it.cents }.toFloat()
-    val colors = listOf(0xFF377A68, 0xFFD4AB53, 0xFF6AB4A6, 0xFF9781CC, 0xFFD6748E, 0xFF6998CE)
-    OverviewLine("Categorias", "", "Lojas")
-    val description = products.joinToString("; ") { "${it.category} → ${it.store ?: "Sem loja"}: ${formatMoney(it.cents)}" }
-    Canvas(Modifier.fillMaxWidth().height(158.dp).semantics { contentDescription = description }) {
-        fun starts(group: Map<String, Long>): MutableMap<String, Float> {
-            var position = 0f
-            return group.mapValues { (_, value) -> position.also { position += size.height * (value / sum) } }.toMutableMap()
+    val days = matrix.map { it.sum() }
+    val slots = slotNames.indices.map { slot -> matrix.sumOf { it[slot] } }
+    val sum = days.sum().toFloat()
+    if (sum <= 0f) return
+    val colors = listOf(0xFF377A68, 0xFFD4AB53, 0xFF6AB4A6, 0xFF9781CC, 0xFFD6748E, 0xFF6998CE, 0xFF926F60)
+    val description = weekNames.indices.flatMap { day -> slotNames.indices.mapNotNull { slot ->
+        matrix[day][slot].takeIf { it > 0L }?.let {
+            "${weekNames[day]} · ${slotNames[slot]} · ${if (metric == HabitMetric.VALUE) formatMoney(it) else it.toString()}"
         }
-        val left = starts(categories)
-        val right = starts(stores)
-        val w = size.width
-        products.forEach { cost ->
-            val category = cost.category
-            val store = cost.store ?: "Sem loja"
-            val a = left.getValue(category)
-            val b = right.getValue(store)
-            val h = size.height * (cost.cents / sum)
-            val tint = androidx.compose.ui.graphics.Color(colors[categories.keys.indexOf(category) % colors.size])
-            val band = androidx.compose.ui.graphics.Path().apply {
-                moveTo(0f, a)
-                cubicTo(w * .48f, a, w * .52f, b, w, b)
-                lineTo(w, b + h)
-                cubicTo(w * .52f, b + h, w * .48f, a + h, 0f, a + h)
-                close()
+    } }.joinToString("; ")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.height(182.dp), verticalArrangement = Arrangement.SpaceAround) {
+            weekNames.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
+        }
+        Canvas(Modifier.weight(1f).height(182.dp).semantics { contentDescription = description }) {
+            val maxBand = minOf(size.height / 7f / days.max().coerceAtLeast(1), size.height / 5f / slots.max().coerceAtLeast(1)) * .8f
+            val left = days.mapIndexed { i, v -> size.height * (i + .5f) / 7 - v * maxBand / 2 }.toMutableList()
+            val right = slots.mapIndexed { i, v -> size.height * (i + .5f) / 5 - v * maxBand / 2 }.toMutableList()
+            val w = size.width
+            matrix.forEachIndexed { day, flows ->
+                flows.forEachIndexed { slot, weight ->
+                    if (weight > 0L) {
+                        val a = left[day]
+                        val b = right[slot]
+                        val h = weight * maxBand
+                        val band = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(0f, a)
+                            cubicTo(w * .48f, a, w * .52f, b, w, b)
+                            lineTo(w, b + h)
+                            cubicTo(w * .52f, b + h, w * .48f, a + h, 0f, a + h)
+                            close()
+                        }
+                        drawPath(band, androidx.compose.ui.graphics.Color(colors[day]).copy(alpha = .8f))
+                        left[day] = a + h
+                        right[slot] = b + h
+                    }
+                }
             }
-            drawPath(band, tint.copy(alpha = .77f))
-            left[category] = a + h
-            right[store] = b + h
+        }
+        Column(Modifier.height(182.dp), verticalArrangement = Arrangement.SpaceAround) {
+            slotNames.forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
         }
     }
-    categories.forEach { (label, value) -> OverviewLine(label, "", formatMoney(value)) }
-    stores.forEach { (label, value) -> OverviewLine(label, "Loja", formatMoney(value)) }
+    fun peak(values: List<Long>, labels: List<String>): String =
+        if (values.max() == 0L) "—" else labels.filterIndexed { i, _ -> values[i] == values.max() }.joinToString(" / ")
+    OverviewLine("Dia de maior concentração", "", peak(days, weekNames))
+    OverviewLine("Horário de maior concentração", "", peak(slots.take(4), slotNames.take(4)))
 }
 
 @Composable

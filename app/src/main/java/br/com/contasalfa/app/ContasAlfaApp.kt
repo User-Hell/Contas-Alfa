@@ -113,6 +113,7 @@ fun ContasAlfaApp(
     val navigation by model.navigation.collectAsStateWithLifecycle()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val hiddenTabs = remember { androidx.compose.runtime.mutableStateListOf<Any>() }
     val cards by model.cards.state.collectAsStateWithLifecycle(initialValue = CardSnapshot())
     val currentMonth by model.currentMonth.collectAsStateWithLifecycle()
     var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,6 +122,9 @@ fun ContasAlfaApp(
 
     var checkoutVisible by remember { mutableStateOf(false) }
     var shoppingDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val showTabs = route in setOf(AppTab.HOME.route, AppTab.EXTRACT.route, EXTRACT_DETAIL_ROUTE,
+        AppTab.SHOPPING.route, AppTab.PLANNING.route, OVERVIEW_ROUTE, CARDS_ROUTE, CALENDAR_ROUTE, FIXED_CENTER_ROUTE) &&
+        hiddenTabs.isEmpty() && !(route == AppTab.SHOPPING.route && (checkoutVisible || shoppingDetailId != null))
     var extractMonth by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarDateFocus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -328,7 +332,7 @@ fun ContasAlfaApp(
             snackbarHost = { SnackbarHost(feedback) },
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                if (!(route == AppTab.SHOPPING.route && checkoutVisible) && route != SETTINGS_ROUTE && route != "navigation-settings" && route != "kyu-expression/{name}") {
+                if (showTabs) {
                     val active = if (route == OVERVIEW_ROUTE && AppTab.ANALYSIS in navigation.tabs) AppTab.ANALYSIS else AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route)
                     AppBottomBar(active, navigation, onSelect = { tab ->
                         if (tab == AppTab.ANALYSIS) {
@@ -351,11 +355,10 @@ fun ContasAlfaApp(
                 }
             },
         ) { padding ->
-            val overlay = navigation.floating && route in setOf(
-                AppTab.HOME.route, AppTab.EXTRACT.route, AppTab.PLANNING.route, OVERVIEW_ROUTE,
-            )
+            val overlay = navigation.floating && showTabs
             val bottom = padding.calculateBottomPadding()
             CompositionLocalProvider(
+                LocalHiddenTabs provides hiddenTabs,
                 LocalBottomBarClearance provides if (overlay) bottom else 0.dp,
                 br.com.contasalfa.feature.LocalToolsMenu provides showTools,
                 br.com.contasalfa.feature.LocalPageBack provides { nav.popBackStack(); Unit },

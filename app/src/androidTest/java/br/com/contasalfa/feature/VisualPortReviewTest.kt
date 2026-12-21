@@ -221,8 +221,11 @@ class VisualPortReviewTest {
     private fun renderReference(tab: AppTab, hideBar: () -> Boolean = { false }, seed: () -> Int = { br.com.contasalfa.app.DefaultAccent }, content: @androidx.compose.runtime.Composable () -> Unit) {
         showContent {
             ContasAlfaTheme(dark = false, seed = seed()) {
-                Scaffold(bottomBar = { if (!hideBar()) AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
+                val hidden = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf<Any>() }
+                androidx.compose.runtime.CompositionLocalProvider(br.com.contasalfa.app.LocalHiddenTabs provides hidden) {
+                Scaffold(bottomBar = { if (!hideBar() && hidden.isEmpty()) AppBottomBar(tab, NavigationOptions(), onSelect = {}) }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) { content() }
+                }
                 }
             }
         }
@@ -390,7 +393,7 @@ class VisualPortReviewTest {
 
     @Test fun editingPlanWithTheReferenceBudget() {
         val plan = reference.copy(categoryLimitBaseCents = 130000, savingsTargetCents = 110000)
-        renderReference(AppTab.PLANNING) {
+        renderReference(AppTab.PLANNING, hideBar = { true }) {
             PlanEditor(plan, listOf(
                 br.com.contasalfa.data.FixedCommitment("salary", "Salário principal", 464000L, true, december, true, dueDay = 5, paidCents = 464000L, due = december.atDay(5)),
                 br.com.contasalfa.data.FixedCommitment("freela", "Freela UI/UX", 60000L, true, december, false, dueDay = 28, due = december.atDay(28))
@@ -432,7 +435,7 @@ class VisualPortReviewTest {
             val summary = MonthlySummary(december, 0, 255000, null, netReserveMovementCents = deposits.sum())
             val budget = br.com.contasalfa.finance.calculateMonthlyBudget(summary, december.atDay(16))
             check(br.com.contasalfa.data.freeReserveCash(budget) == 145000L)
-            renderReference(AppTab.PLANNING) {
+            renderReference(AppTab.PLANNING, hideBar = { true }) {
                 GoalLedgerScreen(repo, budget, december, 1, {}, {}, {}, {})
             }
             fun awaitValue(value: Long) {
@@ -450,7 +453,7 @@ class VisualPortReviewTest {
             awaitValue(612000)
             compose.onNodeWithText("Pausadas").performScrollTo().performClick()
             compose.onAllNodesWithText("Console Nova Geração")[0].performScrollTo().assertIsDisplayed()
-            renderReference(AppTab.PLANNING) {
+            renderReference(AppTab.PLANNING, hideBar = { true }) {
                 FinanceScreen(null, referencePalette = ReferencePalette.GOALS) {
                     ReserveHeader("Detalhes da meta", december, {}, {})
                     ReserveLedgerPanel(repo, budget, december, 1, detailId = goals.first().id)
@@ -490,7 +493,7 @@ class VisualPortReviewTest {
                     ReserveMovement("withdrawal", id, december.atDay(10).toEpochDay(), -60000L),
                 ))
             }
-            renderReference(AppTab.PLANNING) {
+            renderReference(AppTab.PLANNING, hideBar = { true }) {
                 FinanceScreen(null, referencePalette = ReferencePalette.GOALS) {
                     ReserveHeader("Reserva de emergência", december, {}, {})
                     ReserveLedgerPanel(repo, br.com.contasalfa.finance.calculateMonthlyBudget(reference, december.atDay(16)),

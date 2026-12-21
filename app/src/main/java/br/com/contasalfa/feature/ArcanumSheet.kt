@@ -37,16 +37,15 @@ internal fun ArcanumSheet(
             content()
         } else {
             Column(
-                Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+                Modifier.fillMaxWidth().imePadding()
                     .padding(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (title != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                if (title != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Box(Modifier.align(Alignment.Center).padding(horizontal = 48.dp)) {
                             ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
+                                fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
                             )) { title() }
                         }
@@ -54,6 +53,8 @@ internal fun ArcanumSheet(
                             Icon(Icons.Default.Close, "Fechar painel")
                         }
                     }
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     text?.invoke(this)
                 }
                 confirmButton?.invoke()

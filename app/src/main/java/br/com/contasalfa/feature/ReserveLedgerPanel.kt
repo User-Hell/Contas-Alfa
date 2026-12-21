@@ -450,8 +450,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         val progress = goalOverview(listOf(reserve.savedCents to reserve.account.targetCents))
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
             color = lerp(colors.surfaceContainerHigh, protectionColor, .14f)) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SUA SEGURANÇA FINANCEIRA", style = MaterialTheme.typography.labelSmall)
                     Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium)
@@ -461,8 +461,9 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents),
                     Modifier.size(100.dp, 116.dp))
             }
+            AccountProgress(reserve)
+            }
         }
-        AccountProgress(reserve)
 
     }
     if (emergencyOnly && reserve != null) {
@@ -483,6 +484,23 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     ?: "Sem previsão pelo aporte vigente", formatMoney(monthly))
             }
         }
+        Text("Construindo sua reserva", style = MaterialTheme.typography.titleMedium)
+        FinanceCard(compact = true) {
+            val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
+            val remaining = (account.targetCents - reserve.savedCents).coerceAtLeast(0L)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Restante", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(remaining), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Aporte vigente", style = MaterialTheme.typography.labelSmall)
+                    Text(formatMoney(monthly), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            ArcanumActionRow("Ajustar objetivo") { error = null; focusedEditor = "target" }
+            ArcanumActionRow("Ajustar aporte habitual") { error = null; focusedEditor = "habitual" }
+        }
         SectionCard {
             Text("Seu custo essencial", style = MaterialTheme.typography.titleMedium)
             account.essentialCosts?.let { br.com.contasalfa.data.decodeEssentialCosts(it) }.orEmpty().forEach {
@@ -491,8 +509,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             androidx.compose.material3.FilledTonalButton(onClick = { error = null; editingEssentials = true }) { Text("Editar despesas essenciais") }
             OverviewLine("Custo mensal", "", account.effectiveEssentialCost(period)?.let(::formatMoney) ?: "Não definido")
             OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
-            androidx.compose.material3.FilledTonalButton(onClick = { error = null; focusedEditor = "target" }) { Text("Ajustar objetivo") }
-            androidx.compose.material3.FilledTonalButton(onClick = { error = null; focusedEditor = "habitual" }) { Text("Ajustar aporte habitual") }
+
         }
     }
 
@@ -560,6 +577,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }) { Text("Remover foto") } },
                 dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } },
             )
+            GoalWhatIf(detail)
             ReserveEvolution("Evolução da meta", history, detailId, month, financialMonthStart)
             SectionCard {
                 Text("Planejamento", style = MaterialTheme.typography.titleMedium)
@@ -1070,4 +1088,32 @@ internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) 
         }
     }
     if (expanded) MonthPill(month, true, change)
+}
+
+
+@Composable
+private fun GoalWhatIf(balance: ReserveAccountBalance) {
+    val account = balance.account
+    val outstanding = (account.targetCents - balance.savedCents).coerceAtLeast(0L)
+    if (outstanding == 0L || account.status == GoalStatus.ARCHIVED.name) return
+    var amount by rememberSaveable(account.id, account.monthlyCents) {
+        mutableLongStateOf(account.monthlyCents.coerceAtMost(outstanding))
+    }
+    val adjusted = amount.coerceIn(0L, outstanding)
+    val duration = remember(account.targetCents, balance.savedCents, adjusted) {
+        if (adjusted == 0L) null else goalSchedule(account.targetCents, balance.savedCents, adjusted, emptyList()).planMonths
+    }
+    FinanceCard {
+        OverviewLine("Simulador “E se?”", "Sem alterar o plano", duration?.let { "$it meses" } ?: "Sem previsão")
+        val n = (duration ?: 1L).coerceIn(1L, 12L).toInt()
+        val points = (0..n).map { i ->
+            val elapsed = ((duration ?: 0L) * i / n)
+            (balance.savedCents + elapsed * adjusted).coerceAtMost(account.targetCents)
+        }
+        ReferenceBalanceTrace(points, "Evolução simulada da meta")
+        OverviewLine("Aporte mensal", "", formatMoney(adjusted))
+        androidx.compose.material3.Slider(value = adjusted.toFloat(), onValueChange = {
+            amount = it.toLong().coerceIn(0L, outstanding)
+        }, valueRange = 0f..outstanding.toFloat())
+    }
 }

@@ -43,7 +43,8 @@ internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable Col
         modifier = modifier.fillMaxWidth(),
         shape = AlfaTokens.Card,
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = if (br.com.contasalfa.app.LocalAlfaDark.current) 0.dp else 2.dp,
+        border = if (br.com.contasalfa.app.LocalAlfaDark.current) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }

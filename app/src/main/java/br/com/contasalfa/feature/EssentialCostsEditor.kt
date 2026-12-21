@@ -38,7 +38,11 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         essentialMonthlyTotal(costs.activeIn(period))
     }.getOrNull() else null
     BackHandler { if (!busy) close() }
-    FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS, footer = {
+        Button(enabled = total != null && !busy, onClick = { save(costs) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Salvar despesas essenciais")
+        }
+    }) {
         ArcanumInternalHeader("Despesas essenciais", { if (!busy) close() })
         FinanceCard {
             Text("Custo essencial mensal", style = MaterialTheme.typography.labelMedium)
@@ -150,8 +154,6 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         if (total != null) OverviewLine("Custo na competência", monthLabel(period.competence), formatMoney(total))
         else Text("Preencha o nome e o valor mensal de cada despesa.", color = MaterialTheme.colorScheme.error)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(enabled = total != null && !busy, onClick = { save(costs) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Salvar despesas essenciais")
-        }
+
     }
 }

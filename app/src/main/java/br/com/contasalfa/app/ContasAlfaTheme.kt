@@ -25,7 +25,7 @@ internal object AlfaTokens {
     val ScreenPadding = 20.dp
     val Gap = 8.dp
     val Card = RoundedCornerShape(18.dp)
-    val Sheet = RoundedCornerShape(26.dp)
+    val Sheet = RoundedCornerShape(30.dp)
     val Pill = CircleShape
     private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
     val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
@@ -177,7 +177,13 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
         headlineLarge = baseTypography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.65).sp),
         headlineMedium = baseTypography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.5).sp),
         titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
-        titleMedium = baseTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.2).sp),
+        titleMedium = baseTypography.titleMedium.copy(fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.425).sp),
+        titleSmall = baseTypography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
+        labelLarge = baseTypography.labelLarge.copy(fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight(550)),
+        labelMedium = baseTypography.labelMedium.copy(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight(550)),
+        labelSmall = baseTypography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = .05.sp, fontWeight = FontWeight.SemiBold),
+        bodyMedium = baseTypography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        bodySmall = baseTypography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
     )
     CompositionLocalProvider(LocalShellDark provides dark, LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
         LocalReferenceTheme provides (dark && seed == OriginalAccent && overrides.isEmpty()),

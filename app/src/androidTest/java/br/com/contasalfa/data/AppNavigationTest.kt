@@ -149,7 +149,8 @@ class AppNavigationTest {
             compose.onAllNodesWithText("Ver lançamentos do mês").fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithText("Ver lançamentos do mês").performScrollTo().assertIsDisplayed()
-
+        compose.onNodeWithTag("tab-lists").assertDoesNotExist()
+        compose.runOnIdle { backDispatcher.onBackPressed() }
         compose.waitForIdle()
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.waitUntil(10_000) { compose.onNodeWithTag("shopping-loaded").isDisplayed() }
@@ -183,7 +184,7 @@ class AppNavigationTest {
         compose.onNodeWithText("Ajustar categorias").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Sem limites definidos").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Sem limites definidos").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("tab-planning").assertIsSelected()
+        compose.onNodeWithTag("tab-planning").assertDoesNotExist()
         val current = java.time.YearMonth.now()
         val next = current.plusMonths(1)
         val nextLabel = br.com.contasalfa.feature.monthLabel(next)
@@ -305,6 +306,13 @@ class AppNavigationTest {
         compose.onNodeWithContentDescription("Abrir menu Ferramentas").performClick()
         compose.onNodeWithText("Ajustes").performScrollTo().performClick()
         compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tab-home").assertDoesNotExist()
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        repeat(2) {
+            compose.runOnIdle { dispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
         compose.onNodeWithTag("tab-home").performClick().assertIsSelected()
         compose.onNodeWithTag("tab-lists").performClick().assertIsSelected()
         compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
@@ -318,8 +326,9 @@ class AppNavigationTest {
         captureArcanumRoute(101, "tools-menu")
         compose.onNodeWithText("Vencimentos e lembretes").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Antecedência padrão · 3 dias").assertIsDisplayed()
-        compose.onNodeWithTag("tab-lists").assertIsSelected()
+        compose.onNodeWithTag("tab-lists").assertDoesNotExist()
         compose.onNodeWithContentDescription("Voltar").performClick()
+        compose.onNodeWithTag("tab-lists").assertIsSelected()
         compose.onNodeWithTag("shopping-loaded").assertIsDisplayed()
     }
 
@@ -479,13 +488,13 @@ class PopulatedRouteInventoryTest {
         val activity = compose.activity
         org.junit.Assume.assumeTrue(activity.packageName == "br.com.contasalfa.cadastros.test")
         org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("visualFixture") == "disposable")
-        runBlocking { populate(activity.application as ContasAlfaApplication) }
+        val routeSeed = androidx.compose.runtime.mutableIntStateOf(br.com.contasalfa.app.DefaultAccent)
         lateinit var controller: androidx.navigation.NavHostController
         compose.runOnIdle {
             activity.setContent {
                 val nav = androidx.navigation.compose.rememberNavController()
                 androidx.compose.runtime.SideEffect { controller = nav }
-                br.com.contasalfa.app.ContasAlfaTheme(dark = false) {
+                br.com.contasalfa.app.ContasAlfaTheme(dark = false, seed = routeSeed.intValue) {
                     br.com.contasalfa.app.ContasAlfaApp(nav = nav)
                 }
             }
@@ -503,8 +512,22 @@ class PopulatedRouteInventoryTest {
             }
         }.distinct()
         check(destinations.size >= 10)
+        val emptyScreens = setOf("planning-limits", "acquisition-history", "fixed-center",
+            "fixed-subscriptions", "spending-analysis", "monthly-diagnostics", "calendar", "tool-projection")
+        destinations.filter { it.substringBefore('/') in emptyScreens }.forEachIndexed { index, path ->
+            compose.runOnIdle {
+                routeSeed.intValue = if (path == "acquisition-history") br.com.contasalfa.app.CarbonAccent else br.com.contasalfa.app.DefaultAccent
+                controller.navigate(path) { popUpTo(controller.graph.startDestinationId) }
+            }
+            compose.waitForIdle()
+            captureArcanumRoute(200 + index, "empty-$path")
+        }
+        compose.runOnIdle { controller.popBackStack(controller.graph.startDestinationId, false) }
+        compose.waitForIdle()
+        runBlocking { populate(activity.application as ContasAlfaApplication) }
         destinations.forEachIndexed { index, path ->
             compose.runOnIdle {
+                routeSeed.intValue = if (path == "acquisition-history") br.com.contasalfa.app.CarbonAccent else br.com.contasalfa.app.DefaultAccent
                 controller.navigate(path) {
                     popUpTo(controller.graph.startDestinationId)
                     launchSingleTop = true

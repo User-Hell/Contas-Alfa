@@ -32,6 +32,7 @@ internal data class AcquisitionEntry(
     val reversed: Boolean, val recorded: Boolean, val details: List<Pair<String, String>>,
     val categoryTotals: Map<String, Long> = emptyMap(),
     val productCosts: List<AcquisitionProductCost> = emptyList(),
+    val minuteOfDay: Int? = null,
 )
 
 internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runCatching {
@@ -85,7 +86,8 @@ internal fun decodeAcquisition(record: CheckoutRecord): AcquisitionEntry? = runC
     }
     AcquisitionEntry(record.id, LocalDate.parse(request.getString("date")), names.joinToString(", "),
         (snapshot.getLong("totalCents") - discount).also { require(it >= 0) },
-        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details, categories, lines)
+        snapshot.has("reversedOn"), request.getBoolean("recordFinances"), details, categories, lines,
+        request.optInt("minuteOfDay", -1).takeIf { it in 0..1439 })
 }.getOrNull()
 
 private data class HistoryData(val entries: List<AcquisitionEntry>, val incompatible: Int)

@@ -143,12 +143,7 @@ internal fun PlanningScreen(
     FinanceScreen(title = screenTitle) {
         if (limitsOnly && back != null) {
             ReferenceHeader(back, onTools) { MonthPill(month, true, onMonth) }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Limites", Modifier.weight(1f), style = br.com.contasalfa.app.AlfaTokens.Title)
-                IconButton(onClick = { editing = "" }, enabled = !saving) {
-                    Icon(Icons.Default.Add, "Adicionar limite")
-                }
-            }
+
         } else if (back != null) {
             ArcanumBackButton(onClick = back)
             Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
@@ -345,7 +340,10 @@ internal fun PlanningScreen(
             val colors = MaterialTheme.colorScheme
             var showBreakdown by rememberSaveable(month.toString()) { mutableStateOf(false) }
             var sorting by rememberSaveable { mutableStateOf(false) }
-            val palette = listOf(colors.primary, colors.tertiary, colors.secondary)
+            val palette = if (br.com.contasalfa.app.LocalLinha.current) listOf(
+                androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFF89B4FA),
+                androidx.compose.ui.graphics.Color(0xFFE7B0D5), androidx.compose.ui.graphics.Color(0xFFE9C77D)
+            ) else listOf(colors.primary, colors.tertiary, colors.secondary)
             if (limitsOnly && limitRegistration != null) {
                 val rules by limitRegistration.rules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
                 val week by limitRegistration.week.collectAsStateWithLifecycle(emptyList())
@@ -379,7 +377,7 @@ internal fun PlanningScreen(
             }
             fun categoryColor(name: String) = limitPresentation[limitCategoryKey(name)]?.color?.let {
                 androidx.compose.ui.graphics.Color(it or 0xff000000.toInt())
-            } ?: palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
+            } ?: palette[limits.indexOfFirst { it.name == name }.coerceAtLeast(0) % palette.size]
             fun select(name: String) { selectedLimitName = name.takeUnless { it == selectedLimitName } }
             val budgetLimit = selectedLimit?.cents ?: summary.limitCents
             val budgetUsed = selectedUsage?.second?.cents ?: summary.categoryLimitUsedCents ?: 0L
@@ -395,7 +393,7 @@ internal fun PlanningScreen(
                 color = if (beyondBudget) colors.errorContainer else colors.surfaceContainerLow) {
               Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.fillMaxWidth().bringIntoViewRequester(limitsPosition)) {
-                    SectionHeading("Limites do dia a dia", Icons.Default.DateRange, if (limitsOnly) null else "Adicionar") {
+                    SectionHeading(if (limitsOnly) "Orçamento de gastos" else "Limites do dia a dia", Icons.Default.DateRange, if (limitsOnly) "+ Limite" else "Adicionar") {
                         editing = ""
                     }
                 }
@@ -404,7 +402,7 @@ internal fun PlanningScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(selectedLimit?.name ?: "Orçamento de gastos", style = MaterialTheme.typography.titleMedium)
+                        Text(selectedLimit?.name ?: "Limite total", style = MaterialTheme.typography.labelSmall)
                         Text(effective?.let(::formatMoney) ?: "Sem limite", style = MaterialTheme.typography.headlineSmall)
                         Text("Utilizado: ${formatMoney(used)}")
                         if (effective != null) {
@@ -426,7 +424,7 @@ internal fun PlanningScreen(
                             border = BorderStroke(1.dp, colors.outlineVariant)) {
                             Column(Modifier.width(92.dp).padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                Column(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(8.dp))) {
+                                Column(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
                                         .background(br.com.contasalfa.app.incomeAccent().copy(alpha = .55f)))
                                     segments.forEach { (limit, spending) ->

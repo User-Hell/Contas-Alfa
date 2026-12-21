@@ -78,14 +78,6 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
         FinanceCard { ProjectionHorizon(periods) }
         val active = periods.firstOrNull { it.month.toString() == expanded }
             ?: periods.firstOrNull { it.freeMarginCents != null }
-        ProjectionPanel("Trajetória prevista") {
-            AlfaSegments(listOf("Resultado", "Composição"), composition) { composition = it }
-            if (composition == 0) ProjectionMarginChart(periods, expanded) { expanded = it }
-            else {
-                ProjectionMonthChoices(periods, active) { expanded = it }
-                ProjectionSankey(active)
-            }
-        }
         val editable = active ?: originals.firstOrNull { it.budget != null }
         if (editable?.budget != null) androidx.compose.material3.FilledTonalButton(onClick = { editMonth = editable.month.toString() }) {
             Text("Premissas da projeção")
@@ -94,6 +86,14 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection) {
             Text("Hipóteses locais · ${monthLabel(java.time.YearMonth.parse(checkNotNull(assumptionMonth)))}",
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { assumptionMonth = null; assumptionValues = arrayListOf() }) { Text("Restaurar base") }
+        }
+        ProjectionPanel("Trajetória prevista") {
+            AlfaSegments(listOf("Resultado", "Composição"), composition) { composition = it }
+            if (composition == 0) ProjectionMarginChart(periods, expanded) { expanded = it }
+            else {
+                ProjectionMonthChoices(periods, active) { expanded = it }
+                ProjectionSankey(active)
+            }
         }
         originals.firstOrNull { it.month.toString() == editMonth }?.let { original ->
             ProjectionAssumptionsSheet(original, if (assumptionMonth == editMonth) assumptionValues else emptyList(),

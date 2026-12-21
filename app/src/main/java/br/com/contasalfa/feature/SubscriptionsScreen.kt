@@ -44,7 +44,7 @@ internal fun SubscriptionsScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var ending by rememberSaveable { mutableStateOf<String?>(null) }
-    val active = services.activeSubscriptions(month)
+    val active = services.activeSubscriptions(month).sortedBy { it.next?.due }
     val visible = when (filter) {
         0 -> active
         2 -> services - active.toSet()
@@ -180,8 +180,8 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${services.size}", style = MaterialTheme.typography.titleLarge)
-                Text("ativas", style = MaterialTheme.typography.labelSmall)
+                Text("${kotlin.math.round(amounts.max().toDouble() * 100 / amounts.sum()).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                Text("do total", style = MaterialTheme.typography.labelSmall)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {

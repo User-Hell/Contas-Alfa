@@ -172,6 +172,7 @@ internal fun InsightsScreen(
         })
     }
     val isOverview = section == 0
+    br.com.contasalfa.app.HideTabsOnDetail(!isOverview)
     BackHandler(enabled = !isOverview) { section = 0 }
     val dashboard = rememberScreenModules("Situação financeira", "Composição das despesas", "Compromissos e saldo previsto",
         "Saúde do orçamento", "O que merece sua atenção", "Explorar análises")
@@ -1084,32 +1085,17 @@ private fun DiagnosticBreakdown(groups: List<Int>) {
     val labels = listOf("Atenção", "Oportunidades", "Positivos")
     val colors = listOf(Color(0xFFF43F5E), Color(0xFFF59E0B), Color(0xFF10B981))
     val counts = labels.indices.map { index -> groups.count { it == index + 1 } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(94.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-                var start = -90f
-                counts.forEachIndexed { index, count ->
-                    val angle = 360f * count / groups.size
-                    if (count > 0) {
-                        drawArc(colors[index], start, angle, useCenter = false,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx()))
-                        start += angle
-                    }
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(groups.size.toString(), style = MaterialTheme.typography.headlineSmall)
-                Text("Sinais", style = MaterialTheme.typography.labelSmall)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(6.dp).clip(androidx.compose.foundation.shape.CircleShape)) {
+            counts.forEachIndexed { index, count ->
+                if (count > 0) Box(Modifier.weight(count.toFloat()).height(6.dp).background(colors[index]))
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed { index, label ->
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(8.dp).background(colors[index], androidx.compose.foundation.shape.CircleShape))
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    Text(counts[index].toString(), style = MaterialTheme.typography.labelMedium)
+                Column(Modifier.weight(1f)) {
+                    Text(counts[index].toString(), style = MaterialTheme.typography.titleLarge)
+                    Text(label, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

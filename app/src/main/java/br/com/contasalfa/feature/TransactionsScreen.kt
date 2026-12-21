@@ -282,7 +282,7 @@ fun TransactionsScreen(
                     when (index) {
                         0 -> {
 
-                            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(
                                     value = search,
                                     onValueChange = { search = it },
@@ -293,7 +293,7 @@ fun TransactionsScreen(
                                     } else null,
                                     modifier = Modifier.weight(1f).testTag("ledger-search"),
                                     singleLine = true,
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(26.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                                         focusedContainerColor = MaterialTheme.colorScheme.surface,

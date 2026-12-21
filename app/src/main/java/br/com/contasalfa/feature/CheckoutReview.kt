@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -81,7 +82,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     var freight by rememberSaveable { mutableStateOf(saved.optString("freight")) }
     var discount by rememberSaveable { mutableStateOf(saved.optString("discount")) }
     var cash by rememberSaveable { mutableStateOf(saved.optString("cash")) }
-    var record by rememberSaveable { mutableStateOf(saved.optBoolean("record", true)) }
+    var record by rememberSaveable { mutableStateOf(saved.optBoolean("record", false)) }
     val components = remember {
         mutableStateListOf<String>().apply {
             val array = saved.optJSONArray("components") ?: JSONArray()
@@ -288,11 +289,12 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 FilterChip(components.isNotEmpty(), { if (components.isEmpty()) addCard() },
                     label = { Text("Crédito") }, enabled = !busy && cards.cards.isNotEmpty(), modifier = Modifier.weight(1f))
             }
-            if (record && (eligible.isNotEmpty() || usingGoals)) {
+            if (eligible.isNotEmpty() || usingGoals) {
+                if (!record) ArcanumActionRow("Marcar e lançar nas finanças", { record = true }, enabled = !busy)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Usar metas vinculadas (${formatMoney(availableGoals)})", Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall)
-                    Switch(checked = usingGoals, enabled = !busy && (usingGoals || (availableGoals > 0 && date == today)),
+                    Switch(checked = record && usingGoals, enabled = record && !busy && (usingGoals || (availableGoals > 0 && date == today)),
                         onCheckedChange = { enable ->
                             goalAmounts.clear()
                             if (enable && availableGoals < totalEligible && eligible.size > 1) {
@@ -335,14 +337,22 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text(if (selectedCount == 1) "1 item selecionado" else "$selectedCount itens selecionados",
                   style = MaterialTheme.typography.labelMedium)
+              Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = colors.surface,
+                  border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+              Column(Modifier.padding(horizontal = 9.dp, vertical = 8.dp).selectableGroup(),
+                  verticalArrangement = Arrangement.spacedBy(6.dp)) {
               Text("Quer lançar o gasto?", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
               listOf(false to "Só marcar como comprado", true to "Marcar e lançar nas finanças").forEach { (value, label) ->
                   Row(Modifier.fillMaxWidth().selectable(record == value, enabled = !busy,
-                      role = androidx.compose.ui.semantics.Role.RadioButton) { record = value }.heightIn(min = 48.dp),
-                      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                      RadioButton(selected = record == value, onClick = null, enabled = !busy)
+                      role = androidx.compose.ui.semantics.Role.RadioButton) { record = value }
+                      .testTag(if (value) "purchase-record" else "purchase-only").heightIn(min = 42.dp),
+                      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      RadioButton(selected = record == value, onClick = null, enabled = !busy, modifier = Modifier.size(16.dp),
+                          colors = RadioButtonDefaults.colors(selectedColor = shoppingColor(0xFF5FD3A4, colors.primary)))
                       Text(label, style = MaterialTheme.typography.bodyMedium)
                   }
+              }
+              }
               }
           }
           FinanceCard(compact = true) {

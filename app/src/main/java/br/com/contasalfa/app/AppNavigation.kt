@@ -98,20 +98,18 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
     val day = swatch != null && !LocalAlfaDark.current
     val bar = if (day) colors.surface else swatch?.night ?: colors.background
     val activeFill = if (day) colors.primary else swatch?.signal ?: colors.primary
-    val purchase = active == AppTab.SHOPPING && !preview
-    val floating = options.floating && !purchase
+    val floating = options.floating
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
             .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp) else Modifier),
-        shape = if (floating) AlfaTokens.Pill else RoundedCornerShape(0.dp),
+        shape = if (floating) RoundedCornerShape(27.dp) else RoundedCornerShape(0.dp),
         color = bar,
-        border = BorderStroke(.5.dp, colors.outlineVariant),
+        border = BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = if (day && floating) 6.dp else 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = if (purchase) 60.dp else 66.dp)
+            Modifier.fillMaxWidth().heightIn(min = 66.dp)
                 .then(when {
-                    purchase -> Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                     floating -> Modifier.padding(6.dp)
                     else -> Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)
                 }).selectableGroup(),
@@ -129,12 +127,12 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                 }
                 Column(
                     Modifier.weight(1f).heightIn(min = 52.dp)
-                        .clip(AlfaTokens.Pill)
+                        .clip(RoundedCornerShape(20.dp))
                         .background(if (selected) activeFill else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
                         .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
-                        .padding(horizontal = 1.dp, vertical = 6.dp),
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -143,7 +141,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold)
+                        fontWeight = FontWeight(550))
                 }
             }
         }
@@ -151,3 +149,17 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
 }
 
 internal const val GENERAL_SIMULATOR_ROUTE = "general-simulator"
+
+
+// Each nested destination owns its own token, including during navigation transitions.
+internal val LocalHiddenTabs = androidx.compose.runtime.staticCompositionLocalOf<MutableList<Any>?> { null }
+
+@Composable
+internal fun HideTabsOnDetail(hidden: Boolean) {
+    val owners = LocalHiddenTabs.current ?: return
+    if (hidden) androidx.compose.runtime.DisposableEffect(owners) {
+        val token = Any()
+        owners.add(token)
+        onDispose { owners.remove(token) }
+    }
+}

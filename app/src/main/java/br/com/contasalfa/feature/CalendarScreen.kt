@@ -96,6 +96,8 @@ internal fun CalendarScreen(
     val agenda = view == 0 && chronological
     val flow = view == 1
     val habits = view == 2
+    br.com.contasalfa.app.HideTabsOnDetail(habits)
+    androidx.activity.compose.BackHandler(enabled = habits && !initialHabits) { view = 0 }
     val projections = view == 3
     var localProjectionFilter by rememberSaveable { mutableIntStateOf(0) }
     val projectionFilter = savedProjectionFilter?.ordinal ?: localProjectionFilter
@@ -116,7 +118,9 @@ internal fun CalendarScreen(
     FinanceScreen(title = null, referencePalette = ReferencePalette.CALENDAR) {
         val modules = rememberScreenModules("Panorama e filtros", "Calendário e eventos", "Próximos compromissos", "Sem dia de vencimento")
         modules.Header("Calendário financeiro") {
-            ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
+            if (habits) ReferenceHeader({ if (initialHabits && back != null) back() else view = 0 }, tools) {
+                Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
+            } else ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
         }
         if (editingFilters && (view == 0 || projections)) {
             val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
@@ -153,7 +157,7 @@ internal fun CalendarScreen(
                     when (index) {
                         0 -> {
                             if (view == 0) CalendarAgendaPanorama(calendar)
-                            CalendarModePicker(view) { view = it }
+                            if (!habits) CalendarModePicker(view) { view = it }
                             contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                         1 -> {
