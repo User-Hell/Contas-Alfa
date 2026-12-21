@@ -1,0 +1,96 @@
+name: Publicar APK oficial 0.20.9
+
+on:
+  push:
+    branches: [fix/arcanum-r4-paletas]
+    paths: [.github/workflows/arcanum-release-0.20.9.yml]
+
+permissions:
+  contents: none
+
+concurrency:
+  group: arcanum-release-v0.20.9
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.ref == 'refs/heads/fix/arcanum-r4-paletas' &&
+      github.event.before == '979ec1184a36d8bbbf1d40830e788c21f0e539a6' &&
+      github.event.head_commit.message == 'Publica Arcanum 0.20.9 após validar atualização assinada'
+    permissions:
+      contents: write
+    env:
+      TAG: v0.20.9
+      PREVIOUS_TAG: v0.20.8
+      APPROVED_PARENT: 979ec1184a36d8bbbf1d40830e788c21f0e539a6
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Reserve local workspace for the signed upgrade test
+        run: |
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android/sdk/ndk
+          df -h "$RUNNER_TEMP"
+      - name: Validate release inputs
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$PREVIOUS_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD^)" = "$APPROVED_PARENT"
+          test "$(git diff --name-only "$APPROVED_PARENT" HEAD)" = ".github/workflows/arcanum-release-0.20.9.yml"
+      - name: Test and build with the persistent certificate
+        env:
+          ARCANUM_P12_BASE64: ${{ secrets.ARCANUM_P12_BASE64 }}
+          ARCANUM_KEYSTORE_PASSWORD: ${{ secrets.ARCANUM_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ARCANUM_P12_BASE64"
+          test -n "$ARCANUM_KEYSTORE_PASSWORD"
+          umask 077
+          export ARCANUM_KEYSTORE="$RUNNER_TEMP/arcanum-official.p12"
+          trap 'rm -f "$ARCANUM_KEYSTORE"' EXIT
+          printf '%s' "$ARCANUM_P12_BASE64" | base64 --decode > "$ARCANUM_KEYSTORE"
+          unset ARCANUM_P12_BASE64
+          gradle -Parcanum.versionCode=41 -Parcanum.versionName=0.20.9 --no-daemon --no-build-cache -Parcanum.testBuildType=release :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest
+          cp app/build/outputs/apk/release/app-release.apk Arcanum.apk
+      - name: Download the previously published official APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$PREVIOUS_TAG" --pattern Arcanum.apk --output previous.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test the actual signed APK and upgrade
+        env:
+          ARCANUM_AVD_DATA_SIZE: 3G
+        run: bash .github/scripts/verify-release.sh previous.apk Arcanum.apk app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$TAG"
+      - name: Publish and verify the Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/arcanum-release-notes.md" <<'NOTES'
+          Esta versão publica o candidato solicitado em 21/12. Ainda há diferenças visuais em relação ao HTML, incluindo ficha do produto e Simulador.
+          
+          - Redesign atualizado de Compras, Reserva, Metas, Hábitos e Planejamento.
+          - Confirmação de compra com escolha entre só marcar e lançar nas finanças.
+          - Confirmação de valor, fechamento/reabertura e pagamento antecipado de faturas.
+          - Paletas aplicadas em Lista/Compras e horário de notificações configurável.
+          
+          APK oficial assinado. A publicação é precedida pelo teste de instalação e atualização sobre a v0.20.8.
+          NOTES
+          bash .github/scripts/publish-release.sh "$TAG" "$GITHUB_SHA" Arcanum.apk "$RUNNER_TEMP/arcanum-release-notes.md"
