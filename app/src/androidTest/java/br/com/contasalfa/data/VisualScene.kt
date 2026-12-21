@@ -40,6 +40,15 @@ internal object VisualScene {
         TransactionEntity(25000, "Luminária de Mesa", TransactionType.EXPENSE, december.atDay(4).toEpochDay(), "Casa"),
         TransactionEntity(11000, "Energia Elétrica", TransactionType.EXPENSE, december.atDay(3).toEpochDay(), "Moradia")
     )
+    // sampleTimes and habitEntries() in Francisco.html. Never written to checkout records.
+    val timedHabits = mapOf(1 to 18, 2 to 8, 3 to 12, 4 to 21, 6 to 10, 8 to 19).map { (id, hour) ->
+        val entry = entries[id - 1]
+        br.com.contasalfa.feature.AcquisitionEntry(
+            "t$id", LocalDate.ofEpochDay(entry.dateEpochDay), entry.description, entry.amountCents,
+            reversed = false, recorded = true, details = emptyList(),
+            categoryTotals = mapOf(entry.category to entry.amountCents), minuteOfDay = hour * 60)
+    }
+
     val usage = listOf(
         Triple("Alimentação", 65000L, 38690L),
         Triple("Transporte", 25000L, 14000L),
@@ -208,6 +217,7 @@ internal object VisualScene {
             val product = 9000L + index
             db.shoppingDao().insert(ShoppingItem(order.name, ListKind.SHOPPING, order.amount,
                 order.category, order.priority, order.store, "", "", id = product))
+            repo.setCollectionProduct(keys[groups.indexOf(order.category)], product, true)
             repo.confirmCheckout(CheckoutConfirmation("visual-order-$index", mapOf(product to order.amount),
                 0, 0, order.amount, emptyList(), emptyMap(), LocalDate.parse(order.date), false))
         }

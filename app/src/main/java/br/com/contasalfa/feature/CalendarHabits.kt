@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -113,6 +114,24 @@ internal fun CalendarHabits(
             decoded to (records.size - decoded.size)
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(null)
+    HabitPanel(acquisitions, start, endExclusive, today, selected, category, onCategory, onOpenDiagnostics,
+        store, onStore, grid)
+}
+
+@Composable
+internal fun HabitPanel(
+    acquisitions: Pair<List<AcquisitionEntry>, Int>?,
+    start: LocalDate,
+    endExclusive: LocalDate,
+    today: LocalDate,
+    selected: LocalDate,
+    category: String?,
+    onCategory: (String?) -> Unit,
+    onOpenDiagnostics: (() -> Unit)?,
+    store: String? = null,
+    onStore: (String?) -> Unit = {},
+    grid: @Composable (Map<LocalDate, Long>, HabitMetric, Boolean) -> Unit,
+) {
     var metricName by rememberSaveable { mutableStateOf(HabitMetric.FREQUENCY.name) }
     val metric = HabitMetric.valueOf(metricName)
     var threshold by rememberSaveable { mutableStateOf("") }
@@ -354,8 +373,19 @@ private fun HabitFlow(period: HabitsPeriod, metric: HabitMetric, selectedDay: In
     }
     fun peak(values: List<Long>, labels: List<String>): String =
         if (values.max() == 0L) "—" else labels.filterIndexed { i, _ -> values[i] == values.max() }.joinToString(" / ")
-    OverviewLine("Dia de maior concentração", "", peak(days, weekNames))
-    OverviewLine("Horário de maior concentração", "", peak(slots.take(4), slotNames.take(4)))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf("Dia de pico" to peak(days, weekNames),
+            "Horário de pico" to peak(slots.take(4), slotNames.take(4))).forEach { (title, value) ->
+            androidx.compose.material3.Surface(modifier = Modifier.weight(1f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = MaterialTheme.typography.labelSmall)
+                    Text(value, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
 }
 
 @Composable

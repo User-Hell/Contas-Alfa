@@ -503,6 +503,23 @@ class PopulatedRouteInventoryTest {
             compose.runOnIdle { controller.popBackStack() }
             compose.waitForIdle()
         }
+        // Keep route 124 as evidence of the repository path, including unknown hours.
+        // This additional scene uses only the six clock samples present in the HTML.
+        val timed = VisualScene.timedHabits
+        compose.runOnIdle {
+            activity.setContent {
+                br.com.contasalfa.app.ContasAlfaTheme(dark = false, seed = br.com.contasalfa.app.DefaultAccent) {
+                    br.com.contasalfa.feature.FinanceScreen(null) {
+                        br.com.contasalfa.feature.ArcanumInternalHeader("Hábitos de consumo", {})
+                        br.com.contasalfa.feature.HabitPanel(timed to 0, VisualScene.december.atDay(1),
+                            VisualScene.december.plusMonths(1).atDay(1), VisualScene.today, VisualScene.today,
+                            null, {}, null) { _, _, _ -> }
+                    }
+                }
+            }
+        }
+        compose.waitUntil(15000) { compose.onAllNodesWithText("Horário de pico").fetchSemanticsNodes().isNotEmpty() }
+        captureArcanumRoute(143, "habits-html-clock")
     }
 }
 
