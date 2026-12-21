@@ -96,7 +96,9 @@ internal object VisualScene {
         product("Cabo XLR Trançado 3m", null, 0, ListPriority.LOW, "")
     )
     suspend fun seedShopping(repo: ShoppingRepository) {
-                groups.forEachIndexed { i, name -> repo.saveCollection(keys[i], name) }
+                val icons = listOf("headphones", "monitor", "home", "gamepad")
+                val colors = listOf(0xFFA992FA, 0xFF78B7FF, 0xFF5FD3A4, 0xFFF0C46B)
+                groups.forEachIndexed { i, name -> repo.saveCollection(keys[i], name, icons[i], colors[i].toInt()) }
                 products.asReversed().forEach { repo.createProduct(it, keys[groups.indexOf(it.category)]) }
     }
     val goals = listOf(

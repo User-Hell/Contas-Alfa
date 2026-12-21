@@ -26,7 +26,7 @@ import java.math.RoundingMode
 
 @Composable
 internal fun ReserveDestination(
-    fullScreen: Boolean, onDismissRequest: () -> Unit, title: @Composable () -> Unit,
+    fullScreen: Boolean, innerTitle: String = "Movimentações", help: String? = null, onDismissRequest: () -> Unit, title: @Composable () -> Unit,
     text: @Composable ColumnScope.() -> Unit, confirmButton: (@Composable () -> Unit)? = null,
 ) {
     if (!fullScreen) {
@@ -36,7 +36,8 @@ internal fun ReserveDestination(
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = AlfaTokens.ScreenPadding)) {
-                ReferenceHeader(onDismissRequest, null) { ProvideTextStyle(MaterialTheme.typography.titleMedium, title) }
+                ReferenceHeader(onDismissRequest, null) { Text("Reserva") }
+                ReserveBar(innerTitle, onDismissRequest, help)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp), content = text)
                 if (confirmButton != null) Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) { confirmButton() }
@@ -75,7 +76,7 @@ internal fun ContributionPlanEditor(
     var fullTarget by rememberSaveable { mutableStateOf(account.referenceCents == account.targetCents) }
     var ending by rememberSaveable { mutableStateOf(false) }
     val recoveryTarget = if (fullTarget) account.targetCents else account.referenceCents
-    ReserveDestination(target || recover, onDismissRequest = close, title = { Text(title) }, text = {
+    ReserveDestination(target || recover, innerTitle = title, help = if (target) "Escolha quantos meses de despesas essenciais deseja cobrir." else "Escolha até onde recompor a reserva e quanto guardar por mês.", onDismissRequest = close, title = { Text(title) }, text = {
         if (target) {
             val goal = parsed ?: account.targetCents
             FinanceCard(compact = true) {

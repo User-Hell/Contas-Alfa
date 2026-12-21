@@ -68,25 +68,25 @@ internal fun PlanEditor(
     val valid = target.isBlank() || input != null
     val budget = calculateMonthlyBudget(summary.copy(savingsTargetCents = if (valid) cents else summary.savingsTargetCents),
         br.com.contasalfa.DemoEnvironment.today())
-    val total = budget.plannedIncomeCents - budget.freeMarginCents
+    val baseLimit = budget.plannedEverydayLimitCents ?: 0L
+    var proposed by rememberSaveable(summary.month.toString(), baseLimit) { mutableStateOf(baseLimit) }
+    val simulating = proposed != baseLimit
+    val margin = budget.freeMarginCents + baseLimit - proposed
+    val total = budget.plannedIncomeCents - margin
     val currentSaving = if (valid) cents ?: 0L else summary.savingsTargetCents ?: 0L
     val savingCeiling = maxOf(budget.freeMarginCents + currentSaving, currentSaving).coerceIn(0L, MAX_AMOUNT_CENTS)
-    FinanceScreen(title = null, footer = {
-        SheetButton(enabled = valid && !busy && cents != summary.savingsTargetCents, onClick = { onSave(cents) }) {
-            Text("Salvar planejamento")
-        }
-    }) {
+    FinanceScreen(title = null) {
         ArcanumInternalHeader("Ajustar plano", { if (!busy) onBack() })
         FinanceCard(compact = true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                        Text(if (budget.freeMarginCents < 0) "Plano furado" else "Equilibrado",
+                        Text(if (margin < 0) "Plano furado" else "Equilibrado",
                             Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall,
-                            color = if (budget.freeMarginCents < 0) MaterialTheme.colorScheme.error else incomeAccent())
+                            color = if (margin < 0) MaterialTheme.colorScheme.error else incomeAccent())
                     }
-                    Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineSmall)
+                    Text(formatMoney(margin), style = MaterialTheme.typography.headlineSmall)
                     Text("Restante não alocado", style = MaterialTheme.typography.bodySmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -134,24 +134,34 @@ internal fun PlanEditor(
             PlanCommitment("Cartões e parcelas", budget.plannedOtherObligationsCents, Modifier.weight(1f), onCards)
         }
         Text("Distribuição ajustável", style = MaterialTheme.typography.titleMedium)
+        FinanceCard(compact = true) {
+            PlanRange("Limites de gastos", proposed, maxOf(300_000L, baseLimit), !busy,
+                if (!simulating && budget.plannedEverydayLimitCents == null) "Sem limite" else formatMoney(proposed), floor = minOf(50_000L, baseLimit)) {
+                proposed = it
+            }
+            HorizontalDivider()
+            PlanRange("Dinheiro a guardar", currentSaving, maxOf(currentSaving, minOf(250_000L, savingCeiling)), !busy && valid, formatMoney(currentSaving)) {
+                target = moneyInput(it)
+            }
+        }
+        if (simulating) {
+            Text("Simulação de limites. Distribua o valor em Ajustar categorias para alterar o plano.",
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { proposed = baseLimit }) { Text("Cancelar simulação") }
+        }
+        SheetButton(enabled = !busy && (simulating || valid && cents != summary.savingsTargetCents),
+            onClick = { if (simulating) onLimits() else onSave(cents) }) {
+            Text(if (simulating) "Distribuir limites nas categorias" else "Salvar planejamento")
+        }
         SectionCard {
-            OverviewLine("Limites de gastos", "", budget.plannedEverydayLimitCents?.let(::formatMoney) ?: "Sem limite")
             ArcanumActionRow("Ajustar categorias", onLimits)
-            OverviewLine("Planejado para guardar", "", formatMoney(budget.plannedSavingsCents))
-            if (savingCeiling > 0L) Slider(
-                value = currentSaving.toFloat(),
-                onValueChange = { target = moneyInput(it.roundToLong().coerceIn(0L, savingCeiling)) },
-                valueRange = 0f..savingCeiling.toFloat(),
-                enabled = !busy && valid,
-                modifier = Modifier.semantics { contentDescription = "Ajustar dinheiro a guardar" },
-            )
             SheetMoneyField(target, { target = it }, "Meta de dinheiro a guardar", !busy)
             if (!valid) Text("Informe um valor válido.", color = MaterialTheme.colorScheme.error)
             ArcanumActionRow("Ver metas", onGoals)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(monthLabel(summary.month), style = MaterialTheme.typography.titleSmall)
-            TextButton(enabled = !busy, onClick = { target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
+            TextButton(enabled = !busy, onClick = { proposed = baseLimit; target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
                 Text("Restaurar edição")
             }
         }
@@ -181,5 +191,21 @@ private fun PlanCommitment(label: String, amount: Long, modifier: Modifier, open
                 Text("Gerenciar  ›", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+@Composable
+private fun PlanRange(label: String, amount: Long, ceiling: Long, enabled: Boolean, value: String, floor: Long = 0L, change: (Long) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Slider(value = amount.coerceIn(0L, ceiling).toFloat(),
+            onValueChange = { raw ->
+                change(if (raw >= ceiling.toFloat()) ceiling else ((raw / 5000f).roundToLong() * 5000L).coerceIn(floor, ceiling))
+            },
+            valueRange = floor.toFloat()..ceiling.coerceAtLeast(1L).toFloat(), enabled = enabled && ceiling > 0,
+            modifier = Modifier.semantics { contentDescription = "Ajustar " + label.lowercase() })
     }
 }

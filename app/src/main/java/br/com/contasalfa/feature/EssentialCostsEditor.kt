@@ -45,7 +45,8 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             Text("Salvar despesas essenciais")
         }
     }) {
-        ArcanumInternalHeader("Despesas essenciais", { if (!busy) close() })
+        ArcanumInternalHeader("Reserva", { if (!busy) close() })
+        ReserveBar("Despesas essenciais", { if (!busy) close() }, "Inclua os gastos necessários para calcular o custo mensal da sua proteção.")
         FinanceCard {
             Text("Custo essencial mensal", style = MaterialTheme.typography.labelMedium)
             Text(total?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.headlineLarge)

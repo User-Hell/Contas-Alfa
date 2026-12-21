@@ -54,6 +54,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.ColorRole
 import br.com.contasalfa.app.roleColor
@@ -171,21 +172,6 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     @Composable
     fun AccountProgress(balance: ReserveAccountBalance) {
         val account = balance.account
-        val status = when (GoalStatus.valueOf(account.status)) {
-            GoalStatus.ACTIVE -> if (account.id == EMERGENCY_RESERVE_ID) "Reserva de emergência" else "Ativa"
-            GoalStatus.PAUSED -> "Pausada"
-            GoalStatus.COMPLETED -> "Concluída"
-            GoalStatus.ARCHIVED -> "Arquivada"
-        }
-        val progress = limitUsageRatio(balance.savedCents, account.targetCents)
-        if (account.id != EMERGENCY_RESERVE_ID) {
-            Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-            Text(account.name, style = MaterialTheme.typography.titleLarge)
-            Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineLarge)
-            Text("de ${formatMoney(account.targetCents)} · ${goalOverview(listOf(balance.savedCents to account.targetCents)).percent}%",
-                style = MaterialTheme.typography.labelLarge)
-            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-        }
         if (account.id == EMERGENCY_RESERVE_ID) {
             val essentialCost = account.effectiveEssentialCost(period)
             val coverage = reserveCoverageMonths(balance.savedCents, essentialCost)
@@ -196,58 +182,34 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 Text("Informe o custo essencial mensal para calcular a autonomia.")
             } else {
                 HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Autonomia estimada", style = MaterialTheme.typography.labelMedium)
-                        Text(
-                            coverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
-                            modifier = Modifier.testTag("reserve-autonomy"),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Cobertura do objetivo", style = MaterialTheme.typography.labelMedium)
-                        Text(
-                            targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
-                            modifier = Modifier.testTag("reserve-target-coverage"),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Autonomia estimada", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text(coverage.setScale(1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ','),
+                        Modifier.testTag("reserve-autonomy"), style = MaterialTheme.typography.titleSmall)
+                    Text(" de ", style = MaterialTheme.typography.bodySmall)
+                    Text(targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
+                        Modifier.testTag("reserve-target-coverage"), style = MaterialTheme.typography.titleSmall)
                 }
                 val description = "$covered meses completos cobertos, objetivo de $months meses"
-                Row(Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = description },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(months.coerceAtMost(12L).toInt()) { index ->
-                        ProtectionShield(if (index.toLong() < covered) 1f else 0f, Modifier.size(24.dp, 28.dp))
+                val meter = Modifier.fillMaxWidth().semantics { contentDescription = description }
+                if (months > 12) androidx.compose.material3.LinearProgressIndicator(
+                    progress = { limitUsageRatio(balance.savedCents, account.targetCents).coerceIn(0f, 1f) },
+                    modifier = meter.height(8.dp))
+                else Row(meter, horizontalArrangement = Arrangement.SpaceAround) {
+                    repeat(months.toInt()) { index ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ProtectionShield((coverage.toFloat() - index).coerceIn(0f, 1f), Modifier.size(24.dp, 28.dp)) }
                     }
-                    if (months > 12) Text("+${months - 12}", style = MaterialTheme.typography.labelMedium)
                 }
-            }
-        }
-        if (account.id != EMERGENCY_RESERVE_ID && detailId == account.id) {
-            val current = GoalStatus.valueOf(account.status)
-            val next = if (current == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
-            Row {
-                if (current != GoalStatus.COMPLETED) TextButton(enabled = !busy, onClick = {
-                    write({}) { repository.changeGoalStatus(account.id, current, next) }
-                }) { Text(if (next == GoalStatus.PAUSED) "Pausar meta" else "Reativar meta") }
-                if (current != GoalStatus.ARCHIVED) TextButton(
-                    enabled = !busy && balance.savedCents == 0L, onClick = { archiveGoalId = account.id },
-                ) { Text("Arquivar meta") }
-            }
-            if (current != GoalStatus.ARCHIVED && balance.savedCents > 0L) {
-                Text("Retire o saldo antes de arquivar.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!emergencyOnly) TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
             val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
-            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f), enabled = canMove, onClick = {
+            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp), enabled = canMove, onClick = {
                 error = null
                 initialMovementDirection = 0
                 movementId = account.id
             }) { Text("Aportar") }
-            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f), enabled = canMove && balance.savedCents > 0,
+            androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp), enabled = canMove && balance.savedCents > 0,
                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer), onClick = {
                 error = null
@@ -446,24 +408,38 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             primaryLabel = "Configurar reserva", onPrimary = { error = null; editorId = EMERGENCY_RESERVE_ID })
     }
     if (emergencyOnly && reserve != null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Reserva", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            IconButton(onClick = { showHistory = true }) {
-                Icon(br.com.contasalfa.app.ArcanumLineIcons.List, "Ver movimentações")
+        val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        var more by rememberSaveable { mutableStateOf(false) }
+        var hidden by rememberSaveable { mutableStateOf(false) }
+        ReserveBar("Reserva", { dispatcher?.onBackPressed() }) {
+            androidx.compose.material3.FilledTonalIconButton(onClick = { hidden = !hidden }, modifier = Modifier.size(36.dp)) {
+                val ink = androidx.compose.material3.LocalContentColor.current
+                val label = if (hidden) "Mostrar saldo" else "Ocultar saldo"
+                androidx.compose.foundation.Canvas(Modifier.size(19.dp, 13.dp).semantics { contentDescription = label }) {
+                    drawOval(ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    drawCircle(ink, size.height / 4)
+                    if (hidden) drawLine(ink, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width,size.height), 2.dp.toPx())
+                }
             }
-            TextButton(onClick = { error = null; editorId = reserve.account.id }) { Text("Editar") }
+            Box {
+                androidx.compose.material3.FilledTonalIconButton(onClick = { more = true }, modifier = Modifier.size(36.dp)) { Text("•••") }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    DropdownMenuItem(text = { Text("Editar") }, onClick = { more = false; error = null; editorId = reserve.account.id })
+                    DropdownMenuItem(text = { Text("Ver movimentações") }, onClick = { more = false; showHistory = true })
+                }
+            }
         }
         val progress = goalOverview(listOf(reserve.savedCents to reserve.account.targetCents))
         ProtectionPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SUA SEGURANÇA FINANCEIRA", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(reserve.savedCents), style = MaterialTheme.typography.headlineMedium)
+                    Text(if (hidden) "••••" else formatMoney(reserve.savedCents), fontSize = 30.sp, style = MaterialTheme.typography.headlineMedium)
                     Text("de ${formatMoney(reserve.account.targetCents)} · ${progress.percent}%",
                         style = MaterialTheme.typography.labelLarge)
                 }
                 ProtectionShield(limitUsageRatio(reserve.savedCents, reserve.account.targetCents),
-                    Modifier.size(100.dp, 116.dp))
+                    Modifier.size(90.dp, 102.dp))
             }
             AccountProgress(reserve)
         }
@@ -473,18 +449,32 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
             val months = replenishment.estimatedMonths(reserve.savedCents, monthly)
             ProtectionPanel(warning = true) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recompor proteção", Modifier.weight(1f), color = androidx.compose.ui.graphics.Color(0xFFFFD16B), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição", style = MaterialTheme.typography.labelSmall) }
+                val amber = androidx.compose.ui.graphics.Color(0xFFE9C77D)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(br.com.contasalfa.app.ArcanumLineIcons.Shield, null, Modifier.size(17.dp), tint = amber)
+                    Text("Recompor proteção", Modifier.weight(1f), color = amber, style = MaterialTheme.typography.titleSmall)
+                    ReserveAdjust("Ajustar recomposição") { error = null; focusedEditor = "replenish" }
                 }
-                Text("Faltam ${formatMoney(replenishment.deficitCents(reserve.savedCents))} para voltar à proteção anterior (${formatMoney(reference)}).",
+                val goalLabel = if (account.targetCents == reference) "ao objetivo completo" else "à proteção anterior"
+                Text("Faltam ${formatMoney(replenishment.deficitCents(reserve.savedCents))} para chegar $goalLabel (${formatMoney(reference)}).",
                     style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.LinearProgressIndicator(progress = { limitUsageRatio(reserve.savedCents, reference).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                OverviewLine("Aporte vigente", months?.let { "Estimativa: $it ${if (it == 1L) "mês" else "meses"}" }
-                    ?: "Sem previsão pelo aporte vigente", formatMoney(monthly))
+                val cost = account.effectiveEssentialCost(period)
+                fun duration(amount: Long) = reserveCoverageMonths(amount, cost)
+                    ?.setScale(1, java.math.RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')?.plus("m") ?: "—"
+                RecoveryTrack(reserve.savedCents, reference, account.targetCents)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val label = if (account.targetCents == reference) "Alvo" else "Anterior"
+                    Text("Atual ${duration(reserve.savedCents)} · $label ${duration(reference)}", Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall)
+                    Text(months?.let { "${formatMoney(monthly)}/m · ${it}m" } ?: "Sem previsão",
+                        color = amber, style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
-        Text("Construindo sua reserva", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Construindo sua reserva", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            ReserveAdjust("Ajustar objetivo") { error = null; focusedEditor = "target" }
+        }
         FinanceCard(compact = true) {
             val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
             val remaining = (account.targetCents - reserve.savedCents).coerceAtLeast(0L)
@@ -502,7 +492,6 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             if (estimate != null && estimate in 0L..1200L) {
                 OverviewLine("Previsão de conclusão", "", monthLabel(month.plusMonths(estimate)))
             }
-            ArcanumActionRow("Ajustar objetivo") { error = null; focusedEditor = "target" }
             ArcanumActionRow("Ajustar aporte habitual") { error = null; focusedEditor = "habitual" }
         }
         SectionCard {
@@ -570,17 +559,93 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
             }
             var removePhoto by rememberSaveable(detailId) { mutableStateOf(false) }
-            SectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(onClick = { picker.launch("image/*") }, enabled = !busy, modifier = Modifier.size(76.dp),
-                        shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        if (bitmap != null) Image(bitmap, "Trocar foto da meta", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Box(contentAlignment = Alignment.Center) { Text("+ Foto", style = MaterialTheme.typography.labelSmall) }
+            val account = detail.account
+            val state = GoalStatus.valueOf(account.status)
+            val status = when (state) {
+                GoalStatus.ACTIVE -> "Ativa"
+                GoalStatus.PAUSED -> "Pausada"
+                GoalStatus.COMPLETED -> "Concluída"
+                GoalStatus.ARCHIVED -> "Arquivada"
+            }
+            val colors = MaterialTheme.colorScheme
+            val accent = roleColor(ColorRole.GOAL, colors.primary)
+            val green = br.com.contasalfa.app.incomeAccent()
+            val total = goalOverview(listOf(detail.savedCents to account.targetCents))
+            val canMove = currentMonth && !busy && state != GoalStatus.ARCHIVED
+            var options by rememberSaveable(detailId) { mutableStateOf(false) }
+            Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+                Column(Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = .09f),
+                    androidx.compose.ui.graphics.Color.Transparent))).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Surface(onClick = { picker.launch("image/*") }, enabled = !busy, modifier = Modifier.size(66.dp),
+                            shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = .12f)) {
+                            if (bitmap != null) Image(bitmap, "Trocar foto da meta", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Box(contentAlignment = Alignment.Center) {
+                                Icon(br.com.contasalfa.app.ArcanumLineIcons.Target, "Adicionar foto da meta", Modifier.size(28.dp), tint = accent)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                val priority = listOf("Baixa", "Média", "Alta")[GoalPriority.valueOf(account.priority).ordinal]
+                                for (label in listOf("● $priority", status)) {
+                                    Surface(shape = RoundedCornerShape(50), color = colors.surfaceVariant) {
+                                        Text(label, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            Text(account.name, fontSize = 19.sp, lineHeight = 23.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        }
+                        Box {
+                            IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, "Opções da meta") }
+                            DropdownMenu(options, { options = false }) {
+                                DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
+                                    onClick = { options = false; error = null; editorId = detailId })
+                                if (photo != null) DropdownMenuItem(text = { Text("Remover foto da meta") }, enabled = !busy,
+                                    onClick = { options = false; removePhoto = true })
+                                if (state != GoalStatus.COMPLETED) DropdownMenuItem(
+                                    text = { Text(if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta") },
+                                    enabled = !busy, onClick = {
+                                        options = false
+                                        val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
+                                        write({}) { repository.changeGoalStatus(account.id, state, next) }
+                                    })
+                                if (state != GoalStatus.ARCHIVED) DropdownMenuItem(text = { Text("Arquivar meta") },
+                                    enabled = !busy && detail.savedCents == 0L,
+                                    onClick = { options = false; archiveGoalId = account.id })
+                                if (state != GoalStatus.ARCHIVED && detail.savedCents > 0L)
+                                    Text("Retire o saldo antes de arquivar.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
-                    Column(Modifier.weight(1f)) { AccountProgress(detail) }
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatMoney(detail.savedCents), Modifier.weight(1f, fill = false), fontSize = 28.sp,
+                            lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text(" de ${formatMoney(account.targetCents)}", Modifier.weight(.8f), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        Text("${total.percent}%", color = green, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(colors.surfaceVariant)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(limitUsageRatio(detail.savedCents, account.targetCents).coerceIn(0f, 1f))
+                            .background(accent, RoundedCornerShape(50)))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Restante ${formatMoney(total.remaining)}", fontSize = 12.sp)
+                        Text("Plano " + if (account.monthlyCents > 0L) formatMoney(account.monthlyCents) + "/mês" else "—", fontSize = 12.sp)
+                    }
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("+ Guardar", "− Retirar").forEachIndexed { direction, label ->
+                            val tint = if (direction == 0) green else colors.error
+                            FilledTonalButton(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = tint.copy(alpha = .14f), contentColor = tint),
+                                enabled = canMove && (direction == 0 || detail.savedCents > 0),
+                                onClick = { openMovement(account.id, direction) }) { Text(label) }
+                        }
+                    }
+                    error?.let { Text(it, color = colors.error) }
                 }
-                if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto da meta") }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
             if (removePhoto) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { removePhoto = false },
@@ -1117,7 +1182,7 @@ internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) 
     ReferenceHeader(back, null) {
         val ink = androidx.compose.material3.LocalContentColor.current
         TextButton(onClick = { expanded = !expanded }) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
+            Text(if (title == "Reserva de emergência") "Reserva" else title, style = MaterialTheme.typography.titleMedium, color = ink)
         }
     }
     if (expanded) MonthPill(month, true, change)

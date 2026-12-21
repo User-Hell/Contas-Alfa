@@ -25,13 +25,13 @@ import br.com.contasalfa.finance.formatMoney
 
 @Composable
 internal fun ProtectionPanel(warning: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(if (warning) 22.dp else 18.dp)
+    val shape = RoundedCornerShape(if (warning) 22.dp else 24.dp)
     Surface(Modifier.fillMaxWidth(), shape = shape, color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, if (warning) Color(0x3DE9C77D) else Color(0xFF567060))) {
+        border = BorderStroke(1.dp, if (warning) Color(0x3DE9C77D) else Color(0xFF385346))) {
         val fill = if (warning) Modifier.background(Color(0xFF201C15)) else
-            Modifier.background(Brush.linearGradient(listOf(Color(0xFF2C3B31), Color(0xFF202723))))
-        Column(fill.padding(horizontal = 20.dp, vertical = 18.dp),
+            Modifier.background(Brush.linearGradient(listOf(Color(0xFF283630), Color(0xFF202723))))
+        Column(fill.padding(horizontal = 22.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
@@ -71,5 +71,48 @@ internal fun ContributionAmount(label: String, value: String, enabled: Boolean, 
                 }
             })
         Text("Toque para editar", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun ReserveBar(title: String, back: () -> Unit, help: String? = null,
+                        actions: @Composable RowScope.() -> Unit = {}) {
+    val showing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+        FilledTonalIconButton(onClick = back, modifier = Modifier.align(Alignment.CenterStart).size(36.dp)) {
+            Icon(br.com.contasalfa.app.ArcanumLineIcons.Back, "Voltar à tela anterior", Modifier.size(19.dp))
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            actions()
+            if (help != null) FilledTonalIconButton(onClick = { showing.value = true }, modifier = Modifier.size(36.dp)) {
+                Text("?", Modifier.semantics { contentDescription = "Ajuda" })
+            }
+        }
+    }
+    if (help != null && showing.value) AlertDialog(onDismissRequest = { showing.value = false },
+        title = { Text(title) }, text = { Text(help) },
+        confirmButton = { TextButton(onClick = { showing.value = false }) { Text("Entendi") } })
+}
+
+@Composable
+internal fun ReserveAdjust(label: String, click: () -> Unit) {
+    TextButton(onClick = click, modifier = Modifier.semantics { contentDescription = label }) {
+        Text("Ajustar ›", style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+internal fun RecoveryTrack(saved: Long, reference: Long, target: Long) {
+    val scale = maxOf(1L, target, reference).toFloat()
+    val amber = Color(0xFFE9C77D)
+    val accent = MaterialTheme.colorScheme.primary
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(8.dp).background(
+        Color.White.copy(alpha = .08f), RoundedCornerShape(4.dp))) {
+        val end = size.width * (reference / scale).coerceIn(0f, 1f)
+        drawRect(amber.copy(alpha = .28f), size = size.copy(width = end))
+        drawRect(accent, size = size.copy(width = size.width * (saved / scale).coerceIn(0f, 1f)))
+        drawLine(amber, androidx.compose.ui.geometry.Offset(end, -2.dp.toPx()),
+            androidx.compose.ui.geometry.Offset(end, size.height + 2.dp.toPx()), 2.dp.toPx())
     }
 }

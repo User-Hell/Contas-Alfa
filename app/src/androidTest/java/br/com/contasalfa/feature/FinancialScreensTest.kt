@@ -383,7 +383,7 @@ class FinancialScreensTest {
             compose.onNodeWithText("SUA SEGURANÇA FINANCEIRA").performScrollTo().assertIsDisplayed()
             capture("reserva")
             compose.onNodeWithTag("reserve-autonomy").performScrollTo().assertIsDisplayed()
-                .assertTextEquals("3 meses")
+                .assertTextEquals("3,0")
             compose.onNodeWithTag("reserve-target-coverage").performScrollTo().assertIsDisplayed()
                 .assertTextEquals("6 meses")
         } finally {

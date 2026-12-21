@@ -439,13 +439,13 @@ class VisualPortReviewTest {
             compose.onNodeWithTag("reserve-autonomy").assertIsDisplayed()
             captureArcanumRoute(134, "reserve")
             fun sheet(label: String, title: String, index: Int) {
-                compose.onNodeWithText(label).revealControl().performClick()
+                compose.onNode(if (label.startsWith("Ajustar ")) hasContentDescription(label) else hasText(label)).revealControl().performClick()
                 compose.onNodeWithText(title).assertIsDisplayed()
                 captureArcanumRoute(index, "reserve-$index")
-                compose.onNode(hasContentDescription("Voltar") and hasAnyAncestor(isDialog())).performClick()
+                compose.onNode(hasContentDescription("Voltar à tela anterior") and hasAnyAncestor(isDialog())).performClick()
                 compose.waitForIdle()
             }
-            sheet("Histórico da reserva", "Movimentações da reserva", 135)
+            sheet("Histórico da reserva", "Movimentações", 135)
             sheet("Ajustar objetivo", "Objetivo de Proteção", 136)
             sheet("Ajustar recomposição", "Plano de recomposição", 137)
             compose.onNodeWithText("Editar despesas essenciais").performScrollTo().performClick()

@@ -2,7 +2,6 @@ package br.com.contasalfa.feature
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -60,6 +59,12 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var lastCreated by rememberSaveable { mutableStateOf<String?>(null) }
     var hue by rememberSaveable { mutableFloatStateOf(211f) }
+    fun setSwatch(value: Int?) {
+        tint = value
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(value ?: collectionSwatches.first(), hsv)
+        hue = hsv[0]
+    }
     fun resetEditor() {
         editing = null
         name = ""
@@ -89,7 +94,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                             Text(if (count == 1) "1 produto" else "$count produtos",
                                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick = { editing = group.id; name = group.name; icon = group.icon; tint = group.tint },
+                        IconButton(onClick = { editing = group.id; name = group.name; icon = group.icon; setSwatch(group.tint) },
                             enabled = !busy) {
                             Icon(ArcanumLineIcons.Edit, "Editar ${group.name}", Modifier.size(18.dp))
                         }
@@ -125,7 +130,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     collectionSwatches.forEach { swatch ->
-                        Surface(onClick = { tint = swatch.takeUnless { it == tint } }, enabled = !busy,
+                        Surface(onClick = { setSwatch(swatch.takeUnless { it == tint }) }, enabled = !busy,
                             modifier = Modifier.size(29.dp), shape = CircleShape, color = Color(swatch),
                             border = if (tint == swatch) androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface) else null) {
                             if (tint == swatch) Icon(ArcanumLineIcons.Check, "Selecionada", Modifier.padding(5.dp), tint = Color.Black)
@@ -166,7 +171,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         collectionTints.forEach { item ->
-                            FilterChip(tint == item, { tint = item.takeUnless { it == tint } }, { Text("●", color = Color(item)) })
+                            FilterChip(tint == item, { setSwatch(item.takeUnless { it == tint }) }, { Text("●", color = Color(item)) })
                         }
                     }
                 }
