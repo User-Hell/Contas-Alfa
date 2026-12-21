@@ -38,8 +38,10 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         essentialMonthlyTotal(costs.activeIn(period))
     }.getOrNull() else null
     BackHandler { if (!busy) close() }
-    FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS, footer = {
-        Button(enabled = total != null && !busy, onClick = { save(costs) }, modifier = Modifier.fillMaxWidth()) {
+    FinanceScreen(title = null, referencePalette = ReferencePalette.RESERVE, footer = {
+        Button(enabled = total != null && !busy, onClick = { save(costs) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.background)) {
             Text("Salvar despesas essenciais")
         }
     }) {
@@ -60,14 +62,87 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                 }
             } else Text(monthLabel(period.competence), style = MaterialTheme.typography.bodySmall)
         }
-        Text("Despesas consideradas · ${names.size}", style = MaterialTheme.typography.titleMedium)
         var expanded by rememberSaveable { mutableIntStateOf(-1) }
+        var sourcesVisible by rememberSaveable { mutableStateOf(false) }
+        var averagesVisible by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(onClick = { sourcesVisible = !sourcesVisible }, modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("Personalizado", style = MaterialTheme.typography.titleSmall)
+                    Text("Fixos e parcelas", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Surface(onClick = { averagesVisible = !averagesVisible }, modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("Média de gastos", style = MaterialTheme.typography.titleSmall)
+                    Text("Por categoria", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        val fixed = candidates.filter { it.historyMonths == null && it.lastDue == null }
+        val installments = candidates.filter { it.lastDue != null }
+        val averages = candidates.filter { it.historyMonths == listOf(3, 6, 12)[historyWindow] }
+        val selected = sourceIds.map(::essentialSourceIdentity).toSet()
+        val addSource: (EssentialFixedSource) -> Unit = { source ->
+            names = ArrayList(names + source.name.take(80))
+            values = ArrayList(values + moneyInput(source.monthlyCents))
+            sourceIds = ArrayList(sourceIds + source.id)
+            lastDates = ArrayList(lastDates + source.lastDue?.toString().orEmpty())
+        }
+        if (sourcesVisible) {
+            if (fixed.isEmpty() && installments.isEmpty()) Text("Nenhum compromisso disponível para vincular.")
+        if (fixed.isNotEmpty()) {
+            Text("Contas fixas ativas", style = MaterialTheme.typography.titleMedium)
+            fixed.forEach { source ->
+                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                    Text("Vincular ${source.name} · ${formatMoney(source.monthlyCents)}")
+                }
+            }
+        }
+        if (installments.isNotEmpty()) {
+            Text("Compromissos parcelados", style = MaterialTheme.typography.titleMedium)
+            Text("A referência usa o valor previsto da próxima competência com cobrança e termina no último vencimento.")
+            installments.forEach { source ->
+                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                    Text("${source.name} · ${formatMoney(source.monthlyCents)}")
+                }
+            }
+        }
+        }
+        if (averagesVisible) {
+        Text("Média de gastos por categoria", style = MaterialTheme.typography.titleMedium)
+        AlfaSegments(listOf("3 meses", "6 meses", "12 meses"), historyWindow, !busy) { historyWindow = it }
+        Text("Considera competências encerradas com movimentação. Fixos e parcelas já vinculados ficam fora da média.")
+        if (averages.isEmpty()) Text("Sem gastos elegíveis nesta janela.")
+        averages.forEach { source ->
+            TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                Text("${source.name} · ${formatMoney(source.monthlyCents)}")
+            }
+        }
+        }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Despesas consideradas", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        FilledTonalButton(enabled = !busy, onClick = {
+            expanded = names.size
+            names = ArrayList(names + "")
+            values = ArrayList(values + "")
+            sourceIds = ArrayList(sourceIds + "")
+            lastDates = ArrayList(lastDates + "")
+        }) { Text("+ Adicionar") }
+        }
         names.indices.forEach { index ->
             FinanceCard(compact = true) {
                 Surface(onClick = { expanded = if (expanded == index) -1 else index }, enabled = !busy,
                     color = MaterialTheme.colorScheme.surface) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(if (parseMoney(values[index]) != null) "✓" else "!", color = MaterialTheme.colorScheme.primary)
+                        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+                            color = if (parseMoney(values[index]) != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) {
+                            Box(Modifier.size(20.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(if (parseMoney(values[index]) != null) "✓" else "!", color = MaterialTheme.colorScheme.background)
+                            }
+                        }
                         Text(names[index].ifBlank { "Nova despesa" }, Modifier.weight(1f).padding(horizontal = 8.dp),
                             style = MaterialTheme.typography.titleSmall)
                         Text(parseMoney(values[index])?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.labelMedium)
@@ -106,49 +181,6 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                     sourceIds = ArrayList(sourceIds).apply { removeAt(index) }
                     lastDates = ArrayList(lastDates).apply { removeAt(index) }
                 }) { Text("Remover despesa") }
-            }
-        }
-        TextButton(enabled = !busy, onClick = {
-            expanded = names.size
-            names = ArrayList(names + "")
-            values = ArrayList(values + "")
-            sourceIds = ArrayList(sourceIds + "")
-            lastDates = ArrayList(lastDates + "")
-        }) { Text("Adicionar despesa") }
-        val fixed = candidates.filter { it.historyMonths == null && it.lastDue == null }
-        val installments = candidates.filter { it.lastDue != null }
-        val averages = candidates.filter { it.historyMonths == listOf(3, 6, 12)[historyWindow] }
-        val selected = sourceIds.map(::essentialSourceIdentity).toSet()
-        val addSource: (EssentialFixedSource) -> Unit = { source ->
-            names = ArrayList(names + source.name.take(80))
-            values = ArrayList(values + moneyInput(source.monthlyCents))
-            sourceIds = ArrayList(sourceIds + source.id)
-            lastDates = ArrayList(lastDates + source.lastDue?.toString().orEmpty())
-        }
-        if (fixed.isNotEmpty()) {
-            Text("Contas fixas ativas", style = MaterialTheme.typography.titleMedium)
-            fixed.forEach { source ->
-                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
-                    Text("Vincular ${source.name} · ${formatMoney(source.monthlyCents)}")
-                }
-            }
-        }
-        if (installments.isNotEmpty()) {
-            Text("Compromissos parcelados", style = MaterialTheme.typography.titleMedium)
-            Text("A referência usa o valor previsto da próxima competência com cobrança e termina no último vencimento.")
-            installments.forEach { source ->
-                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
-                    Text("${source.name} · ${formatMoney(source.monthlyCents)}")
-                }
-            }
-        }
-        Text("Média de gastos por categoria", style = MaterialTheme.typography.titleMedium)
-        AlfaSegments(listOf("3 meses", "6 meses", "12 meses"), historyWindow, !busy) { historyWindow = it }
-        Text("Considera competências encerradas com movimentação. Fixos e parcelas já vinculados ficam fora da média.")
-        if (averages.isEmpty()) Text("Sem gastos elegíveis nesta janela.")
-        averages.forEach { source ->
-            TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
-                Text("${source.name} · ${formatMoney(source.monthlyCents)}")
             }
         }
         if (total != null) OverviewLine("Custo na competência", monthLabel(period.competence), formatMoney(total))

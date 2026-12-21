@@ -239,7 +239,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
+            if (!emergencyOnly) TextButton(onClick = { error = null; editorId = account.id }) { Text("Editar") }
             val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
             androidx.compose.material3.FilledTonalButton(modifier = Modifier.weight(1f), enabled = canMove, onClick = {
                 error = null
@@ -444,13 +444,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             "Guarde o equivalente a alguns meses do seu custo de vida.",
             primaryLabel = "Configurar reserva", onPrimary = { error = null; editorId = EMERGENCY_RESERVE_ID })
     }
-    if (emergencyOnly && reserve != null) SectionCard {
-        val colors = MaterialTheme.colorScheme
-        val protectionColor = br.com.contasalfa.app.incomeAccent()
+    if (emergencyOnly && reserve != null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Reserva", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = { showHistory = true }) {
+                Icon(br.com.contasalfa.app.ArcanumLineIcons.List, "Ver movimentações")
+            }
+            TextButton(onClick = { error = null; editorId = reserve.account.id }) { Text("Editar") }
+        }
         val progress = goalOverview(listOf(reserve.savedCents to reserve.account.targetCents))
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-            color = lerp(colors.surfaceContainerHigh, protectionColor, .14f)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ProtectionPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SUA SEGURANÇA FINANCEIRA", style = MaterialTheme.typography.labelSmall)
@@ -462,17 +465,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     Modifier.size(100.dp, 116.dp))
             }
             AccountProgress(reserve)
-            }
         }
-
-    }
-    if (emergencyOnly && reserve != null) {
         val account = reserve.account
         account.referenceCents?.let { reference ->
             val replenishment = ReserveReplenishment(reference)
             val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
             val months = replenishment.estimatedMonths(reserve.savedCents, monthly)
-            SectionCard {
+            ProtectionPanel(warning = true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Recompor proteção", Modifier.weight(1f), color = androidx.compose.ui.graphics.Color(0xFFFFD16B), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = { error = null; focusedEditor = "replenish" }) { Text("Ajustar recomposição", style = MaterialTheme.typography.labelSmall) }
@@ -497,6 +496,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     Text("Aporte vigente", style = MaterialTheme.typography.labelSmall)
                     Text(formatMoney(monthly), style = MaterialTheme.typography.titleMedium)
                 }
+            }
+            val estimate = if (monthly > 0) goalSchedule(account.targetCents, reserve.savedCents, monthly, emptyList()).planMonths else null
+            if (estimate != null && estimate in 0L..1200L) {
+                OverviewLine("Previsão de conclusão", "", monthLabel(month.plusMonths(estimate)))
             }
             ArcanumActionRow("Ajustar objetivo") { error = null; focusedEditor = "target" }
             ArcanumActionRow("Ajustar aporte habitual") { error = null; focusedEditor = "habitual" }
@@ -772,10 +775,23 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         OverviewLine(monthLabel(date).uppercase(), "", formatMoney(net))
                         entries.forEach { item ->
                             val day = LocalDate.ofEpochDay(item.epochDay)
-                            FinanceCard {
-                                OverviewLine(if (item.cents > 0) "↑  Aporte" else "↓  Retirada",
-                                    day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.forLanguageTag("pt-BR"))),
-                                    (if (item.cents > 0) "+ " else "− ") + formatMoney(kotlin.math.abs(item.cents)))
+                            val deposit = item.cents > 0
+                            val ink = if (deposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            FinanceCard(compact = true) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Surface(color = ink.copy(alpha = .12f), shape = RoundedCornerShape(12.dp)) {
+                                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                            Text(if (deposit) "↑" else "↓", color = ink, style = MaterialTheme.typography.titleLarge)
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(if (deposit) "Aporte" else "Retirada", style = MaterialTheme.typography.titleSmall)
+                                        Text(day.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.forLanguageTag("pt-BR"))),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text((if (deposit) "+ " else "− ") + formatMoney(kotlin.math.abs(item.cents)),
+                                        color = ink, style = MaterialTheme.typography.labelLarge)
+                                }
                             }
                         }
                     }

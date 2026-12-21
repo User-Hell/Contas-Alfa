@@ -429,7 +429,7 @@ class VisualPortReviewTest {
                 VisualScene.seedReserve(db)
             }
             renderReference(AppTab.PLANNING, hideBar = { true }) {
-                FinanceScreen(null, referencePalette = ReferencePalette.GOALS) {
+                FinanceScreen(null, referencePalette = ReferencePalette.RESERVE) {
                     ReserveHeader("Reserva de emergência", december, {}, {})
                     ReserveLedgerPanel(repo, br.com.contasalfa.finance.calculateMonthlyBudget(reference, december.atDay(16)),
                         december, 1, emergencyOnly = true)

@@ -863,7 +863,7 @@ fun ContasAlfaApp(
                                         calculateMonthlyBudget(data.summary, br.com.contasalfa.DemoEnvironment.today()),
                                         overviewMonth, financialMonthStart, changeMonth, { nav.popBackStack() }, showTools,
                                         onGoalDetails = { id -> nav.navigate("goal-details/${android.net.Uri.encode(id)}") })
-                                } else FinanceScreen(title = null, referencePalette = br.com.contasalfa.feature.ReferencePalette.GOALS) {
+                                } else FinanceScreen(title = null, referencePalette = br.com.contasalfa.feature.ReferencePalette.RESERVE) {
                                     br.com.contasalfa.feature.ReserveHeader("Reserva de emergência", overviewMonth, changeMonth) { nav.popBackStack() }
                                     val essentialSources = if (emergency) {
                                         key(overviewMonth) {

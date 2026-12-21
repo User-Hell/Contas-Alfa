@@ -101,11 +101,7 @@ internal fun ContributionPlanEditor(
                     listOf(3, 6, 9, 12).chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { n ->
-                                OutlinedButton(onClick = { choose(n) }, enabled = !busy, modifier = Modifier.weight(1f),
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = if (goal == cost * n) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
-                                    Column { Text("$n meses"); Text(formatMoney(cost * n), style = MaterialTheme.typography.bodySmall) }
-                                }
+                                ProtectionChoice("$n meses", cost * n, goal == cost * n, !busy, Modifier.weight(1f)) { choose(n) }
                             }
                         }
                     }
@@ -119,45 +115,54 @@ internal fun ContributionPlanEditor(
                 Text("Custo essencial confirmado: ${formatMoney(cost)}/mês", style = MaterialTheme.typography.bodySmall)
             } else SheetMoneyField(amount, { amount = it }, "Valor do objetivo", !busy)
             Text("Planejamento dos aportes", style = MaterialTheme.typography.titleMedium)
-            FinanceCard { SheetMoneyField(habitual, { habitual = it }, "Quanto pretende guardar por mês?", !busy) }
+            FinanceCard { ContributionAmount("Quanto pretende guardar por mês?", habitual, !busy) { habitual = it } }
         } else {
-            FinanceCard(compact = true) {
-                if (recover && recoveryTarget != null) {
-                    val reference = recoveryTarget
-                    Text("Utilizado da proteção")
-                    Text(formatMoney(ReserveReplenishment(reference).deficitCents(balance.savedCents)), style = MaterialTheme.typography.headlineMedium)
-                    LinearProgressIndicator(progress = { (balance.savedCents.toFloat() / reference.coerceAtLeast(1L)).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
-                    OverviewLine("Anterior: ${formatMoney(reference)}", "", "Atual: ${formatMoney(balance.savedCents)}")
-                } else {
-                    Text(if (action == "goal") account.name else "Reserva atual", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineMedium)
-                    OverviewLine("Objetivo atual", "", formatMoney(account.targetCents))
+            if (recover && recoveryTarget != null) {
+                val previous = account.referenceCents ?: recoveryTarget
+                ProtectionPanel(warning = true) {
+                    val amber = androidx.compose.ui.graphics.Color(0xFFE9C77D)
+                    Text("Utilizado da proteção", color = amber, style = MaterialTheme.typography.titleSmall)
+                    Text(formatMoney(ReserveReplenishment(previous).deficitCents(balance.savedCents)), style = MaterialTheme.typography.headlineMedium)
+                    val scale = maxOf(account.targetCents, previous, balance.savedCents, 1L).toFloat()
+                    Box(Modifier.fillMaxWidth().height(10.dp)) {
+                        LinearProgressIndicator(progress = { previous / scale }, modifier = Modifier.fillMaxSize(),
+                            color = amber.copy(alpha = .28f), trackColor = MaterialTheme.colorScheme.outlineVariant)
+                        LinearProgressIndicator(progress = { balance.savedCents / scale }, modifier = Modifier.fillMaxSize(),
+                            trackColor = androidx.compose.ui.graphics.Color.Transparent)
+                    }
+                    fun autonomy(cents: Long) = cost?.takeIf { it > 0L }?.let { reserveCoverageMonths(cents, it) }
+                        ?.setScale(1, RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')?.let { "$it meses" } ?: formatMoney(cents)
+                    OverviewLine("Anterior  ${autonomy(previous)}", "", "Atual  ${autonomy(balance.savedCents)}")
                 }
-            }
-            if (recover) {
                 Text("Objetivo da recomposição", style = MaterialTheme.typography.labelMedium)
-                val previous = account.referenceCents
-                if (previous != null && previous != account.targetCents) {
-                    AlfaSegments(listOf("Proteção anterior", "Objetivo completo"), if (fullTarget) 1 else 0, !busy) { fullTarget = it == 1 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProtectionChoice("Proteção anterior", previous, !fullTarget, !busy, Modifier.weight(1f)) { fullTarget = false }
+                    if (previous != account.targetCents) ProtectionChoice("Objetivo completo", account.targetCents,
+                        fullTarget, !busy, Modifier.weight(1f)) { fullTarget = true }
                 }
-                OverviewLine(if (fullTarget) "Objetivo completo" else "Proteção anterior", "", recoveryTarget?.let(::formatMoney).orEmpty())
+            } else FinanceCard(compact = true) {
+                Text(if (action == "goal") account.name else "Reserva atual", style = MaterialTheme.typography.labelMedium)
+                Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineMedium)
+                OverviewLine("Objetivo atual", "", formatMoney(account.targetCents))
             }
             FinanceCard(compact = true) {
-                SheetMoneyField(amount, { amount = it }, if (recover) "Aporte mensal temporário" else "Aporte mensal", !busy)
                 if (recover) {
-                    val base = (parsed ?: account.monthlyCents).coerceAtLeast(1L)
-                    val scale = rememberSaveable { base.coerceAtMost(Long.MAX_VALUE / 2) }
+                    ContributionAmount("Aporte mensal temporário", amount, !busy) { amount = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(scale / 2, scale, scale + scale / 2).forEach { option ->
-                            OutlinedButton({ amount = moneyInput(option) }, Modifier.weight(1f), enabled = !busy, contentPadding = PaddingValues(4.dp)) {
+                        listOf(30000L, 60000L, 90000L).forEach { option ->
+                            OutlinedButton({ amount = moneyInput(option) }, Modifier.weight(1f), enabled = !busy,
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = if (parsed == option)
+                                    MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+                                contentPadding = PaddingValues(4.dp)) {
                                 Text(formatMoney(option), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
-                    Slider((base.toFloat() / scale).coerceIn(0f, 2f), { amount = moneyInput((it.toDouble() * scale).roundToLong().toLong()) },
-                        enabled = !busy, valueRange = 0f..2f)
+                    Slider((parsed ?: account.monthlyCents).coerceIn(0L, 250000L).toFloat(),
+                        { amount = moneyInput((it / 5000).roundToLong() * 5000L) }, steps = 49,
+                        enabled = !busy, valueRange = 0f..250000f)
                     OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
-                }
+                } else SheetMoneyField(amount, { amount = it }, "Aporte mensal", !busy)
             }
         }
         if (action == "replenish") {
@@ -182,7 +187,11 @@ internal fun ContributionPlanEditor(
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        SheetButton(enabled = !busy && validAmount && validDeadline && (!target || contribution != null),
+        Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            colors = if (target || recover) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.background) else ButtonDefaults.buttonColors(),
+            enabled = !busy && validAmount && validDeadline && (!target || contribution != null),
             onClick = { if (recover) configureRecovery(parsed, fullTarget, false) else save(parsed, deadline.takeIf { action == "goal" && it.isNotBlank() }, contribution.takeIf { target }) }) {
             Text(if (target) "Salvar planejamento" else if (recover) "Salvar plano" else "Salvar")
         }
