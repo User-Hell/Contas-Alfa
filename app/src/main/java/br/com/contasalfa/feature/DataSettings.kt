@@ -230,19 +230,11 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     }
                 }
             }
-            if (onOpenExports != null) DataPanel("Exportar") {
-                DataAction("Exportações CSV e PDF no Extrato", !busy, onClick = onOpenExports)
-            }
             DataPanel("Gerenciar dados") {
-                DataAction("Limpar cache", !busy) { confirmCacheCleanup = true }
-                DataResetScope.entries.forEach { choice ->
-                    DataAction(choice.label, !busy, destructive = true) {
-                        confirmFinancialReset = false
-                        resetName = choice.name
-                    }
+                if (onOpenExports != null) {
+                    DataAction("Exportações CSV e PDF no Extrato", !busy, onClick = onOpenExports)
+                    HorizontalDivider()
                 }
-            }
-            DataPanel("Diagnóstico técnico") {
                 DataAction("Diagnóstico local", !busy) {
                     run("Não foi possível verificar a integridade local.") {
                         val integrity = backups.storageIntegrity()
@@ -258,6 +250,16 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         )
                     }
                 }
+                HorizontalDivider()
+                DataAction("Limpar cache", !busy) { confirmCacheCleanup = true }
+                DataResetScope.entries.forEach { choice ->
+                    HorizontalDivider()
+                    DataAction(choice.label, !busy, destructive = true) {
+                        confirmFinancialReset = false
+                        resetName = choice.name
+                    }
+                }
+
             }
         }
     }
@@ -456,14 +458,12 @@ private fun DataAction(label: String, enabled: Boolean, destructive: Boolean = f
         onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        Row(Modifier.padding(horizontal = 2.dp, vertical = 11.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            androidx.compose.material3.Icon(br.com.contasalfa.app.ArcanumLineIcons.Settings, null,
-                Modifier.padding(end = 10.dp).size(20.dp), tint = tint)
-            Text(label, Modifier.weight(1f), color = tint)
+            Text(label, Modifier.weight(1f), color = tint, style = MaterialTheme.typography.bodyMedium)
             Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

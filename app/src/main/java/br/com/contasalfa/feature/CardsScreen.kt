@@ -558,7 +558,9 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
     val base = Color(card.color.toInt())
     val foreground = if (base.luminance() > .4f) Color.Black else Color.White
     Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = base, contentColor = foreground) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(base, lerp(base, if (foreground == Color.White) Color.Black else Color.White, .32f))))
+            .padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${card.name} · $year", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                 IconButton(onClick = { year-- }) { Icon(Icons.Outlined.ArrowBack, "Ano anterior") }
@@ -582,7 +584,9 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
                     invoice.due < br.com.contasalfa.DemoEnvironment.today() -> "Atrasada · ${invoice.due.format(transactionDateFormat)}"
                     else -> "Vence ${invoice.due.format(transactionDateFormat)}"
                 },
-                formatMoney(invoice.total), expanded = expanded) {
+                formatMoney(invoice.total),
+                overdue = !invoice.paid && invoice.due < br.com.contasalfa.DemoEnvironment.today(),
+                expanded = expanded, settled = invoice.paid) {
                 expandedMonth = if (expanded) null else key
             }
             if (expanded) {
@@ -834,7 +838,7 @@ private fun InstallmentList(
         Modifier.fillMaxWidth(), shape = AlfaTokens.Card,
         color = if (light) lerp(colors.surface, colors.surfaceVariant, .43f) else lerp(colors.surface, purple, .12f),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Use actual instalment dates and net amounts, including discounts on advances.
             val elapsed = remember(data, card, month) {
                 data.purchases.filter { it.cardId == card.id && it.count > 1 && isActive(it) }
@@ -851,9 +855,9 @@ private fun InstallmentList(
                             style = MaterialTheme.typography.labelSmall, color = purple)
                     }
                 }
-                Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(),
-                        color = purple, trackColor = colors.primary.copy(alpha = .16f), strokeWidth = 10.dp)
+                        color = purple, trackColor = colors.surfaceVariant, strokeWidth = 11.dp)
                     Text("${kotlin.math.round(progress * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
                 }
             }
@@ -1309,7 +1313,7 @@ private fun InstallmentSummary(data: CardSnapshot, card: BankCard, purchase: Car
 @Composable
 private fun InvoiceHistoryAction(
     label: String, detail: String, amount: String, overdue: Boolean = false,
-    expanded: Boolean = false, open: () -> Unit,
+    expanded: Boolean = false, settled: Boolean = false, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(onClick = open, modifier = Modifier.fillMaxWidth(),
@@ -1319,8 +1323,15 @@ private fun InvoiceHistoryAction(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleSmall)
-                Text(detail, style = MaterialTheme.typography.labelSmall,
-                    color = if (overdue) colors.error else colors.onSurfaceVariant)
+                val tint = when {
+                    overdue -> colors.error
+                    settled -> br.com.contasalfa.app.incomeAccent()
+                    else -> colors.tertiary
+                }
+                Surface(shape = AlfaTokens.Pill, color = tint.copy(alpha = .12f)) {
+                    Text(detail, Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall, color = tint)
+                }
             }
             Text(amount, style = MaterialTheme.typography.labelLarge)
             Text(if (expanded) "⌃" else "›", color = colors.onSurfaceVariant)

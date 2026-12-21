@@ -416,7 +416,10 @@ internal fun NotificationPreferences(
                     Text(if (config.reminderMinute == null) "Horário automático anterior" else "Hora local do dispositivo",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                FilledTonalButton(onClick = { picking = true }, shape = RoundedCornerShape(10.dp)) {
+                OutlinedButton(onClick = { picking = true }, shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface)) {
                     Text(if (config.reminderMinute == null) "Definir horário"
                         else "%02d:%02d".format(java.util.Locale.ROOT, minute / 60, minute % 60))
                 }
