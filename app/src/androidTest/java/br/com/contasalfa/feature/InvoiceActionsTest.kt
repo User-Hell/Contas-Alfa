@@ -45,7 +45,7 @@ class InvoiceActionsTest {
             fun click(label: String) {
                 val action = hasText(label) and hasClickAction()
                 compose.waitUntil(10_000) { compose.onAllNodes(action).fetchSemanticsNodes().size == 1 }
-                compose.onNode(action).performScrollTo().performClick()
+                compose.onNode(action).revealControl().performClick()
                 compose.waitForIdle()
             }
             fun awaitBill(predicate: (CardInvoice) -> Boolean) {

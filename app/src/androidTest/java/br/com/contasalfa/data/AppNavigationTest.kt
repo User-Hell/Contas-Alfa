@@ -1,5 +1,7 @@
 package br.com.contasalfa.data
 
+import br.com.contasalfa.feature.revealControl
+
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -148,7 +150,7 @@ class AppNavigationTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Ver lançamentos do mês").fetchSemanticsNodes().size == 1
         }
-        compose.onNodeWithText("Ver lançamentos do mês").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ver lançamentos do mês").revealControl()
         compose.onNodeWithTag("tab-lists").assertDoesNotExist()
         compose.runOnIdle { backDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -191,7 +193,7 @@ class AppNavigationTest {
             .replace(" de ", " ")
         compose.onNodeWithContentDescription("Próximo mês").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(nextLabel, substring = false).fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ajustar categorias").fetchSemanticsNodes().size == 1 }
         val field = compose.onNode(hasSetTextAction()).performScrollTo().fetchSemanticsNode()
         assertEquals("123,45", field.config[SemanticsProperties.EditableText].text)
@@ -279,11 +281,11 @@ class AppNavigationTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
             editor()
             compose.onNodeWithContentDescription("Ocultar Limites do mês").performScrollTo().performClick()
-            compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+            compose.onNodeWithText("Cancelar").revealControl().performClick()
             compose.onNodeWithText("Limites do mês").performScrollTo().assertIsDisplayed()
             editor()
             compose.onNodeWithContentDescription("Subir Limites do mês").performScrollTo().performClick()
-            compose.onNodeWithText("Aplicar").performScrollTo().performClick()
+            compose.onNodeWithText("Aplicar").revealControl().performClick()
             compose.waitUntil(10_000) {
                 runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO).first() == HomeModule.LIMITS }
             }
@@ -291,7 +293,7 @@ class AppNavigationTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Layout: Bento").fetchSemanticsNodes().isNotEmpty() }
             editor()
             compose.onNodeWithText("Restaurar esta tela").performScrollTo().performClick()
-            compose.onNodeWithText("Aplicar").performScrollTo().performClick()
+            compose.onNodeWithText("Aplicar").revealControl().performClick()
             compose.waitUntil(10_000) {
                 runBlocking { prefs.homeModules.first().getValue(HomeLayout.BENTO) == HomeLayout.BENTO.originalModules }
             }
@@ -344,9 +346,9 @@ class AppNavigationTest {
             compose.onNodeWithText("Ajustes").performScrollTo().performClick()
             compose.onNodeWithText("Aparência").performScrollTo().performClick()
             compose.onNodeWithText("Claro").performScrollTo().performClick()
-            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.onNodeWithText(label).revealControl().performClick()
             captureArcanumRoute(index, "seletor-$seed")
-            compose.onNodeWithText("Aplicar aparência").performScrollTo().performClick()
+            compose.onNodeWithText("Aplicar aparência").revealControl().performClick()
             compose.waitUntil(15000) { runBlocking { prefs.themeSeeds.first().first == seed } }
             compose.onNodeWithText("Central de Ajustes").performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("Voltar").performClick()
@@ -452,7 +454,7 @@ class PopulatedRouteInventoryTest {
             "%02d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60)
         } ?: "Definir horário"
         try {
-            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.onNodeWithText(label).revealControl().performClick()
             compose.waitForIdle()
             androidx.test.espresso.Espresso.onView(
                 androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(android.widget.TimePicker::class.java)
@@ -554,7 +556,7 @@ class PopulatedRouteInventoryTest {
                 controller.navigate("settings") { popUpTo(controller.graph.startDestinationId) }
             }
             compose.waitForIdle()
-            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.onNodeWithText(label).revealControl().performClick()
             compose.waitForIdle()
             captureArcanumRoute(110 + i, key)
             if (key == "notices") verifyReminderPicker(activity)

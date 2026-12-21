@@ -55,7 +55,7 @@ class PurchaseSimulatorScreenTest {
             compose.onNodeWithText("Remover foto do produto?").assertIsDisplayed()
             compose.onNodeWithText("Confirmar remoção").performClick()
             compose.waitUntil(10_000) { runBlocking { shopping.observeProductPhoto(item.id).first() == null } }
-            compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(name))
             compose.onAllNodesWithContentDescription("Foto de $name").assertCountEquals(0)
         } finally {
@@ -184,10 +184,10 @@ class PurchaseSimulatorScreenTest {
             }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Simular compra"))
             compose.onNodeWithText("Simular compra").performClick()
-            compose.onNodeWithText("Nova condição").performScrollTo().performClick()
-            compose.onNodeWithText("Salvar condição").performScrollTo().performClick()
+            compose.onNodeWithText("Nova condição").revealControl().performClick()
+            compose.onNodeWithText("Salvar condição").revealControl().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Comparar").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Comparar").performScrollTo().performClick()
+            compose.onNodeWithText("Comparar").revealControl().performClick()
             compose.onNodeWithText("Valor financiado").performScrollTo().assertIsDisplayed()
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
         } finally {

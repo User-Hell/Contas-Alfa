@@ -111,7 +111,7 @@ class FinancialScreensTest {
                 compose.onAllNodesWithText("Editar lançamento").fetchSemanticsNodes().isNotEmpty()
             }
             capture("extrato-editor")
-            compose.onNodeWithTag("ledger-editor-delete").performScrollTo().performClick()
+            compose.onNodeWithTag("ledger-editor-delete").revealControl().performClick()
             compose.onNodeWithText("Excluir lançamento?").assertIsDisplayed()
             capture("extrato-exclusao")
             compose.onNodeWithText("Excluir lançamento?").assertIsDisplayed()
@@ -184,7 +184,7 @@ class FinancialScreensTest {
         compose.runOnIdle { screen.value = 2 }
         compose.onNodeWithText("Armazenamento").assertIsDisplayed()
         capture("armazenamento")
-        compose.onNodeWithText("Gerenciar dados").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Gerenciar dados").revealControl()
     }
 
     @Test
@@ -203,7 +203,7 @@ class FinancialScreensTest {
         compose.onNodeWithText("Oceano").performScrollTo().performClick()
         compose.onNodeWithText("Paleta escura").performScrollTo().performClick()
         compose.onNodeWithText("Ametista").performScrollTo().performClick()
-        compose.onNodeWithText("Aplicar aparência").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Aplicar aparência").revealControl().performClick()
         compose.runOnIdle {
             assertEquals(Triple(true, 0xFF126E92.toInt(), 0xFF9253AC.toInt()), applied)
         }
@@ -275,18 +275,18 @@ class FinancialScreensTest {
         compose.onNodeWithText("Crédito comprometido agora").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("card-credit-exposure-used").performScrollTo().assertIsDisplayed().assertTextEquals(formatMoney(60_000L))
         compose.onNodeWithText("Uso ideal: 40%").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Gerenciar fatura").performScrollTo().performClick()
+        compose.onNodeWithText("Gerenciar fatura").revealControl().performClick()
         compose.onNodeWithTag("card-invoice-management").assertIsDisplayed()
         val invoicePanel = compose.onNodeWithTag("card-invoice-management").captureToImage().asAndroidBitmap()
         java.io.File(compose.activity.cacheDir, "rev2-cartoes-fatura.png").outputStream().use {
             check(invoicePanel.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
         compose.onNodeWithText("Composição").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Ver lançamentos").performScrollTo().performClick()
+        compose.onNodeWithText("Ver lançamentos").revealControl().performClick()
         compose.onNode(hasText("Notebook") and hasAnyAncestor(hasTestTag("card-invoice-management")))
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Pagamentos e estornos").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Fechar painel").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Fechar painel").revealControl().performClick()
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()
@@ -461,7 +461,7 @@ class FinancialScreensTest {
         compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(-5_000))
         compose.onNodeWithText("Mercado").assertDoesNotExist()
 
-        compose.onNodeWithText("Limpar filtros").performScrollTo().performClick()
+        compose.onNodeWithText("Limpar filtros").revealControl().performClick()
         monthScope.performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ledger-result").assertTextEquals(formatMoney(65_000))
 
@@ -541,7 +541,7 @@ class FinancialScreensTest {
             compose.onNode(hasText("Saldo previsto") and hasAnyAncestor(hasTestTag("home-forecast")))
                 .performScrollTo().assertIsDisplayed()
 
-            compose.onNodeWithContentDescription("Reabrir pagamento: $fixedName").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Reabrir pagamento: $fixedName").revealControl().performClick()
             waitForDial(80).performScrollTo().assertIsDisplayed()
             awaitAmount(240_000L)
             awaitAmount(160_000L)
@@ -594,7 +594,7 @@ class FinancialScreensTest {
             awaitText("Se as entradas previstas forem recebidas")
             awaitAmount(50_000L)
             awaitText("por semana", substring = true)
-            compose.onNodeWithText("Fechar").performScrollTo().performClick()
+            compose.onNodeWithText("Fechar").revealControl().performClick()
 
             compose.onNodeWithTag("tab-planning").performClick()
             awaitText("Planejamento mensal")

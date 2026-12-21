@@ -324,7 +324,7 @@ class VisualPortReviewTest {
             compose.onNodeWithText("Filtros e ordenação").assertIsDisplayed()
             captureArcanumRoute(131, "shopping-filters")
             compose.onNodeWithContentDescription("Fechar painel").performClick()
-            compose.onNodeWithText("Gerenciar coleções").performScrollTo().performClick()
+            compose.onNodeWithText("Gerenciar coleções").revealControl().performClick()
             compose.onNodeWithText("Nova coleção").performScrollTo().assertIsDisplayed()
             captureArcanumRoute(132, "collections")
             compose.onNodeWithContentDescription("Fechar painel").performClick()
@@ -504,7 +504,7 @@ class VisualPortReviewTest {
             compose.onNodeWithTag("reserve-autonomy").assertIsDisplayed()
             captureArcanumRoute(134, "reserve")
             fun sheet(label: String, title: String, index: Int) {
-                compose.onNodeWithText(label).performScrollTo().performClick()
+                compose.onNodeWithText(label).revealControl().performClick()
                 compose.onNodeWithText(title).assertIsDisplayed()
                 captureArcanumRoute(index, "reserve-$index")
                 compose.onNode(hasContentDescription("Voltar") and hasAnyAncestor(isDialog())).performClick()
@@ -559,9 +559,9 @@ class VisualPortReviewTest {
         compose.onNodeWithText("Parcelamentos").performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
         captureArcanumRoute(140, "installments")
-        compose.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
         compose.onNodeWithText("Histórico").performScrollTo().performClick()
-        compose.onNodeWithText("Histórico de faturas").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Histórico de faturas").revealControl()
         captureArcanumRoute(141, "annual-invoices")
     }
 }
