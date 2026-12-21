@@ -1,6 +1,14 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import br.com.contasalfa.data.collectionHue
+import br.com.contasalfa.data.collectionSwatches
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -29,7 +37,8 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(18.dp), group.tint?.let { Color(it) } ?: shoppingColor(if ("áudio" in group.name.lowercase()) 0xFFB49AFF else 0xFF78B7FF, MaterialTheme.colorScheme.primary))
-                        Text("${group.icon?.plus(" ") ?: ""}${group.name}", maxLines = 1, style = MaterialTheme.typography.labelMedium,
+                        group.icon?.let { CollectionSymbol(it, group.tint?.let { value -> Color(value) } ?: LocalContentColor.current) }
+                        Text(group.name, maxLines = 1, style = MaterialTheme.typography.labelMedium,
                             color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
                         Text("${counts[group.id] ?: 0}", style = MaterialTheme.typography.labelSmall)
                     }
@@ -42,52 +51,21 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
 
 @Composable
 internal fun CollectionManager(collections: List<ShoppingCollection>, links: List<CollectionProduct>,
-    busy: Boolean, error: String?, close: () -> Unit, save: (String?, String, String?, Int?) -> Unit, delete: (ShoppingCollection) -> Unit,
+    busy: Boolean, error: String?, close: () -> Unit, delete: (ShoppingCollection) -> Unit,
     create: (ShoppingCollection, () -> Unit) -> Unit, undoCreate: (ShoppingCollection, () -> Unit) -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
-    var icon by rememberSaveable { mutableStateOf<String?>(null) }
-    var tint by rememberSaveable { mutableStateOf<Int?>(null) }
+    var icon by rememberSaveable { mutableStateOf<String?>("tag") }
+    var tint by rememberSaveable { mutableStateOf<Int?>(collectionSwatches.first()) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
-    var creating by rememberSaveable { mutableStateOf(false) }
-    var createdId by rememberSaveable { mutableStateOf<String?>(null) }
-    var createdName by rememberSaveable { mutableStateOf("") }
-    var createdIcon by rememberSaveable { mutableStateOf<String?>(null) }
-    if (creating) {
-        val icons = ArcanumLineIcons
-        val illustrations = listOf(icons.Target, icons.Gauge, icons.Home, icons.Shield, icons.Check)
-        val labels = listOf("Favoritos", "Organização", "Casa", "Preferidos", "Concluídos")
-        RegistrationWizard(
-            title = "Nova coleção",
-            steps = listOf(
-                RegistrationStep("Nome", "Como se chama a coleção?"),
-                RegistrationStep("Ícone", "Qual ícone representa a coleção?", RegistrationInput.Choice, iconGrid = true,
-                    options = collectionIcons.mapIndexed { index, icon ->
-                        RegistrationChoice(icon, labels[index], illustrations[index])
-                    }),
-            ),
-            close = { creating = false; createdId = null },
-            save = { answers, complete ->
-                val item = ShoppingCollection(java.util.UUID.randomUUID().toString(), answers[0].trim(), answers[1])
-                create(item) {
-                    createdId = item.id
-                    createdName = item.name
-                    createdIcon = item.icon
-                    complete()
-                }
-            },
-            undo = { complete ->
-                createdId?.let { id ->
-                    undoCreate(ShoppingCollection(id, createdName, createdIcon)) {
-                        createdId = null
-                        complete()
-                    }
-                }
-            },
-            busy = busy,
-            error = error,
-        )
-        return
+    var lastCreated by rememberSaveable { mutableStateOf<String?>(null) }
+    var hue by rememberSaveable { mutableFloatStateOf(211f) }
+    fun resetEditor() {
+        editing = null
+        name = ""
+        icon = "tag"
+        tint = collectionSwatches.first()
+        hue = 211f
     }
     ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Gerenciar coleções") }, text = {
         if (collections.isEmpty()) ArcanumEmptyMessage("Nenhuma coleção", ArcanumLineIcons.Cart)
@@ -102,7 +80,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                         Surface(color = accent.copy(alpha = .17f), shape = MaterialTheme.shapes.medium) {
                             Box(Modifier.size(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(21.dp), accent)
-                                else Text(group.icon.orEmpty(), color = accent)
+                                else CollectionSymbol(group.icon.orEmpty(), accent)
                             }
                         }
                         Column(Modifier.weight(1f)) {
@@ -122,41 +100,118 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                 }
             }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }, confirmButton = {
-        SheetButton(enabled = !busy, onClick = { creating = true }) { Text("Nova coleção") }
-    })
-    editing?.let { id ->
-        AlertDialog(onDismissRequest = { editing = null },
-            title = { Text(if (id.isEmpty()) "Nova coleção" else "Renomear coleção") },
-            text = {
-                Column {
-                    OutlinedTextField(name, { name = it.take(80) }, label = { Text("Nome") }, singleLine = true)
-                    Text("Ícone")
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        collectionIcons.forEach { option ->
-                            FilterChip(icon == option, { icon = option.takeUnless { it == icon } }, { Text(option) })
-                        }
-                    }
-                    Text("Cor")
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        collectionTints.forEachIndexed { index, option ->
-                            FilterChip(tint == option, { tint = option.takeUnless { it == tint } },
-                                { Text("● ${index + 1}", color = Color(option)) })
+        val colors = MaterialTheme.colorScheme
+        val accent = tint?.let { Color(it) } ?: colors.primary
+        Surface(shape = RoundedCornerShape(16.dp), color = colors.surface) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (editing == null) "Nova coleção" else "Editar coleção", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(name, { name = it.take(80) }, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Ex: Viagem, Cozinha...") }, enabled = !busy, singleLine = true,
+                    shape = RoundedCornerShape(12.dp))
+                collectionArt.keys.chunked(6).forEach { group ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        group.forEach { key ->
+                            val active = icon == key
+                            Surface(onClick = { icon = key.takeUnless { active } }, enabled = !busy,
+                                modifier = Modifier.weight(1f).aspectRatio(1f), shape = RoundedCornerShape(11.dp),
+                                color = if (active) accent.copy(alpha = .16f) else colors.surfaceVariant,
+                                border = if (active) androidx.compose.foundation.BorderStroke(1.dp, accent) else null) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    CollectionSymbol(key, if (active) accent else colors.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(enabled = name.isNotBlank() && !busy, onClick = {
-                save(id.takeIf { it.isNotEmpty() }, name, icon, tint)
-                editing = null
-            }) { Text("Salvar coleção") } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } })
-    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    collectionSwatches.forEach { swatch ->
+                        Surface(onClick = { tint = swatch.takeUnless { it == tint } }, enabled = !busy,
+                            modifier = Modifier.size(29.dp), shape = CircleShape, color = Color(swatch),
+                            border = if (tint == swatch) androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface) else null) {
+                            if (tint == swatch) Icon(ArcanumLineIcons.Check, "Selecionada", Modifier.padding(5.dp), tint = Color.Black)
+                        }
+                    }
+                }
+                Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(9.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        (0..360 step 60).map { Color(collectionHue(it)) }), CircleShape))
+                    Slider(hue, { hue = it; tint = collectionHue(it.toInt()) }, enabled = !busy, valueRange = 0f..360f,
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = Color.Transparent,
+                            inactiveTrackColor = Color.Transparent))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (editing != null) OutlinedButton(onClick = ::resetEditor, enabled = !busy) { Text("Cancelar") }
+                    Button(modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                        enabled = !busy && name.isNotBlank(), onClick = {
+                            val previous = editing
+                            val item = ShoppingCollection(previous ?: java.util.UUID.randomUUID().toString(), name.trim(), icon, tint)
+                            create(item) {
+                                lastCreated = item.id.takeIf { previous == null }
+                                resetEditor()
+                            }
+                        }) { Text(if (editing == null) "Criar coleção" else "Salvar") }
+                }
+                collections.firstOrNull { it.id == lastCreated }?.let { item ->
+                    FilledTonalButton(onClick = { undoCreate(item) { lastCreated = null } }, enabled = !busy) {
+                        Text("Desfazer criação de ${item.name}")
+                    }
+                }
+                var other by rememberSaveable { mutableStateOf(false) }
+                OutlinedButton(onClick = { other = !other }) { Text("Mais ícones e cores") }
+                if (other) {
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        collectionIcons.filterNot { it in collectionArt }.forEach { item ->
+                            FilterChip(icon == item, { icon = item.takeUnless { it == icon } }, { Text(item) })
+                        }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        collectionTints.forEach { item ->
+                            FilterChip(tint == item, { tint = item.takeUnless { it == tint } }, { Text("●", color = Color(item)) })
+                        }
+                    }
+                }
+            }
+        }
+        error?.let { Text(it, color = colors.error) }
+    })
     collections.firstOrNull { it.id == removing }?.let { group ->
         AlertDialog(onDismissRequest = { removing = null }, title = { Text("Excluir ${group.name}?") },
             text = { Text("Os produtos continuam na lista e nas outras coleções.") },
             confirmButton = { TextButton(enabled = !busy, onClick = { delete(group); removing = null }) { Text("Excluir coleção") } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } })
     }
+}
+
+private val collectionArt = mapOf(
+    "headphones" to br.com.contasalfa.R.drawable.shop_headphones,
+    "monitor" to br.com.contasalfa.R.drawable.shop_monitor,
+    "keyboard" to br.com.contasalfa.R.drawable.shop_keyboard,
+    "chair" to br.com.contasalfa.R.drawable.shop_chair,
+    "lamp" to br.com.contasalfa.R.drawable.shop_lamp,
+    "coffee" to br.com.contasalfa.R.drawable.shop_coffee,
+    "phone" to br.com.contasalfa.R.drawable.shop_phone,
+    "laptop" to br.com.contasalfa.R.drawable.shop_laptop,
+    "camera" to br.com.contasalfa.R.drawable.shop_camera,
+    "watch" to br.com.contasalfa.R.drawable.shop_watch,
+    "shirt" to br.com.contasalfa.R.drawable.shop_shirt,
+    "sneaker" to br.com.contasalfa.R.drawable.shop_sneaker,
+    "book" to br.com.contasalfa.R.drawable.shop_book,
+    "gamepad" to br.com.contasalfa.R.drawable.shop_gamepad,
+    "tool" to br.com.contasalfa.R.drawable.shop_tool,
+    "home" to br.com.contasalfa.R.drawable.shop_home,
+    "backpack" to br.com.contasalfa.R.drawable.shop_backpack,
+    "plant" to br.com.contasalfa.R.drawable.shop_plant,
+    "utensils" to br.com.contasalfa.R.drawable.shop_utensils,
+    "dumbbell" to br.com.contasalfa.R.drawable.shop_dumbbell,
+    "gift" to br.com.contasalfa.R.drawable.shop_gift,
+    "music" to br.com.contasalfa.R.drawable.shop_music,
+    "cpu" to br.com.contasalfa.R.drawable.shop_cpu,
+    "tag" to br.com.contasalfa.R.drawable.shop_tag,
+)
+
+@Composable
+private fun CollectionSymbol(key: String, color: Color) {
+    val resource = collectionArt[key]
+    if (resource == null) Text(key, color = color)
+    else Icon(painterResource(resource), key, Modifier.size(21.dp), tint = color)
 }

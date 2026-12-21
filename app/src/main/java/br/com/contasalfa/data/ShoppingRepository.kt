@@ -91,7 +91,7 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
     internal suspend fun saveCollection(id: String?, name: String, icon: String? = null, tint: Int? = null) {
         require(name.isNotBlank() && name.trim().length <= 80)
         require(icon == null || icon in collectionIcons)
-        require(tint == null || tint in collectionTints)
+        require(tint == null || tint in collectionTints || tint in collectionSwatches || (0..360).any { collectionHue(it) == tint })
         database.shoppingCollectionDao().save(ShoppingCollection(id ?: UUID.randomUUID().toString(), name.trim(), icon, tint))
     }
 

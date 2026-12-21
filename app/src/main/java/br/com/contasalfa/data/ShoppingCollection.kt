@@ -19,9 +19,14 @@ internal data class CollectionProduct(val collectionId: String, val productId: L
 ], indices = [Index("goalId")])
 internal data class ShoppingProductGoal(@PrimaryKey val productId: Long, val goalId: String)
 
-internal val collectionIcons = listOf("★", "◆", "⌂", "♡", "✓")
+internal val productSymbols = listOf("headphones", "monitor", "keyboard", "chair", "lamp", "coffee", "phone", "laptop", "camera", "watch", "shirt", "sneaker", "book", "gamepad", "tool", "home", "backpack", "plant", "utensils", "dumbbell", "gift", "music", "cpu", "tag")
+internal val collectionIcons = listOf("★", "◆", "⌂", "♡", "✓") + productSymbols
 internal val collectionTints = listOf(0xFF7659B7.toInt(), 0xFF166E9A.toInt(), 0xFF217858.toInt(),
     0xFF943C61.toInt(), 0xFF9A591C.toInt(), 0xFF525D70.toInt())
+
+internal val collectionSwatches = listOf(0xFF78B7FF, 0xFF5FD3A4, 0xFFA992FA, 0xFFF28B9C,
+    0xFFF0C46B, 0xFFF59E6C, 0xFF7EDCE2, 0xFFB8BDC7).map { it.toInt() }
+internal fun collectionHue(degrees: Int) = android.graphics.Color.HSVToColor(floatArrayOf(degrees.toFloat(), .55f, .95f))
 
 @Dao
 internal interface ShoppingCollectionDao {

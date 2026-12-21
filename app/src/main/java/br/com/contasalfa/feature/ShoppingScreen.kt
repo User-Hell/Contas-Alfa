@@ -156,9 +156,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     if (managingCollections) {
         CollectionManager(collections, memberships, busy, error, { managingCollections = false },
-            { id, name, icon, tint -> update { repository.saveCollection(id, name, icon, tint) } },
             { item -> update { repository.deleteCollection(item) } },
-            create = { item, complete -> update(complete) { repository.saveCollection(item.id, item.name, item.icon) } },
+            create = { item, complete -> update(complete) { repository.saveCollection(item.id, item.name, item.icon, item.tint) } },
             undoCreate = { item, complete -> update(complete) { repository.deleteCollection(item) } })
     }
     if (showingFilters) {
@@ -990,14 +989,28 @@ private fun ShoppingSelectionSheet(
     var priority by rememberSaveable { mutableStateOf(initialPriority) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var platform by rememberSaveable { mutableStateOf(initialPlatform) }
-    val statuses = listOf(ListStatus.CART, ListStatus.OPEN, ListStatus.BOUGHT)
+    val statuses = listOf(null, ListStatus.CART, ListStatus.OPEN, ListStatus.BOUGHT)
     val priorities = ListPriority.entries.reversed()
-    val matches = remember(source, query, status, priority, category, platform) {
-        filterShoppingItems(source, status, category, query, ShoppingSort.DEFAULT).count {
+    val counts = remember(source, query, priority, category, platform) {
+        val candidates = filterShoppingItems(source, null, category, query, ShoppingSort.DEFAULT).filter {
             (priority == null || it.priority == priority) && (platform == null || shoppingStoreKey(it.platform) == platform)
         }
+        statuses.map { stage -> candidates.count { stage == null || stage == it.status } }
     }
-    ArcanumSheet(onDismissRequest = onClose, title = { Text("Filtros e ordenação") }, text = {
+    val matches = counts[statuses.indexOf(status)]
+    fun clearDraft() {
+        order = ShoppingSort.DEFAULT
+        status = null
+        priority = null
+        category = null
+        platform = null
+    }
+    ArcanumSheet(onDismissRequest = onClose, title = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Filtros e ordenação", Modifier.weight(1f))
+            TextButton(onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
+        }
+    }, text = {
         Text("ORDENAR POR", style = MaterialTheme.typography.labelSmall)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
             Column {
@@ -1025,9 +1038,20 @@ private fun ShoppingSelectionSheet(
                 }
             }
         }
-        Text("Status", style = MaterialTheme.typography.titleMedium)
-        FilterChipRow(statuses.map { it.label }, setOf(statuses.indexOfFirst { it == status })) {
-            status = statuses[it].takeUnless { selected -> status == selected }
+        Text("STATUS", style = MaterialTheme.typography.labelSmall)
+        val colors = MaterialTheme.colorScheme
+        Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(4.dp)) {
+            listOf("Todos", "Carrinho", "Lista", "Comprados").forEachIndexed { i, label ->
+                val active = statuses[i] == status
+                Column(Modifier.weight(if (i == 3) 1.24f else 1f)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (active) colors.surface else androidx.compose.ui.graphics.Color.Transparent)
+                    .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { status = statuses[i] }
+                    .padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Text(counts[i].toString(), fontSize = 10.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant)
+                }
+            }
         }
         Text("Prioridade", style = MaterialTheme.typography.titleMedium)
         FilterChipRow(priorities.map { it.label }, setOf(priorities.indexOfFirst { it == priority })) {
@@ -1045,16 +1069,9 @@ private fun ShoppingSelectionSheet(
                 platform = shoppingStoreKey(platforms[it]).takeUnless { choice -> choice == platform }
             }
         }
-        OutlinedButton(onClick = { order = ShoppingSort.DEFAULT; status = null; priority = null; category = null; platform = null }) {
-            Text("Limpar seleção")
-        }
     }, confirmButton = {
         if (matches == 0) FilledTonalButton(onClick = {
-            order = ShoppingSort.DEFAULT
-            status = null
-            priority = null
-            category = null
-            platform = null
+            clearDraft()
             if (query.isNotBlank()) resetSearch()
         }, modifier = Modifier.fillMaxWidth()) { Text("Nenhum produto encontrado · Limpar") }
         else SheetButton(onClick = { onSort(order); apply(status, priority, category, platform) }) {
