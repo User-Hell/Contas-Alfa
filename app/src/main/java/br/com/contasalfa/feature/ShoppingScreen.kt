@@ -78,6 +78,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var priorityFilter by rememberSaveable { mutableStateOf<ListPriority?>(null) }
+    var activeOnly by rememberSaveable { mutableStateOf(true) }
     var filter by rememberSaveable { mutableStateOf<ListStatus?>(null) }
     var collapsedStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,9 +117,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     }
     val activePlatform = platform?.let(::shoppingStoreKey)
         ?.takeIf { key -> platforms.any { shoppingStoreKey(it) == key } }
-    val visible = remember(list, filter, priorityFilter, activeCategory, activePlatform, query, sort) {
+    val visible = remember(list, activeOnly, filter, priorityFilter, activeCategory, activePlatform, query, sort) {
         filterShoppingItems(list, filter, activeCategory, query, sort)
-            .filter { (priorityFilter == null || it.priority == priorityFilter) &&
+            .filter { (!activeOnly || it.status != ListStatus.BOUGHT) && (priorityFilter == null || it.priority == priorityFilter) &&
                 (activePlatform == null || shoppingStoreKey(it.platform) == activePlatform) }
     }
     val cart = remember(records) { records.filter { it.status == ListStatus.CART } }
@@ -161,8 +162,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             undoCreate = { item, complete -> update(complete) { repository.deleteCollection(item) } })
     }
     if (showingFilters) {
-        ShoppingSelectionSheet(filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
-            source = list, query = query, resetSearch = { query = "" }, initialSort = sort, onSort = { sort = it }, onClose = { showingFilters = false }) { status, priority, selectedCategory, selectedPlatform ->
+        ShoppingSelectionSheet(activeOnly, filter, priorityFilter, categories, activeCategory, platforms, activePlatform,
+            source = list, query = query, resetSearch = { query = "" }, initialSort = sort, onSort = { sort = it }, onClose = { showingFilters = false }) { onlyActive, status, priority, selectedCategory, selectedPlatform ->
+            activeOnly = onlyActive
             filter = status
             priorityFilter = priority
             category = selectedCategory
@@ -436,7 +438,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     query = query,
                                     onQueryChange = { query = it },
                                     onFilters = { showingFilters = true },
-                                    activeFilters = listOfNotNull(filter, priorityFilter, activeCategory, activePlatform).size + if (sort == ShoppingSort.DEFAULT) 0 else 1,
+                                    activeFilters = listOfNotNull(priorityFilter, activeCategory, activePlatform).size + (if (activeOnly) 0 else 1) + if (sort == ShoppingSort.DEFAULT) 0 else 1,
                                     grid = grid, onGrid = { grid = it },
                                 )
                             }
@@ -445,7 +447,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
-        if (showSummary || filter != null || activePlatform != null || collection != null || query.isNotBlank() || priorityFilter != null || activeCategory != null) item(key = "shopping-stages") {
+        if (showSummary || !activeOnly || activePlatform != null || collection != null || query.isNotBlank() || priorityFilter != null || activeCategory != null) item(key = "shopping-stages") {
             val total = visible.sumOf { item ->
                 if (item.status == ListStatus.BOUGHT) checkoutCosts[item.id] ?: item.price ?: 0L else item.price ?: 0L
             }
@@ -495,7 +497,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         if (visible.isEmpty()) item {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Cart, "Nenhum item com esses filtros",
                 "Amplie a busca para ver mais itens da lista.", secondaryLabel = "Limpar busca e filtros",
-                onSecondary = { query = ""; filter = null; priorityFilter = null; category = null; platform = null; collectionId = null; sort = ShoppingSort.DEFAULT })
+                onSecondary = { query = ""; activeOnly = true; filter = null; priorityFilter = null; category = null; platform = null; collectionId = null; sort = ShoppingSort.DEFAULT })
         }
         val byStage = visible.groupBy { it.status }
         listOf(ListStatus.CART, ListStatus.OPEN, ListStatus.BOUGHT).forEach { stage ->
@@ -568,7 +570,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
         }
-        if (!showSummary && filter == null && activePlatform == null && collection == null &&
+        if (!showSummary && activeOnly && activePlatform == null && collection == null &&
             query.isBlank() && priorityFilter == null && activeCategory == null) item(key = "shopping-stages") {
             androidx.compose.material3.FilledTonalButton(onClick = { showSummary = true }) { Text("Resumo do recorte") }
         }
@@ -979,12 +981,13 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
 
 @Composable
 private fun ShoppingSelectionSheet(
-    initialStatus: ListStatus?, initialPriority: ListPriority?,
+    initialActiveOnly: Boolean, initialStatus: ListStatus?, initialPriority: ListPriority?,
     categories: List<String>, initialCategory: String?, platforms: List<String>, initialPlatform: String?,
     source: List<ShoppingItem>, query: String, resetSearch: () -> Unit, initialSort: ShoppingSort, onSort: (ShoppingSort) -> Unit,
-    onClose: () -> Unit, apply: (ListStatus?, ListPriority?, String?, String?) -> Unit,
+    onClose: () -> Unit, apply: (Boolean, ListStatus?, ListPriority?, String?, String?) -> Unit,
 ) {
     var order by rememberSaveable { mutableStateOf(initialSort) }
+    var onlyActive by rememberSaveable { mutableStateOf(initialActiveOnly) }
     var status by rememberSaveable { mutableStateOf(initialStatus) }
     var priority by rememberSaveable { mutableStateOf(initialPriority) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
@@ -997,8 +1000,9 @@ private fun ShoppingSelectionSheet(
         }
         statuses.map { stage -> candidates.count { stage == null || stage == it.status } }
     }
-    val matches = counts[statuses.indexOf(status)]
+    val matches = if (onlyActive) counts[1] + counts[2] else counts[statuses.indexOf(status)]
     fun clearDraft() {
+        onlyActive = true
         order = ShoppingSort.DEFAULT
         status = null
         priority = null
@@ -1008,7 +1012,7 @@ private fun ShoppingSelectionSheet(
     ArcanumSheet(onDismissRequest = onClose, title = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Filtros e ordenação", Modifier.weight(1f))
-            TextButton(enabled = order != ShoppingSort.DEFAULT || status != null || priority != null || category != null || platform != null, onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
+            TextButton(enabled = order != ShoppingSort.DEFAULT || !onlyActive || priority != null || category != null || platform != null, onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
         }
     }, text = {
         Text("ORDENAR POR", style = MaterialTheme.typography.labelSmall)
@@ -1048,11 +1052,11 @@ private fun ShoppingSelectionSheet(
         val colors = MaterialTheme.colorScheme
         Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(4.dp)) {
             listOf("Todos", "Carrinho", "Lista", "Comprados").forEachIndexed { i, label ->
-                val active = statuses[i] == status
-                Column(Modifier.weight(if (i == 3) 1.24f else 1f)
+                val active = !onlyActive && statuses[i] == status
+                Column(Modifier.testTag("shopping-status-$i").weight(if (i == 3) 1.24f else 1f)
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (active) colors.surface else androidx.compose.ui.graphics.Color.Transparent)
-                    .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { status = statuses[i] }
+                    .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { onlyActive = false; status = statuses[i] }
                     .padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(label, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     Text(counts[i].toString(), fontSize = 10.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant)
@@ -1080,7 +1084,7 @@ private fun ShoppingSelectionSheet(
             clearDraft()
             if (query.isNotBlank()) resetSearch()
         }, modifier = Modifier.fillMaxWidth()) { Text("Nenhum produto encontrado · Limpar") }
-        else SheetButton(onClick = { onSort(order); apply(status, priority, category, platform) }) {
+        else SheetButton(onClick = { onSort(order); apply(onlyActive, status, priority, category, platform) }) {
             Text(if (matches == 1) "Ver 1 produto" else "Ver $matches produtos")
         }
     })

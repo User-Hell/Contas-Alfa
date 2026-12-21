@@ -570,7 +570,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 GoalStatus.ARCHIVED -> "Arquivada"
             }
             val colors = MaterialTheme.colorScheme
-            val accent = roleColor(ColorRole.GOAL, colors.primary)
+            val accent = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF))
             val green = br.com.contasalfa.app.incomeAccent()
             val total = goalOverview(listOf(detail.savedCents to account.targetCents))
             val canMove = currentMonth && !busy && state != GoalStatus.ARCHIVED
@@ -917,7 +917,7 @@ private fun GoalOverviewCard(
     val totals = goalOverview(listOf(balance.savedCents to account.targetCents))
     val progress = limitUsageRatio(balance.savedCents, account.targetCents).coerceIn(0f, 1f)
     val colors = MaterialTheme.colorScheme
-    val accent = roleColor(ColorRole.GOAL, colors.primary)
+    val accent = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF))
     var actions by rememberSaveable(account.id) { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
         color = if (status == GoalStatus.ARCHIVED) colors.surfaceContainer
@@ -1232,7 +1232,7 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
     val base = remember(balance) { goalCurve(balance, account.monthlyCents, 0, 0) }
     val scenario = remember(balance, amount, extra, rate) { goalCurve(balance, amount, extra, rate) }
     val colors = MaterialTheme.colorScheme
-    val accent = roleColor(ColorRole.GOAL, colors.primary)
+    val accent = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF))
     fun eta(count: Int?): String = count?.let {
         val date = month.plusMonths(it.toLong())
         date.format(java.time.format.DateTimeFormatter.ofPattern("MMM yy", java.util.Locale.forLanguageTag("pt-BR")))
@@ -1295,7 +1295,7 @@ private fun GoalSlider(label: String, value: Long, step: Long, limit: Long, disp
             androidx.compose.material3.IconButton(onClick = { change((value + step).coerceAtMost(limit)) },
                 enabled = value < limit) { Text("+") }
         }
-        ReferenceRange(value = value.toFloat(), tint = roleColor(ColorRole.GOAL, MaterialTheme.colorScheme.primary), onValueChange = {
+        ReferenceRange(value = value.toFloat(), tint = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF)), onValueChange = {
             change(if (it >= limit.toFloat()) limit else (Math.round(it.toDouble() / step) * step).coerceIn(0L, limit))
         }, valueRange = 0f..limit.toFloat())
     }

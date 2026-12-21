@@ -290,7 +290,12 @@ class VisualPortReviewTest {
             compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
             compose.onNodeWithContentDescription("Filtros").performClick()
             compose.onNodeWithText("Filtros e ordenação").assertIsDisplayed()
+            compose.onNodeWithText("Ver 6 produtos").assertIsDisplayed()
             captureArcanumRoute(131, "shopping-filters")
+            compose.onNodeWithTag("shopping-status-0").performClick()
+            compose.onNodeWithText("Ver 11 produtos").assertIsDisplayed()
+            compose.onNodeWithText("Limpar").performClick()
+            compose.onNodeWithText("Ver 6 produtos").assertIsDisplayed()
             compose.onNodeWithContentDescription("Fechar painel").performClick()
             compose.onNodeWithText("Gerenciar coleções").revealControl().performClick()
             compose.onNodeWithText("Nova coleção").revealControl()
@@ -327,7 +332,11 @@ class VisualPortReviewTest {
             compose.onNodeWithText("Confirmação Combinada").assertIsDisplayed()
             captureArcanumRoute(142, "checkout-carbon-confirm")
             val saved = runBlocking { repo.items.first() }
-            check(saved.size == 6 && saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
+            check(saved.size == 11)
+            check(saved.count { it.status == br.com.contasalfa.data.ListStatus.BOUGHT } == 5)
+            check(saved.count { it.status == br.com.contasalfa.data.ListStatus.OPEN } == 4)
+            check(saved.count { it.status == br.com.contasalfa.data.ListStatus.CART } == 2)
+            check(saved.filter { it.status == br.com.contasalfa.data.ListStatus.CART }
                 .sumOf { it.price ?: 0L } == 60000L)
         } finally {
             showContent {}
