@@ -580,47 +580,9 @@ internal fun InsightsScreen(
                             val focus = selected ?: ranked.first()
                             Text("Total de despesas", style = MaterialTheme.typography.labelMedium)
                             Text(formatMoney(total), style = MaterialTheme.typography.headlineLarge)
-                            Text("Participação acumulada", style = MaterialTheme.typography.labelMedium)
-                            Row {
-                                Column(Modifier.width(36.dp).height(112.dp).padding(vertical = 2.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween) {
-                                    listOf(100, 75, 50, 25, 0).forEach { Text("$it%", style = MaterialTheme.typography.labelSmall) }
-                                }
-                            Canvas(Modifier.weight(1f).height(112.dp)
-                                .pointerInput(visible, selectedCategory) {
-                                    detectTapGestures { tap ->
-                                        val edge = 8.dp.toPx()
-                                        val fraction = ((tap.x - edge) / (size.width - 2 * edge).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                        select(visible[Math.round(fraction * visible.lastIndex)].category)
-                                    }
-                                }.semantics {
-                                contentDescription = "Curva acumulada de despesas por categoria"
-                            }) {
-                                val pad = 8.dp.toPx()
-                                val height = size.height - 2 * pad
-                                fun point(index: Int): Offset = Offset(
-                                    pad + index * (size.width - 2 * pad) / (curve.size - 1).coerceAtLeast(1),
-                                    pad + height * (1 - curve[index].toDouble() / total).toFloat(),
-                                )
-                                for (level in 0..4) {
-                                    val y = pad + height * level / 4
-                                    drawLine(colors.outline, Offset(pad, y), Offset(size.width - pad, y), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
-                                }
-                                curve.indices.forEach { index ->
-                                    val point = point(index)
-                                    if (index > 0) {
-                                        val previous = point(index - 1)
-                                        val step = Offset(point.x, previous.y)
-                                        drawLine(colors.primary, previous, step, 2.dp.toPx())
-                                        drawLine(colors.primary, step, point, 2.dp.toPx())
-                                    }
-                                    drawCircle(if (visible[index] == focus) colors.onSurface else colors.primary, if (visible[index].category == focus.category) 6.dp.toPx() else 4.dp.toPx(), point)
-                                }
-                            }
-                            }
-                            Row(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                visible.indices.forEach { Text("${it + 1}", style = MaterialTheme.typography.labelSmall) }
-                            }
+                            Text(if (ranked.size > 10) "Participação acumulada · 10 maiores" else "Participação acumulada",
+                                style = MaterialTheme.typography.labelMedium)
+                            ExpenseCurve(curve, total, visible.indexOf(focus)) { select(visible[it].category) }
                             OverviewLine(focus.category.ifBlank { "Sem categoria" }, "",
                                 "${kotlin.math.round(focus.cents.toDouble() / total * 100).toInt()}% do total")
                             ranked.forEachIndexed { index, category ->

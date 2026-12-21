@@ -1,8 +1,14 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -178,7 +184,7 @@ internal fun LedgerSeries(values: List<Long>, label: String) {
     val low = minOf(0L, values.min()).toDouble()
     val high = maxOf(1L, values.max()).toDouble()
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().aspectRatio(330f / 130f).semantics { contentDescription = label }) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(330f / 147f).semantics { contentDescription = label }) {
             val unit = size.width / 330f
             fun y(v: Long) = (125f - 106f * ((v - low) / (high - low)).toFloat()) * unit
             for (ordinate in listOf(y(0L), 19 * unit, 72 * unit)) {
@@ -190,13 +196,14 @@ internal fun LedgerSeries(values: List<Long>, label: String) {
                 if (i == 0) path.moveTo(x, y(value)) else path.lineTo(x, y(value))
             }
             drawPath(path, colors.primary, style = Stroke(width = 3 * unit))
+            val paint = plotPaint(unit, colors.onSurfaceVariant.toArgb())
+            drawContext.canvas.nativeCanvas.drawText("INÍCIO", 24 * unit, 144 * unit, paint)
+            paint.textAlign = android.graphics.Paint.Align.RIGHT
+            drawContext.canvas.nativeCanvas.drawText("FINAL", 305 * unit, 144 * unit, paint)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("INÍCIO", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            Text("FINAL", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Text("━  ", color = colors.primary)
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Canvas(Modifier.size(10.dp, 3.dp)) { drawRect(colors.primary) }
             Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
     }
@@ -205,16 +212,63 @@ internal fun LedgerSeries(values: List<Long>, label: String) {
 @Composable
 internal fun LedgerMeasure(label: String, cents: Long, peak: Double) {
     val colors = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            Text(br.com.contasalfa.finance.formatMoney(cents), style = MaterialTheme.typography.labelMedium)
+            Text(br.com.contasalfa.finance.formatMoney(cents), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
         androidx.compose.material3.LinearProgressIndicator(
             progress = { (kotlin.math.abs(cents.toDouble()) / peak).toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(6.dp),
+            modifier = Modifier.fillMaxWidth().height(8.dp),
             color = if (cents < 0L) colors.error else colors.primary,
             trackColor = colors.surfaceVariant,
         )
+    }
+}
+
+private fun plotPaint(unit: Float, ink: Int) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+    textSize = 10f * unit
+    color = ink
+}
+
+@Composable
+internal fun ExpenseCurve(curve: List<Long>, total: Long, focus: Int, select: (Int) -> Unit) {
+    if (curve.isEmpty() || total <= 0) return
+    val colors = MaterialTheme.colorScheme
+    val current = androidx.compose.runtime.rememberUpdatedState(select)
+    Canvas(Modifier.fillMaxWidth().aspectRatio(320f / 162f)
+        .semantics { contentDescription = "Curva acumulada de despesas por categoria" }
+        .pointerInput(curve) {
+            detectTapGestures { tap ->
+                val fraction = ((tap.x * 320f / size.width - 48f) / 249f).coerceIn(0f, 1f)
+                current.value(Math.round(fraction * curve.lastIndex))
+            }
+        }) {
+        val u = size.width / 320f
+        val paint = plotPaint(u, colors.onSurfaceVariant.toArgb())
+        paint.textAlign = android.graphics.Paint.Align.RIGHT
+        for (pct in 0..100 step 25) {
+            val y = (133f - pct * 1.02f) * u
+            drawLine(colors.onSurfaceVariant.copy(alpha = .58f), Offset(42*u, y), Offset(303*u, y), u,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3*u, 4*u)))
+            drawContext.canvas.nativeCanvas.drawText("$pct%", 34*u, y + 4*u, paint)
+        }
+        val points = curve.mapIndexed { i, cents ->
+            Offset((48f + i * 249f / curve.lastIndex.coerceAtLeast(1)) * u,
+                (133f - 102f * (cents.toDouble() / total).toFloat()) * u)
+        }
+        val path = Path()
+        points.forEachIndexed { i, pt ->
+            if (i == 0) path.moveTo(pt.x, pt.y) else {
+                path.lineTo(pt.x, points[i - 1].y)
+                path.lineTo(pt.x, pt.y)
+            }
+        }
+        drawPath(path, colors.primary, style = Stroke(2.5f * u, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        paint.textAlign = android.graphics.Paint.Align.CENTER
+        points.forEachIndexed { i, pt ->
+            drawCircle(if (i == focus) colors.onSurface else colors.primary, if (i == focus) 6*u else 4*u, pt)
+            drawContext.canvas.nativeCanvas.drawText((i+1).toString(), pt.x, 151*u, paint)
+        }
     }
 }
