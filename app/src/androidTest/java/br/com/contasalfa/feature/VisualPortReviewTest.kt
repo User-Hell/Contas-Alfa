@@ -325,7 +325,7 @@ class VisualPortReviewTest {
             captureArcanumRoute(131, "shopping-filters")
             compose.onNodeWithContentDescription("Fechar painel").performClick()
             compose.onNodeWithText("Gerenciar coleções").revealControl().performClick()
-            compose.onNodeWithText("Nova coleção").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Nova coleção").revealControl()
             captureArcanumRoute(132, "collections")
             compose.onNodeWithContentDescription("Fechar painel").performClick()
             compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
