@@ -529,7 +529,7 @@ private fun GojoBubble(message: String) {
 private fun HomeAmount(cents: Long, alert: Boolean) {
     val amount = formatMoney(cents)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val size = minOf(if (br.com.contasalfa.app.LocalLinha.current) 32f else 42f, maxWidth.value / (amount.length * .62f))
+        val size = minOf(32f, maxWidth.value / (amount.length * .62f))
         Text(amount,
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontWeight = FontWeight(610), letterSpacing = (-.045f * size).sp, fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
@@ -545,22 +545,21 @@ private enum class HomeAction { Expense, Income, Calendar, Fixed, Limits }
 @Composable
 private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val linha = br.com.contasalfa.app.LocalLinha.current
     val tint = when (action) {
         HomeAction.Expense -> colors.error
         HomeAction.Income -> incomeAccent()
-        HomeAction.Calendar, HomeAction.Fixed, HomeAction.Limits -> if (linha) colors.onSurface else colors.primary
+        HomeAction.Calendar, HomeAction.Fixed, HomeAction.Limits -> colors.onSurface
     }
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = label },
-        shape = RoundedCornerShape(if (linha) 16.dp else 13.dp),
-        color = if (linha) colors.surface else lerp(colors.surface, tint, .10f),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val labelSize = if (maxWidth < 54.dp) 9.sp else 10.5.sp
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(if (linha) Modifier.size(34.dp).background(lerp(colors.surface, tint, .10f), RoundedCornerShape(12.dp)).padding(5.dp) else Modifier.size(28.dp)) {
+                Canvas(Modifier.size(34.dp).background(lerp(colors.surface, tint, .10f), RoundedCornerShape(12.dp)).padding(5.dp)) {
                     val unit = size.width / 24
                     val stroke = 1.8.dp.toPx()
                     fun line(fromX: Float, fromY: Float, toX: Float, toY: Float) {
@@ -623,32 +622,28 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val linha = br.com.contasalfa.app.LocalLinha.current
-        val diameter = if (linha) (maxWidth * .69f).coerceAtMost(232.dp)
-            else (maxWidth * .68f).coerceAtMost(212.dp)
-        val avatarSize = diameter * if (linha) .46f else .78f
-        Box(Modifier.size(diameter, diameter * (if (linha) .875f else .90f)), contentAlignment = Alignment.TopCenter) {
+        val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
+        val avatarSize = diameter * .46f
+        Box(Modifier.size(diameter, diameter * .875f), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
                 val unit = size.width / 232f
-                val stroke = if (linha) 12f * unit else 11.dp.toPx()
-                val start = if (linha) 135f else 150f
-                val sweep = if (linha) 270f else 240f
-                if (linha) {
-                    val origin = Offset(size.width / 2f, size.width / 2f)
-                    drawCircle(accent.copy(alpha = .12f), 60f * unit, origin)
-                    repeat(13) { index ->
-                        val angle = Math.toRadians(135.0 + 22.5 * index)
-                        val direction = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
-                        drawLine(accent.copy(alpha = .5f), origin + direction * (93f * unit),
-                            origin + direction * (97f * unit), strokeWidth = unit, cap = StrokeCap.Round)
-                    }
+                val stroke = 12f * unit
+                val start = 135f
+                val sweep = 270f
+                val origin = Offset(size.width / 2f, size.width / 2f)
+                drawCircle(accent.copy(alpha = .12f), 60f * unit, origin)
+                repeat(13) { index ->
+                    val angle = Math.toRadians(135.0 + 22.5 * index)
+                    val direction = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
+                    drawLine(accent.copy(alpha = .5f), origin + direction * (93f * unit),
+                        origin + direction * (97f * unit), strokeWidth = unit, cap = StrokeCap.Round)
                 }
                 val inset = stroke / 2
                 val area = Size(size.width - stroke, size.width - stroke)
-                val style = if (negative && linha) Stroke(width = stroke, cap = StrokeCap.Butt,
+                val style = if (negative) Stroke(width = stroke, cap = StrokeCap.Butt,
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f * unit, 2f * unit)))
                     else Stroke(width = stroke, cap = StrokeCap.Round)
-                drawArc(if (negative && linha) accent.copy(alpha = .66f) else track, start, sweep, false, Offset(inset, inset), area, style = style)
+                drawArc(if (negative) accent.copy(alpha = .66f) else track, start, sweep, false, Offset(inset, inset), area, style = style)
                 if (!negative && progress.value > 0f) {
                     drawArc(accent, start, sweep * progress.value, false,
                         Offset(inset, inset), area, style = style)

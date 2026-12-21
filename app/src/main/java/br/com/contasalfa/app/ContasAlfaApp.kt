@@ -355,7 +355,7 @@ fun ContasAlfaApp(
                 }
             },
         ) { padding ->
-            val overlay = navigation.floating && showTabs
+            val overlay = navigation.floating && showTabs && route != AppTab.SHOPPING.route
             val bottom = padding.calculateBottomPadding()
             CompositionLocalProvider(
                 LocalHiddenTabs provides hiddenTabs,
