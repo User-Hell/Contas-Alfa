@@ -124,11 +124,14 @@ class PurchaseSimulatorScreenTest {
             assertEquals(ListStatus.CART, runBlocking { shopping.items.first().single { it.id == item.id }.status })
             compose.activityRule.scenario.recreate()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Detalhes do Produto").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithTag("tab-lists").assertIsSelected()
+            compose.onNodeWithTag("tab-lists").assertDoesNotExist()
             compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.CART } } }
             compose.onNodeWithText("A comprar").performScrollTo().performClick()
             compose.waitUntil(10_000) { runBlocking { shopping.items.first().any { it.id == item.id && it.status == ListStatus.OPEN } } }
             assertEquals(ListStatus.OPEN, runBlocking { shopping.items.first().single { it.id == item.id }.status })
+            compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("tab-lists").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithTag("tab-lists").assertIsSelected()
             assertEquals(before, runBlocking { app.financeRepository.observeTransactions(month).first() })
         } finally {
             runBlocking { shopping.delete(item) }
