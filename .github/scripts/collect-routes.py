@@ -27,7 +27,7 @@ with (out / "rotas.tsv").open("w") as table:
         path = out / f"route-{index}.png"
         path.write_bytes(png)
         print(path.name, route, sep="\t", file=table)
-if not {"115", "116", "120", "121", "122", "123", "124", *map(str, range(130, 142))}.issubset(images):
+if not {"143", "115", "116", "120", "121", "122", "123", "124", *map(str, range(130, 142))}.issubset(images):
     raise ValueError("Missing captures from route inventory")
 
 # An Android capture is evidence of a state, never a visual approval.
@@ -59,7 +59,8 @@ targets = {
     "gastos": "spending-analysis",
     "evolucao": "24-evolucao.png",
     "diagnostico": "monthly-diagnostics",
-    "habitos": "calendar-habits",
+    # Route 124 keeps the real data path. Route 143 uses the HTML sample times.
+    "habitos": "habits-html-clock",
     "planorealidade": "plan-comparison",
     "projecao": "tool-projection",
     "simulador": "general-simulator",

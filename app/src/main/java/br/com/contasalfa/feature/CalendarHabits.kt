@@ -178,14 +178,17 @@ internal fun HabitPanel(
     SectionCard {
         Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
         if (habits != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Dias com compras", style = MaterialTheme.typography.labelSmall)
-                    Text(habits.days.size.toString(), style = MaterialTheme.typography.titleMedium)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Total em compras", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(habits.total.total), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Dias com compras" to habits.days.size.toString(),
+                    "Total em compras" to formatMoney(habits.total.total)).forEach { (label, value) ->
+                    androidx.compose.material3.Surface(modifier = Modifier.weight(1f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelSmall)
+                            Text(value, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                 }
             }
         }
@@ -203,6 +206,8 @@ internal fun HabitPanel(
                 }
             }
         } else if (all != null) ArcanumEmptyMessage("Nenhuma compra neste recorte.")
+    }
+    SectionCard {
         if (weekday >= 0 || slot >= 0) TextButton(onClick = { weekday = -1; slot = -1 }) { Text("Limpar seleção") }
         CalendarFilterPicker("Dia da semana", weekday, listOf(-1 to "Todos") + weekNames.mapIndexed { i, label -> i to label }) { weekday = it }
         CalendarFilterPicker("Faixa de horário", slot, listOf(-1 to "Todas") + slotNames.mapIndexed { i, label -> i to label }) { slot = it }
@@ -219,7 +224,7 @@ internal fun HabitPanel(
             isError = threshold.isNotBlank() && thresholdCents == null,
         )
         Box {
-            TextButton(onClick = { categoriesExpanded = true }) { Text(category ?: "Todas as categorias") }
+            ArcanumActionRow(category ?: "Todas as categorias") { categoriesExpanded = true }
             androidx.compose.material3.DropdownMenu(categoriesExpanded, { categoriesExpanded = false },
                 Modifier.heightIn(max = 320.dp)) {
                 androidx.compose.material3.DropdownMenuItem(text = { Text("Todas as categorias") }, onClick = {
