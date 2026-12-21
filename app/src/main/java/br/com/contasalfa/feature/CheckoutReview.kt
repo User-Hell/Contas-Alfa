@@ -94,8 +94,15 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val installments = remember { saved.stringState("installments") }
     val interests = remember { saved.stringState("interests") }
     val goalAmounts = remember { saved.stringState("goalAmounts") }
-    var dateText by rememberSaveable { mutableStateOf(saved.optString("dateText", saved.optString("date").ifBlank { br.com.contasalfa.DemoEnvironment.today().toString() })) }
-    val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
+    var dateText by rememberSaveable {
+        val stored = saved.optString("dateText", saved.optString("date").ifBlank {
+            br.com.contasalfa.DemoEnvironment.today().toString()
+        })
+        mutableStateOf(runCatching { LocalDate.parse(stored).format(checkoutDisplayDate) }.getOrDefault(stored))
+    }
+    val date = runCatching {
+        if ('/' in dateText) LocalDate.parse(dateText, checkoutDisplayDate) else LocalDate.parse(dateText)
+    }.getOrNull()
     var cashMethod by rememberSaveable {
         mutableStateOf(CashMethod.entries.firstOrNull { it.name == saved.optString("cashMethod") } ?: CashMethod.PIX)
     }
@@ -121,7 +128,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         .put("selected", JSONObject(selected.entries.associate { it.key.toString() to it.value }))
         .put("prices", JSONObject(prices.entries.associate { it.key.toString() to it.value }))
         .put("freight", freight).put("discount", discount).put("cash", cash).put("record", record)
-        .put("dateText", dateText).put("cashMethod", cashMethod.name)
+        .put("dateText", date?.toString() ?: dateText).put("cashMethod", cashMethod.name)
         .put("date", date?.toString() ?: saved.optString("date").ifBlank { br.com.contasalfa.DemoEnvironment.today().toString() }).put("components", JSONArray(components.toList()))
         .put("selectedCards", JSONObject(selectedCards.toMap())).put("principals", JSONObject(principals.toMap()))
         .put("installments", JSONObject(installments.toMap())).put("interests", JSONObject(interests.toMap()))
@@ -604,7 +611,7 @@ private fun CheckoutDateField(text: String, date: LocalDate?, enabled: Boolean, 
                 val initial = date?.takeIf { it <= today } ?: today
                 val picker = DatePickerDialog(
                     context,
-                    { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).toString()) },
+                    { _, year, month, day -> onChange(LocalDate.of(year, month + 1, day).format(checkoutDisplayDate)) },
                     initial.year,
                     initial.monthValue - 1,
                     initial.dayOfMonth,
@@ -643,3 +650,6 @@ private fun PaymentSelector(label: String, enabled: Boolean, open: () -> Unit) {
         }
     }
 }
+
+private val checkoutDisplayDate = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu", java.util.Locale.ROOT)
+    .withResolverStyle(java.time.format.ResolverStyle.STRICT)

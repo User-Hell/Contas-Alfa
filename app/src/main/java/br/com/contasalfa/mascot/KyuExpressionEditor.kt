@@ -3,6 +3,7 @@ package br.com.contasalfa.mascot
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,7 +36,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     var mode by rememberSaveable(expression) { mutableStateOf(initial.mode) }
     var newLine by rememberSaveable(expression) { mutableStateOf("") }
     var expressionMenu by remember { mutableStateOf(false) }
-    var modeMenu by remember { mutableStateOf(false) }
+    var editingLine by rememberSaveable(expression) { mutableStateOf<Int?>(null) }
     var pendingExpression by remember { mutableStateOf<MascotExpression?>(null) }
     var phraseQuery by rememberSaveable(expression) { mutableStateOf("") }
     var visiblePhrases by rememberSaveable(expression) { mutableIntStateOf(8) }
@@ -102,18 +103,25 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                     }
                 }
             }
-            Text("Alternância", style = MaterialTheme.typography.labelLarge)
-            Box {
-                KyuDropdownButton(mode.label, true) { modeMenu = true }
-                DropdownMenu(modeMenu, { modeMenu = false }) {
-                    PhraseMode.entries.forEach { candidate ->
-                        DropdownMenuItem(text = { Text(candidate.label) }, onClick = {
-                            mode = candidate
-                            modeMenu = false
-                        })
-                    }
-                }
+            Text("Modo de alternância de frases", style = MaterialTheme.typography.labelMedium)
+            AlfaSegments(PhraseMode.entries.map { it.label }, mode.ordinal) {
+                mode = PhraseMode.entries[it]
             }
+            Text("Adicionar nova frase personalizada", style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(newLine, { newLine = it }, Modifier.weight(1f),
+                    placeholder = { Text("Ex.: Foco total nas metas!", style = MaterialTheme.typography.bodySmall) })
+                Button(enabled = newLine.isNotBlank(), onClick = {
+                    lines = ArrayList(lines).apply { add(newLine.trim()) }
+                    newLine = ""
+                    phraseQuery = ""
+                    visiblePhrases = maxOf(visiblePhrases, lines.size)
+                }) { Text("Adicionar") }
+            }
+        }
+        FinanceCard {
+            Text("Frases ativas", style = MaterialTheme.typography.titleMedium)
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(lines.getOrNull(preview) ?: "Usar comentário original",
                     Modifier.fillMaxWidth().padding(10.dp), style = MaterialTheme.typography.bodySmall)
@@ -139,37 +147,41 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
             Text("${matches.size} de ${lines.size} falas", style = MaterialTheme.typography.labelMedium)
             matches.take(visiblePhrases).forEach { (index, line) ->
-                Text("Fala ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                TextField(line, { value ->
-                    lines = ArrayList(lines).apply { set(index, value) }
-                }, Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodySmall,
-                    shape = MaterialTheme.shapes.medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton(onClick = { preview = index }, enabled = line.isNotBlank(),
-                        shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                        Text("Testar")
+                HorizontalDivider()
+                if (editingLine != index) {
+                    Text(line.ifBlank { "Editar frase" }, Modifier.fillMaxWidth()
+                        .clickable { editingLine = index }.padding(vertical = 11.dp),
+                        style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text("Fala ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                    TextField(line, { value ->
+                        lines = ArrayList(lines).apply { set(index, value) }
+                    }, Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodySmall,
+                        shape = MaterialTheme.shapes.medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(onClick = { preview = index }, enabled = line.isNotBlank(),
+                            shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                            Text("Testar")
+                        }
+                        FilledTonalButton(onClick = { mode = PhraseMode.FIXED; fixed = index; preview = index },
+                            enabled = line.isNotBlank() && !(mode == PhraseMode.FIXED && fixed == index),
+                            shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                            Text(if (mode == PhraseMode.FIXED && fixed == index) "Fixada" else "Fixar")
+                        }
+                        TextButton(onClick = {
+                            lines = ArrayList(lines).apply { removeAt(index) }
+                            fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+                            preview = fixed
+                            editingLine = null
+                        }) { Text("Remover") }
                     }
-                    FilledTonalButton(onClick = { mode = PhraseMode.FIXED; fixed = index; preview = index },
-                        enabled = line.isNotBlank() && !(mode == PhraseMode.FIXED && fixed == index),
-                        shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                        Text(if (mode == PhraseMode.FIXED && fixed == index) "Fixada" else "Fixar")
-                    }
-                    TextButton(onClick = {
-                        lines = ArrayList(lines).apply { removeAt(index) }
-                        fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-                        preview = fixed
-                    }) { Text("Remover") }
+                    TextButton(onClick = { editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
                 }
             }
             if (matches.size > visiblePhrases) {
                 TextButton(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
             }
             if (matches.isEmpty() && phraseQuery.isNotBlank()) Text("Nenhuma fala encontrada.")
-            OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text("Nova frase") })
-            TextButton(enabled = newLine.isNotBlank(), onClick = {
-                lines = ArrayList(lines).apply { add(newLine.trim()) }
-                newLine = ""
-            }) { Text("Adicionar frase") }
             if (lines.isEmpty()) Text("O Kyu usa o comentário original desta expressão.")
         }
         pendingExpression?.let { next ->
