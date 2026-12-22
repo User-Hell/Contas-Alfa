@@ -16,14 +16,14 @@ jobs:
   release:
     if: >-
       github.ref == 'refs/heads/fix/arcanum-r4-paletas' &&
-      github.event.before == '0374b22f20319b5fc5323aac0e88d69b1f746091' &&
-      github.event.head_commit.message == 'Valida e publica Arcanum 0.20.9 após ajustes nos dois testes restantes'
+      github.event.before == '3a7421f362a08b4f2ca692ea6ce4f08ec11df62a' &&
+      github.event.head_commit.message == 'Valida e publica Arcanum 0.20.9 com filtros acessíveis em Assinaturas'
     permissions:
       contents: write
     env:
       TAG: v0.20.9
       PREVIOUS_TAG: v0.20.8
-      APPROVED_PARENT: 0374b22f20319b5fc5323aac0e88d69b1f746091
+      APPROVED_PARENT: 3a7421f362a08b4f2ca692ea6ce4f08ec11df62a
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
