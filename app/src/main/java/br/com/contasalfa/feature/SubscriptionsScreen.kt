@@ -122,7 +122,7 @@ internal fun SubscriptionsScreen(
                                 Text(visible.size.toString(), style = MaterialTheme.typography.labelLarge,
                                     color = colors.onSurfaceVariant)
                             }
-                            FilterChipRow(listOf("Ativas", "Todas", "Encerradas"), setOf(filter), onSelect = { filter = it })
+                            AlfaSegments(listOf("Ativas", "Todas", "Encerradas"), filter) { filter = it }
                             if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma assinatura neste recorte.")
                             if (visible.isNotEmpty()) SectionCard {
                                 visible.forEachIndexed { index, item ->
