@@ -1,5 +1,7 @@
 package br.com.contasalfa.data
 
+import br.com.contasalfa.feature.revealControl
+
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -75,8 +77,11 @@ class ArcanumFeaturesTest {
         capture("calendario-agenda")
         compose.onNodeWithTag("calendar-mode-1").performScrollTo().performClick().assertIsSelected()
         await("Fluxo financeiro diário")
-        compose.onNodeWithTag("calendar-mode-2").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("calendar-mode-2").revealControl().performClick()
+        compose.onNodeWithTag("calendar-habits-heading").revealControl().assertIsSelected()
         await("Aquisições registradas em Compras, na data da aquisição.")
+        compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
+        compose.onNodeWithTag("calendar-mode-0").revealControl().assertIsSelected()
         compose.onNodeWithTag("calendar-mode-3").performScrollTo().performClick().assertIsSelected()
         await("Concentração de compromissos")
         capture("calendario-projecoes")
@@ -98,7 +103,7 @@ class ArcanumFeaturesTest {
             compose.onNodeWithTag("calendar-day-2").performScrollTo().assertIsDisplayed().performClick()
             compose.onNodeWithText(title).performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("Detalhes e pagamentos · $title").performScrollTo().performClick()
-            compose.onNodeWithText("Registrar quitação").performScrollTo().performClick()
+            compose.onNodeWithText("Registrar quitação").revealControl().performClick()
 
             compose.waitUntil(10_000) {
                 runBlocking { app.planningRepository.commitments(month).first().any { it.id == id && it.settled } }
@@ -152,6 +157,11 @@ class ArcanumFeaturesTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithContentDescription(pay).fetchSemanticsNodes().isEmpty()
             }
+            // Records and the plan editor are nested destinations without the tab bar.
+            compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("plan-open-records").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithContentDescription("Voltar").revealControl().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("tab-transactions").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("tab-transactions").performClick()
             await("Resultado das movimentações")
             val list = compose.onNodeWithTag("ledger-list")

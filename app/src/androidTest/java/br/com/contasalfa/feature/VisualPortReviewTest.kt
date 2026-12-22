@@ -292,9 +292,9 @@ class VisualPortReviewTest {
             compose.onNodeWithText("Filtros e ordenação").assertIsDisplayed()
             compose.onNodeWithText("Ver 6 produtos").assertIsDisplayed()
             captureArcanumRoute(131, "shopping-filters")
-            compose.onNodeWithTag("shopping-status-0").performClick()
+            compose.onNodeWithTag("shopping-status-0").revealControl().performClick()
             compose.onNodeWithText("Ver 11 produtos").assertIsDisplayed()
-            compose.onNodeWithText("Limpar").performClick()
+            compose.onNodeWithText("Limpar").revealControl().performClick()
             compose.onNodeWithText("Ver 6 produtos").assertIsDisplayed()
             compose.onNodeWithContentDescription("Fechar painel").performClick()
             compose.onNodeWithText("Gerenciar coleções").revealControl().performClick()
@@ -303,7 +303,7 @@ class VisualPortReviewTest {
             compose.onNodeWithContentDescription("Fechar painel").performClick()
             compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
             val view = compose.onNodeWithTag("shopping-view")
-            view.assertIsOff().performClick()
+            view.revealControl().assertIsOff().performClick()
             view.assertIsOn()
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText(products.first().name))
             capture("18-r5-grade")
@@ -328,7 +328,7 @@ class VisualPortReviewTest {
             capture("20-r5-carrinho")
             checkPalette("22-carbon-carrinho", "RESUMO · 2/2 SELECIONADOS")
             compose.runOnIdle { palette.value = br.com.contasalfa.app.CarbonAccent }
-            compose.onNodeWithText("Revisar e confirmar compra").performClick()
+            compose.onNodeWithText("Revisar e confirmar compra").revealControl().performClick()
             compose.onNodeWithText("Confirmação Combinada").assertIsDisplayed()
             captureArcanumRoute(142, "checkout-carbon-confirm")
             val saved = runBlocking { repo.items.first() }

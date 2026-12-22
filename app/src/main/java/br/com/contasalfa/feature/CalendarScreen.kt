@@ -120,7 +120,8 @@ internal fun CalendarScreen(
         val modules = rememberScreenModules("Panorama e filtros", "Calendário e eventos", "Próximos compromissos", "Sem dia de vencimento")
         modules.Header("Calendário financeiro") {
             if (habits) ReferenceHeader({ if (initialHabits && back != null) back() else view = 0 }, tools) {
-                Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
+                Text("Hábitos de consumo", Modifier.testTag("calendar-habits-heading").semantics { selected = view == 2 },
+                    style = MaterialTheme.typography.titleMedium)
             } else ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
         }
         if (editingFilters && (view == 0 || projections)) {

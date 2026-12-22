@@ -168,14 +168,14 @@ class FinancialScreensTest {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        compose.onNodeWithText("PERSONALIZAÇÃO").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Personalização (2)").performScrollTo().assertIsDisplayed()
         capture("ajustes")
         compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
-        compose.onNodeWithText("Criar backup").assertIsDisplayed()
-        compose.onNodeWithText("Restaurar").assertIsDisplayed()
+        compose.onNodeWithText("Criar backup").revealControl()
+        compose.onNodeWithText("Restaurar").revealControl()
         capture("backup")
         compose.runOnIdle { screen.value = 2 }
-        compose.onNodeWithText("Armazenamento").assertIsDisplayed()
+        compose.onNodeWithText("Armazenamento").revealControl()
         capture("armazenamento")
         compose.onNodeWithText("Gerenciar dados").revealControl()
     }
@@ -223,7 +223,7 @@ class FinancialScreensTest {
         }
         compose.onNodeWithText("Anual").revealControl().performClick()
         compose.onNodeWithText(formatMoney(active.annualCents + annual.annualCents)).revealControl()
-        compose.onNodeWithTag("subscription-cost-c").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("subscription-cost-c", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             .assertTextEquals(formatMoney(annual.annualCents))
         compose.onNodeWithText("Encerradas").performScrollTo().performClick()
         compose.onNodeWithText("Arquivo antigo").performScrollTo().assertIsDisplayed()
@@ -522,7 +522,7 @@ class FinancialScreensTest {
             effective.performScrollTo().assertIsDisplayed().performTextReplacement("300,00")
             assertEquals("300,00", effective.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
             partial.assertIsSelected()
-            compose.onNodeWithText("Registrar parcial").performScrollTo()
+            compose.onNodeWithText("Registrar parcial").revealControl()
                 .assertIsDisplayed().assertIsEnabled().performClick()
             waitForDial(70).performScrollTo().assertIsDisplayed()
             awaitAmount(50_000L)

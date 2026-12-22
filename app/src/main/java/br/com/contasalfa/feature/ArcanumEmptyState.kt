@@ -3,6 +3,7 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -102,7 +103,7 @@ internal fun ArcanumActionRow(label: String, onClick: () -> Unit) =
 @Composable
 internal fun ArcanumActionRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
+    Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().semantics { role = androidx.compose.ui.semantics.Role.Button },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         color = colors.surfaceContainerHigh, contentColor = colors.onSurface,
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
