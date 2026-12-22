@@ -16,6 +16,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -225,7 +228,11 @@ class FinancialScreensTest {
         compose.onNodeWithText(formatMoney(active.annualCents + annual.annualCents)).revealControl()
         compose.onNodeWithTag("subscription-cost-c", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             .assertTextEquals(formatMoney(annual.annualCents))
-        compose.onNodeWithText("Encerradas").performScrollTo().performClick()
+        compose.onNodeWithText("Ativas").assertIsSelected()
+        // Invoke the selectable chip itself inside the horizontal and vertical scroll containers.
+        compose.onNodeWithText("Encerradas").revealControl().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Encerradas").assertIsSelected()
+        compose.onNodeWithText("Ativas").assertIsNotSelected()
         compose.onNodeWithText("Arquivo antigo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Detalhes").performScrollTo().performClick()
         compose.onNodeWithText("Reativar assinatura").performScrollTo().assertIsDisplayed()

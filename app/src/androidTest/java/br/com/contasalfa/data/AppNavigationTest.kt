@@ -117,10 +117,15 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Situação financeira").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Situação financeira").assertIsDisplayed()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 }
-        val ledgerShortcut = compose.onNodeWithText("Ver extrato do mês")
-        ledgerShortcut.performScrollTo()
-        compose.waitUntil(10_000) { ledgerShortcut.isDisplayed() }
-        ledgerShortcut.performClick()
+        fun revealLedgerShortcut() {
+            // Returning from search restores the scroll position while the report reflows.
+            compose.waitUntil(10_000) {
+                compose.onNodeWithText("Ver extrato do mês").performScrollTo().isDisplayed()
+            }
+            compose.onNodeWithText("Ver extrato do mês").assertIsDisplayed()
+        }
+        revealLedgerShortcut()
+        compose.onNodeWithText("Ver extrato do mês").performClick()
         // The ledger composes the search field only after its data flow emits.
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isNotEmpty() &&
@@ -137,8 +142,8 @@ class AppNavigationTest {
             compose.onAllNodesWithText("Ver extrato do mês").fetchSemanticsNodes().size == 1 &&
                 compose.onAllNodesWithTag("report-ledger-detail").fetchSemanticsNodes().isEmpty()
         }
-        ledgerShortcut.performScrollTo()
-        compose.waitUntil(10_000) { ledgerShortcut.isDisplayed() }
+        compose.waitUntil(10_000) { compose.onNodeWithTag("analysis-screen").isDisplayed() }
+        revealLedgerShortcut()
         compose.onNodeWithText("Situação financeira").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         compose.onNodeWithTag("tab-monthly-overview").assertIsSelected()
