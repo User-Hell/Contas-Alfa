@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as PilotIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -15,7 +17,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -67,15 +68,15 @@ internal fun FixedRealizationHistory(
             val period = YearMonth.of(year, focus)
             FinanceCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Histórico de recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    DetailLabel(PilotIcons.Repeat, "Histórico de recorrências", Modifier.weight(1f))
                     androidx.compose.material3.FilledTonalButton(onClick = onBack) { Text("Voltar a Fixos") }
                 }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(enabled = year > 1 || focus > 1, onClick = {
+                PanelAction(enabled = year > 1 || focus > 1, onClick = {
                     if (focus == 1) { focus = 12; year-- } else focus--
                 }) { Text("Mês anterior") }
                 Text(monthLabel(period), style = MaterialTheme.typography.labelMedium)
-                TextButton(enabled = period < br.com.contasalfa.DemoEnvironment.month(), onClick = {
+                PanelAction(enabled = period < br.com.contasalfa.DemoEnvironment.month(), onClick = {
                     if (focus == 12) { focus = 1; year++ } else focus++
                 }) { Text("Mês seguinte") }
             }
@@ -113,7 +114,7 @@ internal fun FixedRealizationHistory(
         }
         AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
         Box {
-            TextButton(onClick = { choosing = true }) {
+            PanelAction(onClick = { choosing = true }) {
                 Text(candidates.firstOrNull { it.fixedId == fixedId }?.name ?: "Todas as recorrências")
             }
             DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
@@ -176,7 +177,7 @@ internal fun FixedRealizationHistory(
             totals.byMonth.toSortedMap(compareByDescending { it }).forEach { (month, entries) ->
                 SectionCard {
                     val expanded = selectedMonth == month
-                    TextButton(onClick = { selection = if (expanded) 0 else month.monthValue }) {
+                    PanelAction(onClick = { selection = if (expanded) 0 else month.monthValue }) {
                         Text("${monthLabel(month)} · ${formatMoney(totals.monthly.getValue(month))}")
                     }
                     if (expanded) entries.forEach { row ->

@@ -13,3 +13,10 @@ plano-140
 13-r5-home
 14-r5-analises
 reserva
+rev2-ajustes
+rev2-extrato-editor
+rev2-extrato-filtros
+reserva-menu
+calendario
+simulador
+aquisicoes

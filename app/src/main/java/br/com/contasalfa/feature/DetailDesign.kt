@@ -137,3 +137,14 @@ internal fun AllocationStrip(fraction: Float, accent: Color) {
         }
     }
 }
+
+@Composable
+internal fun PanelAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit) {
+    val palette = MaterialTheme.colorScheme
+    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = palette.primary.copy(alpha = .10f), contentColor = palette.onSurface),
+        content = content)
+}

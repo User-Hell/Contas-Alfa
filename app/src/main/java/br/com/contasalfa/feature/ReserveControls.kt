@@ -99,8 +99,8 @@ internal fun ReserveBar(title: String, back: () -> Unit, help: String? = null,
 
 @Composable
 internal fun ReserveAdjust(label: String, click: () -> Unit) {
-    TextButton(onClick = click, modifier = Modifier.semantics { contentDescription = label }) {
-        Text("Ajustar ›", style = MaterialTheme.typography.labelMedium)
+    PanelAction(onClick = click, modifier = Modifier.semantics { contentDescription = label }) {
+        DetailLabel(br.com.contasalfa.app.ArcanumLineIcons.Sliders, "Ajustar ›")
     }
 }
 

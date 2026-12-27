@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as PilotIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -178,10 +180,10 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     val active = slice.entries.filterNot { it.reversed }
                     val total = active.sumOf { it.total }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Comprados", style = MaterialTheme.typography.headlineSmall)
+                    DetailLabel(PilotIcons.Cart, "Comprados")
                     FinanceCard {
-                        Text(collection?.name ?: "TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
-                        Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+                        Reading(PilotIcons.Cash, collection?.name ?: "TOTAL ADQUIRIDO", formatMoney(total))
+                        ReceiptRule()
                         val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${active.sumOf { it.productCosts.size.coerceAtLeast(1) }} produtos", style = MaterialTheme.typography.bodySmall)
@@ -252,7 +254,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                 ) else MaterialTheme.colorScheme.primary)
                         }
                         OverviewLine("Ticket médio", "", formatMoney(total / active.size.coerceAtLeast(1)))
-                        TextButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
+                        PanelAction(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
                             Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
                         }
                     }

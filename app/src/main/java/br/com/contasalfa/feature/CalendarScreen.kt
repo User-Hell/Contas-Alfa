@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as PilotIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -256,7 +258,7 @@ internal fun CalendarScreen(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Calendário financeiro", style = MaterialTheme.typography.labelLarge)
+                                    DetailLabel(PilotIcons.Calendar, "Calendário financeiro")
                                     if (view == 0 || projections) Text(
                                         cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -290,7 +292,7 @@ internal fun CalendarScreen(
                                     item.events.asSequence().filter { it.scheduleAmount().due > 0L }.map { item.date to it }
                                 }.take(4).toList()
                                 if (upcoming.isNotEmpty()) {
-                                    Text("Próximos compromissos", style = MaterialTheme.typography.titleMedium)
+                                    DetailLabel(PilotIcons.Repeat, "Próximos compromissos")
                                     upcoming.forEach { (date, event) ->
                                         Surface(onClick = { onOpenEvent(event.source) }, color = MaterialTheme.colorScheme.surface,
                                             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
@@ -336,23 +338,18 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), color = lerp(colors.surface, colors.surfaceVariant, .43f),
         shape = MaterialTheme.shapes.large) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(shape = CircleShape, color = colors.primary.copy(alpha = .10f)) {
-                    Text("Panorama do mês", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium, color = colors.primary)
-                }
-                Text(calendar.projectionBase?.cents?.let(::formatMoney) ?: "—",
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Recebido: ${formatMoney(income)}", style = MaterialTheme.typography.bodySmall, color = AlfaTokens.Income)
-                Text("Em aberto: ${formatMoney(pending)}", style = MaterialTheme.typography.bodySmall, color = colors.tertiary)
-                if (obligations.isNotEmpty()) {
-                    val paid = obligations.count { it.remainingCents == 0L }
-                    Text("$paid de ${obligations.size} compromissos pagos", style = MaterialTheme.typography.labelSmall)
-                }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Reading(PilotIcons.Calendar, "Panorama do mês", calendar.projectionBase?.cents?.let(::formatMoney) ?: "—")
+            ReceiptRule()
+            ReadingPair({
+                DetailLabel(PilotIcons.Trend, "Recebido: ${formatMoney(income)}")
+            }, {
+                DetailLabel(PilotIcons.Repeat, "Em aberto: ${formatMoney(pending)}")
+            })
+            if (obligations.isNotEmpty()) {
+                val paid = obligations.count { it.remainingCents == 0L }
+                AllocationStrip(paid.toFloat() / obligations.size, colors.primary)
+                Text("$paid de ${obligations.size} compromissos pagos", style = DetailCaption)
             }
         }
     }
@@ -438,7 +435,7 @@ private fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (Calend
         return
     }
     OverviewLine(event.title, detail, formatMoney(event.amountCents))
-    TextButton(
+    PanelAction(
         onClick = { onOpenEvent(event.source) },
         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$action · ${event.title}" },
     ) { Text(action) }

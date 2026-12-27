@@ -303,7 +303,7 @@ internal fun SettingsScreen(
             if (visible.isNotEmpty()) {
                 hasMatches = true
                 panels.Block(group) {
-                    Text("$name (${visible.size})", color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    DetailLabel(visible.first().icon, "$name (${visible.size})", ink = foreground)
                     Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 14.dp)) {
                             visible.forEachIndexed { index, item ->
@@ -363,10 +363,10 @@ internal fun SettingsScreen(
                 }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                    PanelAction(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
                         enabled = financialMonthStart > 1) { Text("−") }
                     Text("Início no dia $financialMonthStart")
-                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                    PanelAction(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
                         enabled = financialMonthStart < 31) { Text("+") }
                 }
             }
@@ -390,9 +390,14 @@ private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, 
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = item.open)
         .heightIn(min = 48.dp).padding(top = if (first) 2.dp else 11.dp, bottom = if (last) 2.dp else 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(shape = RoundedCornerShape(12.dp), color = item.accent.copy(alpha = .12f)) {
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                Icon(item.icon, null, Modifier.size(19.dp), tint = tint)
+            }
+        }
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = foreground, fontSize = 13.5.sp, lineHeight = 18.sp)
-            Text(item.detail, color = muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+            Text(item.title, color = foreground, style = MaterialTheme.typography.titleSmall)
+            Text(item.detail, color = muted, style = DetailCaption)
         }
         item.indicator?.let { active -> Switch(checked = active, onCheckedChange = null) }
         item.badge?.let { badge ->

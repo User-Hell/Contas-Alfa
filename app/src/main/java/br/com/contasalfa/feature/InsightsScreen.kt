@@ -515,7 +515,7 @@ internal fun InsightsScreen(
                         else androidx.compose.ui.graphics.lerp(colors.surface, colors.error, .08f)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Despesas realizadas", color = colors.error, style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(budget.cashExpenseCents), style = MaterialTheme.typography.headlineMedium)
+                        Text(formatMoney(budget.cashExpenseCents), style = DetailNumber)
                         Text("${insights.recordedExpenses} movimentações no mês", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -580,8 +580,7 @@ internal fun InsightsScreen(
                             val visible = ranked.take(10)
                             val curve = visible.runningFold(0L) { sum, entry -> sum + entry.cents }.drop(1)
                             val focus = selected ?: ranked.first()
-                            Text("Total de despesas", style = MaterialTheme.typography.labelMedium)
-                            Text(formatMoney(total), style = MaterialTheme.typography.headlineLarge)
+                            Reading(DetailIcons.Cash, "Total de despesas", formatMoney(total), MaterialTheme.colorScheme.onSurface)
                             Text(if (ranked.size > 10) "Participação acumulada · 10 maiores" else "Participação acumulada",
                                 style = MaterialTheme.typography.labelMedium)
                             ExpenseCurve(curve, total, visible.indexOf(focus)) { select(visible[it].category) }
@@ -981,7 +980,7 @@ private fun WeeklySpendingPace(
             }
         }
         Text("Acumulado até ${week[dayIndex].date.format(dateFormat)}", style = MaterialTheme.typography.labelMedium)
-        Text(formatMoney(current), style = MaterialTheme.typography.headlineMedium)
+        Text(formatMoney(current), style = DetailNumber)
         if (prior != null) {
             val delta = current - prior
             Text("${if (delta > 0) "+" else ""}${formatMoney(delta)} frente à semana anterior",

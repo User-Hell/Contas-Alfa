@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as PilotIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.clickable
@@ -23,7 +25,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Checkbox
 import br.com.contasalfa.finance.parseMoney
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,21 +78,21 @@ internal fun HistoryScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextButton(onClick = { onMonthChange(month.minusMonths(1)) }) { Text("Anterior") }
+            PanelAction(onClick = { onMonthChange(month.minusMonths(1)) }) { Text("Anterior") }
             Text(
                 monthLabel(month),
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium,
             )
-            TextButton(
+            PanelAction(
                 onClick = { onMonthChange(month.plusMonths(1)) },
                 enabled = month < latestMonth,
             ) { Text("Próximo") }
         }
         }
         if (recentMonths.isNotEmpty()) FinanceCard(compact = true) {
-            Text("Evolução e comparação", style = MaterialTheme.typography.titleMedium)
+            DetailLabel(PilotIcons.Trend, "Evolução e comparação")
             val series = recentMonths.filter { it.month <= month }.sortedBy { it.month }.takeLast(6)
                 .map { it.month to calculateMonthlyBudget(it, today).realBalanceCents }
             ReferenceBalanceTrace(series.map { it.second }, "Saldo real por mês")
@@ -248,7 +249,7 @@ private fun MonthlyClosingCard(
         Text("Fechamento mensal", style = MaterialTheme.typography.titleMedium)
         if (closing.original == null) {
             Text("O planejamento original deste mês ainda não foi registrado.")
-            TextButton(onClick = onCapturePlan, enabled = !saving) {
+            PanelAction(onClick = onCapturePlan, enabled = !saving) {
                 Text("Registrar plano atual como original")
             }
         } else {

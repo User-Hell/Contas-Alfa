@@ -347,7 +347,7 @@ fun TransactionsScreen(
                                     }
                                     Text("Filtros", Modifier.padding(start = 6.dp))
                                 }
-                                if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
+                                if (filtering) PanelAction(onClick = clearFilters) { DetailLabel(ArcanumLineIcons.Erase, "Limpar filtros") }
                                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                                 Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
                             }
@@ -456,7 +456,7 @@ private fun LedgerFilterSheet(
                 .padding(horizontal = AlfaTokens.ScreenPadding)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Filtrar lançamentos", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    DetailLabel(ArcanumLineIcons.Sliders, "Filtrar lançamentos", Modifier.weight(1f))
                     androidx.compose.material3.OutlinedButton(contentPadding = PaddingValues(horizontal = 10.dp), onClick = {
                         selectedType = LedgerFilterType.ALL
                         selectedCategory = null
@@ -708,7 +708,11 @@ private fun LedgerFilterGroup(title: String? = null, content: @Composable () -> 
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+            if (title != null) DetailLabel(when (title) {
+                "Período" -> ArcanumLineIcons.Calendar
+                "Tipos" -> ArcanumLineIcons.Swap
+                else -> ArcanumLineIcons.List
+            }, title, ink = MaterialTheme.colorScheme.primary)
             content()
         }
     }

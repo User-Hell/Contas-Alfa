@@ -258,11 +258,12 @@ internal fun ReferenceHeader(
     val menu = tools ?: LocalToolsMenu.current
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
-    val day = !dark && swatch != null
-    val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
-    val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)
-    val controlTint = if (day) swatch!!.accent else ink
-    val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
+    val colors = MaterialTheme.colorScheme
+    val day = !br.com.contasalfa.app.LocalAlfaDark.current
+    val tone = if (day) colors.surface else colors.background
+    val ink = if (day) colors.onSurface else colors.onBackground
+    val controlTint = if (day) colors.primary else ink
+    val edge = if (day) colors.outlineVariant else ink.copy(alpha = .16f)
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
         Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
             border = BorderStroke(1.dp, edge)) {

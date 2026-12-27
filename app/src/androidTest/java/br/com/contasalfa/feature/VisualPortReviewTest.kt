@@ -86,6 +86,55 @@ class VisualPortReviewTest {
         }
     }
 
+    @Test fun pilotDestinations() {
+        val app = compose.activity.application as ContasAlfaApplication
+        org.junit.Assume.assumeTrue(app.packageName == "br.com.contasalfa.cadastros.test" &&
+            InstrumentationRegistry.getArguments().getString("visualFixture") == "disposable")
+        runBlocking { VisualScene.populate(app) }
+        lateinit var controller: androidx.navigation.NavHostController
+        showContent {
+            val nav = androidx.navigation.compose.rememberNavController()
+            androidx.compose.runtime.SideEffect { controller = nav }
+            ContasAlfaTheme(dark = false, seed = br.com.contasalfa.app.DefaultAccent) {
+                br.com.contasalfa.app.ContasAlfaApp(nav = nav)
+            }
+        }
+        fun awaitLabel(label: String) {
+            compose.waitUntil(20000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+        }
+        fun open(path: String) {
+            compose.runOnIdle { controller.navigate(path) { popUpTo(controller.graph.startDestinationId) } }
+            compose.waitForIdle()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("tab-lists").performClick()
+        compose.onNodeWithContentDescription("Abrir menu Ferramentas").assertIsDisplayed().performClick()
+        awaitLabel("Reserva")
+        compose.onNodeWithText("Reserva").performScrollTo().assertIsDisplayed().performClick()
+        awaitLabel("Autonomia estimada")
+        compose.runOnIdle { check(controller.currentDestination?.route == "emergency-reserve") }
+        compose.onNodeWithContentDescription("Ocultar saldo").assertIsDisplayed()
+        capture("reserva-menu")
+        if (InstrumentationRegistry.getArguments().getString("pilot") == "after") {
+            compose.onNodeWithText("Reserva").assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("Ocultar saldo").performClick()
+        compose.onNodeWithContentDescription("Mostrar saldo").assertIsDisplayed().performClick()
+        open("calendar")
+        compose.onNodeWithTag("calendar-day-18").performScrollTo().performClick()
+        capture("calendario")
+        open("general-simulator")
+        awaitLabel("Abrir")
+        compose.onNodeWithText("Abrir").performScrollTo().performClick()
+        awaitLabel("Impacto líquido")
+        compose.onNodeWithText("Simulador financeiro").performScrollTo()
+        capture("simulador")
+        open("acquisition-history")
+        awaitLabel("Comprados")
+        capture("aquisicoes")
+    }
+
     @Test fun graphFamilies() {
         showContent {
             ContasAlfaTheme { ChartPreviewScreen(MonthlyLedger(tx, emptyList(), summary)) {} }

@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as PilotIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -152,8 +154,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     Text("Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
-                        TextButton(enabled = !busy, onClick = {
+                        PanelAction(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
+                        PanelAction(enabled = !busy, onClick = {
                             val copy = scenario.copy(id = UUID.randomUUID().toString(), name = "${scenario.name} (cópia)")
                             persist { store.save(copy); resetHypothesis(); selected = copy.id }
                         }) { Text("Duplicar") }
@@ -177,27 +179,24 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         selected = null
                     }) { Text("Cenários (${scenarios.size})") }
                 }
-                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.background) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Original (${months.size}m)", style = MaterialTheme.typography.labelSmall)
-                            Text(totals?.originalCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleSmall)
-                        }
-                        Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                            Text("Simulado (${months.size}m)", style = MaterialTheme.typography.labelSmall)
-                            Text(totals?.simulatedCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                }
-                OverviewLine("Impacto líquido", active.name, totals?.impactCents()?.let(::formatMoney) ?: "Sem base")
+                Reading(PilotIcons.Swap, "Impacto líquido", totals?.impactCents()?.let(::formatMoney) ?: "Sem base")
+                DetailTag(active.name, colors.primary)
+                ReceiptRule()
+                ReadingPair({
+                    DetailLabel(PilotIcons.Chart, "Original (${months.size}m)")
+                    Text(totals?.originalCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleMedium)
+                }, {
+                    DetailLabel(PilotIcons.Trend, "Simulado (${months.size}m)")
+                    Text(totals?.simulatedCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleMedium)
+                })
             }
             SectionCard {
-                Text("Trajetória Original × Simulada", style = MaterialTheme.typography.titleMedium)
+                DetailLabel(PilotIcons.Trend, "Trajetória Original × Simulada")
                 ScenarioImpactChart(active, months)
             }
             SectionCard {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Hipóteses do cenário", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    DetailLabel(PilotIcons.Sliders, "Hipóteses do cenário", Modifier.weight(1f))
                     androidx.compose.material3.FilledTonalButton(enabled = !busy && !editorOpen, onClick = { addingHypothesis = true }) {
                         Text("+ Nova hipótese")
                     }
@@ -233,7 +232,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 color = lerp(colors.surfaceContainer, colors.primary, .09f),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(active.name, style = MaterialTheme.typography.headlineSmall)
+                    DetailLabel(PilotIcons.List, active.name)
                     Text("Referência v${active.referenceVersion} · ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.labelMedium)
                     val current = currentReference
@@ -248,14 +247,14 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
+                PanelAction(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
                 TextButton(enabled = !busy && currentReference != null, onClick = {
                     currentReference?.let { fresh -> persist { store.reviseReference(active.id, fresh) } }
                 }) { Text("Atualizar referência") }
             }
             if (active.previousReferences.isNotEmpty()) {
                 SectionCard {
-                    TextButton(onClick = { revisionsExpanded = !revisionsExpanded }) { Text("Revisões da referência") }
+                    PanelAction(onClick = { revisionsExpanded = !revisionsExpanded }) { Text("Revisões da referência") }
                     if (revisionsExpanded) {
                         active.previousReferences.forEachIndexed { index, reference ->
                             TextButton(onClick = { shownRevision = index }) {
@@ -277,7 +276,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             }
             Row {
-                TextButton(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
+                PanelAction(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
                 TextButton(enabled = !busy, onClick = { action = "delete" }) { Text("Excluir cenário") }
             }
             if (action != null) {
@@ -372,15 +371,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             } else if (editing == null && months.isNotEmpty()) {
                 androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
                 if (active.reference.officialSources.isNotEmpty()) {
-                    TextButton(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
+                    PanelAction(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
                 }
                 if (active.reference.cardBills.isNotEmpty()) {
                     androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
                 }
             }
             if (editingIndex == null && purchaseEditing == null && advanceEditing == null && sourceEditing == null && months.isNotEmpty()) {
-                TextButton(enabled = !busy, onClick = { addingHypothesis = true }) { Text("Nova hipótese") }
-                TextButton(enabled = !busy, onClick = { editingIndex = -1 }) { Text("Hipótese recorrente ou avançada") }
+                PanelAction(enabled = !busy, onClick = { addingHypothesis = true }) { Text("Nova hipótese") }
+                PanelAction(enabled = !busy, onClick = { editingIndex = -1 }) { Text("Hipótese recorrente ou avançada") }
             }
             if (addingHypothesis) {
                 var lastIndex by rememberSaveable(active.id) { mutableIntStateOf(-1) }

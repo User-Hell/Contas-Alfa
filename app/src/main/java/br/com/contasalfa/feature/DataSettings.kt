@@ -176,10 +176,10 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
                     }
                     Text("Próxima data elegível · ${automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
-                    TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                    PanelAction(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
                         Text("Trocar pasta")
                     }
-                    TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
+                    PanelAction(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
                         Text("Retenção · ${automatic.retention} cópias gerenciadas")
                     }
                 }
@@ -202,7 +202,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     HorizontalDivider()
                     BackupHistoryRow(entry.kind.label, dates.format(Instant.ofEpochMilli(entry.dateMillis)))
                 }
-                if (history.size > 3) TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
+                if (history.size > 3) PanelAction(onClick = { showHistory = true }) { Text("Histórico de backup") }
             }
         } else {
             DataPanel("Armazenamento") {
@@ -214,7 +214,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         Triple("Cache", storage.cache, androidx.compose.ui.graphics.Color(0xFFD49429)))
                     val total = entries.sumOf { it.second }
                     Text(android.text.format.Formatter.formatShortFileSize(context, total),
-                        style = MaterialTheme.typography.headlineSmall)
+                        style = DetailNumber)
                     if (total > 0) Row(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape)) {
                         entries.forEach { (_, bytes, color) ->
                             if (bytes > 0) Box(Modifier.weight((bytes.toDouble() / total).toFloat()).fillMaxHeight().background(color))

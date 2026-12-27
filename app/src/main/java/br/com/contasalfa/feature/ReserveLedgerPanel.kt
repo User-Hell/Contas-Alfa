@@ -417,32 +417,32 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             primaryLabel = "Configurar reserva", onPrimary = { error = null; editorId = EMERGENCY_RESERVE_ID })
     }
     if (emergencyOnly && reserve != null) {
-        val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
         var more by rememberSaveable { mutableStateOf(false) }
         var hidden by rememberSaveable { mutableStateOf(false) }
-        ReserveBar("Reserva", { dispatcher?.onBackPressed() }) {
-            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { hidden = !hidden }, modifier = Modifier.size(36.dp)) {
-                val ink = androidx.compose.material3.LocalContentColor.current
-                val label = if (hidden) "Mostrar saldo" else "Ocultar saldo"
-                androidx.compose.foundation.Canvas(Modifier.size(19.dp, 13.dp).semantics { contentDescription = label }) {
-                    drawOval(ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-                    drawCircle(ink, size.height / 4)
-                    if (hidden) drawLine(ink, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width,size.height), 2.dp.toPx())
-                }
-            }
-            Box {
-                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { more = true }, modifier = Modifier.size(36.dp)) { Text("•••") }
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    DropdownMenuItem(text = { Text("Editar") }, onClick = { more = false; error = null; editorId = reserve.account.id })
-                    DropdownMenuItem(text = { Text("Ver movimentações") }, onClick = { more = false; showHistory = true })
-                }
-            }
-        }
         val progress = goalOverview(listOf(reserve.savedCents to reserve.account.targetCents))
         ProtectionPanel {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DetailLabel(DetailIcons.Shield, "SUA SEGURANÇA FINANCEIRA", Modifier.weight(1f))
+                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { hidden = !hidden }, modifier = Modifier.size(48.dp)) {
+                    val ink = androidx.compose.material3.LocalContentColor.current
+                    val label = if (hidden) "Mostrar saldo" else "Ocultar saldo"
+                    androidx.compose.foundation.Canvas(Modifier.size(19.dp, 13.dp).semantics { contentDescription = label }) {
+                        drawOval(ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                        drawCircle(ink, size.height / 4)
+                        if (hidden) drawLine(ink, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width,size.height), 2.dp.toPx())
+                    }
+                }
+                Box {
+                    androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { more = true }, modifier = Modifier.size(48.dp)) { Text("•••", Modifier.semantics { contentDescription = "Opções da reserva" }) }
+                    DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        DropdownMenuItem(text = { Text("Editar") }, onClick = { more = false; error = null; editorId = reserve.account.id })
+                        DropdownMenuItem(text = { Text("Ver movimentações") }, onClick = { more = false; showHistory = true })
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DetailLabel(DetailIcons.Shield, "SUA SEGURANÇA FINANCEIRA")
                     Text(if (hidden) "••••" else formatMoney(reserve.savedCents), style = DetailNumber)
                     Text("de ${formatMoney(reserve.account.targetCents)} · ${progress.percent}%",
                         style = MaterialTheme.typography.labelLarge)
@@ -1170,8 +1170,9 @@ internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) 
     var expanded by rememberSaveable { mutableStateOf(false) }
     ReferenceHeader(back, null) {
         val ink = androidx.compose.material3.LocalContentColor.current
-        TextButton(onClick = { expanded = !expanded }) {
-            Text(when (title) { "Reserva de emergência" -> "Reserva"; "Detalhes da meta" -> "Detalhes da Meta"; else -> title }, style = MaterialTheme.typography.titleMedium, color = ink)
+        androidx.compose.material3.Surface(onClick = { expanded = !expanded }, shape = RoundedCornerShape(16.dp),
+            color = ink.copy(alpha = .08f), contentColor = ink) {
+            DetailLabel(DetailIcons.Calendar, when (title) { "Reserva de emergência" -> "Reserva"; "Detalhes da meta" -> "Detalhes da Meta"; else -> title }, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp))
         }
     }
     if (expanded) MonthPill(month, true, change)

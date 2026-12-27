@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as PilotIcons
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
@@ -175,8 +177,8 @@ internal fun TransactionEditorScreen(
                 type == TransactionType.INCOME -> "Nova receita"
                 else -> "Novo gasto"
             }
-            Text(heading, Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
-                style = MaterialTheme.typography.titleLarge)
+            DetailLabel(if (id != null) PilotIcons.Edit else PilotIcons.Cash, heading,
+                Modifier.align(Alignment.Center).padding(horizontal = 48.dp))
             IconButton(onClick = onCancel, enabled = !saving, modifier = Modifier.align(Alignment.CenterEnd)) {
                 Icon(Icons.Outlined.Close, "Fechar lançamento")
             }
@@ -256,8 +258,8 @@ internal fun TransactionEditorScreen(
                 if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
                     leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(24.dp)) },
                     label = { Text(if (purchase == today) "Hoje" else date) })
-                TextButton(onClick = { details = !details }, enabled = !saving) {
-                    Text(if (details) "Ocultar detalhes" else "Detalhes")
+                PanelAction(onClick = { details = !details }, enabled = !saving) {
+                    DetailLabel(PilotIcons.Sliders, if (details) "Ocultar detalhes" else "Detalhes")
                 }
             }
             if (id == null && type == TransactionType.EXPENSE) {
@@ -300,10 +302,14 @@ internal fun TransactionEditorScreen(
             purchase != null && count != null && (total ?: 0L) >= count) {
             Text(if (saving) "Salvando" else "Salvar")
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
-            if (onDelete != null) TextButton(onClick = { delete = true }, enabled = !saving,
-                modifier = Modifier.testTag("ledger-editor-delete")) { Text("Excluir") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PanelAction(onClick = onCancel, modifier = Modifier.weight(1f), enabled = !saving) {
+                DetailLabel(PilotIcons.Close, "Cancelar")
+            }
+            if (onDelete != null) OutlinedButton(onClick = { delete = true }, enabled = !saving,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("ledger-editor-delete")) {
+                DetailLabel(PilotIcons.Trash, "Excluir", ink = MaterialTheme.colorScheme.error)
+            }
         }
     }
     if (chooseCard) ArcanumSheet(
@@ -374,19 +380,19 @@ private fun AmountField(
     BasicTextField(
         value = value,
         onValueChange = { amount.value = it },
-        textStyle = AlfaTokens.Number.copy(color = tint, fontSize = 42.sp),
+        textStyle = DetailNumber.copy(color = tint),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
             Surface(
                 shape = AlfaTokens.Card,
                 color = MaterialTheme.colorScheme.surface,
             ) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("R$ ", style = AlfaTokens.Number.copy(fontSize = 42.sp), color = tint)
+                Text("R$ ", style = DetailNumber, color = tint)
                 Box {
-                    if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 42.sp),
+                    if (value.isEmpty()) Text("0,00", style = DetailNumber,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     field()
                 }

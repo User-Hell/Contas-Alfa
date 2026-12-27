@@ -95,7 +95,7 @@ internal data class NavigationOptions(
 internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: Boolean = false, onSelect: (AppTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val swatch = LocalReferenceSwatch.current
-    val day = swatch != null && !LocalAlfaDark.current && !(active == AppTab.SHOPPING && swatch.seed == CarbonAccent)
+    val day = !LocalAlfaDark.current && !(active == AppTab.SHOPPING && swatch?.seed == CarbonAccent)
     val bar = if (day) colors.surface else swatch?.night ?: colors.background
     val activeFill = if (day) colors.primary else swatch?.signal ?: colors.primary
     // The shopping frame reserves its own bottom rail even in floating mode.
