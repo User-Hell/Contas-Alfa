@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.compose.foundation.layout.padding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -223,7 +225,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Metas", style = MaterialTheme.typography.headlineLarge)
+                DetailLabel(DetailIcons.Target, "Metas", ink = MaterialTheme.colorScheme.primary)
                 Text("${activeGoals.size} ativas · Livre ${formatMoney(freeReserveCash(budget))}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -247,17 +249,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     .map { it.cents }).net
             }
             val income = br.com.contasalfa.app.incomeAccent()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(selectedGoal?.account?.name ?: "Total reservado", Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall)
-                if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
-                Text("${summary.percent}%", color = income, style = MaterialTheme.typography.titleSmall)
-            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f, fill = false))
-                Text("de ${formatMoney(summary.target)}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GoalDial(limitUsageRatio(summary.saved, summary.target), "${summary.percent}%", MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(selectedGoal?.account?.name ?: "Total reservado", style = DetailCaption)
+                    Text(formatMoney(summary.saved), style = DetailNumber)
+                    Text("de ${formatMoney(summary.target)}", style = DetailCaption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) {
+                        DetailLabel(DetailIcons.Back, "Ver geral")
+                    }
+                }
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -597,7 +600,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                                     }
                                 }
                             }
-                            Text(account.name, fontSize = 19.sp, lineHeight = 23.sp,
+                            Text(account.name, fontSize = 17.sp, lineHeight = 22.sp,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         }
                         Box {
@@ -624,20 +627,20 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         }
 
                     }
-                    Text(formatMoney(detail.savedCents), style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Objetivo · ${formatMoney(account.targetCents)}", Modifier.weight(1f),
-                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        Text("${total.percent}%", color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        GoalDial(limitUsageRatio(detail.savedCents, account.targetCents), "${total.percent}%", accent)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(formatMoney(detail.savedCents), style = DetailNumber)
+                            Text("Objetivo · ${formatMoney(account.targetCents)}", style = DetailCaption,
+                                color = colors.onSurfaceVariant)
+                        }
                     }
-                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(colors.surfaceVariant)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(limitUsageRatio(detail.savedCents, account.targetCents).coerceIn(0f, 1f))
-                            .background(accent, RoundedCornerShape(50)))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Restante ${formatMoney(total.remaining)}", fontSize = 12.sp)
-                        Text("Plano " + if (account.monthlyCents > 0L) formatMoney(account.monthlyCents) + "/mês" else "—", fontSize = 12.sp)
+                    ReceiptRule()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DetailLabel(DetailIcons.Target, "Restante ${formatMoney(total.remaining)}", Modifier.weight(1f))
+                        DetailLabel(DetailIcons.Repeat, "Plano " + if (account.monthlyCents > 0L)
+                            formatMoney(account.monthlyCents) + "/mês" else "—", Modifier.weight(1f))
                     }
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("+ Guardar", "− Retirar").forEachIndexed { direction, label ->

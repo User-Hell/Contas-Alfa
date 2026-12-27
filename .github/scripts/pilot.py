@@ -4,6 +4,10 @@ from PIL import Image, ImageChops
 
 approved = Path('docs/piloto/aprovadas')
 review = Path('review')
+scenes = Path('.github/scripts/pilot-scenes.txt').read_text().splitlines()
+for phase in ('before', 'after'):
+    if {p.stem for p in (review / phase).glob('*.png')} != set(scenes):
+        raise SystemExit(f'Cenas ausentes ou inesperadas em {phase}')
 failed = []
 print('### Comparação visual — aprovação estética manual pendente')
 for path in sorted((review / 'after').glob('*.png')):
@@ -18,7 +22,7 @@ for path in sorted((review / 'after').glob('*.png')):
             failed.append(str(ref))
             continue
         diff = ImageChops.difference(cur, old)
-        if path.name == 'rev2-extrato-ficha.png':
+        if path.name.startswith("rev2-extrato-"):
             # UiAutomation captures the Android status bar, including the real system clock.
             diff = diff.crop((0, 24, diff.width, diff.height))
         red, green, blue = diff.split()

@@ -517,48 +517,35 @@ private fun LedgerFilterSheet(
 
 @Composable
 private fun LedgerBalance(spare: Long, income: Long, expenses: Long, month: YearMonth, scope: String) {
-    val colors = MaterialTheme.colorScheme
-    val positive = incomeAccent()
-    Surface(shape = RoundedCornerShape(20.dp), color = colors.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Resultado das movimentações", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant)
-                Text(if (month == br.com.contasalfa.DemoEnvironment.month()) "Mês atual" else monthLabel(month),
-                    Modifier.background(colors.surfaceVariant, AlfaTokens.Pill).padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall, color = colors.primary)
-            }
-            Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = AlfaTokens.ResultAmount,
-                color = if (spare < 0) colors.error else positive)
-            if (scope.isNotEmpty()) Text("Filtros ativos: $scope",
-                style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth().height(10.dp).clip(AlfaTokens.Pill).background(colors.surfaceVariant)
-                .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" },
-                horizontalArrangement = Arrangement.Start) {
-                val remaining = spare.coerceAtLeast(0L)
-                val spent = expenses.coerceAtLeast(0L)
-                if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).height(16.dp).background(positive))
-                if (spent > 0) Box(Modifier.weight(spent.toFloat()).height(16.dp).background(colors.error))
-            }
-            if (expenses > 0L && spare < 0L) {
-                Text(if (income <= 0L) "Saídas sem entradas no recorte" else "Saídas acima das entradas",
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LedgerMetric("Entradas", income, positive, Modifier.weight(1f))
-                LedgerMetric("Saídas", expenses, colors.error, Modifier.weight(1f), end = true)
-            }
+    InkPanel { light ->
+        val outflow = Color(0xFFFFBCB6)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DetailLabel(ArcanumLineIcons.Chart, "Resultado das movimentações", Modifier.weight(1f))
+            DetailTag(if (month == br.com.contasalfa.DemoEnvironment.month()) "Mês atual" else monthLabel(month), light)
+        }
+        Text(formatMoney(spare), Modifier.testTag("ledger-result"), style = DetailNumber,
+            color = if (spare < 0) outflow else Color.White)
+        if (scope.isNotEmpty()) DetailTag("Filtros ativos: $scope", light)
+        Row(Modifier.fillMaxWidth().height(6.dp).clip(AlfaTokens.Pill).background(light.copy(alpha = .16f))
+            .semantics { contentDescription = if (income > 0L && spare >= 0L) "Saldo restante e saídas sobre as entradas" else "Saídas do recorte" }) {
+            if (spare > 0) Box(Modifier.weight(spare.toFloat()).height(6.dp).background(light))
+            if (expenses > 0) Box(Modifier.weight(expenses.toFloat()).height(6.dp).background(outflow))
+        }
+        if (expenses > 0L && spare < 0L) DetailTag(
+            if (income <= 0L) "Saídas sem entradas no recorte" else "Saídas acima das entradas", outflow)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            LedgerMetric("Entradas", income, light, Modifier.weight(1f))
+            LedgerMetric("Saídas", expenses, outflow, Modifier.weight(1f), end = true)
         }
     }
 }
 
 @Composable
 private fun LedgerMetric(label: String, amount: Long, tint: Color, modifier: Modifier, end: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
     Column(modifier, horizontalAlignment = if (end) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-        Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall, color = tint)
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        DetailLabel(if (end) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus, label, ink = tint)
+        Text(formatMoney(amount), style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -653,30 +640,39 @@ internal fun TransactionList(
                         title = { Text("Opções do lançamento") },
                         text = {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(transaction.description.ifBlank { transaction.category },
-                                    style = MaterialTheme.typography.titleMedium)
-                                Text("$sign " + formatMoney(transaction.amountCents),
-                                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium,
-                                    color = if (income) incomeAccent() else MaterialTheme.colorScheme.onSurface)
-                                HorizontalDivider()
-                                Text(listOfNotNull(if (income) "Receita" else "Gasto",
-                                    transaction.category.takeIf { it.isNotBlank() && transaction.description.isNotBlank() },
-                                    LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
-                                    .joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    br.com.contasalfa.app.ArcanumGlassIcon(symbol, 46.dp, accent = tint)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(transaction.description.ifBlank { transaction.category },
+                                            style = MaterialTheme.typography.titleMedium)
+                                        Text("$sign " + formatMoney(transaction.amountCents),
+                                            style = DetailNumber, color = if (income) incomeAccent() else MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                                ReceiptRule()
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    DetailTag(if (income) "Receita" else "Gasto",
+                                        if (income) incomeAccent() else MaterialTheme.colorScheme.error)
+                                    Text(if (transaction.description.isBlank()) "" else transaction.category,
+                                        Modifier.weight(1f), style = DetailCaption)
+                                    DetailLabel(ArcanumLineIcons.Calendar, LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
+                                }
                             }
                         },
                         confirmButton = {
                             if (onEdit != null) SheetButton(onClick = {
                                 menuOpen = false
                                 onEdit(transaction.id)
-                            }) { Text("Editar") }
+                            }) { DetailLabel(ArcanumLineIcons.Edit, "Editar") }
                         },
                         dismissButton = {
-                            TextButton(onClick = {
+                            androidx.compose.material3.OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = AlfaTokens.Card, onClick = {
                                 menuOpen = false
                                 deleteEntry(transaction.id)
-                            }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
+                            }) { DetailLabel(ArcanumLineIcons.Trash, "Excluir", ink = MaterialTheme.colorScheme.error) }
                         },
                     )
                 }

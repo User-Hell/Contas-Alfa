@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.compose.ui.graphics.lerp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -222,27 +224,36 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             val product = rememberScreenModules("Foto", "Produto", "Simulação", "Classificação e vínculos")
             val shell = br.com.contasalfa.app.LocalShellDark
             androidx.compose.runtime.CompositionLocalProvider(shell provides (carbonShopping() || shell.current)) {
-                product.Header("Detalhes do Produto") {
+                product.Header("Detalhes do Produto", inlineTools = true) {
                     ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
                         Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
             val colors = MaterialTheme.colorScheme
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surface) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelLarge,
-                                color = colors.onSurfaceVariant)
-                            Text(detail.name, style = MaterialTheme.typography.titleLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                InkPanel { light ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(48.dp).background(light.copy(alpha = .14f), RoundedCornerShape(15.dp)),
+                            contentAlignment = Alignment.Center) {
+                            ReferenceItemGlyph(detail.name, Modifier.size(28.dp), light)
                         }
-                        TextButton(enabled = !busy, onClick = { editorId = detail.id },
-                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            if (detail.category.isNotBlank()) Text(detail.category, style = DetailCaption, color = light)
+                            Text(detail.name, style = MaterialTheme.typography.titleMedium)
+                        }
                     }
-                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido",
+                            modifier = Modifier.weight(1f), style = DetailNumber)
+                        FilledTonalButton(enabled = !busy, onClick = { editorId = detail.id },
+                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = light.copy(alpha = .16f),
+                                contentColor = light), contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)) { DetailLabel(DetailIcons.Edit, "Editar") }
+                    }
+                }
+                Column(Modifier.fillMaxWidth().background(colors.surface, RoundedCornerShape(10.dp, 10.dp, 22.dp, 22.dp))
+                    .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val segmentColors = if (carbonShopping()) colors.copy(
                         surface = colors.primary, onSurface = colors.onPrimary,
                         surfaceContainerHigh = colors.surfaceVariant, onSurfaceVariant = colors.onSurface
@@ -253,7 +264,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     if (detail.status != ListStatus.BOUGHT) {
                         Button(enabled = !busy, onClick = { changeStatus(detail, ListStatus.BOUGHT) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = AlfaTokens.Card) {
-                            Text("Marcar comprado")
+                            DetailLabel(DetailIcons.Check, "Marcar comprado")
                         }
                     } else if (detail.id in checkoutProducts) {
                         OutlinedButton(enabled = !busy, onClick = { reversalProductId = detail.id },
@@ -272,10 +283,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                             Modifier.fillMaxWidth().aspectRatio(1.8f), contentScale = ContentScale.Crop)
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            if (bitmap == null) ReferenceItemGlyph(detail.name, Modifier.size(28.dp), colors.onSurface)
                                             TextButton(enabled = !busy, onClick = { picker.launch("image/*") },
                                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                                Text(if (photo == null) "Adicionar foto" else "Alterar foto")
+                                                DetailLabel(if (photo == null) DetailIcons.Plus else DetailIcons.Edit, if (photo == null) "Adicionar foto" else "Alterar foto")
                                             }
                                             if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true },
                                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Remover foto") }
@@ -298,7 +308,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             }
                             2 -> {
                                 if (detail.status != ListStatus.BOUGHT) FinanceCard {
-                                    Text("Quando dá para comprar?", style = MaterialTheme.typography.titleMedium)
+                                    DetailLabel(DetailIcons.Gauge, "Quando dá para comprar?", ink = colors.primary)
                                     OverviewLine("Preço estimado", "", detail.price?.let(::formatMoney) ?: "Não informado")
                                     monthlyBalance?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
                                     detail.price?.let { price ->
@@ -313,13 +323,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     }
                                     OutlinedButton(onClick = { simulationItemId = detail.id }, enabled = !busy && detail.price != null,
                                         modifier = Modifier.fillMaxWidth()) {
-                                        Text("Simular compra completa")
+                                        DetailLabel(DetailIcons.Trend, "Simular compra completa")
                                     }
                                 }
                             }
                             3 -> {
                                 FinanceCard {
-                                    Text("Classificação e vínculos", style = MaterialTheme.typography.titleMedium)
+                                    DetailLabel(DetailIcons.List, "Classificação e vínculos", ink = colors.primary)
                                     val linkedGoal by remember(repository, detail.id) { repository.observeProductGoal(detail.id) }
                                         .collectAsStateWithLifecycle(null)
                                     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())
@@ -378,15 +388,17 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (onTools != null) shoppingModules.Header("Compras e Coleções") {
-                    ReferenceHeader(onBackToHome, onTools) {
-                        Text("Compras e Coleções", style = MaterialTheme.typography.titleMedium)
+                val shell = br.com.contasalfa.app.LocalShellDark
+                androidx.compose.runtime.CompositionLocalProvider(shell provides (carbonShopping() || shell.current)) {
+                    if (onTools != null) shoppingModules.Header("Compras e Coleções", inlineTools = true) {
+                        ReferenceHeader(onBackToHome, onTools) {
+                            Text("Compras e Coleções", style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val titleModifier = Modifier.weight(1f)
-                    Text("Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier,
-                        style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
+                    DetailLabel(DetailIcons.Cart, "Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier, ink = MaterialTheme.colorScheme.onBackground)
                     if (records.isNotEmpty()) {
                         FilledTonalIconButton(enabled = visible.isNotEmpty(), onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -757,7 +769,7 @@ private fun ShoppingListControls(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Buscar produto ou loja", maxLines = 1, fontSize = 10.sp) },
+                placeholder = { Text("Buscar produto ou loja", maxLines = 1, style = DetailCaption, overflow = TextOverflow.Ellipsis) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -959,36 +971,34 @@ internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.
 
 @Composable
 private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy: Boolean, review: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val remaining = available?.minus(total)
-    FinanceCard(compact = true) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary), CircleShape))
-            Text("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.labelSmall)
-            if (remaining != null) Text(if (remaining >= 0) "CABE AGORA" else "ACIMA DO SALDO",
-                color = if (remaining >= 0) shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else colors.error,
-                style = MaterialTheme.typography.labelSmall)
+    InkPanel { light ->
+        val warning = androidx.compose.ui.graphics.Color(0xFFFFB8B2)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DetailLabel(DetailIcons.Cart, "CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", Modifier.weight(1f))
+            if (remaining != null) DetailTag(if (remaining >= 0) "CABE AGORA" else "ACIMA DO SALDO",
+                if (remaining >= 0) light else warning)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(formatMoney(total), Modifier.weight(1f),
-                style = AlfaTokens.ResultAmount.copy(fontSize = 25.sp, lineHeight = 30.sp))
-            Button(onClick = review, enabled = !busy, shape = AlfaTokens.Card,
-                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar", style = MaterialTheme.typography.labelSmall) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(formatMoney(total), Modifier.weight(1f), style = DetailNumber)
+            Button(onClick = review, enabled = !busy, shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = light, contentColor = androidx.compose.ui.graphics.Color(0xFF10151D))) {
+                Text("Revisar")
+                Icon(DetailIcons.ChevronRight, null, Modifier.size(18.dp))
+            }
         }
         if (available != null && remaining != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Disponível ${formatMoney(available)}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                Text("Após compra ${formatMoney(remaining)}", Modifier.weight(1f), color = if (remaining < 0L) colors.error else colors.onSurface,
-                    style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-            }
             if (available > 0) LinearProgressIndicator(
                 progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(4.dp),
-                color = if (remaining < 0) colors.error else shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary),
-                trackColor = colors.surfaceContainerHigh,
-            )
+                modifier = Modifier.fillMaxWidth().height(5.dp),
+                color = if (remaining < 0) warning else light, trackColor = light.copy(alpha = .22f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Disponível ${formatMoney(available)}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                Text("Após compra ${formatMoney(remaining)}", Modifier.weight(1f),
+                    color = if (remaining < 0) warning else light,
+                    style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
         }
     }
 }
@@ -1123,7 +1133,7 @@ private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, compact: 
         if (compact) Surface(enabled = enabled, onClick = { expanded = true },
             shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
             Text(priority.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
-        } else OutlinedButton(enabled = enabled, onClick = { expanded = true }) { Text("Prioridade ${priority.label.lowercase()}") }
+        } else OutlinedButton(enabled = enabled, onClick = { expanded = true }) { DetailLabel(DetailIcons.Mark, "Prioridade ${priority.label.lowercase()}") }
         androidx.compose.material3.DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             ListPriority.entries.forEach { option ->
                 androidx.compose.material3.DropdownMenuItem(text = { Text(option.label) }, onClick = {

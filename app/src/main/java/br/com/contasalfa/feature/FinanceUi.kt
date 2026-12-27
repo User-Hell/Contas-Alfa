@@ -285,6 +285,11 @@ internal fun ReferenceHeader(
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
+        LocalOrganizeScreen.current?.let { organize ->
+            IconButton(onClick = organize, modifier = Modifier.size(48.dp)) {
+                Icon(ArcanumLineIcons.Sliders, "Organizar esta tela", Modifier.size(20.dp), tint = controlTint)
+            }
+        }
         if (toggle != null) {
             Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
                 border = BorderStroke(1.dp, edge)) {

@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.contasalfa.app.AlfaTokens
 
+internal val LocalOrganizeScreen = compositionLocalOf<(() -> Unit)?> { null }
 internal val LocalToolsMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val LocalPageBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -48,11 +51,16 @@ internal class ScreenModules(
     }
 
     @Composable
-    fun Header(title: String, content: @Composable () -> Unit) {
+    fun Header(title: String, inlineTools: Boolean = false, content: @Composable () -> Unit) {
         var editing by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth()) {
-            ModuleTrigger { editing = true }
-            content()
+            if (inlineTools) {
+                val organize: () -> Unit = { editing = true }
+                CompositionLocalProvider(LocalOrganizeScreen provides organize) { content() }
+            } else {
+                ModuleTrigger { editing = true }
+                content()
+            }
         }
         if (editing) ArcanumSheet(onDismissRequest = { editing = false }, title = { Text("Organizar módulos") },
             text = {
@@ -118,13 +126,14 @@ internal fun ModuleTrigger(open: () -> Unit) {
     val rail = if (day) checkNotNull(palette).rail else palette?.night ?: colors.surfaceVariant
     val ink = if (day) androidx.compose.ui.graphics.Color(0xFF14171F) else if (palette != null)
         androidx.compose.ui.graphics.Color(0xFFFFF8E8) else colors.onSurface
-    TextButton(onClick = open, modifier = Modifier.fillMaxWidth().height(42.dp).layout { measurable, constraints ->
-        val inset = AlfaTokens.ScreenPadding.roundToPx()
-        val width = constraints.maxWidth + 2 * inset
-        val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-        layout(constraints.maxWidth, child.height) { child.placeRelative(-inset, 0) }
-    }.background(rail), shape = RoundedCornerShape(0.dp)) {
-        Text("Organizar esta tela", Modifier.fillMaxWidth().padding(end = 8.dp), textAlign = TextAlign.End,
-            color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(DetailIcons.Mark, null, Modifier.size(18.dp), tint = colors.onBackground)
+        HorizontalDivider(Modifier.weight(1f), color = colors.onBackground.copy(alpha = .2f))
+        FilledTonalButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(containerColor = rail, contentColor = ink)) {
+            DetailLabel(DetailIcons.Sliders, "Organizar esta tela")
+        }
     }
 }

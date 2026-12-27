@@ -1,4 +1,4 @@
-"""Recupera somente as seis cenas PNG emitidas pelo piloto, sem depender de artefatos."""
+"""Recupera somente as cenas PNG emitidas pelo piloto, sem depender de artefatos."""
 import base64
 import io
 from pathlib import Path
@@ -21,5 +21,6 @@ for name, chunks in parts.items():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
 print(len(parts), 'capturas recuperadas')
-if len(parts) != 12:
+scenes = Path('.github/scripts/pilot-scenes.txt').read_text().splitlines()
+if set(parts) != {f'{phase}/{name}' for phase in ['before', 'after'] for name in scenes}:
     raise SystemExit('Lote incompleto')

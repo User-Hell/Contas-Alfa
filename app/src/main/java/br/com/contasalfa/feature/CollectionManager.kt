@@ -38,7 +38,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
                         if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(18.dp), group.tint?.let { Color(it) } ?: shoppingColor(if ("áudio" in group.name.lowercase()) 0xFFB49AFF else 0xFF78B7FF, MaterialTheme.colorScheme.primary))
                         group.icon?.let { CollectionSymbol(it, group.tint?.let { value -> Color(value) } ?: LocalContentColor.current) }
                         Text(group.name, maxLines = 1, style = MaterialTheme.typography.labelMedium,
-                            color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
+                            color = LocalContentColor.current)
                         Text("${counts[group.id] ?: 0}", style = MaterialTheme.typography.labelSmall)
                     }
                 })

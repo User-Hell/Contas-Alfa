@@ -37,7 +37,7 @@ jobs:
           keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Arcanum CI only'
           echo "ARCANUM_KEYSTORE=$key" >> "$GITHUB_ENV"
           export ARCANUM_KEYSTORE="$key"
-          base=3f5dd3bcd75c5a598da703732a3e102b9653fcff
+          base=d3ae1e705cda1196cd6bf3eaa95c1589a66fa2c1
           echo "Base $base → $GITHUB_SHA · API 35 · 390×844 mdpi" >> "$GITHUB_STEP_SUMMARY"
           for phase in after before; do
             args=()

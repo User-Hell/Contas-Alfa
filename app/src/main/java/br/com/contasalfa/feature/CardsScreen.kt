@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.sp
@@ -620,7 +622,7 @@ private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
 private fun WalletCardFace(name: String, limitCents: Long?, background: Color, foreground: Color) {
     val shade = if (foreground == Color.White) Color(0xFF060B15) else Color.White
     Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(
-        listOf(background, lerp(background, shade, .48f)))).padding(18.dp),
+        listOf(background, lerp(background, shade, .48f)))).engraving(foreground).padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -632,9 +634,9 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
             }
         }
         Column {
-            Text("Limite total", style = MaterialTheme.typography.labelSmall)
+            DetailLabel(DetailIcons.Gauge, "Limite total", ink = foreground)
             Text(limitCents?.let(::formatMoney) ?: "Sem limite cadastrado",
-                style = MaterialTheme.typography.headlineSmall)
+                style = DetailNumber)
         }
     }
 }
@@ -644,7 +646,7 @@ private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, bu
     CardSection {
         InvoiceSummary(invoice, amountModifier = Modifier.testTag("card-current-invoice-total"))
         Button(onClick = manage, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = AlfaTokens.Card) {
-            Text("Gerenciar fatura")
+            DetailLabel(DetailIcons.Sliders, "Gerenciar fatura")
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         CreditExposure(exposure, invoice.card.idealUsagePercent)
@@ -656,7 +658,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Fatura · ${monthLabel(invoice.month)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            DetailLabel(DetailIcons.Card, "Fatura · ${monthLabel(invoice.month)}", Modifier.weight(1f))
             val overdue = !invoice.paid && invoice.due < br.com.contasalfa.DemoEnvironment.today()
             val tint = when {
                 invoice.paid -> incomeAccent()
@@ -676,8 +678,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
         if (invoice.locked && (invoice.paid || invoice.due < br.com.contasalfa.DemoEnvironment.today()))
             Text("Fatura fechada", style = MaterialTheme.typography.labelMedium)
         Text(formatMoney(invoice.total), modifier = amountModifier,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            style = DetailNumber)
         if (invoice.paidCents > 0L) {
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))
@@ -685,11 +686,11 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Fechamento", style = MaterialTheme.typography.labelMedium)
+                    DetailLabel(DetailIcons.Calendar, "Fechamento")
                     Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyMedium)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Vencimento", style = MaterialTheme.typography.labelMedium)
+                    DetailLabel(DetailIcons.Calendar, "Vencimento")
                     Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.titleSmall)
                 }
             }
@@ -703,7 +704,7 @@ private fun InvoiceManagement(
     toggleLock: () -> Unit, payment: () -> Unit, earlyPayment: () -> Unit, confirmValue: () -> Unit, correct: () -> Unit, editCard: () -> Unit, togglePaid: () -> Unit,
 ) {
     var showEntries by rememberSaveable(invoice.card.id, invoice.month.toString()) { mutableStateOf(false) }
-    ArcanumSheet(onDismissRequest = close, title = { Text("Gerenciar fatura") }, text = {
+    ArcanumSheet(onDismissRequest = close, title = { DetailLabel(DetailIcons.Sliders, "Gerenciar fatura") }, text = {
         Column(Modifier.fillMaxWidth().testTag("card-invoice-management"),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(invoice.card.name, style = MaterialTheme.typography.titleSmall,

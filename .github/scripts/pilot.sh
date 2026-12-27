@@ -16,7 +16,8 @@ for phase in before after; do
   adb install -r "$RUNNER_TEMP/$phase-test.apk"
   adb shell pm clear "$pkg"
   adb shell am instrument -w -r -e pilot "$phase" -e class "$suite" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$phase.log" | grep -v ARC_ROUTE
-  for name in 19-r5-produto 23-carbon-produto produto-longo meta fatura rev2-extrato-ficha; do
+  mapfile -t scenes < .github/scripts/pilot-scenes.txt
+  for name in "${scenes[@]}"; do
     file="review/$phase/$name.png"
     if adb exec-out run-as "$pkg" cat "cache/$name.png" > "$file" && file "$file" | grep -q 'PNG image'; then
       base64 -w 2300 "$file" | sed "s|^|PILOT $phase/$name |"
