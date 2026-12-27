@@ -180,8 +180,8 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     val active = slice.entries.filterNot { it.reversed }
                     val total = active.sumOf { it.total }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DetailLabel(PilotIcons.Cart, "Comprados")
                     FinanceCard {
+                        DetailLabel(PilotIcons.Cart, "Comprados", ink = MaterialTheme.colorScheme.primary)
                         Reading(PilotIcons.Cash, collection?.name ?: "TOTAL ADQUIRIDO", formatMoney(total))
                         ReceiptRule()
                         val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }

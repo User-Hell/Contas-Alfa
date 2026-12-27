@@ -271,7 +271,7 @@ internal fun SettingsScreen(
         "Experiência" to listOfNotNull(
             notificationConfig?.let { SettingItem("Notificações", "Lembretes e alertas locais", ArcanumLineIcons.Calendar, blue) { sheet = "notices" } },
             SettingItem("Agenda da Home", if (agendaList) "Compromissos" else "Mensal", ArcanumLineIcons.Calendar, blue) { sheet = "home" },
-            SettingItem("Estilo dos ícones", iconStyle.label, ArcanumLineIcons.Settings, violet) { sheet = "icons" },
+            SettingItem("Estilo dos ícones", iconStyle.label, ArcanumLineIcons.Mark, violet) { sheet = "icons" },
         ),
         "Dados" to listOfNotNull(
             onOpenData?.let { SettingItem("Backup e restauração", "Arquivo ZIP", ArcanumLineIcons.Shield, violet, open = it) },

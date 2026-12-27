@@ -122,7 +122,19 @@ class VisualPortReviewTest {
         compose.onNodeWithContentDescription("Ocultar saldo").performClick()
         compose.onNodeWithContentDescription("Mostrar saldo").assertIsDisplayed().performClick()
         open("calendar")
-        compose.onNodeWithTag("calendar-day-18").performScrollTo().performClick()
+        val candidate = InstrumentationRegistry.getArguments().getString("pilot") == "after"
+        fun verifyCalendarFrame() {
+            compose.waitForIdle()
+            val top = compose.onNodeWithTag("app-bar-content").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            for (tag in listOf("calendar-day-31", "calendar-selected-date")) {
+                val bottom = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom
+                check(bottom < top) { "$tag termina em $bottom, barra começa em $top" }
+            }
+        }
+        awaitLabel("2 de 8 compromissos pagos")
+        if (candidate) verifyCalendarFrame()
+        compose.onNodeWithTag("calendar-day-18").assertIsDisplayed().performClick()
+        if (candidate) verifyCalendarFrame()
         capture("calendario")
         open("general-simulator")
         awaitLabel("Abrir")

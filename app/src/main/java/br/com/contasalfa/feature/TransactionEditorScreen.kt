@@ -386,17 +386,18 @@ private fun AmountField(
             Surface(
                 shape = AlfaTokens.Card,
                 color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = .55f)),
             ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("R$ ", style = DetailNumber, color = tint)
-                Box {
-                    if (value.isEmpty()) Text("0,00", style = DetailNumber,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    field()
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("R$ ", style = DetailNumber, color = tint)
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) Text("0,00", style = DetailNumber,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        field()
+                    }
+                    Icon(PilotIcons.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),

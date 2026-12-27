@@ -110,7 +110,8 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
         shadowElevation = if (day && floating) 6.dp else 0.dp,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = if (shopping) 62.dp else 66.dp)
+            Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.testTag("app-bar-content"))
+                .heightIn(min = if (shopping) 62.dp else 66.dp)
                 .then(when {
                     shopping -> Modifier.padding(horizontal = if (options.floating) 6.dp else 10.dp, vertical = 4.dp)
                     floating -> Modifier.padding(6.dp)

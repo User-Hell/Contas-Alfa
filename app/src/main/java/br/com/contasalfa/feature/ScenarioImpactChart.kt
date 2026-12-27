@@ -67,7 +67,7 @@ internal fun ScenarioImpactChart(
     val selection = values[selectedIndex]
     var details by rememberSaveable(scenario.id) { mutableStateOf(false) }
     if (!accumulated && comparedWith == null && thirdScenario == null) {
-        TextButton(onClick = { details = !details }) {
+        PanelAction(onClick = { details = !details }) {
             Text(if (details) "Ver trajetória" else "Detalhar impacto mensal")
         }
     }
@@ -176,13 +176,13 @@ internal fun ScenarioImpactChart(
             FilterChip(index == selectedIndex, { selectedMonth = month.month.toString() }, { Text(monthLabel(month.month)) })
         }
     }
+    val impact = selection.impactCents()
+    OverviewLine(if (accumulated) "Diferença acumulada" else "Diferença no mês", "",
+        impact?.let(::signedScenarioMoney) ?: "Indisponível")
     OverviewLine(comparedWith?.let { scenario.name } ?: "Margem original", "", selection.originalCents?.let(::formatMoney) ?: "Sem referência")
     OverviewLine(comparedWith?.name ?: "Margem simulada", "", selection.simulatedCents?.let(::formatMoney) ?: "Sem referência")
     if (thirdScenario != null) OverviewLine(thirdScenario.name, "",
         thirdValues.getOrNull(selectedIndex)?.simulatedCents?.let(::formatMoney) ?: "Sem referência")
-    val impact = selection.impactCents()
-    OverviewLine(if (accumulated) "Diferença acumulada" else "Diferença no mês", "",
-        impact?.let(::signedScenarioMoney) ?: "Indisponível")
     if (impact != null && comparedWith == null) {
         val period = if (accumulated) values.take(selectedIndex + 1).map { it.month } else listOf(selection.month)
         val contributions = remember(scenario, period) {

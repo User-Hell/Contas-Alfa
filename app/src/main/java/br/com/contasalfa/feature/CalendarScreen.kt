@@ -177,7 +177,7 @@ internal fun CalendarScreen(
                                         }
                                     }
                                 }
-                            } else if (!agenda) SectionCard {
+                            } else if (!agenda) FinanceCard(compact = true) {
                                 CalendarGrid(weeks, day.date, today, realizedOnly = flow, projections = projections) {
                                     selectedDate = it.toString()
                                 }
@@ -232,7 +232,7 @@ internal fun CalendarScreen(
                                         }
                                     }
                                 }
-                            } else if (!habits) SectionCard {
+                            } else if (!habits) FinanceCard(compact = true) {
                                 val label = day.date.format(transactionDateFormat)
                                 Text("Dia $label", Modifier.testTag("calendar-selected-date"),
                                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -338,18 +338,31 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), color = lerp(colors.surface, colors.surfaceVariant, .43f),
         shape = MaterialTheme.shapes.large) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Reading(PilotIcons.Calendar, "Panorama do mês", calendar.projectionBase?.cents?.let(::formatMoney) ?: "—")
-            ReceiptRule()
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ReadingPair({
-                DetailLabel(PilotIcons.Trend, "Recebido: ${formatMoney(income)}")
+                DetailLabel(PilotIcons.Calendar, "Panorama do mês")
+                Text(calendar.projectionBase?.cents?.let(::formatMoney) ?: "—",
+                    style = DetailNumber, color = colors.primary)
             }, {
-                DetailLabel(PilotIcons.Repeat, "Em aberto: ${formatMoney(pending)}")
+                Text("Recebido: ${formatMoney(income)}", style = DetailCaption)
+                Text("Em aberto: ${formatMoney(pending)}", style = DetailCaption)
             })
             if (obligations.isNotEmpty()) {
                 val paid = obligations.count { it.remainingCents == 0L }
-                AllocationStrip(paid.toFloat() / obligations.size, colors.primary)
-                Text("$paid de ${obligations.size} compromissos pagos", style = DetailCaption)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("$paid de ${obligations.size} compromissos pagos",
+                        Modifier.weight(2f), style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.Canvas(Modifier.weight(1f).height(9.dp)) {
+                        val pitch = size.width / obligations.size
+                        for (index in obligations.indices) {
+                            drawRect(if (index < paid) colors.primary else colors.onSurface.copy(alpha = .14f),
+                                topLeft = androidx.compose.ui.geometry.Offset(index * pitch, 0f),
+                                size = androidx.compose.ui.geometry.Size(pitch * .8f, size.height))
+                        }
+                    }
+                }
             }
         }
     }

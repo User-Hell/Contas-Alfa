@@ -497,8 +497,16 @@ private fun LedgerFilterSheet(
                     if (categories.isNotEmpty() || selectedCategory != null) {
                         LedgerFilterGroup("Categoria") {
                             val choices = (categories + listOfNotNull(category)).distinct()
-                            FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
-                                selectedCategory = choices[index].takeUnless { it == selectedCategory }
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                choices.forEach { choice ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = selectedCategory == choice,
+                                        onClick = { selectedCategory = choice.takeUnless { it == selectedCategory } },
+                                        label = { Text(choice, style = MaterialTheme.typography.labelMedium) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -708,11 +716,15 @@ private fun LedgerFilterGroup(title: String? = null, content: @Composable () -> 
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (title != null) DetailLabel(when (title) {
-                "Período" -> ArcanumLineIcons.Calendar
-                "Tipos" -> ArcanumLineIcons.Swap
-                else -> ArcanumLineIcons.List
-            }, title, ink = MaterialTheme.colorScheme.primary)
+            if (title != null) Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(when (title) {
+                    "Período" -> ArcanumLineIcons.Calendar
+                    "Tipos" -> ArcanumLineIcons.Swap
+                    else -> ArcanumLineIcons.List
+                }, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+            }
             content()
         }
     }
