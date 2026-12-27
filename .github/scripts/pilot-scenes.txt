@@ -8,3 +8,8 @@ meta
 fatura
 rev2-extrato-navegacao
 rev2-extrato-ficha
+16-r5-planejar
+plano-140
+13-r5-home
+14-r5-analises
+reserva

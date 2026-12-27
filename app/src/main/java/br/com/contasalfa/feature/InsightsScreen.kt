@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
@@ -663,15 +665,21 @@ internal fun InsightsScreen(
                                         InsightHeading("Situação financeira")
                                         androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
                                     }
-                                    Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
-                                        color = if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
+                                    Reading(DetailIcons.Diagnostic, "Saldo realizado", formatMoney(budget.realBalanceCents),
+                                        if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
                                     val daily = remember(summary.financialMonthStartDay, month, transactions) {
                                         val period = br.com.contasalfa.finance.FinancialMonth(month, summary.financialMonthStartDay)
                                         br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
                                             .runningFold(0L) { total, day -> total + day.incomeCents - day.expenseCents }.drop(1)
                                     }
                                     LedgerSeries(daily, "Fluxo acumulado por dia")
+                                    if (daily.isNotEmpty()) ReadingPair({
+                                        DetailLabel(DetailIcons.Minus, "Menor acumulado")
+                                        Text(formatMoney(daily.min()), style = MaterialTheme.typography.titleSmall)
+                                    }, {
+                                        DetailLabel(DetailIcons.Plus, "Maior acumulado")
+                                        Text(formatMoney(daily.max()), style = MaterialTheme.typography.titleSmall)
+                                    })
                                 }
                             }
                             1 -> {
@@ -903,8 +911,7 @@ private fun InsightMonthPicker(month: YearMonth, maxMonth: YearMonth, onChange: 
 
 @Composable
 private fun InsightHeading(label: String) {
-    Text(label, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold)
+    DetailLabel(DetailIcons.Chart, label, Modifier.semantics { heading() })
 }
 
 @Composable

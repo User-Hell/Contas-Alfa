@@ -91,3 +91,49 @@ internal fun ReceiptRule() {
         drawCircle(ink, 2.dp.toPx(), Offset(size.width - 2.dp.toPx(), center.y))
     }
 }
+
+// Stack the two readings before large type forces money into narrow columns.
+@Composable
+internal fun ReadingPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < (276 * scale).dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { first(); second() }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { first() }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { second() }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Reading(icon: ImageVector, label: String, value: String, accent: Color = MaterialTheme.colorScheme.primary) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(36.dp).background(accent.copy(alpha = .11f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = accent)
+        }
+        Column {
+            Text(label, style = DetailCaption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = DetailNumber, color = accent)
+        }
+    }
+}
+
+@Composable
+internal fun AllocationStrip(fraction: Float, accent: Color) {
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f)
+    Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+        val pitch = size.width / 32
+        repeat(32) { i ->
+            val occupied = (fraction * 32 - i).coerceIn(0f, 1f)
+            val start = Offset(i * pitch, 0f)
+            val bar = androidx.compose.ui.geometry.Size(pitch * .72f, size.height)
+            drawRect(track, start, bar)
+            drawRect(accent, start, bar.copy(width = bar.width * occupied))
+        }
+    }
+}

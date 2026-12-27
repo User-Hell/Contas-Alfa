@@ -287,7 +287,7 @@ internal fun ReferenceHeader(
         }
         LocalOrganizeScreen.current?.let { organize ->
             IconButton(onClick = organize, modifier = Modifier.size(48.dp)) {
-                Icon(ArcanumLineIcons.Sliders, "Organizar esta tela", Modifier.size(20.dp), tint = controlTint)
+                Icon(ArcanumLineIcons.Settings, "Organizar esta tela", Modifier.size(20.dp), tint = controlTint)
             }
         }
         if (toggle != null) {

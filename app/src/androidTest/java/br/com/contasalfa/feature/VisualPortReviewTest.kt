@@ -364,22 +364,31 @@ class VisualPortReviewTest {
         }
     }
 
-    @Test fun referencePlan() {
+    @Test fun referencePlan() = planScene(false)
+    @Test fun largePlan() = planScene(true)
+
+    private fun planScene(large: Boolean) {
         val plan = reference.copy(categoryLimitBaseCents = 130000, savingsTargetCents = 110000)
         val budget = br.com.contasalfa.finance.calculateMonthlyBudget(plan, december.atDay(16))
         check(budget.plannedIncomeCents == 524000L && budget.freeMarginCents == 70510L)
         var adjusted = false
         renderReference(AppTab.PLANNING) {
-            PlanningScreen(plan, usage.map { it.first }, entries, emptyList(), usage.map { it.first.name },
-                onMonth = {}, onSaveLimit = { _, _ -> }, showLimits = false, onStatementPaid = {},
-                onSaveSavings = { _, _ -> }, onFixedPaid = { _, _ -> }, onEndFixed = {}, onCreateFixed = {},
-                saving = false, error = null, onBackToHome = {}, onTools = {}, onOpenLimits = {},
-                onAdjustPlan = { adjusted = true })
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    if (large) androidx.compose.ui.unit.Density(density.density, 1.4f) else density
+            ) {
+                PlanningScreen(plan, usage.map { it.first }, entries, emptyList(), usage.map { it.first.name },
+                    onMonth = {}, onSaveLimit = { _, _ -> }, showLimits = false, onStatementPaid = {},
+                    onSaveSavings = { _, _ -> }, onFixedPaid = { _, _ -> }, onEndFixed = {}, onCreateFixed = {},
+                    saving = false, error = null, onBackToHome = {}, onTools = {}, onOpenLimits = {},
+                    onAdjustPlan = { adjusted = true })
+            }
         }
         listOf(70510L, 524000L, 453490L).forEach {
             compose.onAllNodesWithText(formatMoney(it))[0].assertIsDisplayed()
         }
-        capture("16-r5-planejar")
+        capture(if (large) "plano-140" else "16-r5-planejar")
         compose.onNodeWithText("Ajustar plano").performClick()
         compose.runOnIdle { check(adjusted) }
         listOf(114490L, 99000L, 130000L, 110000L).forEach {
@@ -467,6 +476,7 @@ class VisualPortReviewTest {
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("Autonomia estimada").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("reserve-autonomy").assertIsDisplayed()
+            capture("reserva")
             captureArcanumRoute(134, "reserve")
             fun sheet(label: String, title: String, index: Int) {
                 compose.onNode(if (label.startsWith("Ajustar ")) hasContentDescription(label) else hasText(label)).revealControl().performClick()

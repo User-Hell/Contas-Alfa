@@ -636,7 +636,7 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
         Column {
             DetailLabel(DetailIcons.Gauge, "Limite total", ink = foreground)
             Text(limitCents?.let(::formatMoney) ?: "Sem limite cadastrado",
-                style = DetailNumber)
+                style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -678,7 +678,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
         if (invoice.locked && (invoice.paid || invoice.due < br.com.contasalfa.DemoEnvironment.today()))
             Text("Fatura fechada", style = MaterialTheme.typography.labelMedium)
         Text(formatMoney(invoice.total), modifier = amountModifier,
-            style = DetailNumber)
+            style = DetailNumber.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
         if (invoice.paidCents > 0L) {
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))

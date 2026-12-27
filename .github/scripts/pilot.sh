@@ -9,7 +9,7 @@ for setting in window_animation_scale transition_animation_scale animator_durati
 done
 pkg=br.com.contasalfa.cadastros.test
 feature=br.com.contasalfa.feature
-suite="$feature.VisualPortReviewTest#referenceShopping,$feature.VisualPortReviewTest#referenceGoals,$feature.VisualPortReviewTest#cardTabsWithInstallments,$feature.FinancialScreensTest#capturesLedgerAndItsSheetsThroughRealNavigation"
+suite="$feature.VisualPortReviewTest#referencePlan,$feature.VisualPortReviewTest#largePlan,$feature.VisualPortReviewTest#referenceHome,$feature.VisualPortReviewTest#referenceAnalysis,$feature.VisualPortReviewTest#reserveAndItsEditors,$feature.VisualPortReviewTest#referenceShopping,$feature.VisualPortReviewTest#referenceGoals,$feature.VisualPortReviewTest#cardTabsWithInstallments,$feature.FinancialScreensTest#capturesLedgerAndItsSheetsThroughRealNavigation"
 for phase in before after; do
   mkdir -p "review/$phase"
   adb install -r "$RUNNER_TEMP/$phase.apk"
@@ -26,8 +26,8 @@ for phase in before after; do
       exit 1
     fi
   done
-  grep -F 'OK (4 tests)' "$phase.log"
-  echo "Compose $phase — 4 cenários passaram." >> "$GITHUB_STEP_SUMMARY"
+  grep -F 'OK (9 tests)' "$phase.log"
+  echo "Compose $phase — 9 cenários passaram." >> "$GITHUB_STEP_SUMMARY"
 done
 adb shell pm clear "$pkg"
 adb shell am instrument -w -r -e class "$feature.PurchaseSimulatorScreenTest,$feature.InvoiceActionsTest" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee functional.log | grep -v ARC_ROUTE

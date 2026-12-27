@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.AlertDialog
 
@@ -180,45 +182,28 @@ internal fun PlanningScreen(
                                                     else br.com.contasalfa.app.incomeAccent())
                                         }
                                     }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
-                                            Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
-                                                color = planTint)
-                                            androidx.compose.material3.Button(onClick = {
-                                                if (onAdjustPlan != null) onAdjustPlan()
-                                                else scrollScope.launch { planPosition.bringIntoView() }
-                                            }) { Text("Ajustar plano") }
-                                        }
-                                        if (budget.plannedIncomeCents > 0) {
-                                            val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
-                                            Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
-                                                CircularProgressIndicator(
-                                                    progress = { fraction.coerceIn(0f, 1f) },
-                                                    modifier = Modifier.fillMaxSize().padding(4.dp),
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                    strokeWidth = 11.dp,
-                                                )
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("${kotlin.math.round(fraction * 100).toInt()}%")
-                                                    Text("distribuído", style = MaterialTheme.typography.labelSmall)
-                                                }
-                                            }
+                                    Reading(DetailIcons.Cash,
+                                        if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir",
+                                        formatMoney(budget.freeMarginCents), planTint)
+                                    if (budget.plannedIncomeCents > 0) {
+                                        val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
+                                        AllocationStrip(fraction, planTint)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("${kotlin.math.round(fraction * 100).toInt()}%", style = DetailCaption)
+                                            Text("distribuído", style = DetailCaption)
                                         }
                                     }
-                                    HorizontalDivider()
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Entradas previstas", style = MaterialTheme.typography.labelMedium)
-                                            Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
-                                        }
-                                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            Text("Total planejado", style = MaterialTheme.typography.labelMedium)
-                                            Text(formatMoney(distributed), style = MaterialTheme.typography.titleSmall)
-                                        }
-                                    }
+                                    ReadingPair({
+                                        DetailLabel(DetailIcons.Trend, "Entradas previstas")
+                                        Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
+                                    }, {
+                                        DetailLabel(DetailIcons.Chart, "Total planejado")
+                                        Text(formatMoney(distributed), style = MaterialTheme.typography.titleSmall)
+                                    })
+                                    androidx.compose.material3.Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                                        if (onAdjustPlan != null) onAdjustPlan()
+                                        else scrollScope.launch { planPosition.bringIntoView() }
+                                    }) { DetailLabel(DetailIcons.Sliders, "Ajustar plano") }
                                 }
                                 PlanNotice(budget.planOverrunCents, onPlanTool, compact = true)
                             }

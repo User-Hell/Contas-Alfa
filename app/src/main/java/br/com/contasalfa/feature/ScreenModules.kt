@@ -133,7 +133,7 @@ internal fun ModuleTrigger(open: () -> Unit) {
         FilledTonalButton(onClick = open, modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = rail, contentColor = ink)) {
-            DetailLabel(DetailIcons.Sliders, "Organizar esta tela")
+            DetailLabel(DetailIcons.Settings, "Organizar esta tela")
         }
     }
 }

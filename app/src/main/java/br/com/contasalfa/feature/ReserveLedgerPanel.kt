@@ -184,15 +184,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             if (coverage == null || targetCoverage == null || months == null || covered == null) {
                 Text("Informe o custo essencial mensal para calcular a autonomia.")
             } else {
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Autonomia estimada", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                    Text(coverage.setScale(1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ','),
-                        Modifier.testTag("reserve-autonomy"), style = MaterialTheme.typography.titleSmall)
-                    Text(" de ", style = MaterialTheme.typography.bodySmall)
-                    Text(targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
-                        Modifier.testTag("reserve-target-coverage"), style = MaterialTheme.typography.titleSmall)
-                }
+                ReceiptRule()
+                ReadingPair({
+                    DetailLabel(DetailIcons.Calendar, "Autonomia estimada")
+                }, {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(coverage.setScale(1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ','),
+                            Modifier.testTag("reserve-autonomy"), style = MaterialTheme.typography.titleSmall)
+                        Text(" de ", style = MaterialTheme.typography.bodySmall)
+                        Text(targetCoverage.stripTrailingZeros().toPlainString().replace('.', ',') + " meses",
+                            Modifier.testTag("reserve-target-coverage"), style = MaterialTheme.typography.titleSmall)
+                    }
+                })
                 val description = "$covered meses completos cobertos, objetivo de $months meses"
                 val meter = Modifier.fillMaxWidth().semantics { contentDescription = description }
                 if (months > 12) androidx.compose.material3.LinearProgressIndicator(
@@ -209,7 +212,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
             listOf("Aportar", "Retirar").forEachIndexed { direction, label ->
                 val ink = androidx.compose.ui.graphics.Color(if (direction == 0) 0xFF77E7BC else 0xFFF6ABB3)
-                OutlinedButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+                OutlinedButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),
                     enabled = canMove && !busy && (direction == 0 || balance.savedCents > 0L),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ink.copy(alpha = .35f)),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
@@ -283,31 +286,31 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     Column(Modifier.width(92.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
                         selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
                     }), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(20.dp))
+                        val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
+                            androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                             .background(colors.surfaceVariant)
-                            .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(20.dp)) else Modifier),
-                            contentAlignment = Alignment.Center) {
-                            val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
-                                androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
-                            if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
-                                .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ReferenceItemGlyph(goal.account.name, Modifier.size(24.dp), fill)
-                                Text("${kotlin.math.round(progress * 100).toInt()}%", color = colors.onSurface,
-                                    style = MaterialTheme.typography.titleMedium)
+                            .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(18.dp)) else Modifier)
+                            .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ReferenceItemGlyph(goal.account.name, Modifier.size(24.dp), colors.onSurfaceVariant)
+                            Text("${kotlin.math.round(progress * 100).toInt()}%", color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.titleMedium)
+                            Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp))
+                                .background(colors.onSurfaceVariant.copy(alpha = .1f))) {
+                                if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                    .fillMaxHeight(progress).background(fill))
                             }
                         }
-                        Text(goal.account.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+                        Text(goal.account.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f).height(46.dp),
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = income, containerColor = income.copy(alpha = .10f)),
                     enabled = currentMonth && movableGoals.isNotEmpty()) { Text("+  "); Text("Aportar") }
-                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f).height(46.dp),
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color(0xFFE7B0D5), containerColor = androidx.compose.ui.graphics.Color(0xFF30272F)),
                     enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { Text("−  "); Text("Retirar") }
             }
@@ -439,8 +442,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         ProtectionPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("SUA SEGURANÇA FINANCEIRA", style = MaterialTheme.typography.labelSmall)
-                    Text(if (hidden) "••••" else formatMoney(reserve.savedCents), fontSize = 30.sp, style = MaterialTheme.typography.headlineMedium)
+                    DetailLabel(DetailIcons.Shield, "SUA SEGURANÇA FINANCEIRA")
+                    Text(if (hidden) "••••" else formatMoney(reserve.savedCents), style = DetailNumber)
                     Text("de ${formatMoney(reserve.account.targetCents)} · ${progress.percent}%",
                         style = MaterialTheme.typography.labelLarge)
                 }
@@ -478,22 +481,19 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Construindo sua reserva", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            DetailLabel(DetailIcons.Trend, "Construindo sua reserva", Modifier.weight(1f))
             ReserveAdjust("Ajustar objetivo") { error = null; focusedEditor = "target" }
         }
         FinanceCard(compact = true) {
             val monthly = account.temporaryMonthlyCents ?: account.monthlyCents
             val remaining = (account.targetCents - reserve.savedCents).coerceAtLeast(0L)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Restante", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(remaining), style = MaterialTheme.typography.titleMedium)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Aporte vigente", style = MaterialTheme.typography.labelSmall)
-                    Text(formatMoney(monthly), style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            ReadingPair({
+                DetailLabel(DetailIcons.Target, "Restante")
+                Text(formatMoney(remaining), style = MaterialTheme.typography.titleMedium)
+            }, {
+                DetailLabel(DetailIcons.Repeat, "Aporte vigente")
+                Text(formatMoney(monthly), style = MaterialTheme.typography.titleMedium)
+            })
             val estimate = if (monthly > 0) goalSchedule(account.targetCents, reserve.savedCents, monthly, emptyList()).planMonths else null
             if (estimate != null && estimate in 0L..1200L) {
                 OverviewLine("Previsão de conclusão", "", monthLabel(month.plusMonths(estimate)))

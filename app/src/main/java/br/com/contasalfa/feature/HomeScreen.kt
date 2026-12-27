@@ -1,5 +1,8 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.layout.heightIn
+import br.com.contasalfa.app.ArcanumLineIcons as DetailIcons
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -223,12 +226,9 @@ internal fun HomeScreen(
                 BudgetDial(status, mascot, mascot?.expression?.let(avatarFor) ?: br.com.contasalfa.mascot.AvatarStyle())
             }
             Spacer(Modifier.height(4.dp))
-            Text(
+            Reading(DetailIcons.Cash,
                 if (linha && !negative && status.amountLabel == "Saldo real") "Saldo real disponível" else status.amountLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (negative) colors.error else colors.onSurfaceVariant,
-            )
-            HomeAmount(status.amountCents, negative)
+                formatMoney(status.amountCents), if (negative) colors.error else colors.onSurface)
             if (!linha && supportingText.isNotEmpty()) Text(
                 supportingText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -242,15 +242,11 @@ internal fun HomeScreen(
                 else -> incomeAccent()
             }
             if (linha) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
-                        Text(if (status.neutral || negative) status.label else "${mascot?.let { br.com.contasalfa.mascot.mascotLabel(it.expression) } ?: status.label} · ${kotlin.math.round(status.arc * 100).toInt()}%",
-                            Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall, color = statusColor)
-                    }
-                    Text("Previsto ${formatMoney(projectedBalance)}", style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant)
-                }
+                ReadingPair({
+                    DetailTag(if (status.neutral || negative) status.label else "${mascot?.let { br.com.contasalfa.mascot.mascotLabel(it.expression) } ?: status.label} · ${kotlin.math.round(status.arc * 100).toInt()}%", statusColor)
+                }, {
+                    DetailLabel(DetailIcons.Trend, "Previsto ${formatMoney(projectedBalance)}", ink = colors.onSurfaceVariant)
+                })
             } else Surface(shape = AlfaTokens.Pill, color = lerp(colors.surface, statusColor, .14f)) {
                 Row(
                     Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
@@ -525,21 +521,6 @@ private fun GojoBubble(message: String) {
     }
 }
 
-@Composable
-private fun HomeAmount(cents: Long, alert: Boolean) {
-    val amount = formatMoney(cents)
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val size = minOf(32f, maxWidth.value / (amount.length * .62f))
-        Text(amount,
-            style = MaterialTheme.typography.headlineLarge.copy(
-                fontWeight = FontWeight(610), letterSpacing = (-.045f * size).sp, fontSize = size.sp, lineHeight = (size * 1.14f).sp, fontFeatureSettings = "tnum",
-            ),
-            color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
 private enum class HomeAction { Expense, Income, Calendar, Fixed, Limits }
 
 @Composable
@@ -716,9 +697,9 @@ private fun HomeForecastAction(label: String, indicator: String = "›", onClick
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh,
         contentColor = colors.onSurface) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 14.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            DetailLabel(if (indicator == "›") DetailIcons.Gauge else DetailIcons.Chart, label, Modifier.weight(1f))
             Text(indicator, color = colors.onSurfaceVariant)
         }
     }
