@@ -2,13 +2,15 @@
 
 [Ver os dez pares e a revisão independente do lote 2](lote2/README.md)
 
-O lote 2 compara a nova direção ao primeiro piloto, commit `d3ae1e705cda1196cd6bf3eaa95c1589a66fa2c1`. Esse commit registra o ponto de partida e continua sem aprovação estética. [Histórico da primeira etapa](RESULTADO.md). O job compila primeiro o candidato e depois a mesma infraestrutura de testes com `app/src/main` da referência. As duas instalações usam a chave temporária do runner e o pacote descartável `br.com.contasalfa.cadastros.test`, necessário para o relógio de demonstração. Não instale esses APKs sobre o app oficial.
+[Lote 3 · oito comparações e limites de validação](lote3/README.md)
+
+O lote 3 usa como base o lote 2, commit `c2f6d1d6800885c7a15717df7e4f77bfab5961d3`. Esse commit registra o ponto de partida e continua sem aprovação estética. [Histórico da primeira etapa](RESULTADO.md). O job compila primeiro o candidato e depois a mesma infraestrutura de testes com `app/src/main` da referência. As duas instalações usam a chave temporária do runner e o pacote descartável `br.com.contasalfa.cadastros.test`, necessário para o relógio de demonstração. Não instale esses APKs sobre o app oficial.
 
 ## Repetir o lote
 
 1. Em um checkout de Contas-Alfa, peça ao Codex para trabalhar em um lote pequeno, com uma decisão central por ficha. Exemplo de pedido — “Compare os pares locais, indique onde o olhar e o toque se perdem, corrija sem mudar callbacks ou dados e entregue uma execução consolidada. Peça revisão independente das imagens e não aprove referências automaticamente.”
 2. Use um push consolidado na branch do piloto ou um PR com mudanças nos caminhos do workflow. O disparo manual depende de o workflow existir na branch padrão. A automação não chama IA. Usa minutos do Actions e armazena PNGs opcionais por cinco dias.
-3. Em Actions → Piloto visual de fichas, separe a compilação e os testes unitários das interações Compose e da comparação. A cena usa o mesmo emulador API 35, 390 × 844 a 160 dpi, fonte 1, data sintética de 16/12/2026 e instalação limpa para cada fase. O teste de Compras abre o item da lista e o do Extrato abre o lançamento, a edição e a confirmação de exclusão. Meta usa o painel com ID injetado e fatura usa um cartão sintético selecionado. São recortes de componentes e navegação, sem equivalência a uma sessão completa de usuário.
+3. Em Actions → Piloto visual de fichas, separe a compilação e os testes unitários das interações Compose e da comparação. A cena usa o mesmo emulador API 35, 390 × 844 a 160 dpi, fonte 1 (também 1,4 em Planejar), data sintética de 16/12/2026 e instalação limpa para cada fase. O teste de Compras abre o item da lista e o do Extrato abre o lançamento, a edição e a confirmação de exclusão. Meta usa o painel com ID injetado e fatura usa um cartão sintético selecionado. São recortes de componentes e navegação, sem equivalência a uma sessão completa de usuário.
 4. Baixe o ZIP opcional em `review/` ou recupere os PNGs dos logs com Python, Pillow e GitHub CLI autenticado. Execute em diretório limpo a partir da raiz. Substitua JOB pelo número do job, diferente do número da execução.
 
 ```sh
