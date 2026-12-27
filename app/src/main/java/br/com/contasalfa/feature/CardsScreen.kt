@@ -683,14 +683,14 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))
         }
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text("Fechamento", style = MaterialTheme.typography.labelMedium)
-                    Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyLarge)
+                    Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyMedium)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text("Vencimento", style = MaterialTheme.typography.labelMedium)
-                    Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.titleMedium)
+                    Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.titleSmall)
                 }
             }
         }

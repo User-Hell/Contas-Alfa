@@ -220,15 +220,18 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             val product = rememberScreenModules("Foto", "Produto", "Simulação", "Classificação e vínculos")
-            product.Header("Detalhes do Produto") {
-                ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
-                    Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
+            val shell = br.com.contasalfa.app.LocalShellDark
+            androidx.compose.runtime.CompositionLocalProvider(shell provides (carbonShopping() || shell.current)) {
+                product.Header("Detalhes do Produto") {
+                    ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
+                        Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
             val colors = MaterialTheme.colorScheme
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surface) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelLarge,
                                 color = colors.onSurfaceVariant)
@@ -240,7 +243,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                    ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
+                    val segmentColors = if (carbonShopping()) colors.copy(
+                        surface = colors.primary, onSurface = colors.onPrimary,
+                        surfaceContainerHigh = colors.surfaceVariant, onSurfaceVariant = colors.onSurface
+                    ) else colors
+                    MaterialTheme(colorScheme = segmentColors) {
+                        ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
+                    }
                     if (detail.status != ListStatus.BOUGHT) {
                         Button(enabled = !busy, onClick = { changeStatus(detail, ListStatus.BOUGHT) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = AlfaTokens.Card) {

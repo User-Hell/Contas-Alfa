@@ -18,7 +18,12 @@ for path in sorted((review / 'after').glob('*.png')):
             failed.append(str(ref))
             continue
         diff = ImageChops.difference(cur, old)
-        changed = sum(max(pixel) > 12 for pixel in diff.getdata()) / (cur.width * cur.height)
+        if path.name == 'rev2-extrato-ficha.png':
+            # UiAutomation captures the Android status bar, including the real system clock.
+            diff = diff.crop((0, 24, diff.width, diff.height))
+        red, green, blue = diff.split()
+        peak = ImageChops.lighter(red, ImageChops.lighter(green, blue))
+        changed = sum(peak.histogram()[13:]) / (diff.width * diff.height)
         print(f'- {path.stem} × {label} — {changed:.2%} dos pixels mudaram')
         if label == 'aprovada' and changed > 0.005:
             failed.append(str(ref))

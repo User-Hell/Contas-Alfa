@@ -575,37 +575,6 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val total = goalOverview(listOf(detail.savedCents to account.targetCents))
             val canMove = currentMonth && !busy && state != GoalStatus.ARCHIVED
             var options by rememberSaveable(detailId) { mutableStateOf(false) }
-            val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(),
-                    onClick = { back?.onBackPressed() }, modifier = Modifier.size(48.dp)) {
-                    Icon(br.com.contasalfa.app.ArcanumLineIcons.Back, "Voltar às metas", Modifier.size(19.dp))
-                }
-                Text("Detalhes da meta", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Box {
-                            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { options = true },
-                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
-                            DropdownMenu(options, { options = false }) {
-                                DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
-                                    onClick = { options = false; error = null; editorId = detailId })
-                                if (photo != null) DropdownMenuItem(text = { Text("Remover foto da meta") }, enabled = !busy,
-                                    onClick = { options = false; removePhoto = true })
-                                if (state != GoalStatus.COMPLETED) DropdownMenuItem(
-                                    text = { Text(if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta") },
-                                    enabled = !busy, onClick = {
-                                        options = false
-                                        val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
-                                        write({}) { repository.changeGoalStatus(account.id, state, next) }
-                                    })
-                                if (state != GoalStatus.ARCHIVED) DropdownMenuItem(text = { Text("Arquivar meta") },
-                                    enabled = !busy && detail.savedCents == 0L,
-                                    onClick = { options = false; archiveGoalId = account.id })
-                                if (state != GoalStatus.ARCHIVED && detail.savedCents > 0L)
-                                    Text("Retire o saldo antes de arquivar.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-            }
             Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(18.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
                 Column(Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = .09f),
@@ -631,6 +600,28 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                             Text(account.name, fontSize = 19.sp, lineHeight = 23.sp,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         }
+                        Box {
+                            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { options = true },
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
+                            DropdownMenu(options, { options = false }) {
+                                DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
+                                    onClick = { options = false; error = null; editorId = detailId })
+                                if (photo != null) DropdownMenuItem(text = { Text("Remover foto da meta") }, enabled = !busy,
+                                    onClick = { options = false; removePhoto = true })
+                                if (state != GoalStatus.COMPLETED) DropdownMenuItem(
+                                    text = { Text(if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta") },
+                                    enabled = !busy, onClick = {
+                                        options = false
+                                        val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
+                                        write({}) { repository.changeGoalStatus(account.id, state, next) }
+                                    })
+                                if (state != GoalStatus.ARCHIVED) DropdownMenuItem(text = { Text("Arquivar meta") },
+                                    enabled = !busy && detail.savedCents == 0L,
+                                    onClick = { options = false; archiveGoalId = account.id })
+                                if (state != GoalStatus.ARCHIVED && detail.savedCents > 0L)
+                                    Text("Retire o saldo antes de arquivar.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
 
                     }
                     Text(formatMoney(detail.savedCents), style = MaterialTheme.typography.headlineMedium,
@@ -654,7 +645,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                             FilledTonalButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),
                                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                                     containerColor = if (primary) colors.primary else colors.surfaceVariant,
-                                    contentColor = if (primary) colors.onPrimary else colors.onSurfaceVariant),
+                                    contentColor = if (primary) colors.onPrimary else colors.onSurface),
+                                border = if (primary) null else androidx.compose.foundation.BorderStroke(1.dp, colors.onSurface.copy(alpha = .45f)),
                                 enabled = canMove && (direction == 0 || detail.savedCents > 0),
                                 onClick = { openMovement(account.id, direction) }) { Text(label) }
                         }
