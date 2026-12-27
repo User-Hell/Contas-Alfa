@@ -1,10 +1,12 @@
 # Piloto de fichas
 
+[Lote 4 · revisão independente, sete pares e cobertura das 45 rotas](lote4/README.md)
+
 [Ver os dez pares e a revisão independente do lote 2](lote2/README.md)
 
 [Lote 3 · oito comparações e limites de validação](lote3/README.md)
 
-O lote 3 usa como base o lote 2, commit `c2f6d1d6800885c7a15717df7e4f77bfab5961d3`. Esse commit registra o ponto de partida e continua sem aprovação estética. [Histórico da primeira etapa](RESULTADO.md). O job compila primeiro o candidato e depois a mesma infraestrutura de testes com `app/src/main` da referência. As duas instalações usam a chave temporária do runner e o pacote descartável `br.com.contasalfa.cadastros.test`, necessário para o relógio de demonstração. Não instale esses APKs sobre o app oficial.
+O lote 4 usa como base o lote 3, commit `cf9fba48e5fcd3d83a5b96a3b70496911f3ba2fc`. Esse commit registra o ponto de partida e continua sem aprovação estética. [Histórico da primeira etapa](RESULTADO.md). O job compila primeiro o candidato e depois a mesma infraestrutura de testes com `app/src/main` da referência. As duas instalações usam a chave temporária do runner e o pacote descartável `br.com.contasalfa.cadastros.test`, necessário para o relógio de demonstração. Não instale esses APKs sobre o app oficial.
 
 ## Repetir o lote
 
