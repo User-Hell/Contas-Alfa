@@ -643,11 +643,11 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
 private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, busy: Boolean, manage: () -> Unit) {
     CardSection {
         InvoiceSummary(invoice, amountModifier = Modifier.testTag("card-current-invoice-total"))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        CreditExposure(exposure, invoice.card.idealUsagePercent)
-        Button(onClick = manage, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card) {
+        Button(onClick = manage, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = AlfaTokens.Card) {
             Text("Gerenciar fatura")
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        CreditExposure(exposure, invoice.card.idealUsagePercent)
     }
 }
 
@@ -682,14 +682,16 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
             OverviewLine("Pago", "", formatMoney(invoice.paidCents))
             OverviewLine("Em aberto", "", formatMoney(invoice.remainingCents))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Fechamento", style = MaterialTheme.typography.labelSmall)
-                Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyMedium)
-            }
-            Column(Modifier.weight(1f)) {
-                Text("Vencimento", style = MaterialTheme.typography.labelSmall)
-                Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.bodyMedium)
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Fechamento", style = MaterialTheme.typography.labelMedium)
+                    Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyLarge)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Vencimento", style = MaterialTheme.typography.labelMedium)
+                    Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }

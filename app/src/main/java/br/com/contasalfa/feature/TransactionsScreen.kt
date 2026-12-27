@@ -652,10 +652,18 @@ internal fun TransactionList(
                         onDismissRequest = { menuOpen = false },
                         title = { Text("Opções do lançamento") },
                         text = {
-                            Column {
-                                Text(transaction.description.ifBlank { transaction.category })
-                                Text(formatMoney(transaction.amountCents), fontWeight = FontWeight.Bold)
-                                Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(transaction.description.ifBlank { transaction.category },
+                                    style = MaterialTheme.typography.titleMedium)
+                                Text("$sign " + formatMoney(transaction.amountCents),
+                                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium,
+                                    color = if (income) incomeAccent() else MaterialTheme.colorScheme.onSurface)
+                                HorizontalDivider()
+                                Text(listOfNotNull(if (income) "Receita" else "Gasto",
+                                    transaction.category.takeIf { it.isNotBlank() && transaction.description.isNotBlank() },
+                                    LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
+                                    .joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         },
                         confirmButton = {
@@ -668,7 +676,7 @@ internal fun TransactionList(
                             TextButton(onClick = {
                                 menuOpen = false
                                 deleteEntry(transaction.id)
-                            }) { Text("Excluir") }
+                            }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
                         },
                     )
                 }

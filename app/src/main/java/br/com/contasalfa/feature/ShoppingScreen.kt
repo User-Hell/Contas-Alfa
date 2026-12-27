@@ -225,49 +225,61 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
+            val colors = MaterialTheme.colorScheme
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = colors.surface) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelLarge,
+                                color = colors.onSurfaceVariant)
+                            Text(detail.name, style = MaterialTheme.typography.titleLarge)
+                        }
+                        TextButton(enabled = !busy, onClick = { editorId = detail.id },
+                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Editar") }
+                    }
+                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
+                    if (detail.status != ListStatus.BOUGHT) {
+                        Button(enabled = !busy, onClick = { changeStatus(detail, ListStatus.BOUGHT) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = AlfaTokens.Card) {
+                            Text("Marcar comprado")
+                        }
+                    } else if (detail.id in checkoutProducts) {
+                        OutlinedButton(enabled = !busy, onClick = { reversalProductId = detail.id },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Estornar aquisição") }
+                    }
+                }
             }
             product.visible.forEach { index ->
                 androidx.compose.runtime.key(index) {
                     product.Block(index) {
                         when (index) {
                             0 -> {
-                                Box(Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(20.dp))
-                                    .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
-                                    if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    else ReferenceItemGlyph(detail.name, Modifier.size(58.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
-                                    Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-                                        FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                            colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
-                                                contentColor = MaterialTheme.colorScheme.onBackground)) {
-                                            Text("Alterar foto", style = MaterialTheme.typography.labelSmall)
+                                Surface(Modifier.fillMaxWidth(), shape = AlfaTokens.Card, color = colors.surface) {
+                                    Column {
+                                        if (bitmap != null) Image(bitmap, "Foto de ${detail.name}",
+                                            Modifier.fillMaxWidth().aspectRatio(1.8f), contentScale = ContentScale.Crop)
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            if (bitmap == null) ReferenceItemGlyph(detail.name, Modifier.size(28.dp), colors.onSurface)
+                                            TextButton(enabled = !busy, onClick = { picker.launch("image/*") },
+                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                                Text(if (photo == null) "Adicionar foto" else "Alterar foto")
+                                            }
+                                            if (photo != null) TextButton(enabled = !busy, onClick = { removePhoto = true },
+                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Remover foto") }
                                         }
                                     }
                                 }
                             }
                             1 -> {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                            Text(detail.status.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        ShoppingPriority(detail.priority, !busy, compact = true) { priority ->
-                                            update { repository.save(detail.copy(priority = priority)) }
-                                        }
-                                        if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelSmall)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween) {
+                                    ShoppingPriority(detail.priority, !busy) { priority ->
+                                        update { repository.save(detail.copy(priority = priority)) }
                                     }
-                                    Text(detail.name, style = MaterialTheme.typography.headlineSmall)
-                                    val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
-                                    if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
-                                    ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                                     if (uri != null) androidx.compose.material3.FilledTonalButton(onClick = {
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -343,13 +355,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                         }
                     }
                 }
-            }
-            FinanceCard {
-                Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
-                if (detail.status != ListStatus.BOUGHT) androidx.compose.material3.FilledTonalButton(enabled = !busy,
-                    onClick = { changeStatus(detail, ListStatus.BOUGHT) }) { Text("Marcar comprado") }
-                else if (detail.id in checkoutProducts) TextButton(enabled = !busy,
-                    onClick = { reversalProductId = detail.id }) { Text("Estornar aquisição") }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -1123,8 +1128,9 @@ private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, compact: 
 
 @Composable
 private fun ShoppingStatusSegments(status: ListStatus, enabled: Boolean, onChange: (ListStatus) -> Unit) {
-    AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, enabled) { index ->
-        val option = ListStatus.entries[index]
+    val choices = ListStatus.entries.filter { it != ListStatus.BOUGHT || status == ListStatus.BOUGHT }
+    AlfaSegments(choices.map { it.label }, choices.indexOf(status), enabled) { index ->
+        val option = choices[index]
         if (option != status) onChange(option)
     }
 }

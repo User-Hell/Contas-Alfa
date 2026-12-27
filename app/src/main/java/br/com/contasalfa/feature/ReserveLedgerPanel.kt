@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -571,7 +572,6 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
             val colors = MaterialTheme.colorScheme
             val accent = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF))
-            val green = br.com.contasalfa.app.incomeAccent()
             val total = goalOverview(listOf(detail.savedCents to account.targetCents))
             val canMove = currentMonth && !busy && state != GoalStatus.ARCHIVED
             var options by rememberSaveable(detailId) { mutableStateOf(false) }
@@ -579,13 +579,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(),
-                    onClick = { back?.onBackPressed() }, modifier = Modifier.size(36.dp)) {
+                    onClick = { back?.onBackPressed() }, modifier = Modifier.size(48.dp)) {
                     Icon(br.com.contasalfa.app.ArcanumLineIcons.Back, "Voltar às metas", Modifier.size(19.dp))
                 }
                 Text("Detalhes da meta", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Box {
                             androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { options = true },
-                                modifier = Modifier.size(36.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
                             DropdownMenu(options, { options = false }) {
                                 DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
                                     onClick = { options = false; error = null; editorId = detailId })
@@ -629,15 +629,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                                 }
                             }
                             Text(account.name, fontSize = 19.sp, lineHeight = 23.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                         }
 
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatMoney(detail.savedCents), Modifier.weight(1f, fill = false), fontSize = 28.sp,
-                            lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text(" de ${formatMoney(account.targetCents)}", Modifier.weight(.8f), color = colors.onSurfaceVariant, fontSize = 12.sp)
-                        Text("${total.percent}%", color = green, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(formatMoney(detail.savedCents), style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Objetivo · ${formatMoney(account.targetCents)}", Modifier.weight(1f),
+                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text("${total.percent}%", color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
                     }
                     Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(colors.surfaceVariant)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(limitUsageRatio(detail.savedCents, account.targetCents).coerceIn(0f, 1f))
@@ -649,10 +650,11 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     }
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("+ Guardar", "− Retirar").forEachIndexed { direction, label ->
-                            val tint = if (direction == 0) green else colors.error
-                            FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+                            val primary = direction == 0
+                            FilledTonalButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),
                                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = tint.copy(alpha = .14f), contentColor = tint),
+                                    containerColor = if (primary) colors.primary else colors.surfaceVariant,
+                                    contentColor = if (primary) colors.onPrimary else colors.onSurfaceVariant),
                                 enabled = canMove && (direction == 0 || detail.savedCents > 0),
                                 onClick = { openMovement(account.id, direction) }) { Text(label) }
                         }

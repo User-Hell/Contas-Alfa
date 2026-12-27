@@ -27,7 +27,10 @@ import br.com.contasalfa.data.ShoppingItem
 import br.com.contasalfa.data.ListKind
 import br.com.contasalfa.data.ListPriority
 import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
@@ -318,6 +321,22 @@ class VisualPortReviewTest {
             compose.waitForIdle()
             compose.onNodeWithText("Detalhes do Produto").assertIsDisplayed()
             capture("23-carbon-produto")
+            val phase = InstrumentationRegistry.getArguments().getString("pilot")
+            if (phase != null) {
+                if (phase == "after") {
+                    compose.onNodeWithText(products.first().name).assertIsDisplayed()
+                    for (label in listOf("Editar", "Marcar comprado", "Adicionar foto")) {
+                        compose.onNodeWithText(label).assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+                    }
+                }
+                val original = runBlocking { repo.items.first().single { it.id == selectedId.value } }
+                val longName = "Fone de ouvido profissional com cancelamento de ruído e estojo de transporte"
+                runBlocking { repo.save(original.copy(name = longName)) }
+                compose.waitUntil(10000) { compose.onAllNodesWithText(longName).fetchSemanticsNodes().isNotEmpty() }
+                capture("produto-longo")
+                runBlocking { repo.save(original) }
+                compose.waitUntil(10000) { compose.onAllNodesWithText(original.name).fetchSemanticsNodes().isNotEmpty() }
+            }
             compose.runOnIdle { palette.value = br.com.contasalfa.app.DefaultAccent }
             compose.waitForIdle()
             compose.runOnIdle { selectedId.value = null }
@@ -420,6 +439,7 @@ class VisualPortReviewTest {
                 }
             }
             compose.waitUntil(15000) { compose.onAllNodesWithText("Notebook Trabalho").fetchSemanticsNodes().isNotEmpty() }
+            capture("meta")
             captureArcanumRoute(133, "goal-detail")
         } finally {
             showContent {}
@@ -488,6 +508,7 @@ class VisualPortReviewTest {
                 { kotlinx.coroutines.flow.flowOf(MonthlySummary(it, 0L, 0L, null)) }, newPurchase = {}, tools = {}, back = {})
         }
         compose.onNode(hasText("Cartão Principal") and androidx.compose.ui.test.isSelected()).assertIsDisplayed()
+        capture("fatura")
         captureArcanumRoute(139, "cards-filled")
         compose.onNodeWithText("Parcelamentos").performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
