@@ -1,6 +1,8 @@
 # Piloto de fichas
 
-A referência é a implementação Android da v0.20.9, commit `3f5dd3bcd75c5a598da703732a3e102b9653fcff`. O job compila primeiro o candidato e depois a mesma infraestrutura de testes com `app/src/main` da referência. As duas instalações usam a chave temporária do runner e o pacote descartável `br.com.contasalfa.cadastros.test`, necessário para o relógio de demonstração. Não instale esses APKs sobre o app oficial.
+[Ver os dez pares e a revisão independente do lote 2](lote2/README.md)
+
+O lote 2 compara a nova direção ao primeiro piloto, commit `d3ae1e705cda1196cd6bf3eaa95c1589a66fa2c1`. Esse commit registra o ponto de partida e continua sem aprovação estética. [Histórico da primeira etapa](RESULTADO.md). O job compila primeiro o candidato e depois a mesma infraestrutura de testes com `app/src/main` da referência. As duas instalações usam a chave temporária do runner e o pacote descartável `br.com.contasalfa.cadastros.test`, necessário para o relógio de demonstração. Não instale esses APKs sobre o app oficial.
 
 ## Repetir o lote
 
@@ -14,10 +16,21 @@ gh run view --job JOB --log | python3 docs/piloto/recuperar.py
 python3 .github/scripts/pilot.py
 ```
 
-O log expira conforme a política do repositório. Preserve localmente os pares aprovados e os SHAs. Nunca rode o extrator sobre capturas de clientes. Para incluir mais uma rota, use VisualScene e uma função em VisualPortReviewTest ou FinancialScreensTest. Capture após a condição observável de prontidão, inclua o método e o nome do PNG em pilot.sh e ajuste a contagem de cenas e testes. Mantenha o mesmo cenário antes e depois.
+O log expira conforme a política do repositório. Preserve localmente os pares aprovados e os SHAs. Nunca rode o extrator sobre capturas de clientes. Para incluir mais uma rota, use VisualScene e uma função em VisualPortReviewTest ou FinancialScreensTest. Capture após a condição observável de prontidão, inclua o nome do PNG sem extensão em `.github/scripts/pilot-scenes.txt`. O emulador, o extrator e o comparador usam a mesma lista. Se criar um método novo, registre-o na suíte de `pilot.sh` e ajuste a contagem de testes. Mantenha o mesmo cenário antes e depois.
 
 ## Aprovação
 
 Verifique primeiro se dados, posição de rolagem, tema e estado coincidem. Compare hierarquia, ação principal, leitura de nomes e valores longos, toque, contraste e consequências de ações destrutivas. O piloto verifica programaticamente visibilidade, ação semântica e altura mínima de 48 dp em três controles de produto com as APIs do Compose BOM 2025.12.00. Complete com TalkBack, fonte ampliada, foco, contraste e aparelho físico antes de promover o padrão.
 
-Somente após aprovação humana, copie as cenas escolhidas de `review/after/` para `docs/piloto/aprovadas/` com o mesmo nome. Registre no PR o SHA, a execução, a intenção e quem aprovou. Nunca copie a pasta inteira para resolver um teste vermelho. O comparador informa mudanças contra a versão publicada e bloqueia dimensões diferentes, referência aprovada sem captura ou mais de 0,5% de pixels com variação superior a 12 em algum canal RGB contra a imagem aprovada. A comparação da ficha do extrato ignora os 24 px da barra do Android por causa do relógio do sistema. São limites iniciais de triagem. Examine a região alterada mesmo quando a diferença total é pequena. Não use a porcentagem como nota de design. Uma cena sem referência aprovada aparece como pendente.
+Somente após aprovação humana, copie as cenas escolhidas de `review/after/` para `docs/piloto/aprovadas/` com o mesmo nome. Registre no PR o SHA, a execução, a intenção e quem aprovou. Nunca copie a pasta inteira para resolver um teste vermelho. O comparador informa mudanças contra a versão publicada e bloqueia dimensões diferentes, referência aprovada sem captura ou mais de 0,5% de pixels com variação superior a 12 em algum canal RGB contra a imagem aprovada. A comparação das duas cenas do extrato ignora os 24 px da barra do Android por causa do relógio do sistema. São limites iniciais de triagem. Examine a região alterada mesmo quando a diferença total é pequena. Não use a porcentagem como nota de design. Uma cena sem referência aprovada aparece como pendente.
+
+## Como expandir a direção visual
+
+Use os elementos de `feature/DetailDesign.kt` conforme a informação. Reserve o fundo gravado de `InkPanel` para o valor que orienta a próxima ação, como revisar uma compra. A tinta vem da paleta selecionada. Use `DetailNumber` para valores principais e mantenha a escala do sistema. Para prazos, situação e categorias, combine ícone e nome com `DetailLabel` ou `DetailTag`. O mostrador `GoalDial` pede uma fração mensurável e sua leitura numérica. A linha pontilhada `ReceiptRule` separa um valor dos dados que o explicam. Evite empilhar todos os elementos na mesma superfície.
+
+Em telas com pouco espaço, combine `ScreenModules.Header(inlineTools = true)` com `ReferenceHeader` para manter a organização de módulos acessível no botão de ajustes. Se o centro precisar de espaço para o mês, preserve a ação por extenso. Verifique toque e leitura com a fonte aumentada antes de propagar.
+
+- **Compras** — continuar em coleções, carrinho e confirmação. Cobrir preços ausentes, compra concluída, foto real de teste e reversão. Manter os dois efeitos de confirmação separados.
+- **Movimentações** — levar o recibo a pagamentos e recorrências. Testar entrada, saída, cartão fechado e quitação parcial. Reservar destaque de alerta para pendências reais.
+- **Planejamento** — expandir mostradores para reserva e limites quando o denominador fizer sentido. Validar ausência de objetivo, saldo acima da meta e plano pausado.
+- **Navegação e ajustes** — verificar primeiro os casos com título longo, TalkBack e fonte grande. Só então aplicar a barra compacta nos demais destinos.
