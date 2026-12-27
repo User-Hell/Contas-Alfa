@@ -152,7 +152,7 @@ internal fun PlanningScreen(
         }
         if (!limitsOnly && !recordsOnly) {
             val panels = rememberScreenModules("Planejamento mensal", "Distribuição do mês", "Seus objetivos", "Ferramentas")
-            if (onTools != null) panels.Header("Planejar") {
+            if (onTools != null) panels.Header("Planejar", inlineTools = true) {
                 ReferenceHeader(onBackToHome, onTools) { MonthPill(month, true, onMonth) }
             } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthPill(month, onMonth) }
             val distributed = budget.plannedIncomeCents - budget.freeMarginCents
@@ -212,7 +212,7 @@ internal fun PlanningScreen(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
-                                        onAdjustPlan?.let { adjust -> androidx.compose.material3.FilledTonalButton(onClick = adjust) { Text("Ajustar") } }
+                                        if (0 !in panels.visible) onAdjustPlan?.let { adjust -> PanelAction(onClick = adjust) { DetailLabel(DetailIcons.Sliders, "Ajustar") } }
                                     }
                                     distribution.forEachIndexed { index, (label, cents) ->
                                         val colors = MaterialTheme.colorScheme

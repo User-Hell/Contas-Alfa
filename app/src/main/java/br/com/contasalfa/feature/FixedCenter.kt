@@ -78,7 +78,7 @@ internal fun FixedCenter(
     }.sortedWith(compareBy<FixedCommitment> { it.due == null }.thenBy { it.due }.thenBy { it.name })
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         val modules = rememberScreenModules("Total comprometido", "Atalhos", "Recorrências do mês")
-        modules.Header("Fixos e recorrências") {
+        modules.Header("Fixos e recorrências", inlineTools = true) {
             ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
         }
         if ((items.isEmpty() && subscriptions.isEmpty()) || 0 !in modules.visible) {
@@ -119,14 +119,15 @@ internal fun FixedCenter(
                         1 -> {
                             val active = subscriptions.activeSubscriptions(month)
                             val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Button(onClick = { adding = true }) { Text("Nova recorrência") }
-                                androidx.compose.material3.FilledTonalButton(onClick = onSubscriptions) { Text("Assinaturas") }
-                                androidx.compose.material3.OutlinedButton(onClick = onLimits) { Text("Limites do mês") }
+                            CollectionHeading(br.com.contasalfa.app.ArcanumLineIcons.Repeat,
+                                "Fixos", "Nova recorrência", { adding = true })
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PanelAction(onClick = onSubscriptions, modifier = Modifier.weight(1f)) { Text("Assinaturas") }
+                                PanelAction(onClick = onLimits, modifier = Modifier.weight(1f)) { Text("Limites do mês") }
                             }
-                            androidx.compose.material3.FilledTonalButton(onClick = { classic = !classic }) {
-                                Text(if (classic) "Apresentação por data" else "Apresentação anterior")
+                            PanelAction(onClick = { classic = !classic }, modifier = Modifier.fillMaxWidth()) {
+                                DetailLabel(br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                                    if (classic) "Apresentação por data" else "Apresentação anterior")
                             }
                             if (active.isNotEmpty()) Text("$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
                                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)

@@ -289,10 +289,19 @@ internal fun SettingsScreen(
     val search = query.trim()
     FinanceScreen(title = null, modifier = Modifier.background(background)) {
         val panels = rememberScreenModules(*groups.map { it.first }.toTypedArray())
-        panels.Header("Central de Ajustes") {
+        panels.Header("Central de Ajustes", inlineTools = true) {
             ReferenceHeader(back, tools) { Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium) }
         }
         if (search.isEmpty()) SettingsIdentity()
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            placeholder = { Text("Buscar em ajustes…") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = surface,
+                unfocusedContainerColor = surface,
+                unfocusedBorderColor = border,
+            ))
         var hasMatches = false
         val order = if (search.isEmpty()) panels.visible else groups.indices.toList()
         order.forEach { group ->
@@ -315,15 +324,6 @@ internal fun SettingsScreen(
                 }
             }
         }
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            placeholder = { Text("Buscar em ajustes…") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = surface,
-                unfocusedContainerColor = surface,
-                unfocusedBorderColor = border,
-            ))
         if (search.isEmpty()) {
             if (onOpenNavigation == null) navigationSettings()
             if (onOpenData == null) dataSettings()

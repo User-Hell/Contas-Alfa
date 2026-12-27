@@ -148,3 +148,22 @@ internal fun PanelAction(onClick: () -> Unit, modifier: Modifier = Modifier, ena
             containerColor = palette.primary.copy(alpha = .10f), contentColor = palette.onSurface),
         content = content)
 }
+
+/** Keeps the create action and the collection it belongs to on the same baseline. */
+@Composable
+internal fun CollectionHeading(icon: ImageVector, title: String, action: String, onCreate: () -> Unit,
+    enabled: Boolean = true, secondary: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+        }
+        secondary()
+        Button(onClick = onCreate, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(15.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+            DetailLabel(br.com.contasalfa.app.ArcanumLineIcons.Plus, action)
+        }
+    }
+}

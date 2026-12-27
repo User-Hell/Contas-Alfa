@@ -126,6 +126,7 @@ class VisualPortReviewTest {
         fun verifyCalendarFrame() {
             compose.waitForIdle()
             val top = compose.onNodeWithTag("app-bar-content").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            check(compose.onNodeWithTag("navigation-content").fetchSemanticsNode().boundsInRoot.bottom <= top)
             for (tag in listOf("calendar-day-31", "calendar-selected-date")) {
                 val bottom = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom
                 check(bottom < top) { "$tag termina em $bottom, barra começa em $top" }
@@ -580,6 +581,16 @@ class VisualPortReviewTest {
         }
         compose.onNode(hasText("Cartão Principal") and androidx.compose.ui.test.isSelected()).assertIsDisplayed()
         capture("fatura")
+        if (InstrumentationRegistry.getArguments().getString("pilot") == "after") {
+            val create = compose.onNodeWithText("Novo cartão").assertIsDisplayed()
+                .assertHasClickAction().assertHeightIsAtLeast(48.dp)
+            check(create.fetchSemanticsNode().boundsInRoot.bottom <=
+                compose.onNodeWithText("Por cartão").fetchSemanticsNode().boundsInRoot.top)
+            create.performClick()
+            compose.onNodeWithText("Qual o nome do cartão?").assertIsDisplayed()
+            compose.onNode(hasContentDescription("Fechar") and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithText("Novo cartão").assertIsDisplayed()
+        }
         captureArcanumRoute(139, "cards-filled")
         compose.onNodeWithText("Parcelamentos").performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()

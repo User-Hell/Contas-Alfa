@@ -226,23 +226,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     }
 
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                DetailLabel(DetailIcons.Target, "Metas", ink = MaterialTheme.colorScheme.primary)
-                Text("${activeGoals.size} ativas · Livre ${formatMoney(freeReserveCash(budget))}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = { showHistory = true }) {
-                Icon(br.com.contasalfa.app.ArcanumLineIcons.List, "Histórico de movimentos")
-            }
-            androidx.compose.material3.FilledIconButton(onClick = { error = null; editorId = UUID.randomUUID().toString() }) {
-                Icon(br.com.contasalfa.app.ArcanumLineIcons.Plus, "Nova meta")
+        CollectionHeading(DetailIcons.Target, "Metas", "Nova meta",
+            { error = null; editorId = UUID.randomUUID().toString() }) {
+            IconButton(onClick = { showHistory = true }, modifier = Modifier.size(48.dp)) {
+                Icon(DetailIcons.List, "Histórico de movimentos")
             }
         }
     }
     var selectedGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) SectionCard(Modifier.padding(top = 6.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            DetailLabel(DetailIcons.Cash, "${activeGoals.size} ativas · Livre ${formatMoney(freeReserveCash(budget))}",
+                ink = MaterialTheme.colorScheme.onSurfaceVariant)
             val selectedGoal = activeGoals.firstOrNull { it.account.id == selectedGoalId }
             val totals = selectedGoal?.let(::listOf) ?: goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
             val summary = goalOverview(totals.map { it.savedCents to it.account.targetCents })

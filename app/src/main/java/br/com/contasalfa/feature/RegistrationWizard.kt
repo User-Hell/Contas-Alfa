@@ -222,7 +222,7 @@ internal fun RegistrationWizard(
                             }
                             else -> {
                                 val index = current
-                                Text(step.question, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+                                Text(step.question, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
                                 step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 15.sp) }
                                 if (step.swatches) preview(index, values)
                                 when (step.input) {

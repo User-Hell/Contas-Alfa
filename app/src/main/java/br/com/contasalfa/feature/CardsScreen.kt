@@ -147,10 +147,11 @@ internal fun CardsScreen(
         FinanceScreen(title = null, scrollKey = tab) {
             val modules = rememberScreenModules("Fatura", "Atalhos", "Parcelamentos ativos", "Carteira")
             if (tab == 0) {
-                modules.Header("Cartões") {
+                modules.Header("Cartões", inlineTools = true) {
                     ReferenceHeader(back, tools) { MonthPill(month, true, changeMonth) }
                 }
                 if (card != null) {
+                    CollectionHeading(DetailIcons.Card, "Cartões", "Novo cartão", { form = "" })
                     AlfaSegments(listOf("Por cartão", "Todos os cartões"), if (allCards) 1 else 0) { allCards = it == 1 }
                 }
             } else {
@@ -173,18 +174,16 @@ internal fun CardsScreen(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ordered.forEach { entry -> WalletCard(entry.card, !allCards && entry.card.id == card.id) { selected = entry.card.id; allCards = false } }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ordered.forEach { entry ->
-                                val current = entry.card.id == card.id
-                                Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
-                                    .clip(AlfaTokens.Pill)
-                                    .background(if (current) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant))
+                    if (ordered.size > 1 && !allCards) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                ordered.forEach { entry ->
+                                    val current = entry.card.id == card.id
+                                    Box(Modifier.size(width = if (current) 16.dp else 5.dp, height = 5.dp)
+                                        .clip(AlfaTokens.Pill).background(if (current) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = .22f)))
+                                }
                             }
-                        }
-                        FilledTonalButton(onClick = { form = "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text("+ Novo cartão", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     if (overdue.isNotEmpty()) {

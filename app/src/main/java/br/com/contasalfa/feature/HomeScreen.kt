@@ -172,8 +172,7 @@ internal fun HomeScreen(
     FinanceScreen(title = null, modifier = Modifier.testTag("home-scroll")) {
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
-            Column(Modifier.fillMaxWidth()) {
-                ModuleTrigger { organizing = true }
+            androidx.compose.runtime.CompositionLocalProvider(LocalOrganizeScreen provides { organizing = true }) {
                 ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
             }
         } else {

@@ -294,9 +294,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                 }
                             }
                             1 -> {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween) {
-                                    ShoppingPriority(detail.priority, !busy) { priority ->
+                                Row(Modifier.fillMaxWidth().background(colors.surface, AlfaTokens.Card).padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ShoppingPriority(detail.priority, !busy, modifier = Modifier.weight(1f)) { priority ->
                                         update { repository.save(detail.copy(priority = priority)) }
                                     }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
@@ -400,7 +400,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     val titleModifier = Modifier.weight(1f)
                     DetailLabel(DetailIcons.Cart, "Compras", if (loadedRecords != null) titleModifier.testTag("shopping-loaded") else titleModifier, ink = MaterialTheme.colorScheme.onBackground)
                     if (records.isNotEmpty()) {
-                        FilledTonalIconButton(enabled = visible.isNotEmpty(), onClick = {
+                        FilledTonalIconButton(modifier = Modifier.size(48.dp), enabled = visible.isNotEmpty(), onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
@@ -413,9 +413,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     }) {
                             Icon(Icons.Outlined.Share, contentDescription = "Compartilhar itens exibidos")
                         }
-                        Button(onClick = { editorId = 0 }, enabled = !busy,
+                        Button(onClick = { editorId = 0 }, enabled = !busy, modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            shape = androidx.compose.foundation.shape.CircleShape) { Text("+ Novo") }
+                            shape = RoundedCornerShape(15.dp)) { DetailLabel(DetailIcons.Plus, "Novo item") }
                     }
                 }
             }
@@ -877,7 +877,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
         }
         if (!compact || showActions) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            ShoppingPriority(entry.priority, enabled, onChange = onPriority)
+            ShoppingPriority(entry.priority, enabled, modifier = Modifier.weight(1f), onChange = onPriority)
             if (entry.status != ListStatus.BOUGHT) {
                 OutlinedButton(onClick = onSimulate, enabled = enabled && entry.price != null,
                     shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -1127,13 +1127,13 @@ internal fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?
 }
 
 @Composable
-private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, compact: Boolean = false, onChange: (ListPriority) -> Unit) {
+private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, compact: Boolean = false, modifier: Modifier = Modifier, onChange: (ListPriority) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         if (compact) Surface(enabled = enabled, onClick = { expanded = true },
             shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
             Text(priority.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
-        } else OutlinedButton(enabled = enabled, onClick = { expanded = true }) { DetailLabel(DetailIcons.Mark, "Prioridade ${priority.label.lowercase()}") }
+        } else OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled, onClick = { expanded = true }) { DetailLabel(DetailIcons.Mark, "Prioridade ${priority.label.lowercase()}") }
         androidx.compose.material3.DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             ListPriority.entries.forEach { option ->
                 androidx.compose.material3.DropdownMenuItem(text = { Text(option.label) }, onClick = {

@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -355,16 +356,16 @@ fun ContasAlfaApp(
                 }
             },
         ) { padding ->
-            val overlay = navigation.floating && showTabs && route != AppTab.SHOPPING.route
             val bottom = padding.calculateBottomPadding()
             CompositionLocalProvider(
                 LocalHiddenTabs provides hiddenTabs,
-                LocalBottomBarClearance provides if (overlay) bottom else 0.dp,
+                LocalBottomBarClearance provides 0.dp,
                 br.com.contasalfa.feature.LocalToolsMenu provides showTools,
                 br.com.contasalfa.feature.LocalPageBack provides { nav.popBackStack(); Unit },
             ) {
                 NavHost(
-                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding(), bottom = if (overlay) 0.dp else bottom),
+                    nav, AppTab.HOME.route, Modifier.padding(top = padding.calculateTopPadding(), bottom = bottom)
+                        .clipToBounds().testTag("navigation-content"),
                     enterTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeIn(tween(135)) else EnterTransition.None },
                     exitTransition = { if (ValueAnimator.areAnimatorsEnabled()) fadeOut(tween(85)) else ExitTransition.None },
                 ) {

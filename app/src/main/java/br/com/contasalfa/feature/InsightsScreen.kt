@@ -188,7 +188,7 @@ internal fun InsightsScreen(
         scrollKey = section,
     ) {
         if (isOverview) {
-            dashboard.Header("Análises") {
+            dashboard.Header("Análises", inlineTools = true) {
                 ReferenceHeader(onBackToSummary, onTools) {
                     InsightMonthPicker(month, maxMonth, onMonthChange)
                 }

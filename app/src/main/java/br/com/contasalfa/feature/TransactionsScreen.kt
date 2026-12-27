@@ -254,7 +254,7 @@ fun TransactionsScreen(
     ) {
         item {
             if (onTools != null && onMonthChange != null) {
-                ledgerModules.Header("Extrato") {
+                ledgerModules.Header("Extrato", inlineTools = true) {
                 ReferenceHeader(onBack, onTools) {
                     MonthPill(month, true) { target ->
                         firstDay = null
@@ -335,21 +335,18 @@ fun TransactionsScreen(
                                 budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
                                 month = month, scope = scope.joinToString(" · "),
                             )
-                            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.FilledTonalButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
-                                    val tint = MaterialTheme.colorScheme.primary
-                                    Canvas(Modifier.size(18.dp)) {
-                                        listOf(.32f, .68f).forEachIndexed { index, fraction ->
-                                            val y = size.height * fraction
-                                            drawLine(tint, Offset(size.width * .1f, y), Offset(size.width * .9f, y), 1.5.dp.toPx(), StrokeCap.Round)
-                                            drawCircle(tint, 2.dp.toPx(), Offset(size.width * if (index == 0) .35f else .65f, y))
-                                        }
-                                    }
-                                    Text("Filtros", Modifier.padding(start = 6.dp))
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PanelAction(onClick = { showFilters = true }, modifier = Modifier.weight(1f)) {
+                                    DetailLabel(ArcanumLineIcons.Sliders, "Filtros")
                                 }
-                                if (filtering) PanelAction(onClick = clearFilters) { DetailLabel(ArcanumLineIcons.Erase, "Limpar filtros") }
-                                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                                Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
+                                Button(onClick = { onEdit(0L) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                                    DetailLabel(ArcanumLineIcons.Plus, "Lançar")
+                                }
+                            }
+                            if (filtering) PanelAction(onClick = clearFilters, modifier = Modifier.fillMaxWidth()) {
+                                DetailLabel(ArcanumLineIcons.Erase, "Limpar filtros")
                             }
                         }
                     }
