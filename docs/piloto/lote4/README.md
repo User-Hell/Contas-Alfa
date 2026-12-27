@@ -1,5 +1,7 @@
 # Arcanum · consolidação visual
 
+[Correções finais e prova do Calendário](final/README.md) · Abaixo está a revisão original, anterior às correções.
+
 [CI 52066697362](https://github.com/User-Hell/Contas-Alfa/actions/runs/52066697362) · [código 81352f2](https://github.com/User-Hell/Contas-Alfa/commit/81352f253ff5089397e693974c524a0131dfdba5) · base cf9fba4 · [matriz das 45 rotas](MATRIZ.md)
 
 **Aguardando avaliação estética.** O Calendário perdeu espaço útil. Na primeira posição, a barra flutuante cobre parte da última semana e o título do dia. A prioridade indicada pela revisão independente é compactar o resumo e representar os oito compromissos com oito segmentos.
