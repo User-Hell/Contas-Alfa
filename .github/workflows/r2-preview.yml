@@ -1,0 +1,84 @@
+name: Preview R2
+on:
+  push:
+    branches: [preview/arcanum-r2]
+permissions:
+  contents: write
+jobs:
+  test:
+    if: github.repository == 'User-Hell/Contas-Alfa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ARCANUM_KEYSTORE_PASSWORD: arcanum-ci-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 platform-tools emulator build-tools;35.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Build isolated test APK and run unit tests
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/arcanum-ci.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass arcanum-ci-only -alias arcanum -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=Preview Arcanum'
+          echo "ARCANUM_KEYSTORE=$key" >> "$GITHUB_ENV"
+          ARCANUM_KEYSTORE="$key" gradle -Parcanum.versionName="preview-r2-${GITHUB_SHA:0:7}" -Parcanum.ciTestSigning=true -Parcanum.preview=true :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
+          git diff --exit-code -- app/schemas/
+          cp app/build/outputs/apk/debug/app-debug.apk debug-r2.apk
+          sha256sum debug-r2.apk | tee SHA256SUMS.txt
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Preview e testes de regressão offline
+        run: |
+          set -euo pipefail
+          source .github/scripts/start-offline-emulator.sh
+          pkg=br.com.contasalfa.preview
+          adb shell wm size 390x844
+          adb shell wm density 160
+          adb install debug-r2.apk
+          adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -r -e freshPreview yes -e class br.com.contasalfa.data.R2PreviewTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee routes.txt
+          adb shell "run-as $pkg ls cache" | tr -d '\r' | grep '^r2-.*png$' | while read -r file; do
+            adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_$file /"
+          done
+          grep -F 'OK (1 test)' routes.txt
+          adb shell am instrument -w -r -e class br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.CombinedCheckoutStorageTest,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee finance.txt
+          grep -E 'OK \([1-9][0-9]* tests?\)' finance.txt
+          apk=Preview-Arcanum.apk
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          build="$ANDROID_HOME/build-tools/35.0.0"
+          "$build/aapt" dump badging "$apk" > badging
+          grep -F "package: name='$pkg'" badging
+          grep -Fx "application-label:'Preview Arcanum'" badging
+          "$build/apksigner" verify --print-certs "$apk" | tee signer
+          cert=$(keytool -exportcert -keystore "$ARCANUM_KEYSTORE" -alias arcanum -storepass "$ARCANUM_KEYSTORE_PASSWORD" | sha256sum | cut -d' ' -f1)
+          grep -Fx "Signer #1 certificate SHA-256 digest: $cert" signer
+          adb install -r "$apk"
+          adb shell am start -W -n "$pkg/br.com.contasalfa.MainActivity" | tee launch
+          grep -F 'Status: ok' launch
+          sleep 6
+          adb shell pidof "$pkg"
+          adb exec-out screencap -p | base64 -w 2600 | sed 's/^/CAPTURE_release.png /'
+          sha256sum "$apk" | tee SHA256SUMS.txt
+      - name: Preparar rascunho privado para avaliação das telas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="preview-arcanum-r2-${GITHUB_SHA:0:10}"
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq length) == 0 ]]
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$tag" Preview-Arcanum.apk --draft --prerelease --latest=false --target "$GITHUB_SHA" --title 'Preview Arcanum' --notes "Quatro estilos R2. Aplicativo de teste isolado br.com.contasalfa.preview com assinatura temporária. Use dados fictícios. Não desinstale o Arcanum oficial. SHA-256 $(cut -d' ' -f1 SHA256SUMS.txt)."
