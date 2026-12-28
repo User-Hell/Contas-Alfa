@@ -186,8 +186,8 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     collections.firstOrNull { it.id == removing }?.let { group ->
         AlertDialog(onDismissRequest = { removing = null }, title = { Text("Excluir ${group.name}?") },
             text = { Text("Os produtos continuam na lista e nas outras coleções.") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { delete(group); removing = null }) { Text("Excluir coleção") } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } })
+            confirmButton = { ContextAction(enabled = !busy, onClick = { delete(group); removing = null }) { Text("Excluir coleção") } },
+            dismissButton = { ContextAction(onClick = { removing = null }) { Text("Cancelar") } })
     }
 }
 

@@ -26,7 +26,7 @@ internal fun ArcanumSheet(
     dismissButton: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val shopping = LocalShoppingPalette.current
+    val shopping = LocalShoppingPalette.current || br.com.contasalfa.app.LocalR2.current!=null
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -93,7 +93,7 @@ internal fun SheetButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (destructive) colors.error else colors.primary,
             contentColor = if (destructive) colors.onError else colors.onPrimary,

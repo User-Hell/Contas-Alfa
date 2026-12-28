@@ -7,7 +7,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,12 +100,12 @@ internal fun ScenarioPurchaseEditor(
             } else Text("Principal restante")
             PurchaseHypothesisField("Parcelas", row[1], !busy) { editField(offset + 1, it) }
             PurchaseHypothesisField("Juros totais (%)", row[2], !busy) { editField(offset + 2, it) }
-            TextButton(enabled = !busy, onClick = {
+            ContextAction(enabled = !busy, onClick = {
                 fields = ArrayList(fields).apply { subList(offset, offset + 4).clear() }
                 if (fields.isEmpty()) cash = ""
             }) { Text("Remover cartão") }
         }
-        if (availableCards.isNotEmpty()) TextButton(enabled = !busy, onClick = {
+        if (availableCards.isNotEmpty()) ContextAction(enabled = !busy, onClick = {
             fields = ArrayList(fields).apply { addAll(listOf(availableCards.first().cardId, "1", "", "")) }
         }) { Text("Adicionar cartão") }
         if (candidate != null) {
@@ -128,12 +127,12 @@ internal fun ScenarioPurchaseEditor(
             }
         } else Text("Informe uma data da referência e valores que completem o custo.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled = !busy && candidate != null, onClick = {
+            ContextAction(enabled = !busy && candidate != null, onClick = {
                 val purchase = checkNotNull(candidate).first
                 onSave(ScenarioChange(baseline.reference.competence(purchase.date), description.trim().ifBlank { "Aquisição" },
                     0, enabled = old?.enabled ?: true, purchase = purchase))
             }) { Text("Salvar aquisição simulada") }
-            TextButton(enabled = !busy, onClick = onClose) { Text("Cancelar") }
+            ContextAction(enabled = !busy, onClick = onClose) { Text("Cancelar") }
         }
     }
 }

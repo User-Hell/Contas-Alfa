@@ -51,6 +51,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        check(!previewBuild || !registrationTest)
+        manifestPlaceholders["launcherLabel"] = if (previewBuild) "Preview Arcanum" else "@string/app_name"
         applicationId = when {
             registrationTest -> "br.com.contasalfa.cadastros.test"
             previewBuild -> "br.com.contasalfa.preview"

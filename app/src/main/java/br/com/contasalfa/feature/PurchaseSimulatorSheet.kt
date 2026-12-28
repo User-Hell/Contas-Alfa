@@ -8,7 +8,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -112,7 +111,7 @@ internal fun PurchaseSimulatorSheet(
                         }
                     }) { Text("Confirmar e registrar") }
                 },
-                dismissButton = { TextButton(enabled = !busy, onClick = { conversionId = null }) { Text("Voltar") } },
+                dismissButton = { ContextAction(enabled = !busy, onClick = { conversionId = null }) { Text("Voltar") } },
             )
         }
         deletion != null -> ArcanumSheet(
@@ -124,7 +123,7 @@ internal fun PurchaseSimulatorSheet(
                     act({ deletionId = null }) { check(repository.deleteSimulation(item.id, deletion.id)) }
                 }) { Text("Excluir") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { deletionId = null }) { Text("Voltar") } },
+            dismissButton = { ContextAction(enabled = !busy, onClick = { deletionId = null }) { Text("Voltar") } },
         )
         editId == 0L || editing != null -> key(editId) {
             PurchaseSimulationEditor(item, editing, projection, error, busy, { if (!busy) editId = null }) { draft ->
@@ -148,10 +147,10 @@ internal fun PurchaseSimulatorSheet(
                         }, { Text("Comparar") }, modifier = Modifier.heightIn(min = 48.dp))
                         if (saved.convertedOn == null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { error = null; editId = saved.id }) { Text("Editar") }
-                                TextButton(onClick = { error = null; deletionId = saved.id }) { Text("Excluir") }
+                                ContextAction(onClick = { error = null; editId = saved.id }) { Text("Editar") }
+                                ContextAction(onClick = { error = null; deletionId = saved.id }) { Text("Excluir") }
                             }
-                            if (canConvert) TextButton(onClick = {
+                            if (canConvert) ContextAction(onClick = {
                                 error = null
                                 paidToday = false
                                 conversionId = saved.id
@@ -167,7 +166,7 @@ internal fun PurchaseSimulatorSheet(
                 }
             },
             confirmButton = { SheetButton(onClick = { error = null; editId = 0 }) { Text("Nova condição") } },
-            dismissButton = { TextButton(onClick = close) { Text("Fechar") } },
+            dismissButton = { ContextAction(onClick = close) { Text("Fechar") } },
         )
     }
 }
@@ -272,7 +271,7 @@ private fun PurchaseSimulationEditor(
             SheetButton(enabled = !busy && label.isNotBlank() && description.isNotBlank() && draft != null,
                 onClick = { draft?.let(save) }) { Text("Salvar condição") }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = back) { Text("Voltar") } },
+        dismissButton = { ContextAction(enabled = !busy, onClick = back) { Text("Voltar") } },
     )
 }
 

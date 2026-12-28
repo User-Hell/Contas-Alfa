@@ -23,7 +23,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Checkbox
 import br.com.contasalfa.finance.parseMoney
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,14 +76,14 @@ internal fun HistoryScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextButton(onClick = { onMonthChange(month.minusMonths(1)) }) { Text("Anterior") }
+            ContextAction(onClick = { onMonthChange(month.minusMonths(1)) }) { Text("Anterior") }
             Text(
                 monthLabel(month),
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium,
             )
-            TextButton(
+            ContextAction(
                 onClick = { onMonthChange(month.plusMonths(1)) },
                 enabled = month < latestMonth,
             ) { Text("Próximo") }
@@ -248,7 +247,7 @@ private fun MonthlyClosingCard(
         Text("Fechamento mensal", style = MaterialTheme.typography.titleMedium)
         if (closing.original == null) {
             Text("O planejamento original deste mês ainda não foi registrado.")
-            TextButton(onClick = onCapturePlan, enabled = !saving) {
+            ContextAction(onClick = onCapturePlan, enabled = !saving) {
                 Text("Registrar plano atual como original")
             }
         } else {

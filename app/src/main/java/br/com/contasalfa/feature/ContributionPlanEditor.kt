@@ -190,14 +190,14 @@ internal fun ContributionPlanEditor(
             onClick = { if (recover) configureRecovery(parsed, fullTarget, false) else save(parsed, deadline.takeIf { action == "goal" && it.isNotBlank() }, contribution.takeIf { target }) }) {
             Text(if (target) "Salvar planejamento" else if (recover) "Salvar plano" else "Salvar")
         }
-        if (recover) TextButton(onClick = { ending = true }, enabled = !busy) {
+        if (recover) ContextAction(onClick = { ending = true }, enabled = !busy) {
             Text("Encerrar plano de recomposição", color = MaterialTheme.colorScheme.error)
         }
         if (ending) AlertDialog(onDismissRequest = { ending = false },
             title = { Text("Encerrar recomposição?") },
             text = { Text("O aporte volta a ${formatMoney(account.monthlyCents)} por mês. O saldo da reserva permanece igual.") },
-            confirmButton = { TextButton(onClick = { ending = false; configureRecovery(null, false, true) }, enabled = !busy) { Text("Encerrar") } },
-            dismissButton = { TextButton(onClick = { ending = false }) { Text("Cancelar") } })
+            confirmButton = { ContextAction(onClick = { ending = false; configureRecovery(null, false, true) }, enabled = !busy) { Text("Encerrar") } },
+            dismissButton = { ContextAction(onClick = { ending = false }) { Text("Cancelar") } })
         }
     })
 }

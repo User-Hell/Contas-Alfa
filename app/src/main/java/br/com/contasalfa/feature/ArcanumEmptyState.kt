@@ -29,27 +29,31 @@ internal fun ArcanumEmptyState(
     onSecondary: (() -> Unit)? = null,
     suggestions: List<String> = emptyList(),
 ) {
-    Surface(modifier.fillMaxWidth().padding(top = 20.dp), shape = br.com.contasalfa.app.AlfaTokens.Card,
+    Surface(modifier.fillMaxWidth().padding(top = 20.dp), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 34.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        br.com.contasalfa.app.ArcanumGlassIcon(icon, 48.dp)
+        val look=br.com.contasalfa.app.LocalR2.current
+        if(look==null)br.com.contasalfa.app.ArcanumGlassIcon(icon,48.dp)
+        else Box(Modifier.size(56.dp).background(look.accent.copy(alpha=.14f),look.shape),contentAlignment=Alignment.Center){
+            Icon(icon,null,Modifier.size(28.dp),tint=look.accent)
+        }
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         Text(description, Modifier.widthIn(max = 270.dp), fontSize = 13.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (primaryLabel != null && onPrimary != null) {
-            Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = CircleShape) {
+            Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = MaterialTheme.shapes.small) {
                 Icon(ArcanumLineIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(primaryLabel)
             }
         }
         if (secondaryLabel != null && onSecondary != null) {
-            TextButton(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
+            ContextAction(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
         }
         if (suggestions.isNotEmpty()) {
             Text(suggestions.joinToString(" · "), textAlign = TextAlign.Center,

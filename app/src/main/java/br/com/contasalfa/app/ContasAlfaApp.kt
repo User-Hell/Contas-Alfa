@@ -334,13 +334,13 @@ fun ContasAlfaApp(
             bottomBar = {
                 if (showTabs) {
                     val active = if (route == OVERVIEW_ROUTE && AppTab.ANALYSIS in navigation.tabs) AppTab.ANALYSIS else AppTab.fromRoute(if (ToolPage.entries.any { it.route == route }) nav.previousBackStackEntry?.destination?.route else route)
-                    AppBottomBar(active, navigation, onSelect = { tab ->
+                    val selectTab: (AppTab)->Unit = select@{ tab ->
                         if (tab == AppTab.ANALYSIS) {
                             if (route != OVERVIEW_ROUTE) {
                                 closeTabDetails()
                                 openReport(overviewMonth, OVERVIEW_ROUTE)
                             }
-                            return@AppBottomBar
+                            return@select
                         }
                         if (tab == AppTab.EXTRACT &&
                             (route == OVERVIEW_ROUTE || route == HISTORY_ROUTE || route == CALENDAR_ROUTE ||
@@ -351,11 +351,14 @@ fun ContasAlfaApp(
                         ) {
                             openExtract(overviewMonth)
                         } else openTab(tab)
-                    })
+                    }
+                    if(LocalR2.current==null) AppBottomBar(active,navigation,onSelect=selectTab)
+                    else LookNavigation(active,navigation,route==CARDS_ROUTE,
+                        {if(route!=CARDS_ROUTE)openDetail(CARDS_ROUTE)},{openEditor()},selectTab)
                 }
             },
         ) { padding ->
-            val overlay = navigation.floating && showTabs && route != AppTab.SHOPPING.route
+            val overlay = LocalR2.current==null && navigation.floating && showTabs && route != AppTab.SHOPPING.route
             val bottom = padding.calculateBottomPadding()
             CompositionLocalProvider(
                 LocalHiddenTabs provides hiddenTabs,

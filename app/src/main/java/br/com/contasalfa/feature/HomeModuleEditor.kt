@@ -85,7 +85,7 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
             HorizontalDivider()
             Text("Componentes disponíveis", style = MaterialTheme.typography.titleMedium)
             inactive.forEach { module ->
-                TextButton(onClick = { update(order + module) }) { Text("Adicionar ${module.label}") }
+                ContextAction(onClick = { update(order + module) }) { Text("Adicionar ${module.label}") }
             }
         }
         HorizontalDivider()
@@ -114,10 +114,10 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
                     style = MaterialTheme.typography.labelMedium)
             }
         }
-        TextButton(onClick = {
+        ContextAction(onClick = {
             update(layout.originalModules)
             displayDraft = layout.originalDisplay.encode()
         }) { Text("Restaurar esta tela") }
     }, confirmButton = { SheetButton(onClick = { apply(order, display) }) { Text("Aplicar") } },
-        dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
+        dismissButton = { ContextAction(onClick = close) { Text("Cancelar") } })
 }

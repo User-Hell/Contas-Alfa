@@ -17,7 +17,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -152,8 +151,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     Text("Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
-                        TextButton(enabled = !busy, onClick = {
+                        ContextAction(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
+                        ContextAction(enabled = !busy, onClick = {
                             val copy = scenario.copy(id = UUID.randomUUID().toString(), name = "${scenario.name} (cópia)")
                             persist { store.save(copy); resetHypothesis(); selected = copy.id }
                         }) { Text("Duplicar") }
@@ -248,17 +247,17 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
-                TextButton(enabled = !busy && currentReference != null, onClick = {
+                ContextAction(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
+                ContextAction(enabled = !busy && currentReference != null, onClick = {
                     currentReference?.let { fresh -> persist { store.reviseReference(active.id, fresh) } }
                 }) { Text("Atualizar referência") }
             }
             if (active.previousReferences.isNotEmpty()) {
                 SectionCard {
-                    TextButton(onClick = { revisionsExpanded = !revisionsExpanded }) { Text("Revisões da referência") }
+                    ContextAction(onClick = { revisionsExpanded = !revisionsExpanded }) { Text("Revisões da referência") }
                     if (revisionsExpanded) {
                         active.previousReferences.forEachIndexed { index, reference ->
-                            TextButton(onClick = { shownRevision = index }) {
+                            ContextAction(onClick = { shownRevision = index }) {
                                 Text("v${index + 1} · ${LocalDate.ofEpochDay(reference.capturedEpochDay).format(transactionDateFormat)}")
                             }
                         }
@@ -269,7 +268,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             reference.margins.toSortedMap().entries.take(12).forEach { (month, margin) ->
                                 Text("${monthLabel(month)} · ${margin?.let(::formatMoney) ?: "Sem base"}")
                             }
-                            TextButton(enabled = !busy, onClick = {
+                            ContextAction(enabled = !busy, onClick = {
                                 persist { store.reviseReference(active.id, reference); shownRevision = null }
                             }) { Text("Usar como nova revisão") }
                         }
@@ -277,8 +276,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 }
             }
             Row {
-                TextButton(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
-                TextButton(enabled = !busy, onClick = { action = "delete" }) { Text("Excluir cenário") }
+                ContextAction(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
+                ContextAction(enabled = !busy, onClick = { action = "delete" }) { Text("Excluir cenário") }
             }
             if (action != null) {
                 val deleting = action == "delete"
@@ -290,7 +289,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         else OutlinedTextField(renamed, { renamed = it }, label = { Text("Nome do cenário") }, singleLine = true)
                     },
                     confirmButton = {
-                        TextButton(enabled = !busy && (deleting || renamed.isNotBlank()), onClick = {
+                        ContextAction(enabled = !busy && (deleting || renamed.isNotBlank()), onClick = {
                             val newName = renamed.trim()
                             persist {
                                 if (deleting) { store.delete(active.id); selected = null }
@@ -299,7 +298,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             }
                         }) { Text(if (deleting) "Excluir" else "Salvar nome") }
                     },
-                    dismissButton = { TextButton(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
+                    dismissButton = { ContextAction(enabled = !busy, onClick = { action = null }) { Text("Cancelar") } },
                 )
             }
             if (lowest?.simulatedCents != null) SectionCard {
@@ -372,15 +371,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             } else if (editing == null && months.isNotEmpty()) {
                 androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
                 if (active.reference.officialSources.isNotEmpty()) {
-                    TextButton(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
+                    ContextAction(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
                 }
                 if (active.reference.cardBills.isNotEmpty()) {
                     androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
                 }
             }
             if (editingIndex == null && purchaseEditing == null && advanceEditing == null && sourceEditing == null && months.isNotEmpty()) {
-                TextButton(enabled = !busy, onClick = { addingHypothesis = true }) { Text("Nova hipótese") }
-                TextButton(enabled = !busy, onClick = { editingIndex = -1 }) { Text("Hipótese recorrente ou avançada") }
+                ContextAction(enabled = !busy, onClick = { addingHypothesis = true }) { Text("Nova hipótese") }
+                ContextAction(enabled = !busy, onClick = { editingIndex = -1 }) { Text("Hipótese recorrente ou avançada") }
             }
             if (addingHypothesis) {
                 var lastIndex by rememberSaveable(active.id) { mutableIntStateOf(-1) }
@@ -443,7 +442,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         label = { Text("Descrição (opcional)") }, singleLine = true, enabled = !busy)
                     OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
                         label = { Text("Valor") }, singleLine = true, enabled = !busy)
-                    TextButton(enabled = !busy, onClick = { expense = !expense }) {
+                    ContextAction(enabled = !busy, onClick = { expense = !expense }) {
                         Text(if (expense) "Reduz a margem" else "Aumenta a margem")
                     }
                     OutlinedTextField(startInput, { startMonth = it }, Modifier.fillMaxWidth(),
@@ -460,7 +459,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                                 else "Deixe vazio para repetir sem data final.") })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(enabled = !busy && cents != null && !invalidStart && !invalidEnd, onClick = {
+                        ContextAction(enabled = !busy && cents != null && !invalidStart && !invalidEnd, onClick = {
                             val value = checkNotNull(cents)
                             val first = checkNotNull(start)
                             val change = ScenarioChange(
@@ -474,7 +473,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                                 else active.changes.mapIndexed { i, item -> if (i == index) change else item }
                             persist { store.save(active.copy(changes = changes)); resetHypothesis() }
                         }) { Text(if (editing == null) "Adicionar hipótese" else "Salvar hipótese") }
-                        TextButton(enabled = !busy, onClick = { resetHypothesis() }) { Text("Cancelar") }
+                        ContextAction(enabled = !busy, onClick = { resetHypothesis() }) { Text("Cancelar") }
                     }
                 }
             }
@@ -529,7 +528,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         }
                     }) { Text("Remover hipótese") }
                 },
-                dismissButton = { TextButton(onClick = { removalIndex = null }) { Text("Cancelar") } },
+                dismissButton = { ContextAction(onClick = { removalIndex = null }) { Text("Cancelar") } },
             )
             active.changes.forEachIndexed { index, item ->
                 SectionCard {

@@ -63,14 +63,14 @@ internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean 
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                         .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
                     shape = RoundedCornerShape(11.dp),
-                    color = if (active && enabled) colors.surface else Color.Transparent,
+                    color = if (active && enabled) colors.primary else Color.Transparent,
                     contentColor = when {
                         !enabled -> colors.onSurface.copy(alpha = .40f)
-                        active -> colors.onSurface
+                        active -> colors.onPrimary
                         else -> colors.onSurfaceVariant
                     },
                 ) {
-                    Box(Modifier.heightIn(min = 38.dp).padding(horizontal = 3.dp, vertical = 5.dp),
+                    Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 3.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center) {
                         Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
@@ -103,7 +103,7 @@ internal val LocalShoppingPalette = androidx.compose.runtime.staticCompositionLo
 @Composable
 internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () -> Unit) {
     val current = MaterialTheme.colorScheme
-    val useReference = when (palette) {
+    val useReference = br.com.contasalfa.app.LocalR2.current == null && when (palette) {
         null -> false
         ReferencePalette.SHOPPING -> carbonShopping()
         ReferencePalette.GOALS, ReferencePalette.RESERVE -> true
@@ -164,7 +164,10 @@ internal fun FinanceScreen(
 ) {
     val scroll = key(scrollKey) { rememberScrollState() }
     ReferenceTheme(referencePalette) {
-        val canvas = Modifier.background(MaterialTheme.colorScheme.background)
+        val look=br.com.contasalfa.app.LocalR2.current
+        val canvas = if(look==null) Modifier.background(MaterialTheme.colorScheme.background) else
+            Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                androidx.compose.ui.graphics.lerp(look.canvas,look.accent,if(look==br.com.contasalfa.app.R2.Coral)0f else .055f),look.canvas)))
         Column(Modifier.fillMaxSize().then(canvas).then(if (footer == null) Modifier else Modifier.imePadding())) {
         Column(
             modifier = modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
@@ -194,12 +197,13 @@ internal fun FinanceCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = AlfaTokens.Card,
+        shape = MaterialTheme.shapes.medium,
         shadowElevation = if (br.com.contasalfa.app.LocalAlfaDark.current) 0.dp else 2.dp,
         border = if (br.com.contasalfa.app.LocalAlfaDark.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp),
+            modifier = Modifier.fillMaxWidth().then(br.com.contasalfa.app.LocalR2.current?.let { Modifier.background(it.fill()) } ?: Modifier)
+                .padding(if (compact) 12.dp else 15.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else LocalModuleSpacing.current),
             content = content,
         )
@@ -224,11 +228,11 @@ internal fun AlfaField(
         value = value, onValueChange = onValueChange, modifier = modifier,
         label = label, enabled = enabled, singleLine = singleLine, prefix = prefix, textStyle = textStyle,
         keyboardOptions = keyboardOptions, supportingText = supportingText,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = fieldColor, unfocusedContainerColor = fieldColor,
             disabledContainerColor = fieldColor,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            focusedIndicatorColor = MaterialTheme.colorScheme.primary, unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
             focusedLabelColor = MaterialTheme.colorScheme.primary,
         ),
@@ -259,7 +263,7 @@ internal fun ReferenceHeader(
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
     val day = !dark && swatch != null
-    val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
+    val tone = br.com.contasalfa.app.LocalR2.current?.canvas ?: if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
     val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)
     val controlTint = if (day) swatch!!.accent else ink
     val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)

@@ -2,7 +2,6 @@ package br.com.contasalfa.feature
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import br.com.contasalfa.data.BankCard
@@ -37,7 +36,7 @@ internal fun CardAdvanceEditor(
     ArcanumSheet(onDismissRequest = close, title = { Text("Antecipação de parcelas") }, text = {
         Text("A parcela muda de fatura. O pagamento continua no gerenciador da fatura.")
         advances.forEach { saved ->
-            TextButton(enabled = !busy, onClick = { undoIndex = saved.index; index = 0 }) {
+            ContextAction(enabled = !busy, onClick = { undoIndex = saved.index; index = 0 }) {
                 Text("Estornar parcela ${saved.index} · ${monthLabel(saved.destination)}")
             }
         }
@@ -47,7 +46,7 @@ internal fun CardAdvanceEditor(
         } else {
             if (candidates.isEmpty()) ArcanumEmptyMessage("Sem parcelas futuras neste recorte.")
             candidates.forEach { part ->
-                TextButton(enabled = !busy, onClick = { index = part.index; target = earliest.toString() }) {
+                ContextAction(enabled = !busy, onClick = { index = part.index; target = earliest.toString() }) {
                     Text("${if (index == part.index) "Selecionada · " else ""}Parcela ${part.index} · ${monthLabel(part.month)} · ${formatMoney(part.cents)}")
                 }
             }

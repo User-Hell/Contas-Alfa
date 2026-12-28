@@ -93,6 +93,7 @@ internal fun TransactionRegistration(
     RegistrationWizard(
         title = if (isDedicated) "Compra no cartão" else "Novo lançamento",
         steps = steps,
+        entryMode = isDedicated,
         initial = if (isDedicated) listOf("", "", initialCardId.orEmpty(), "", "")
             else List(steps.size) { if (it == 0) initialType.name else "" },
         busy = state.saving,

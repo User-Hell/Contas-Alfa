@@ -28,11 +28,11 @@ internal object AlfaTokens {
     val Sheet = RoundedCornerShape(30.dp)
     val Pill = CircleShape
     private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
-    val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
+    val Number = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
         fontFamily = Display, fontFeatureSettings = "tnum")
-    val Title = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-.35).sp,
+    val Title = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = (-.35).sp,
         fontWeight = FontWeight.SemiBold)
-    val ResultAmount = TextStyle(fontSize = 32.sp, lineHeight = 38.sp,
+    val ResultAmount = TextStyle(fontSize = 22.sp, lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 }
 
@@ -163,8 +163,9 @@ internal fun incomeAccent(): Color = roleColor(ColorRole.INCOME, if (LocalAlfaDa
 @Composable
 fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
     overrides: Map<ColorRole, Int> = emptyMap(), content: @Composable () -> Unit) {
-    val base = remember(seed, dark) { appColorScheme(seed, dark) }
-    val colors = remember(overrides) { overrides.mapValues { Color(it.value) } }
+    val look=LocalR2.current
+    val base = look?.scheme() ?: remember(seed, dark) { appColorScheme(seed, dark) }
+    val colors = if(look!=null) emptyMap<ColorRole,Color>() else remember(overrides) { overrides.mapValues { Color(it.value) } }
     val scheme = remember(base, colors) { applySemanticColors(base, colors) }
     val roleColors = remember(scheme, colors) {
         colors.mapValues { (role, color) ->
@@ -186,13 +187,20 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
         bodySmall = baseTypography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
     )
     CompositionLocalProvider(LocalShellDark provides dark, LocalAlfaDark provides dark, LocalRoleColors provides roleColors,
-        LocalReferenceTheme provides (dark && seed == OriginalAccent && overrides.isEmpty()),
-        LocalReferenceSwatch provides referenceSwatches.firstOrNull { it.seed == seed && overrides.isEmpty() },
-        LocalLinha provides (seed == DefaultAccent)) {
+        LocalReferenceTheme provides (look==null && dark && seed == OriginalAccent && overrides.isEmpty()),
+        LocalReferenceSwatch provides referenceSwatches.firstOrNull { look==null && it.seed == seed && overrides.isEmpty() },
+        LocalLinha provides (look==null && seed == DefaultAccent)) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = typography,
-            shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,
+            typography = if(look==null) typography else typography.copy(
+                headlineLarge=typography.headlineLarge.copy(fontSize=24.sp,lineHeight=30.sp),
+                headlineMedium=typography.headlineMedium.copy(fontSize=22.sp,lineHeight=27.sp),
+                headlineSmall=typography.headlineSmall.copy(fontSize=20.sp,lineHeight=25.sp),
+                titleLarge=typography.titleLarge.copy(fontSize=18.sp,lineHeight=22.sp),
+                bodyLarge=typography.bodyLarge.copy(fontSize=14.sp,lineHeight=20.sp)),
+
+            shapes = if(look!=null) Shapes(small=if(look==R2.Coral) RoundedCornerShape(10.dp) else AlfaTokens.Pill,
+                medium=look.shape,large=look.shape,extraLarge=RoundedCornerShape(24.dp)) else Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,
                 medium = AlfaTokens.Card, large = AlfaTokens.Card, extraLarge = AlfaTokens.Sheet),
             content = content,
         )

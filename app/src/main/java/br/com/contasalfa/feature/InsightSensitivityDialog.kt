@@ -7,7 +7,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +57,7 @@ internal fun InsightSensitivityDialog(
                 Text("Queda da margem realizada")
                 OutlinedTextField(marginDrop, { marginDrop = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Queda mínima por competência (p.p.)") })
-                TextButton(onClick = {
+                ContextAction(onClick = {
                     deficit = "0"
                     deficitMonths = "2"
                     marginDrop = "0"
@@ -68,8 +67,8 @@ internal fun InsightSensitivityDialog(
                 }) { Text("Restaurar valores iniciais") }
             }
         },
-        confirmButton = { TextButton(enabled = value != null, onClick = { value?.let(onSave) }) { Text("Salvar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { ContextAction(enabled = value != null, onClick = { value?.let(onSave) }) { Text("Salvar") } },
+        dismissButton = { ContextAction(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 

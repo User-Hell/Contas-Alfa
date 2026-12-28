@@ -101,7 +101,8 @@ internal fun ToolsDrawer(
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }
             }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = surface) {
+            br.com.contasalfa.app.LookPicker()
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = surface) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Disponível real", style = MaterialTheme.typography.labelSmall, color = muted)
@@ -183,7 +184,7 @@ private data class DrawerEntry(val title: String, val route: String, val icon: I
 @Composable
 private fun DrawerSection(title: String, expanded: Boolean, toggle: () -> Unit, content: @Composable () -> Unit) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
+    ContextAction(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
         stateDescription = if (expanded) "Expandido" else "Recolhido"
     }, contentPadding = PaddingValues(horizontal = 6.dp)) {
         Text(title.uppercase(), Modifier.weight(1f), color = tint, style = MaterialTheme.typography.labelMedium)
@@ -368,7 +369,7 @@ private fun LeadDaysSheet(title: String, initial: Int, allowDefault: Boolean, cl
     val days = value.toIntOrNull()
     ArcanumSheet(onDismissRequest = close, title = { Text(title) }, text = {
         LeadDaysField(value, { value = it }, "Dias de antecedência")
-        if (allowDefault) TextButton(onClick = { save(null) }) { Text("Usar antecedência padrão") }
+        if (allowDefault) ContextAction(onClick = { save(null) }) { Text("Usar antecedência padrão") }
     }, confirmButton = {
         SheetButton(enabled = days != null && days in 0..30,
             onClick = { save(days) }) { Text("Salvar lembrete") }

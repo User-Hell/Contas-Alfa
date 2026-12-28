@@ -107,7 +107,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         if (fixed.isNotEmpty()) {
             Text("Contas fixas ativas", style = MaterialTheme.typography.titleMedium)
             fixed.forEach { source ->
-                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                ContextAction(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
                     Text("Vincular ${source.name} · ${formatMoney(source.monthlyCents)}")
                 }
             }
@@ -116,7 +116,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
             Text("Compromissos parcelados", style = MaterialTheme.typography.titleMedium)
             Text("A referência usa o valor previsto da próxima competência com cobrança e termina no último vencimento.")
             installments.forEach { source ->
-                TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+                ContextAction(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
                     Text("${source.name} · ${formatMoney(source.monthlyCents)}")
                 }
             }
@@ -128,7 +128,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         Text("Considera competências encerradas com movimentação. Fixos e parcelas já vinculados ficam fora da média.")
         if (averages.isEmpty()) Text("Sem gastos elegíveis nesta janela.")
         averages.forEach { source ->
-            TextButton(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
+            ContextAction(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
                 Text("${source.name} · ${formatMoney(source.monthlyCents)}")
             }
         }
@@ -196,7 +196,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                     OverviewLine(names[index], origin, values[index])
                     if (source != null) {
                         if (source.intervalMonths > 1) Text("${formatMoney(source.occurrenceCents)} a cada ${source.intervalMonths} meses")
-                        TextButton(enabled = !busy, onClick = {
+                        ContextAction(enabled = !busy, onClick = {
                             names = ArrayList(names).apply { set(index, source.name.take(80)) }
                             values = ArrayList(values).apply { set(index, moneyInput(source.monthlyCents)) }
                             lastDates = ArrayList(lastDates).apply { set(index, source.lastDue?.toString().orEmpty()) }
@@ -208,7 +208,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
                 }
                 SheetMoneyField(values[index], { value -> values = ArrayList(values).apply { set(index, value) } },
                     if (sourceId.isEmpty()) "Valor mensal" else "Valor considerado", !busy)
-                TextButton(enabled = !busy, onClick = {
+                ContextAction(enabled = !busy, onClick = {
                     expanded = -1
                     names = ArrayList(names).apply { removeAt(index) }
                     values = ArrayList(values).apply { removeAt(index) }

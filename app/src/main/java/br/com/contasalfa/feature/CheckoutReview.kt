@@ -207,7 +207,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     if (confirmCash) AlertDialog(onDismissRequest = { confirmCash = false },
         title = { Text("Trocar para à vista?") },
         text = { Text("A divisão entre cartões será removida deste rascunho.") },
-        confirmButton = { TextButton(enabled = !busy, onClick = {
+        confirmButton = { ContextAction(enabled = !busy, onClick = {
             components.clear()
             selectedCards.clear()
             principals.clear()
@@ -216,7 +216,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             cash = ""
             confirmCash = false
         }) { Text("Trocar para à vista") } },
-        dismissButton = { TextButton(onClick = { confirmCash = false }) { Text("Cancelar") } })
+        dismissButton = { ContextAction(onClick = { confirmCash = false }) { Text("Cancelar") } })
     BackHandler { back() }
     ReferenceTheme(ReferencePalette.SHOPPING) {
       val colors = MaterialTheme.colorScheme
@@ -428,7 +428,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     else Text("Principal restante")
                     CheckoutField("Parcelas", installments[id].orEmpty(), !busy) { installments[id] = it }
                     CheckoutField("Juros totais (%)", interests[id].orEmpty(), !busy) { interests[id] = it }
-                    TextButton(onClick = {
+                    ContextAction(onClick = {
                         components.remove(id)
                         selectedCards.remove(id)
                         principals.remove(id)
@@ -497,7 +497,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                 if (goalAmounts.values.any { it.isNotBlank() }) {
                     Text("A retirada respeita o saldo, o custo dos produtos vinculados e o valor à vista.",
                         style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { goalAmounts.clear() }, enabled = !busy) { Text("Limpar valores de metas") }
+                    ContextAction(onClick = { goalAmounts.clear() }, enabled = !busy) { Text("Limpar valores de metas") }
                 }
             }
             if (goalDateError) Text("Use dinheiro de metas somente em compras com a data de hoje.",

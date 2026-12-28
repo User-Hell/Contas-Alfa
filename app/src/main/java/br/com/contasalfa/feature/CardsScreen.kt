@@ -155,7 +155,7 @@ internal fun CardsScreen(
                 var calendarOpen by rememberSaveable(tab) { mutableStateOf(false) }
                 if (tab == 1) {
                     ReferenceHeader({ tab = 0 }, tools) {
-                        TextButton(onClick = { calendarOpen = !calendarOpen }) {
+                        ContextAction(onClick = { calendarOpen = !calendarOpen }) {
                             Text("Parcelamentos", style = MaterialTheme.typography.titleMedium, color = androidx.compose.material3.LocalContentColor.current)
                         }
                     }
@@ -168,21 +168,17 @@ internal fun CardsScreen(
                     primaryLabel = "Novo cartão", onPrimary = { form = "" })
             } else {
                 if (tab == 0) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ordered.forEach { entry -> WalletCard(entry.card, !allCards && entry.card.id == card.id) { selected = entry.card.id; allCards = false } }
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Text("Minha carteira",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                        androidx.compose.material3.Button(onClick={form=""}){Text("+ Novo cartão")}
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ordered.forEach { entry ->
-                                val current = entry.card.id == card.id
-                                Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
-                                    .clip(AlfaTokens.Pill)
-                                    .background(if (current) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant))
-                            }
-                        }
-                        FilledTonalButton(onClick = { form = "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text("+ Novo cartão", style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        ordered.forEach { entry ->
+                            val active = !allCards && entry.card.id==card.id
+                            val choose = { selected=entry.card.id; allCards=false }
+                            if(br.com.contasalfa.app.LocalR2.current==null) WalletCard(entry.card,active,choose)
+                            else androidx.compose.material3.FilterChip(selected=active,onClick=choose,
+                                label={Text(entry.card.name)},leadingIcon={Icon(br.com.contasalfa.app.ArcanumLineIcons.Card,null)})
                         }
                     }
                     if (overdue.isNotEmpty()) {
@@ -495,7 +491,7 @@ internal fun CardsScreen(
                     invoicePanel = null
                 }
             }) { Text(label) }
-        }, dismissButton = { TextButton(enabled = !busy, onClick = back) { Text("Voltar") } })
+        }, dismissButton = { ContextAction(enabled = !busy, onClick = back) { Text("Voltar") } })
     }
     if (invoicePanel == InvoicePanel.EARLY_PAYMENT && invoice != null) {
         EarlyInvoicePayment(invoice, today, busy, error, close = {
@@ -642,7 +638,17 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
 @Composable
 private fun InvoiceDetail(invoice: CardInvoice, exposure: CardCreditExposure, busy: Boolean, manage: () -> Unit) {
     CardSection {
-        InvoiceSummary(invoice, amountModifier = Modifier.testTag("card-current-invoice-total"))
+        val look=br.com.contasalfa.app.LocalR2.current
+        if(look==br.com.contasalfa.app.R2.Coral){
+            val c=MaterialTheme.colorScheme
+            MaterialTheme(colorScheme=c.copy(primary=Color(0xff332236),onSurface=Color(0xff1b1719),onSurfaceVariant=Color(0xff433337),error=Color(0xff701515))){
+                Surface(color=look.accent,contentColor=Color(0xff1b1719),shape=look.shape){
+                    Column(Modifier.fillMaxWidth().padding(14.dp)){
+                        InvoiceSummary(invoice,amountModifier=Modifier.testTag("card-current-invoice-total"))
+                    }
+                }
+            }
+        }else InvoiceSummary(invoice, amountModifier = Modifier.testTag("card-current-invoice-total"))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         CreditExposure(exposure, invoice.card.idealUsagePercent)
         Button(onClick = manage, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = AlfaTokens.Card) {
@@ -939,8 +945,8 @@ private fun InstallmentList(
                         androidx.compose.material3.FilledTonalButton(onClick = { onAdvance(purchase) }) { Text("Antecipar ou estornar parcelas") }
                     }
                     if (status == "Ativo" && purchase.advancedParts == null) {
-                        TextButton(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
-                        TextButton(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
+                        ContextAction(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
+                        ContextAction(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
                     }
                 }
             }
@@ -981,12 +987,12 @@ private fun InstallmentList(
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = preview.removedCount > 0, onClick = {
+                    ContextAction(enabled = preview.removedCount > 0, onClick = {
                         pendingId = null
                         stop(purchase, pendingStatus)
                     }) { Text("Confirmar alteração") }
                 },
-                dismissButton = { TextButton(onClick = { pendingId = null }) { Text("Voltar") } },
+                dismissButton = { ContextAction(onClick = { pendingId = null }) { Text("Voltar") } },
             )
         }
     }
@@ -1173,7 +1179,7 @@ private fun EarlyInvoicePayment(
             if (warning == null && amount != null && date != null) register(amount, date)
         }) { Text("Registrar pagamento") }
     }, dismissButton = {
-        TextButton(onClick = close, enabled = !busy) { Text("Voltar") }
+        ContextAction(onClick = close, enabled = !busy) { Text("Voltar") }
     })
 }
 
@@ -1199,7 +1205,7 @@ private fun ConfirmInvoiceValue(
         SheetButton(enabled = !busy && !invoice.paid && amount != null,
             onClick = { amount?.let(save) }) { Text("Confirmar valor") }
     }, dismissButton = {
-        TextButton(onClick = close, enabled = !busy) { Text("Voltar") }
+        ContextAction(onClick = close, enabled = !busy) { Text("Voltar") }
     })
 }
 

@@ -41,7 +41,8 @@ open class MainActivity : ComponentActivity() {
             val seeds by model.themeSeeds.collectAsStateWithLifecycle()
             val followsSystem by model.systemTheme.collectAsStateWithLifecycle()
             val manualLight by model.lightTheme.collectAsStateWithLifecycle()
-            val light = if (followsSystem) !androidx.compose.foundation.isSystemInDarkTheme() else manualLight
+            br.com.contasalfa.app.PreviewRoot {
+            val light = if (br.com.contasalfa.app.LocalR2.current != null) false else if (followsSystem) !androidx.compose.foundation.isSystemInDarkTheme() else manualLight
             val seed = if (light) seeds.first else seeds.second
             SideEffect {
                 val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
@@ -57,6 +58,7 @@ open class MainActivity : ComponentActivity() {
                     startActivity(android.content.Intent(this, DemoActivity::class.java)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }, onExitDemo = ::finishDemo)
+                }
                 }
             }
         }

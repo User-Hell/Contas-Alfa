@@ -28,7 +28,6 @@ import br.com.contasalfa.data.CalendarPreferences
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -150,7 +149,7 @@ internal fun CalendarScreen(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { editingFilters = false }) { Text("Fechar") } },
+                confirmButton = { ContextAction(onClick = { editingFilters = false }) { Text("Fechar") } },
             )
         }
         modules.visible.forEach { index ->
@@ -438,7 +437,7 @@ private fun CalendarEventRow(event: FinancialCalendarEvent, onOpenEvent: (Calend
         return
     }
     OverviewLine(event.title, detail, formatMoney(event.amountCents))
-    TextButton(
+    ContextAction(
         onClick = { onOpenEvent(event.source) },
         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$action · ${event.title}" },
     ) { Text(action) }
@@ -598,7 +597,7 @@ internal fun <T> CalendarFilterPicker(
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { choosing = true }) {
+        ContextAction(onClick = { choosing = true }) {
             Text("$label · ${options.firstOrNull { it.first == selected }?.second ?: "Seleção indisponível"}")
         }
         androidx.compose.material3.DropdownMenu(choosing, { choosing = false }) {
@@ -622,7 +621,7 @@ private fun CalendarOpeningReference(calendar: FinancialCalendar, canEdit: Boole
         OverviewLine("Saldo inicial de referência", period.start.format(transactionDateFormat),
             opening?.let(::formatMoney) ?: "Sem valor informado")
         if (canEdit) {
-            TextButton(onClick = {
+            ContextAction(onClick = {
                 input = opening?.let { (if (it < 0L) "-" else "") + moneyInput(kotlin.math.abs(it)) }.orEmpty()
                 editing = true
             }) { Text(if (opening == null) "Informar saldo inicial" else "Editar saldo inicial") }
@@ -640,11 +639,11 @@ private fun CalendarOpeningReference(calendar: FinancialCalendar, canEdit: Boole
                     OutlinedTextField(input, { input = it.take(22) }, label = { Text("Saldo em R$") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         isError = input.isNotBlank() && amount == null)
-                    if (opening != null) TextButton(onClick = { onSave(null); editing = false }) { Text("Remover referência") }
+                    if (opening != null) ContextAction(onClick = { onSave(null); editing = false }) { Text("Remover referência") }
                 }
             },
-            confirmButton = { TextButton(enabled = amount != null, onClick = { onSave(amount); editing = false }) { Text("Confirmar") } },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancelar") } },
+            confirmButton = { ContextAction(enabled = amount != null, onClick = { onSave(amount); editing = false }) { Text("Confirmar") } },
+            dismissButton = { ContextAction(onClick = { editing = false }) { Text("Cancelar") } },
         )
     }
 }

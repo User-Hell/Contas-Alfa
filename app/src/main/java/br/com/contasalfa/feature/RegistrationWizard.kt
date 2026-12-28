@@ -81,15 +81,15 @@ internal data class RegistrationStep(
 }
 
 private val WizardBackground: Color
-    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.background else Color(0xFF0B0D10)
+    @Composable get() = if (br.com.contasalfa.app.LocalR2.current!=null || LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.background else Color(0xFF0B0D10)
 private val WizardSurface: Color
-    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.surface else Color(0xFF191C22)
+    @Composable get() = if (br.com.contasalfa.app.LocalR2.current!=null || LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.surface else Color(0xFF191C22)
 private val WizardField: Color
-    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant else Color(0xFF242830)
+    @Composable get() = if (br.com.contasalfa.app.LocalR2.current!=null || LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant else Color(0xFF242830)
 private val WizardText: Color
-    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.onBackground else Color(0xFFF5F6F8)
+    @Composable get() = if (br.com.contasalfa.app.LocalR2.current!=null || LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.onBackground else Color(0xFFF5F6F8)
 private val WizardMuted: Color
-    @Composable get() = if (LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA0A6B2)
+    @Composable get() = if (br.com.contasalfa.app.LocalR2.current!=null || LocalShoppingPalette.current) androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA0A6B2)
 internal val RegistrationBlue = Color(0xFFAABEFF)
 internal val RegistrationGreen = Color(0xFF79C9AD)
 internal val RegistrationPink = Color(0xFFE7B0D5)
@@ -108,17 +108,20 @@ internal fun RegistrationWizard(
     tint: (List<String>) -> Color = { RegistrationBlue },
     impact: (List<String>) -> String? = { null },
     alternative: Pair<String, () -> Unit>? = null,
+    entryMode:Boolean?=null,
     choiceDelayMillis: Long = 230L,
     preview: @Composable (Int, List<String>) -> Unit = { _, _ -> },
 ) {
     var values by rememberSaveable { mutableStateOf(ArrayList(initial)) }
+    val look=br.com.contasalfa.app.LocalR2.current
+    val composeEntry=entryMode!=null && look!=null
     val visible = steps.indices.filter { steps[it].visible(values) }
     var current by rememberSaveable { mutableIntStateOf(visible.first()) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var saved by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val accent = if (LocalShoppingPalette.current && !carbonShopping()) androidx.compose.material3.MaterialTheme.colorScheme.primary else tint(values)
+    val accent = if (br.com.contasalfa.app.LocalR2.current!=null || LocalShoppingPalette.current && !carbonShopping()) androidx.compose.material3.MaterialTheme.colorScheme.primary else tint(values)
     val focus = LocalFocusManager.current
     fun resolved(index: Int) = steps[index].let { candidate ->
         candidate.contextualOptions?.let { candidate.copy(options = it(values)) } ?: candidate
@@ -128,6 +131,7 @@ internal fun RegistrationWizard(
         values = ArrayList(values).apply { this[index] = value }
     }
     fun next(from: Int) {
+        if(composeEntry){ editing=false; current=steps.size; return }
         val shown = steps.indices.filter { steps[it].visible(values) }
         val missing = shown.firstOrNull { !steps[it].optional && !resolved(it).answered(values[it]) }
         current = if (editing) missing ?: steps.size else shown.firstOrNull { it > from } ?: steps.size
@@ -138,6 +142,7 @@ internal fun RegistrationWizard(
         pending?.cancel()
         val previous = visible.lastOrNull { it < current }
         when {
+            composeEntry && !editing -> close()
             saved -> close()
             editing -> { current = steps.size; editing = false }
             previous == null -> close()
@@ -148,6 +153,15 @@ internal fun RegistrationWizard(
         Surface(Modifier.fillMaxSize(), color = WizardBackground, contentColor = WizardText) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                 LocalDemoExit.current?.let { DemoBanner(it, statusInset = false) }
+                if(composeEntry && !editing && !saved) {
+                    R2Entry(checkNotNull(look),entryMode==true,steps,values,::set,
+                        { current=it;editing=true },busy,error,impact(values),alternative,close) {
+                        pending?.cancel()
+                        current=steps.size
+                        save(values.toList()){saved=true}
+                    }
+                    return@Column
+                }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     val first = current == visible.first() && !editing || saved
@@ -180,7 +194,7 @@ internal fun RegistrationWizard(
                                     Icon(ArcanumLineIcons.Check, null, Modifier.size(48.dp), tint = WizardBackground)
                                 }
                                 Text("Salvo!", Modifier.align(Alignment.CenterHorizontally).padding(top = 22.dp),
-                                    fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                                    fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                             }
                             step == null -> {
                                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -191,11 +205,11 @@ internal fun RegistrationWizard(
                                         color = if (amountIndex == null && name == null) WizardText else WizardMuted,
                                         fontWeight = FontWeight.SemiBold)
                                     if (amountIndex == null && name != null) {
-                                        Text(name, fontSize = 30.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                                        Text(name, fontSize = 22.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
                                     }
                                     amountIndex?.let { i ->
-                                        Text(resolved(i).display(values[i]), color = accent, fontSize = 46.sp,
-                                            lineHeight = 52.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(resolved(i).display(values[i]), color = accent, fontSize = 22.sp,
+                                            lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     impact(values)?.let { message ->
                                         Surface(Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -222,7 +236,7 @@ internal fun RegistrationWizard(
                             }
                             else -> {
                                 val index = current
-                                Text(step.question, fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+                                Text(step.question, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
                                 step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 15.sp) }
                                 if (step.swatches) preview(index, values)
                                 when (step.input) {
@@ -265,7 +279,7 @@ internal fun RegistrationWizard(
                                     else -> {
                                         RegistrationNumber(step, values[index], accent) { set(index, it) }
                                         if (step.input == RegistrationInput.Day && values[index].isNotBlank()) {
-                                            TextButton(onClick = { set(index, "") }) { Text("Remover escolha", color = WizardMuted) }
+                                            ContextAction(onClick = { set(index, "") }) { Text("Remover escolha", color = WizardMuted) }
                                         }
                                     }
                                 }
@@ -392,7 +406,7 @@ private fun RegistrationChoices(
                             option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
                         }
                     }
-                    Text(option.label, Modifier.weight(1f), color = WizardText, fontSize = 18.sp)
+                    Text(option.label, Modifier.weight(1f), color = WizardText, fontSize = 15.sp)
                     val mark = RoundedCornerShape(50)
                     Surface(Modifier.size(24.dp), color = if (marked) accent else Color.Transparent, shape = mark,
                         border = BorderStroke(2.dp, if (marked) accent else Color(0xFF3A3F4A))) {
@@ -452,7 +466,7 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                 listOf(-1, 1).forEach { delta ->
                     if (delta == 1) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(quantity?.toString() ?: "—", color = accent, fontSize = 84.sp,
+                            Text(quantity?.toString() ?: "—", color = accent, fontSize = 22.sp,
                                 letterSpacing = (-3).sp, fontWeight = FontWeight.SemiBold)
                             if (quantity != null && step.suffix.isNotEmpty()) {
                                 Text(step.suffix, color = accent, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

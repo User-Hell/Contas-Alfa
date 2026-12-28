@@ -51,7 +51,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -167,11 +166,13 @@ internal fun HomeScreen(
     var creatingFixed by rememberSaveable(month.toString()) { mutableStateOf(false) }
     var showSpending by rememberSaveable(month.toString()) { mutableStateOf(false) }
     FinanceScreen(title = null, modifier = Modifier.testTag("home-scroll")) {
+        val look=br.com.contasalfa.app.LocalR2.current
+        br.com.contasalfa.app.LookPicker()
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
             Column(Modifier.fillMaxWidth()) {
                 ModuleTrigger { organizing = true }
-                ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
+                ReferenceHeader(null, onTools, if(look==null) onToggleTheme else null) { MonthPill(month, true, onMonth) }
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -209,6 +210,9 @@ internal fun HomeScreen(
                 Text("Valores ocultos", style = MaterialTheme.typography.titleLarge)
                 privacyAction()
             }
+        } else if(look!=null){
+            R2Dashboard(look,status,mascot,mascot?.expression?.let(avatarFor)?:br.com.contasalfa.mascot.AvatarStyle(),
+                mascot?.let(phraseFor),recent,onAddExpense,onViewOverview,onBudget,onCards,onSettings)
         } else Column(
             Modifier.fillMaxWidth().then(if (!LocalAlfaDark.current) Modifier.background(
                 androidx.compose.ui.graphics.Brush.linearGradient(0f to (br.com.contasalfa.app.LocalReferenceSwatch.current?.rail ?: colors.surfaceVariant), .77f to colors.background)
@@ -610,7 +614,8 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
     val negative = status.realBalanceCents < 0L
     val progress = animateFloatAsState(status.arc, tween(380), label = "Disponível")
     val colors = MaterialTheme.colorScheme
-    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else roleColor(ColorRole.ARC, if (br.com.contasalfa.app.LocalLinha.current) colors.primary else incomeAccent())
+    val look=br.com.contasalfa.app.LocalR2.current
+    val accent = if (negative) roleColor(ColorRole.WARNING, colors.error) else if(look==br.com.contasalfa.app.R2.Coral) androidx.compose.ui.graphics.Color(0xff262534) else look?.accent ?: roleColor(ColorRole.ARC, if (br.com.contasalfa.app.LocalLinha.current) colors.primary else incomeAccent())
     val track = lerp(colors.surface, accent, if (negative) .30f else .23f)
     BoxWithConstraints(
         Modifier.fillMaxWidth().semantics {
@@ -622,12 +627,12 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
         },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val diameter = (maxWidth * .69f).coerceAtMost(232.dp)
+        val diameter = if(look==null)(maxWidth * .69f).coerceAtMost(232.dp) else maxWidth.coerceAtMost(185.dp)
         val avatarSize = diameter * .46f
         Box(Modifier.size(diameter, diameter * .875f), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
                 val unit = size.width / 232f
-                val stroke = 12f * unit
+                val stroke = (if(look==br.com.contasalfa.app.R2.Cyan) 24f else 12f) * unit
                 val start = 135f
                 val sweep = 270f
                 val origin = Offset(size.width / 2f, size.width / 2f)
@@ -643,10 +648,21 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
                 val style = if (negative) Stroke(width = stroke, cap = StrokeCap.Butt,
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f * unit, 2f * unit)))
                     else Stroke(width = stroke, cap = StrokeCap.Round)
+                if(look==br.com.contasalfa.app.R2.Cyan&&!negative){
+                    repeat(16){i->
+                        val tone=if(i<6)look.accent else if(i<11)look.signal else look.other
+                        drawArc(if(progress.value*16>i)tone else track,start+i*16.875f,15f,false,Offset(inset,inset),area,style=Stroke(stroke))
+                    }
+                } else {
                 drawArc(if (negative) accent.copy(alpha = .66f) else track, start, sweep, false, Offset(inset, inset), area, style = style)
                 if (!negative && progress.value > 0f) {
                     drawArc(accent, start, sweep * progress.value, false,
                         Offset(inset, inset), area, style = style)
+                    if(look==br.com.contasalfa.app.R2.Coral){
+                        drawArc(androidx.compose.ui.graphics.Color(0xff6254b9),start+sweep*progress.value,sweep*(1-progress.value),false,
+                            Offset(inset+18*unit,inset+18*unit),Size(area.width-36*unit,area.height-36*unit),style=Stroke(9*unit))
+                    }
+                }
                 }
             }
             Box(

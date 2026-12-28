@@ -195,6 +195,13 @@ internal fun LedgerSeries(values: List<Long>, label: String) {
                 val x = (24f + 282f * i / (values.size - 1).coerceAtLeast(1)) * unit
                 if (i == 0) path.moveTo(x, y(value)) else path.lineTo(x, y(value))
             }
+            val area=Path().apply{
+                addPath(path)
+                lineTo(if(values.size>1)306*unit else 24*unit,y(0L))
+                lineTo(24*unit,y(0L))
+                close()
+            }
+            drawPath(area,androidx.compose.ui.graphics.Brush.verticalGradient(listOf(colors.primary.copy(alpha=.22f),androidx.compose.ui.graphics.Color.Transparent)))
             drawPath(path, colors.primary, style = Stroke(width = 3 * unit))
             val paint = plotPaint(unit, colors.onSurfaceVariant.toArgb())
             drawContext.canvas.nativeCanvas.drawText("INÍCIO", 24 * unit, 144 * unit, paint)

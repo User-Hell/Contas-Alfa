@@ -19,7 +19,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -137,16 +136,16 @@ internal fun SubscriptionsScreen(
                                     }, item.next?.due?.takeIf { item in active }?.let { "Próxima: ${it.format(transactionDateFormat)}" })
                                         .joinToString(" · ")
                                     OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents), total = false)
-                                    TextButton(onClick = { opened = item.id.takeUnless { expanded } }) {
+                                    ContextAction(onClick = { opened = item.id.takeUnless { expanded } }) {
                                         Text(if (expanded) "Recolher detalhes" else "Detalhes")
                                     }
                                     if (expanded) {
                                         OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
                                         androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
                                         item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
-                                        if (item.endsBefore == null) TextButton(enabled = !busy, onClick = { ending = item.id }) {
+                                        if (item.endsBefore == null) ContextAction(enabled = !busy, onClick = { ending = item.id }) {
                                             Text("Encerrar assinatura")
-                                        } else TextButton(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
+                                        } else ContextAction(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
                                     }
                                 }
                             }
@@ -169,8 +168,8 @@ internal fun SubscriptionsScreen(
         AlertDialog(onDismissRequest = { ending = null },
             title = { Text("Encerrar assinatura?") },
             text = { Text("A previsão termina a partir de ${monthLabel(month.plusMonths(1))}. Para cancelar o serviço, fale com o fornecedor.") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { ending = null; onEnd(id) }) { Text("Encerrar") } },
-            dismissButton = { TextButton(onClick = { ending = null }) { Text("Voltar") } })
+            confirmButton = { ContextAction(enabled = !busy, onClick = { ending = null; onEnd(id) }) { Text("Encerrar") } },
+            dismissButton = { ContextAction(onClick = { ending = null }) { Text("Voltar") } })
     }
 }
 

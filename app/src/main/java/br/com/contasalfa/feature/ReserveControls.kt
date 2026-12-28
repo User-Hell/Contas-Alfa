@@ -94,12 +94,12 @@ internal fun ReserveBar(title: String, back: () -> Unit, help: String? = null,
     }
     if (help != null && showing.value) AlertDialog(onDismissRequest = { showing.value = false },
         title = { Text(title) }, text = { Text(help) },
-        confirmButton = { TextButton(onClick = { showing.value = false }) { Text("Entendi") } })
+        confirmButton = { ContextAction(onClick = { showing.value = false }) { Text("Entendi") } })
 }
 
 @Composable
 internal fun ReserveAdjust(label: String, click: () -> Unit) {
-    TextButton(onClick = click, modifier = Modifier.semantics { contentDescription = label }) {
+    ContextAction(onClick = click, modifier = Modifier.semantics { contentDescription = label }) {
         Text("Ajustar ›", style = MaterialTheme.typography.labelMedium)
     }
 }

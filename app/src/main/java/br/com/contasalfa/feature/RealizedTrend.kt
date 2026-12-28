@@ -45,7 +45,7 @@ internal fun RealizedTrend(months: List<RealizedMonth>, fullTrend: Flow<List<Rea
         val maximum = visible.maxOf { kotlin.math.abs(it.realBalanceCents.toDouble()) }.coerceAtLeast(1.0)
         visible.takeLast(6).forEach { month ->
             OverviewLine(monthLabel(month.month), "", formatMoney(month.realBalanceCents))
-            LinearProgressIndicator(progress = { (kotlin.math.abs(month.realBalanceCents.toDouble()) / maximum).toFloat() },
+            if(br.com.contasalfa.app.LocalR2.current==null)LinearProgressIndicator(progress = { (kotlin.math.abs(month.realBalanceCents.toDouble()) / maximum).toFloat() },
                 modifier = Modifier.fillMaxWidth(), color = if (month.realBalanceCents < 0L) colors.error else colors.primary)
         }
         Text("Entradas e saídas por mês", style = MaterialTheme.typography.titleSmall)

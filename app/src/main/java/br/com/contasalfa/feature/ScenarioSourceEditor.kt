@@ -9,7 +9,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +61,7 @@ internal fun ScenarioSourceEditor(
         Text("Ajustar fonte oficial")
         Text("Ajuste uma fonte da referência congelada. Os valores oficiais permanecem no orçamento original.")
         Box {
-            TextButton(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
+            ContextAction(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
                 Text(selected?.let { "${it.title} · ${monthLabel(it.month)}" } ?: "Escolher previsão da referência")
             }
             DropdownMenu(expanded, { expanded = false }, Modifier.heightIn(max = 360.dp)) {
@@ -104,13 +103,13 @@ internal fun ScenarioSourceEditor(
             label = { Text(if (selected?.type?.isAdditionalFunding == true) "Valor hipotético" else "Novo valor em aberto") },
             singleLine = true, enabled = !busy)
         Row {
-            TextButton(enabled = !busy && adjustment != null, onClick = {
+            ContextAction(enabled = !busy && adjustment != null, onClick = {
                 val valid = checkNotNull(adjustment)
                 val source = valid.source
                 save(ScenarioChange(source.month, source.title, 0, lastMonth = if (hasDuration) last else source.month,
                     enabled = previous?.enabled ?: true, officialChange = valid))
             }) { Text("Salvar hipótese") }
-            TextButton(enabled = !busy, onClick = close) { Text("Cancelar") }
+            ContextAction(enabled = !busy, onClick = close) { Text("Cancelar") }
         }
     }
 }

@@ -83,7 +83,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var collapsedStages by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    var grid by rememberSaveable { mutableStateOf(false) }
+    val look = br.com.contasalfa.app.LocalR2.current
+    var grid by rememberSaveable(look) { mutableStateOf(look==br.com.contasalfa.app.R2.Coral || look==br.com.contasalfa.app.R2.Cyan) }
     var sort by rememberSaveable { mutableStateOf(ShoppingSort.DEFAULT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -213,11 +214,11 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         var removePhoto by rememberSaveable(detail.id) { mutableStateOf(false) }
         if (removePhoto) AlertDialog(onDismissRequest = { removePhoto = false },
             title = { Text("Remover foto do produto?") },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { ContextAction(onClick = {
                 removePhoto = false
                 update { repository.setProductPhoto(detail.id, null) }
             }) { Text("Confirmar remoção") } },
-            dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } })
+            dismissButton = { ContextAction(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             val product = rememberScreenModules("Foto", "Produto", "Simulação", "Classificação e vínculos")
             product.Header("Detalhes do Produto") {
@@ -348,7 +349,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
                 if (detail.status != ListStatus.BOUGHT) androidx.compose.material3.FilledTonalButton(enabled = !busy,
                     onClick = { changeStatus(detail, ListStatus.BOUGHT) }) { Text("Marcar comprado") }
-                else if (detail.id in checkoutProducts) TextButton(enabled = !busy,
+                else if (detail.id in checkoutProducts) ContextAction(enabled = !busy,
                     onClick = { reversalProductId = detail.id }) { Text("Estornar aquisição") }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -545,15 +546,26 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     val photo by remember(repository, entry.id) {
                                         repository.observeProductPhoto(entry.id)
                                     }.collectAsStateWithLifecycle(null)
+                                    val pastel=look==br.com.contasalfa.app.R2.Coral
+                                    val tone=if(pastel)listOf(0xffafb6ff,0xffffe599,0xff96e5ca,0xffffa48e)
+                                        .let{androidx.compose.ui.graphics.Color(it[Math.floorMod(entry.id.hashCode(),4)])} else MaterialTheme.colorScheme.surface
                                     Surface(onClick = { onProductDetailChanged(entry.id) }, enabled = !busy,
-                                        modifier = Modifier.weight(1f), shape = AlfaTokens.Card,
-                                        color = MaterialTheme.colorScheme.surface) {
+                                        modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                                        color=tone,contentColor=if(pastel)androidx.compose.ui.graphics.Color(0xff19191d) else MaterialTheme.colorScheme.onSurface) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             ShoppingThumbnail(rememberProductBitmap(photo?.jpeg), entry.name, 56.dp)
                                             Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                                 style = MaterialTheme.typography.titleSmall)
                                             Text(entry.price?.let(::formatMoney) ?: "Sem preço",
                                                 style = MaterialTheme.typography.labelLarge)
+                                            if(look!=null && entry.status!=ListStatus.BOUGHT){
+                                                val inCart=entry.status==ListStatus.CART
+                                                androidx.compose.material3.Button(onClick={changeStatus(entry,if(inCart) ListStatus.OPEN else ListStatus.CART)},
+                                                    enabled=!busy,modifier=Modifier.fillMaxWidth(),
+                                                    contentPadding=androidx.compose.foundation.layout.PaddingValues(6.dp)){
+                                                    Text(if(inCart)"Retirar" else "+ Carrinho",style=MaterialTheme.typography.labelMedium)
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -721,7 +733,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     update({ reversalProductId = null }) { repository.reverseCheckoutForProduct(id) }
                 }) { Text("Estornar aquisição") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { reversalProductId = null }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(enabled = !busy, onClick = { reversalProductId = null }) { Text("Cancelar") } },
         )
     }
 
@@ -886,7 +898,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
             onDismissRequest = { confirmDelete = false },
             title = { Text("Excluir este item da lista?") },
             confirmButton = { SheetButton(onClick = { confirmDelete = false; onDelete() }, destructive = true) { Text("Excluir") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(onClick = { confirmDelete = false }) { Text("Cancelar") } },
         )
         return
     }
@@ -917,7 +929,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
             AlfaField(notes, { notes = it }, label = { Text("Observação") }, modifier = Modifier.fillMaxWidth())
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (onDelete != null) TextButton(enabled = !busy, onClick = { confirmDelete = true }) { Text("Excluir item") }
+        if (onDelete != null) ContextAction(enabled = !busy, onClick = { confirmDelete = true }) { Text("Excluir item") }
         },
         confirmButton = {
             SheetButton(onClick = {
@@ -925,7 +937,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
                     platform.trim(), link.trim(), notes.trim(), status, item?.expenseId, item?.id ?: 0L))
             }, enabled = !busy && name.isNotBlank() && (priceText.isBlank() || price != null)) { Text("Salvar item") }
         },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
+        dismissButton = { ContextAction(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
     )
 }
 
@@ -1012,7 +1024,7 @@ private fun ShoppingSelectionSheet(
     ArcanumSheet(onDismissRequest = onClose, title = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Filtros e ordenação", Modifier.weight(1f))
-            TextButton(enabled = order != ShoppingSort.DEFAULT || !onlyActive || priority != null || category != null || platform != null, onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
+            ContextAction(enabled = order != ShoppingSort.DEFAULT || !onlyActive || priority != null || category != null || platform != null, onClick = ::clearDraft) { Text("Limpar", fontSize = 13.sp) }
         }
     }, text = {
         Text("ORDENAR POR", style = MaterialTheme.typography.labelSmall)

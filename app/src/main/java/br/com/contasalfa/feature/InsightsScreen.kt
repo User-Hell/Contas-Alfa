@@ -41,7 +41,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -476,7 +475,7 @@ internal fun InsightsScreen(
             DiagnosticFilterTabs(diagnosticFilter) { diagnosticFilter = it }
             androidx.compose.material3.OutlinedButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade") }
 
-            TextButton(onClick = { showEvidenceHistory = !showEvidenceHistory }) {
+            ContextAction(onClick = { showEvidenceHistory = !showEvidenceHistory }) {
                 Text(if (showEvidenceHistory) "Ocultar histórico de diagnósticos" else "Histórico de diagnósticos")
             }
             if (showEvidenceHistory) {
@@ -490,14 +489,14 @@ internal fun InsightsScreen(
                 history.forEach { occurrence ->
                     val competence = occurrence.months.last().month
                     val key = "$competence:${occurrence.signal.name}"
-                    TextButton(onClick = { expandedOccurrence = key.takeUnless { it == expandedOccurrence } }) {
+                    ContextAction(onClick = { expandedOccurrence = key.takeUnless { it == expandedOccurrence } }) {
                         Text("${monthLabel(competence)} · ${occurrence.signal.title()}")
                     }
                     if (expandedOccurrence == key) {
                         occurrence.months.forEach { sample ->
                             InsightEvidenceLine(occurrence.signal, sample)
                         }
-                        if (competence != month) TextButton(onClick = { onMonthChange(competence) }) {
+                        if (competence != month) ContextAction(onClick = { onMonthChange(competence) }) {
                             Text("Abrir competência")
                         }
                     }
@@ -572,7 +571,7 @@ internal fun InsightsScreen(
                                         }
                                     }
                                 }
-                                TextButton(onClick = { accumulated = true }) { Text("Participação acumulada") }
+                                ContextAction(onClick = { accumulated = true }) { Text("Participação acumulada") }
                             } else {
 
                             val visible = ranked.take(10)

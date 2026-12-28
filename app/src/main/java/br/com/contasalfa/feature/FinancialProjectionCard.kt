@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -96,7 +95,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection, horizonPage
         if (assumptionMonth != null && changes.isNotEmpty()) {
             Text("Hipóteses locais · ${monthLabel(java.time.YearMonth.parse(checkNotNull(assumptionMonth)))}",
                 style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { assumptionMonth = null; assumptionValues = arrayListOf() }) { Text("Restaurar base") }
+            ContextAction(onClick = { assumptionMonth = null; assumptionValues = arrayListOf() }) { Text("Restaurar base") }
         }
         ProjectionPanel("Trajetória prevista") {
             AlfaSegments(listOf("Resultado", "Composição"), composition) { composition = it }
@@ -206,7 +205,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection, horizonPage
                     Column {
                         OverviewLine(monthLabel(period.month), source, amount, total = deficit > 0)
                         if (period.budget != null) {
-                            TextButton(
+                            ContextAction(
                                 onClick = { expanded = if (open) null else id },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -368,7 +367,7 @@ private fun ProjectionMonthChoices(
         periods.forEach { period ->
             val colors = MaterialTheme.colorScheme
             val activeMonth = period.month == active?.month
-            TextButton(onClick = { onSelect(period.month.toString()) },
+            ContextAction(onClick = { onSelect(period.month.toString()) },
                 colors = ButtonDefaults.textButtonColors(
                     containerColor = if (activeMonth) colors.primaryContainer else colors.surfaceContainerHigh,
                     contentColor = if (activeMonth) colors.onPrimaryContainer else colors.onSurface,
@@ -595,7 +594,7 @@ private fun ProjectionCorridor(
             Text("Economia mensal de até ${formatMoney(projectionMarginInput(saving) ?: 0L)} no cotidiano. " +
                 "Imprevistos de ${formatMoney(projectionMarginInput(reserve) ?: 0L)} por mês.",
                 style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = {
+            ContextAction(onClick = {
                 draftSaving = saving
                 draftReserve = reserve
                 editing = true

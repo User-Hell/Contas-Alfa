@@ -2,7 +2,6 @@ package br.com.contasalfa.feature
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +55,7 @@ internal fun PlanRegistration(
         close = close,
         alternative = "Ver registros e opções avançadas" to advanced,
         preview = { step, _ ->
-            if (step == 0 && previous != null) TextButton(onClick = { restoring = true }, enabled = !busy) {
+            if (step == 0 && previous != null) ContextAction(onClick = { restoring = true }, enabled = !busy) {
                 Text("Voltar aos valores dos registros", color = RegistrationBlue)
             }
         },
@@ -82,10 +81,10 @@ internal fun PlanRegistration(
         title = { Text("Voltar aos valores dos registros?") },
         text = { Text("A distribuição manual será removida desta competência.") },
         confirmButton = {
-            TextButton(enabled = !busy, onClick = { save(previous, null) { restoring = false; close() } }) {
+            ContextAction(enabled = !busy, onClick = { save(previous, null) { restoring = false; close() } }) {
                 Text("Restaurar")
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = { restoring = false }) { Text("Cancelar") } },
+        dismissButton = { ContextAction(enabled = !busy, onClick = { restoring = false }) { Text("Cancelar") } },
     )
 }

@@ -69,13 +69,13 @@ internal class ScreenModules(
                                         modifier = Modifier.semantics { contentDescription = "Subir $name" }) { Text("↑") }
                                     IconButton(enabled = position < labels.lastIndex, onClick = { move(position, position + 1) },
                                         modifier = Modifier.semantics { contentDescription = "Descer $name" }) { Text("↓") }
-                                    TextButton(onClick = {
+                                    ContextAction(onClick = {
                                         hidden.value = if (off) hidden.value - index else hidden.value + index
                                     }) { Text(if (off) "Mostrar" else "Ocultar") }
                                     var open by remember { mutableStateOf(false) }
                                     val choices = listOf("Padrão", "Compacto", "Grande")
                                     Box {
-                                        TextButton(onClick = { open = true }) { Text(choices[density.value[index]]) }
+                                        ContextAction(onClick = { open = true }) { Text(choices[density.value[index]]) }
                                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                                             choices.forEachIndexed { value, label ->
                                                 DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -90,7 +90,7 @@ internal class ScreenModules(
                         }
                     }
                 }
-                TextButton(onClick = {
+                ContextAction(onClick = {
                     positions.value = labels.indices.toList()
                     hidden.value = emptyList()
                     density.value = List(labels.size) { 0 }
@@ -113,12 +113,21 @@ internal fun rememberScreenModules(vararg names: String): ScreenModules {
 @Composable
 internal fun ModuleTrigger(open: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    if(br.com.contasalfa.app.LocalR2.current!=null){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
+            ContextAction(open){
+                Icon(br.com.contasalfa.app.ArcanumLineIcons.Sliders,null,Modifier.size(16.dp))
+                Text("Organizar esta tela",Modifier.padding(start=6.dp),style=MaterialTheme.typography.labelSmall)
+            }
+        }
+        return
+    }
     val palette = br.com.contasalfa.app.LocalReferenceSwatch.current
     val day = !br.com.contasalfa.app.LocalShellDark.current && palette != null
     val rail = if (day) checkNotNull(palette).rail else palette?.night ?: colors.surfaceVariant
     val ink = if (day) androidx.compose.ui.graphics.Color(0xFF14171F) else if (palette != null)
         androidx.compose.ui.graphics.Color(0xFFFFF8E8) else colors.onSurface
-    TextButton(onClick = open, modifier = Modifier.fillMaxWidth().height(42.dp).layout { measurable, constraints ->
+    ContextAction(onClick = open, modifier = Modifier.fillMaxWidth().height(42.dp).layout { measurable, constraints ->
         val inset = AlfaTokens.ScreenPadding.roundToPx()
         val width = constraints.maxWidth + 2 * inset
         val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))

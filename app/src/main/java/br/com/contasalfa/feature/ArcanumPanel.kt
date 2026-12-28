@@ -29,18 +29,19 @@ internal fun ArcanumPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
+    val design=br.com.contasalfa.app.LocalR2.current
+    val shape = design?.shape ?: RoundedCornerShape(28.dp)
     Box(
         modifier.fillMaxWidth()
             .clip(shape)
             .background(
-                Brush.linearGradient(
+                design?.fill() ?: Brush.linearGradient(
                     listOf(lerp(colors.surface, accent, .16f), colors.surface, colors.surfaceContainer),
                 ),
             )
             .border(1.dp, lerp(colors.outlineVariant, accent, .23f), shape),
     ) {
-        Canvas(Modifier.matchParentSize()) {
+        if(design==null) Canvas(Modifier.matchParentSize()) {
             val center = Offset(size.width * .91f, size.height * .13f)
             drawCircle(
                 Brush.radialGradient(

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -183,7 +182,7 @@ internal fun FixedCenter(
                                                 androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
                                                 if (!item.income && item.installment == null) {
                                                     val classified = item.seriesId in subscriptionIds
-                                                    TextButton(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
+                                                    ContextAction(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
                                                         Text(if (classified) "Remover classificação de assinatura" else "Classificar como assinatura")
                                                     }
                                                 }
@@ -258,7 +257,7 @@ private fun FixedAgendaRow(
                 }
             }
         }
-        TextButton(onClick = { onPaid(!item.settled) }, enabled = enabled,
+        ContextAction(onClick = { onPaid(!item.settled) }, enabled = enabled,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp),
             modifier = Modifier.semantics {
                 contentDescription = if (item.settled) "Reabrir pagamento: ${item.name}" else "Marcar como pago: ${item.name}"

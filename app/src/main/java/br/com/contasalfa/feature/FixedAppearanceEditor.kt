@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,7 +57,7 @@ internal fun FixedAppearanceFields(
         hue = selected
         onColor(android.graphics.Color.HSVToColor(floatArrayOf(selected, .62f, .82f)) and 0xffffff)
     }, valueRange = 0f..359f, enabled = enabled)
-    if (rgb != null) TextButton(enabled = enabled, onClick = { onColor(null) }) { Text("Restaurar cor padrão") }
+    if (rgb != null) ContextAction(enabled = enabled, onClick = { onColor(null) }) { Text("Restaurar cor padrão") }
     Surface(color = rgb?.let { lerp(MaterialTheme.colorScheme.surface, Color(0xff000000.toInt() or it), .14f) }
         ?: MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -88,5 +87,5 @@ internal fun FixedAppearanceEditor(
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy, onClick = { save(note, symbol, rgb) }) { Text("Salvar preferências") }
-    }, dismissButton = { TextButton(enabled = !busy, onClick = close) { Text("Voltar") } })
+    }, dismissButton = { ContextAction(enabled = !busy, onClick = close) { Text("Voltar") } })
 }

@@ -45,7 +45,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
@@ -347,7 +346,7 @@ fun TransactionsScreen(
                                     }
                                     Text("Filtros", Modifier.padding(start = 6.dp))
                                 }
-                                if (filtering) TextButton(onClick = clearFilters) { Text("Limpar filtros") }
+                                if (filtering) ContextAction(onClick = clearFilters) { Text("Limpar filtros") }
                                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                                 Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
                             }
@@ -508,7 +507,7 @@ private fun LedgerFilterSheet(
                     SheetButton(enabled = valid, onClick = { onApply(selectedType, selectedCategory, startDay, endDay) }) {
                         Text("Aplicar filtros")
                     }
-                    TextButton(onClick = onDismiss) { Text("Cancelar") }
+                    ContextAction(onClick = onDismiss) { Text("Cancelar") }
                 }
             }
         }
@@ -665,7 +664,7 @@ internal fun TransactionList(
                             }) { Text("Editar") }
                         },
                         dismissButton = {
-                            TextButton(onClick = {
+                            ContextAction(onClick = {
                                 menuOpen = false
                                 deleteEntry(transaction.id)
                             }) { Text("Excluir") }
@@ -743,6 +742,6 @@ internal fun LedgerDeleteDialog(
                 Text("Excluir")
             }
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancelar") } },
+        dismissButton = { ContextAction(onClick = dismiss) { Text("Cancelar") } },
     )
 }

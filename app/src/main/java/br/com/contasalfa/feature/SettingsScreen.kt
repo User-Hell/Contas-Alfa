@@ -26,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -292,6 +291,7 @@ internal fun SettingsScreen(
         panels.Header("Central de Ajustes") {
             ReferenceHeader(back, tools) { Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium) }
         }
+        if(search.isEmpty()) br.com.contasalfa.app.LookPicker(true)
         if (search.isEmpty()) SettingsIdentity()
         var hasMatches = false
         val order = if (search.isEmpty()) panels.visible else groups.indices.toList()
@@ -363,10 +363,10 @@ internal fun SettingsScreen(
                 }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                    ContextAction(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
                         enabled = financialMonthStart > 1) { Text("−") }
                     Text("Início no dia $financialMonthStart")
-                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                    ContextAction(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
                         enabled = financialMonthStart < 31) { Text("+") }
                 }
             }
@@ -526,7 +526,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             Slider(value = hsv[0], onValueChange = {
                 override(Color.hsv(it, hsv[1].coerceAtLeast(.40f), hsv[2].coerceAtLeast(.45f)).toArgb())
             }, valueRange = 0f..359f)
-            TextButton(onClick = { override(null) }, enabled = chosen != null) { Text("Redefinir ${role.label.lowercase()}") }
+            ContextAction(onClick = { override(null) }, enabled = chosen != null) { Text("Redefinir ${role.label.lowercase()}") }
             ContasAlfaTheme(!previewLight, seed, overrides) {
                 val colors = MaterialTheme.colorScheme
                 Surface(color = colors.background, shape = MaterialTheme.shapes.medium) {
@@ -545,7 +545,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 }
             }
         }
-        TextButton(onClick = {
+        ContextAction(onClick = {
             mode = 1
             systemPreviewLight = deviceLight
             day = DefaultAccent
@@ -554,6 +554,6 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             nightRoles = ""
         }) { Text("Restaurar aparência original") }
         SheetButton(onClick = { apply(mode == 2, if (mode == 2) deviceLight else previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
-        TextButton(onClick = close) { Text("Cancelar") }
+        ContextAction(onClick = close) { Text("Cancelar") }
     }
 }
