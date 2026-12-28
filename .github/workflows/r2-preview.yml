@@ -49,11 +49,18 @@ jobs:
           adb shell wm density 160
           adb install debug-r2.apk
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          routes() {
+            adb shell am instrument -w -r -e routePhase "$1" -e class br.com.contasalfa.data.R2RoutesTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$1.txt"
+            grep -F 'OK (1 test)' "$1.txt"
+            grep -F "routes=$1:" "$1.txt"
+          }
+          routes empty
           adb shell am instrument -w -r -e freshPreview yes -e class br.com.contasalfa.data.R2PreviewTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee routes.txt
           adb shell "run-as $pkg ls cache" | tr -d '\r' | grep '^r2-.*png$' | while read -r file; do
             adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_$file /"
           done
           grep -F 'OK (1 test)' routes.txt
+          routes populated
           adb shell am instrument -w -r -e class br.com.contasalfa.data.CardAccountingTest,br.com.contasalfa.data.CombinedCheckoutStorageTest,br.com.contasalfa.data.PlanningMigrationTest,br.com.contasalfa.data.BackupRegressionTest#invoiceLockSurvivesBackupAndLegacyPaymentsStayIntact "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee finance.txt
           grep -E 'OK \([1-9][0-9]* tests?\)' finance.txt
           apk=Preview-Arcanum.apk

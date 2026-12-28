@@ -21,7 +21,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun R2Dashboard(
     look:R2, status:MonthlyBudget, mascot:MascotPresentation?, avatar:AvatarStyle,
-    phrase:String?, entries:List<TransactionEntity>, add:()->Unit, report:()->Unit,
+    phrase:String?, entries:List<TransactionEntity>, period:br.com.contasalfa.finance.FinancialMonth, add:()->Unit, report:()->Unit,
     plan:()->Unit, cards:(()->Unit)?, settings:()->Unit
 ){
     val coral=look==R2.Coral
@@ -89,7 +89,7 @@ internal fun R2Dashboard(
                 }
             }
         }
-    }else if(entries.isNotEmpty()) R2Activity(look,entries)
+    }else if(entries.isNotEmpty()) R2Activity(look,entries,period)
     if(!coral)R2Totals(status,false)
 }
 
@@ -111,31 +111,56 @@ internal fun R2Dashboard(
     }
 }
 
-// Count ledger events only. Cash totals, card payments and the arc come from MonthlyBudget.
-@Composable internal fun R2Activity(look:R2,entries:List<TransactionEntity>){
-    val counts=remember(entries){entries.groupingBy{it.dateEpochDay}.eachCount()}
-    val last=counts.keys.maxOrNull()?:return
-    val days=(last-6..last).map{counts[it]?:0}
-    val max=days.maxOrNull()!!.coerceAtLeast(1)
+
+@Composable internal fun R2Activity(look:R2,entries:List<TransactionEntity>,period:br.com.contasalfa.finance.FinancialMonth){
+    val days=remember(entries,period){
+        val calendar=br.com.contasalfa.finance.ledgerCalendar(period,entries).flatten().filterNotNull()
+        calendar.take(calendar.indexOfLast{it.entries.isNotEmpty()}+1)
+    }
+    if(days.isEmpty())return
     val date=DateTimeFormatter.ofPattern("dd/MM")
+    val balance=remember(days){ledgerSeriesValues(days)}
+    val amber=look==R2.Amber
+    val cyan=look==R2.Cyan
+    val accent=if(cyan)look.other else look.accent
+    val high=maxOf(1.0,if(amber)0.0 else balance.max().toDouble(),if(amber||cyan)days.maxOf{maxOf(if(amber)it.incomeCents else 0L,it.expenseCents)}.toDouble() else 0.0)
+    val low=if(amber)0.0 else minOf(0.0,balance.min().toDouble())
     FinanceCard(compact=true){
-        Text("Atividade · lançamentos por dia",style=MaterialTheme.typography.labelLarge)
-        Canvas(Modifier.fillMaxWidth().height(76.dp).semantics{contentDescription=days.joinToString(" · ")}){
-            val step=size.width/7
-            val points=days.mapIndexed{i,n->Offset(step*(i+.5f),size.height-5.dp.toPx()-(size.height-10.dp.toPx())*n/max)}
-            repeat(4){val y=it*size.height/3; drawLine(Color.White.copy(alpha=.08f),Offset(0f,y),Offset(size.width,y))}
-            if(look==R2.Coral||look==R2.Jade){
-                points.zipWithNext().forEach{(a,b)->drawLine(look.accent,a,b,3.dp.toPx(),StrokeCap.Round)}
-                points.forEach{drawCircle(look.accent,4.dp.toPx(),it)}
-            }else points.forEachIndexed{i,pt->
-                if(days[i]>0)drawRoundRect(Brush.verticalGradient(listOf(look.accent,look.accent.copy(alpha=.28f)),pt.y,size.height),
-                    Offset(pt.x-step*.26f,pt.y),Size(step*.52f,size.height-pt.y),CornerRadius(5.dp.toPx()))
+        Text(when(look){R2.Amber->"Entradas e saídas";R2.Cyan->"Saídas e saldo";else->"Evolução do saldo"},style=MaterialTheme.typography.titleSmall)
+        Canvas(Modifier.fillMaxWidth().height(96.dp).semantics{
+            contentDescription=days.mapIndexed{i,day->day.date.format(date)+" · "+if(amber) "Entradas "+formatMoney(day.incomeCents)+" saídas "+formatMoney(day.expenseCents) else "Saldo "+formatMoney(balance[i])}.joinToString()
+        }){
+            val step=size.width/days.size
+            fun y(value:Long)=size.height-5.dp.toPx()-(size.height-10.dp.toPx())*((value-low)/(high-low)).toFloat()
+            val zero=y(0L)
+            repeat(4){val level=it*size.height/3; drawLine(Color.White.copy(alpha=.08f),Offset(0f,level),Offset(size.width,level))}
+            drawLine(Color.White.copy(alpha=.24f),Offset(0f,zero),Offset(size.width,zero))
+            fun bar(x:Float,v:Long,tint:Color){
+                if(v<=0)return
+                val height=(zero-y(v)).coerceAtLeast(1f)
+                val width=minOf(step*(if(amber).37f else .61f),24.dp.toPx())
+                drawRoundRect(Brush.verticalGradient(listOf(tint,tint.copy(alpha=.28f)),zero-height,zero),
+                    Offset(x-width/2,zero-height),Size(width,height),CornerRadius(minOf(4.dp.toPx(),height/2)))
+            }
+            if(amber||cyan)days.forEachIndexed{i,day->
+                if(amber)bar(step*(i+.28f),day.incomeCents,look.signal)
+                bar(step*(i+if(amber).72f else .5f),day.expenseCents,look.accent)
+            }
+            if(!amber){
+                val points=balance.mapIndexed{i,value->Offset(step*(i+.5f),y(value))}
+                points.zipWithNext().forEach{(a,b)->drawLine(accent,a,b,2.5.dp.toPx(),StrokeCap.Round)}
+                points.forEachIndexed{i,pt->if(days[i].entries.isNotEmpty())drawCircle(accent,3.dp.toPx(),pt)}
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            Text(LocalDate.ofEpochDay(last-6).format(date),style=MaterialTheme.typography.labelSmall)
-            Text("Pico · "+max,style=MaterialTheme.typography.labelSmall)
-            Text(LocalDate.ofEpochDay(last).format(date),style=MaterialTheme.typography.labelSmall)
+            Text(days.first().date.format(date),style=MaterialTheme.typography.labelSmall)
+            if(amber||cyan){
+                Text("● Saídas",color=look.accent,style=MaterialTheme.typography.labelSmall)
+                Text(if(amber)"● Entradas" else "● Saldo",color=if(amber)look.signal else look.other,style=MaterialTheme.typography.labelSmall)
+            }
+            Text(days.last().date.format(date),style=MaterialTheme.typography.labelSmall)
         }
     }
 }
+internal fun ledgerSeriesValues(days:List<br.com.contasalfa.finance.CalendarDay>)=
+    days.runningFold(0L){sum,day->sum+day.incomeCents-day.expenseCents}.drop(1)

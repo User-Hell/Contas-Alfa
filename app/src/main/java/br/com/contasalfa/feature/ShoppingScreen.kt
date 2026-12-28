@@ -227,7 +227,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
             product.visible.forEach { index ->
@@ -264,8 +264,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                         }
                                         if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    Text(detail.name, style = MaterialTheme.typography.headlineSmall)
-                                    val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
+
+                                    val origin = listOf(detail.platform).filter(String::isNotBlank).joinToString(" · ")
                                     if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
                                     ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
@@ -345,13 +345,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     }
                 }
             }
-            FinanceCard {
-                Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
-                if (detail.status != ListStatus.BOUGHT) androidx.compose.material3.FilledTonalButton(enabled = !busy,
-                    onClick = { changeStatus(detail, ListStatus.BOUGHT) }) { Text("Marcar comprado") }
-                else if (detail.id in checkoutProducts) ContextAction(enabled = !busy,
-                    onClick = { reversalProductId = detail.id }) { Text("Estornar aquisição") }
-            }
+            if(detail.status!=ListStatus.BOUGHT && 1 !in product.visible)
+                Button(onClick={changeStatus(detail,ListStatus.BOUGHT)},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Marcar comprado")}
+            if(detail.status==ListStatus.BOUGHT && detail.id in checkoutProducts)
+                ContextAction(enabled=!busy,onClick={reversalProductId=detail.id}){Text("Estornar aquisição")}
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     } else LazyColumn(

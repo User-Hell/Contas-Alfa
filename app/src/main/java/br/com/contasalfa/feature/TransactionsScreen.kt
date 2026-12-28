@@ -330,6 +330,10 @@ fun TransactionsScreen(
                         }
                         1 -> {
 
+                            if(br.com.contasalfa.app.LocalR2.current!=null){
+                                val shortcuts=listOf(LedgerFilterType.ALL,LedgerFilterType.INCOME,LedgerFilterType.EXPENSE)
+                                AlfaSegments(shortcuts.map{it.label},shortcuts.indexOf(type)){type=shortcuts[it]}
+                            }
                             LedgerBalance(
                                 budget.realBalanceCents, budget.receivedIncomeCents, budget.cashExpenseCents,
                                 month = month, scope = scope.joinToString(" · "),

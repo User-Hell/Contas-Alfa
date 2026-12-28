@@ -212,7 +212,7 @@ internal fun HomeScreen(
             }
         } else if(look!=null){
             R2Dashboard(look,status,mascot,mascot?.expression?.let(avatarFor)?:br.com.contasalfa.mascot.AvatarStyle(),
-                mascot?.let(phraseFor),recent,onAddExpense,onViewOverview,onBudget,onCards,onSettings)
+                mascot?.let(phraseFor),recent,br.com.contasalfa.finance.FinancialMonth(month,summary.financialMonthStartDay),onAddExpense,onViewOverview,onBudget,onCards,onSettings)
         } else Column(
             Modifier.fillMaxWidth().then(if (!LocalAlfaDark.current) Modifier.background(
                 androidx.compose.ui.graphics.Brush.linearGradient(0f to (br.com.contasalfa.app.LocalReferenceSwatch.current?.rail ?: colors.surfaceVariant), .77f to colors.background)
@@ -670,9 +670,9 @@ internal fun BudgetDial(status: MonthlyBudget, mascot: MascotPresentation?,
                 contentAlignment = Alignment.Center,
             ) {
                 if (mascot != null) MascotAvatar(mascot, Modifier.matchParentSize(), framed = false, style = avatar)
-                else if (!negative && !status.neutral) {
+                else if (look!=br.com.contasalfa.app.R2.Jade && !negative && !status.neutral) {
                     Text("${kotlin.math.round(status.arc * 100).toInt()}%", style = MaterialTheme.typography.titleLarge, color = accent)
-                } else if (negative) {
+                } else if (negative && look!=br.com.contasalfa.app.R2.Jade) {
                     Text("!", style = MaterialTheme.typography.titleLarge, color = accent)
                 }
             }

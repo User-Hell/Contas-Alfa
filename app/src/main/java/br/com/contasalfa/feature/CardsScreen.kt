@@ -178,7 +178,13 @@ internal fun CardsScreen(
                             val choose = { selected=entry.card.id; allCards=false }
                             if(br.com.contasalfa.app.LocalR2.current==null) WalletCard(entry.card,active,choose)
                             else androidx.compose.material3.FilterChip(selected=active,onClick=choose,
-                                label={Text(entry.card.name)},leadingIcon={Icon(br.com.contasalfa.app.ArcanumLineIcons.Card,null)})
+                                label={Text(entry.card.name)},leadingIcon={
+                                    val original=Color(entry.card.color.toInt())
+                                    Box(Modifier.background(original,RoundedCornerShape(5.dp)).padding(3.dp)){
+                                        Icon(br.com.contasalfa.app.ArcanumLineIcons.Card,null,Modifier.size(17.dp),
+                                            tint=if(original.luminance()>.4f)Color.Black else Color.White)
+                                    }
+                                })
                         }
                     }
                     if (overdue.isNotEmpty()) {

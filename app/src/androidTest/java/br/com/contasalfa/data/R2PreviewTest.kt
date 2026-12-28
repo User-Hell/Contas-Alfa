@@ -35,6 +35,8 @@ class R2PreviewTest {
         val date=DemoEnvironment.today()
         runBlocking {
             VisualScene.seedShopping(app.shoppingRepository)
+            VisualScene.seedGoals(app.database)
+            VisualScene.seedReserve(app.database)
             val dao=app.database.cardsDao()
             dao.save(BankCard("atlas","Atlas",0xff2c3e6bL,14,21,250000L,35))
             dao.save(BankCard("lago","Lago",0xff254e46L,3,10,100000L,30))
@@ -53,9 +55,23 @@ class R2PreviewTest {
                 check(kotlin.math.abs(plus.fetchSemanticsNode().boundsInRoot.center.x-ui.activity.window.decorView.width/2f)<2f)
                 plus.performClick()
             }else ui.onAllNodesWithText("Lançar").onFirst().performScrollTo().performClick()
-            ui.waitUntil(8000){ui.onAllNodesWithText("Salvar gasto").fetchSemanticsNodes().isNotEmpty()}
+            fun press(label:String){
+                ui.waitUntil(12000){ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()}
+                ui.onAllNodesWithText(label).onLast().performClick()
+            }
+            ui.waitUntil(12000){ui.onAllNodesWithText("Valor do gasto").fetchSemanticsNodes().isNotEmpty()}
             for(n in listOf("8","6","5","0")) ui.onAllNodesWithText(n).onLast().performClick()
+            press("Escolher · Data")
+            press("Hoje")
+            press("Escolher · Pagamento")
+            press("Pix")
+            ui.waitUntil(12000){ui.onAllNodesWithText("Salvar gasto").fetchSemanticsNodes().isNotEmpty()}
             snap(style+"-entry")
+            if(style=="Jade"){
+                press("Salvar gasto")
+                press("Desfazer")
+                ui.waitUntil(12000){ui.onAllNodesWithText("Salvar gasto").fetchSemanticsNodes().isNotEmpty()}
+            }
             ui.onAllNodesWithContentDescription("Fechar").onLast().performClick()
             tag("tab-lists").performClick()
             snap(style+"-shop")

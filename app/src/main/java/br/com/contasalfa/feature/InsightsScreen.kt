@@ -218,7 +218,7 @@ internal fun InsightsScreen(
                 br.com.contasalfa.finance.ledgerCalendar(period, transactions).flatten().filterNotNull()
             }
             if (days.any { it.entries.isNotEmpty() }) {
-                val series = days.runningFold(0L) { sum, day -> sum + day.incomeCents - day.expenseCents }.drop(1)
+                val series = ledgerSeriesValues(days)
                 val dates = (listOf(6, 13, 20) + days.lastIndex).filter { it in days.indices }.distinct()
                 val peak = dates.maxOf { kotlin.math.abs(series[it].toDouble()) }.coerceAtLeast(1.0)
                 FinanceCard(compact = true) {
