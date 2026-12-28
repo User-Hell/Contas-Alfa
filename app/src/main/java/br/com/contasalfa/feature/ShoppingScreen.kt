@@ -84,7 +84,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val look = br.com.contasalfa.app.LocalR2.current
-    var grid by rememberSaveable(look) { mutableStateOf(look==br.com.contasalfa.app.R2.Coral || look==br.com.contasalfa.app.R2.Cyan) }
+    var gridOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val grid = gridOverride ?: (look==br.com.contasalfa.app.R2.Coral || look==br.com.contasalfa.app.R2.Cyan)
     var sort by rememberSaveable { mutableStateOf(ShoppingSort.DEFAULT) }
     var editorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var simulationItemId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -437,7 +438,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     onQueryChange = { query = it },
                                     onFilters = { showingFilters = true },
                                     activeFilters = listOfNotNull(priorityFilter, activeCategory, activePlatform).size + (if (activeOnly) 0 else 1) + if (sort == ShoppingSort.DEFAULT) 0 else 1,
-                                    grid = grid, onGrid = { grid = it },
+                                    grid = grid, onGrid = { gridOverride = it },
                                 )
                             }
                         }

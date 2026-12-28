@@ -23,7 +23,8 @@ class R2PreviewTest {
         ui.waitForIdle()
         Thread.sleep(650)
         ui.waitForIdle()
-        val image=ui.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
+        val node=if(name.endsWith("-entry")) ui.onNode(isDialog()) else ui.onAllNodes(isRoot()).onLast()
+        val image=node.captureToImage().asAndroidBitmap()
         File(ui.activity.cacheDir,"r2-$name.png").outputStream().use{check(image.compress(Bitmap.CompressFormat.PNG,100,it))}
     }
     @Test fun navigate(){

@@ -257,6 +257,7 @@ internal fun ReferenceHeader(
     back: (() -> Unit)?,
     tools: (() -> Unit)?,
     toggle: (() -> Unit)? = null,
+    organize: (() -> Unit)? = null,
     center: @Composable () -> Unit,
 ) {
     val menu = tools ?: LocalToolsMenu.current
@@ -289,7 +290,11 @@ internal fun ReferenceHeader(
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
-        if (toggle != null) {
+        if (organize != null) {
+            IconButton(onClick=organize) {
+                Icon(ArcanumLineIcons.Sliders,"Organizar esta tela",tint=controlTint)
+            }
+        } else if (toggle != null) {
             Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
                 border = BorderStroke(1.dp, edge)) {
                 IconButton(onClick = toggle) {

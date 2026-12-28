@@ -171,8 +171,9 @@ internal fun HomeScreen(
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
             Column(Modifier.fillMaxWidth()) {
-                ModuleTrigger { organizing = true }
-                ReferenceHeader(null, onTools, if(look==null) onToggleTheme else null) { MonthPill(month, true, onMonth) }
+                if(look==null) ModuleTrigger { organizing = true }
+                ReferenceHeader(null, onTools, if(look==null) onToggleTheme else null,
+                    organize=if(look!=null) ({ organizing=true }) else null) { MonthPill(month, true, onMonth) }
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
