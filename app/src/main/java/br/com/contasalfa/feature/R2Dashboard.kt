@@ -43,7 +43,7 @@ internal fun R2Dashboard(
     }
     if(!jade)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(if(coral)"Resumo mensal" else if(cyan)"Meu saldo" else "Visão geral",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-        Button(onClick=add){ Icon(ArcanumLineIcons.Plus,null,Modifier.size(18.dp)); Text(" Lançar") }
+        Button(onClick=add){ Icon(ArcanumLineIcons.Plus,null,Modifier.size(18.dp)); Spacer(Modifier.width(4.dp));Text("Lançar") }
     }
     Surface(shape=look.shape,color=if(coral)look.accent else if(jade)Color(0xff173f37) else look.panel){
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -53,7 +53,7 @@ internal fun R2Dashboard(
                     if(jade){
                         Text(if(mascot!=null)"Seu mês com Kyu" else "Seu mês",style=MaterialTheme.typography.titleMedium)
                         phrase?.let {Text(it,style=MaterialTheme.typography.bodySmall)}
-                        Button(onClick=add){Icon(ArcanumLineIcons.Plus,null,Modifier.size(18.dp));Text(" Lançar")}
+                        Button(onClick=add){Icon(ArcanumLineIcons.Plus,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text("Lançar")}
                     }else Numbers()
                 }
                 if(!cyan)Box(Modifier.weight(1f)){Kyu()}
