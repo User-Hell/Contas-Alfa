@@ -145,7 +145,7 @@ internal fun CalendarScreen(
                                 localProjectionFilter = option.ordinal
                                 onProjectionFilter(option)
                             }
-                            Text("A trajetória inclui todos os compromissos conhecidos.")
+                            ReadingNote("A trajetória inclui todos os compromissos conhecidos.")
                         }
                     }
                 },
@@ -252,21 +252,22 @@ internal fun CalendarScreen(
                                 }
                                 androidx.compose.material3.FilledTonalButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Calendário financeiro", style = MaterialTheme.typography.labelLarge)
+                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Column {
+                                    Text("Calendário financeiro",color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
                                     if (view == 0 || projections) Text(
                                         cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                androidx.compose.material3.OutlinedButton(onClick = {
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                androidx.compose.material3.OutlinedButton(modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.extraSmall,onClick = {
                                     if (today in period) selectedDate = today.toString()
                                     else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
                                 }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Hoje") }
                                 if (view == 0 || projections) {
-                                    androidx.compose.material3.OutlinedButton(onClick = { editingFilters = true },
+                                    androidx.compose.material3.OutlinedButton(modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.extraSmall,onClick = { editingFilters = true },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
+                                }
                                 }
                             }
                             if (view == 0) {

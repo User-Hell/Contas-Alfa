@@ -88,7 +88,7 @@ internal fun PlanEditor(
                             Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall,
                             color = if (margin < 0) MaterialTheme.colorScheme.error else incomeAccent())
                     }
-                    Text(formatMoney(margin), style = MaterialTheme.typography.headlineSmall)
+                    Text(formatMoney(margin),color=if(margin<0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.headlineSmall)
                     Text("Restante não alocado", style = MaterialTheme.typography.bodySmall)
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -97,9 +97,7 @@ internal fun PlanEditor(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Entradas previstas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        PanelTitle("Entradas previstas",br.com.contasalfa.app.ArcanumLineIcons.Cash) {
             ContextAction(enabled = !busy, onClick = { adding = true }) { Text("+ Adicionar") }
         }
         val receipts = fixed.filter { it.income && it.competence == summary.month }.sortedBy { it.due }
@@ -122,7 +120,7 @@ internal fun PlanEditor(
                                     Modifier.size(38.dp).padding(9.dp), tint = incomeAccent())
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(item.name, fontSize = 13.5.sp, lineHeight = 18.sp)
+                                Text(item.name,color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
                                 Text(listOfNotNull(item.due?.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", java.util.Locale.forLanguageTag("pt-BR")))?.removeSuffix("."),
                                     if (item.settled) "Recebida" else "Prevista").joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall)

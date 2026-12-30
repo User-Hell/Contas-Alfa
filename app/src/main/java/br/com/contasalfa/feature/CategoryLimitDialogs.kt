@@ -85,7 +85,7 @@ internal fun LimitSuggestions(
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (available.isEmpty()) Text("Você já revisou as sugestões.")
-                else Text("Toque numa categoria para rever o nome, o ícone e o valor antes de usar.")
+                else ReadingNote("Toque numa categoria para rever o nome, o ícone e o valor antes de usar.")
                 available.forEach { item ->
                     ListItem(
                         headlineContent = { Text(item.name) },

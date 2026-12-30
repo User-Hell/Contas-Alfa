@@ -142,7 +142,7 @@ internal fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween) {
                             OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
                                 enabled = financialMonthStart > 1) { Text("−") }
-                            Text("Início no dia $financialMonthStart")
+                            Text("Início no dia $financialMonthStart",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                             OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
                                 enabled = financialMonthStart < 31) { Text("+") }
                         }
@@ -177,7 +177,7 @@ internal fun SettingsScreen(
                     }
                 }
             }
-            Text("Cinco expressões (§29.4)", style = MaterialTheme.typography.titleSmall)
+            Text("Cinco expressões", style = MaterialTheme.typography.titleSmall)
             FinanceCard {
                 MascotMediaSettings(expressionEditor?.let { open ->
                     { expression -> sheet = null; open(expression) }
@@ -291,6 +291,15 @@ internal fun SettingsScreen(
         panels.Header("Central de Ajustes") {
             ReferenceHeader(back, tools) { Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium) }
         }
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            placeholder = { Text("Buscar em ajustes…") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = surface,
+                unfocusedContainerColor = surface,
+                unfocusedBorderColor = border,
+            ))
         if (search.isEmpty()) SettingsIdentity()
         var hasMatches = false
         val order = if (search.isEmpty()) panels.visible else groups.indices.toList()
@@ -302,7 +311,7 @@ internal fun SettingsScreen(
             if (visible.isNotEmpty()) {
                 hasMatches = true
                 panels.Block(group) {
-                    Text("$name (${visible.size})", color = foreground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    SectionLabel(name,visible.size)
                     Surface(shape = RoundedCornerShape(18.dp), color = surface, border = BorderStroke(1.dp, border)) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 14.dp)) {
                             visible.forEachIndexed { index, item ->
@@ -314,15 +323,6 @@ internal fun SettingsScreen(
                 }
             }
         }
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            placeholder = { Text("Buscar em ajustes…") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = surface,
-                unfocusedContainerColor = surface,
-                unfocusedBorderColor = border,
-            ))
         if (search.isEmpty()) {
             if (onOpenNavigation == null) navigationSettings()
             if (onOpenData == null) dataSettings()
@@ -364,7 +364,7 @@ internal fun SettingsScreen(
                     horizontalArrangement = Arrangement.Center) {
                     ContextAction(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
                         enabled = financialMonthStart > 1) { Text("−") }
-                    Text("Início no dia $financialMonthStart")
+                    Text("Início no dia $financialMonthStart",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     ContextAction(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
                         enabled = financialMonthStart < 31) { Text("+") }
                 }

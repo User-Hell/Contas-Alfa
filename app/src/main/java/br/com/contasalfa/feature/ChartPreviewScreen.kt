@@ -52,7 +52,7 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                     PreviewChoice(option.label, family == option) { selected = option.name }
                 }
             }
-            Text(family.label, style = MaterialTheme.typography.titleSmall)
+            PanelTitle(family.label,br.com.contasalfa.app.ArcanumLineIcons.Chart)
             if (ledger == null) {
                 Text("Carregando dados da competência…")
             } else {
@@ -88,7 +88,7 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                     }
                 }
                 if (amounts.isEmpty()) {
-                    Text("Sem movimentações neste recorte.")
+                    ArcanumEmptyMessage("Sem movimentações neste recorte.")
                 } else if (family == PreviewFamily.HEAT) {
                     val max = amounts.maxOf { kotlin.math.abs(it.second.toDouble()) }.coerceAtLeast(1.0)
                     val colors = MaterialTheme.colorScheme

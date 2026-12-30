@@ -279,7 +279,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         title = { Text("Retenção automática") },
         text = {
             Column {
-                Text("A limpeza considera as cópias gerenciadas nessa pasta. Exporte um ZIP manual para guardar uma cópia avulsa.")
+                ReadingNote("A limpeza considera as cópias gerenciadas nessa pasta. Exporte um ZIP manual para guardar uma cópia avulsa.")
                 OutlinedTextField(copies, { copies = it.filter(Char::isDigit).take(2) },
                     label = { Text("Quantidade de 1 a 30") }, singleLine = true)
             }
@@ -319,7 +319,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
             text = {
                 Column {
                     Text(reset.details)
-                    if (financial && finalStep) Text("Confirmação final. Para recuperar os dados depois, será necessário restaurar um backup.")
+                    if (financial && finalStep) ReadingNote("Confirmação final. Para recuperar os dados depois, será necessário restaurar um backup.",warning=true)
                     ContextAction(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
                         Text("Criar backup antes")
                     }
@@ -460,11 +460,11 @@ private fun DataAction(label: String, enabled: Boolean, destructive: Boolean = f
         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Row(Modifier.padding(horizontal = 2.dp, vertical = 11.dp),
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
             Text(label, Modifier.weight(1f), color = tint, style = MaterialTheme.typography.bodyMedium)
-            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.Icon(if(destructive)br.com.contasalfa.app.ArcanumLineIcons.Trash else br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,null,tint=tint)
         }
     }
 }

@@ -80,14 +80,14 @@ internal fun ContributionAmount(label: String, value: String, enabled: Boolean, 
 internal fun ReserveBar(title: String, back: () -> Unit, help: String? = null,
                         actions: @Composable RowScope.() -> Unit = {}) {
     val showing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-        FilledTonalIconButton(colors = protectionIconColors(), onClick = back, modifier = Modifier.align(Alignment.CenterStart).size(36.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        FilledTonalIconButton(colors = protectionIconColors(), onClick = back, modifier = Modifier.size(48.dp)) {
             Icon(br.com.contasalfa.app.ArcanumLineIcons.Back, "Voltar à tela anterior", Modifier.size(19.dp))
         }
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
+        Row( horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             actions()
-            if (help != null) FilledTonalIconButton(colors = protectionIconColors(), onClick = { showing.value = true }, modifier = Modifier.size(36.dp)) {
+            if (help != null) FilledTonalIconButton(colors = protectionIconColors(), onClick = { showing.value = true }, modifier = Modifier.size(48.dp)) {
                 Text("?", Modifier.semantics { contentDescription = "Ajuda" })
             }
         }

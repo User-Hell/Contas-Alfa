@@ -47,8 +47,8 @@ internal fun CalendarProjections(
     if (trajectory != null) {
         CalendarCashFlow(trajectory.points, day.date, projection = trajectory, onSelect = onSelect)
     } else SectionCard {
-        Text("Trajetória projetada", style = MaterialTheme.typography.titleMedium)
-        Text("A trajetória requer saldo inicial informado ou movimentações na competência em curso.")
+        PanelTitle("Trajetória projetada",br.com.contasalfa.app.ArcanumLineIcons.Trend)
+        ReadingNote("A trajetória requer saldo inicial informado ou movimentações na competência em curso.")
     }
     val period = calendar.period
     val intervals = remember(calendar) {
@@ -61,8 +61,8 @@ internal fun CalendarProjections(
     val expenses = MaterialTheme.colorScheme.error
     val axis = MaterialTheme.colorScheme.outline
     SectionCard {
-        Text("Concentração de compromissos", style = MaterialTheme.typography.titleMedium)
-        Text("Receitas previstas e vencimentos em aberto na competência. Gastos variáveis futuros ficam fora deste recorte.")
+        PanelTitle("Concentração de compromissos",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+        ReadingNote("Receitas previstas e vencimentos em aberto na competência. Gastos variáveis futuros ficam fora deste recorte.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             intervals.forEachIndexed { i, interval ->
                 val dates = "${interval.start.format(shortDate)} a ${interval.end.format(shortDate)}"

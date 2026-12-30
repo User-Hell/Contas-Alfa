@@ -197,11 +197,17 @@ private fun DrawerDestination(entry: DrawerEntry, active: Boolean, surface: Colo
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { selected = active },
         shape = RoundedCornerShape(16.dp), color = if (active) MaterialTheme.colorScheme.surfaceVariant else surface,
         contentColor = MaterialTheme.colorScheme.onSurface) {
-        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+        Row(Modifier.heightIn(min = 54.dp).padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(entry.icon, null, Modifier.size(18.dp), tint = if (active) entry.tint else MaterialTheme.colorScheme.onSurface)
-            Text(entry.title, Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            entry.summary?.let { Text(it, fontSize = 12.sp, color = muted) }
+            val tone = if(active) MaterialTheme.colorScheme.primary else entry.tint
+            Box(Modifier.size(34.dp).background(tone.copy(alpha=.10f),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center) {
+                Icon(entry.icon,null,Modifier.size(19.dp),tint=if(active)tone else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                Text(entry.title,style=MaterialTheme.typography.titleSmall)
+                entry.summary?.let { Text(it,style=MaterialTheme.typography.bodySmall,color=muted) }
+            }
+            Icon(br.com.contasalfa.app.ArcanumLineIcons.ChevronRight,null,Modifier.size(16.dp),tint=muted)
         }
     }
 }

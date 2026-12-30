@@ -168,22 +168,14 @@ internal fun CardsScreen(
                     primaryLabel = "Novo cartão", onPrimary = { form = "" })
             } else {
                 if (tab == 0) {
+                    PanelTitle("Minha carteira",br.com.contasalfa.app.ArcanumLineIcons.Card) {
+                        FilledTonalButton(onClick={form=""},shape=MaterialTheme.shapes.extraSmall,
+                            contentPadding=PaddingValues(horizontal=14.dp,vertical=12.dp)) {
+                            Text("+ Novo cartão",style=MaterialTheme.typography.labelLarge)
+                        }
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ordered.forEach { entry -> WalletCard(entry.card, !allCards && entry.card.id == card.id) { selected = entry.card.id; allCards = false } }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ordered.forEach { entry ->
-                                val current = entry.card.id == card.id
-                                Box(Modifier.size(width = if (current) 14.dp else 5.dp, height = 5.dp)
-                                    .clip(AlfaTokens.Pill)
-                                    .background(if (current) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant))
-                            }
-                        }
-                        FilledTonalButton(onClick = { form = "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text("+ Novo cartão", style = MaterialTheme.typography.labelMedium)
-                        }
                     }
                     if (overdue.isNotEmpty()) {
                         var expandedOverdue by rememberSaveable { mutableStateOf(false) }
@@ -675,7 +667,7 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
         }
         if (invoice.locked && (invoice.paid || invoice.due < br.com.contasalfa.DemoEnvironment.today()))
             Text("Fatura fechada", style = MaterialTheme.typography.labelMedium)
-        Text(formatMoney(invoice.total), modifier = amountModifier,
+        Text(formatMoney(invoice.total), modifier = amountModifier,color=MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         if (invoice.paidCents > 0L) {
@@ -685,11 +677,11 @@ private fun InvoiceSummary(invoice: CardInvoice, amountModifier: Modifier = Modi
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Fechamento", style = MaterialTheme.typography.labelSmall)
-                Text("Dia ${invoice.card.closeDay}", style = MaterialTheme.typography.bodyMedium)
+                Text("Dia ${invoice.card.closeDay}",color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
             }
             Column(Modifier.weight(1f)) {
                 Text("Vencimento", style = MaterialTheme.typography.labelSmall)
-                Text(invoice.due.format(transactionDateFormat), style = MaterialTheme.typography.bodyMedium)
+                Text(invoice.due.format(transactionDateFormat),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleSmall)
             }
         }
     }
@@ -716,7 +708,7 @@ private fun InvoiceManagement(
                 Text(if (invoice.locked) "Fatura fechada" else "Fechar fatura", style = MaterialTheme.typography.titleMedium)
                 if (!invoice.locked && !invoice.paid) {
                     ArcanumActionRow("Confirmar valor", confirmValue, enabled = !busy)
-                    Text("Confere o valor sem travar ou registrar pagamento.", style = MaterialTheme.typography.bodySmall)
+                    ReadingNote("Confere o valor sem travar ou registrar pagamento.")
                 }
                 ArcanumActionRow(if (invoice.locked) "Reabrir fatura" else "Fechar e travar", toggleLock, enabled = !busy)
                 Text(if (invoice.locked) "As compras encaminhadas mantêm o mês de destino."
@@ -732,7 +724,7 @@ private fun InvoiceManagement(
                         "", formatMoney(declared))
                     OverviewLine("Diferença", "", formatMoney(declared - invoice.detailed))
                 }
-                androidx.compose.material3.FilledTonalButton(onClick = correct, enabled = !busy && !invoice.locked) { Text("Corrigir valor da fatura") }
+                ArcanumActionRow("Corrigir valor da fatura",correct,enabled=!busy && !invoice.locked)
             }
             if (invoice.parts.isNotEmpty()) {
                 androidx.compose.material3.FilledTonalButton(onClick = { showEntries = !showEntries }) {
@@ -750,7 +742,7 @@ private fun InvoiceManagement(
                 SheetButton(onClick = payment, enabled = !busy) { Text("Pagamentos e estornos") }
             }
             if (invoice.total > 0L || invoice.paid) {
-                androidx.compose.material3.FilledTonalButton(onClick = togglePaid, enabled = !busy) {
+                androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = togglePaid, enabled = !busy) {
                     Text(if (invoice.paid) "Estornar pagamento" else "Marcar como paga")
                 }
             }
@@ -877,7 +869,7 @@ private fun InstallmentList(
     }
     AlfaSegments(listOf("Ativos", "Todos", "Concluídos"), filter) { filter = it }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Suas compras", style = MaterialTheme.typography.titleMedium)
+        PanelTitle("Suas compras",br.com.contasalfa.app.ArcanumLineIcons.Cart)
         Text(card.name, style = MaterialTheme.typography.labelLarge)
     }
     if (purchases.isEmpty()) FinanceCard { Text("Nenhum parcelamento neste recorte.") }
@@ -957,7 +949,7 @@ private fun InstallmentList(
                     backgroundContent = {
                         Surface(Modifier.fillMaxSize(), shape = AlfaTokens.Card, color = MaterialTheme.colorScheme.errorContainer) {
                             Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                                Text("Encerrar  ←  Parcela  →  Cancelar")
+                                ReadingNote("Encerrar  ←  Parcela  →  Cancelar")
                             }
                         }
                     },
@@ -1160,7 +1152,7 @@ private fun EarlyInvoicePayment(
     ArcanumSheet(onDismissRequest = close, title = { Text("Registrar pagamento antecipado") }, text = {
         Text("${invoice.card.name} · ${monthLabel(invoice.month)}", style = MaterialTheme.typography.titleMedium)
         OverviewLine("Em aberto", "Vence ${invoice.due.format(transactionDateFormat)}", formatMoney(invoice.remainingCents))
-        Text("Registre um pagamento já feito ao banco. O app não transfere dinheiro nem antecipa parcelas.")
+        ReadingNote("Registre um pagamento já feito ao banco. O app não transfere dinheiro nem antecipa parcelas.")
         SheetMoneyField(amountText, { amountText = it }, "Valor pago", !busy)
         AlfaField(dateText, { dateText = it.take(10) }, { Text("Data do pagamento · DD/MM/AAAA") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
@@ -1193,7 +1185,7 @@ private fun ConfirmInvoiceValue(
             OverviewLine("Total da fatura", "", formatMoney(maxOf(invoice.detailed, amount)))
             if (amount < invoice.detailed) Text("O total inclui, no mínimo, as compras já lançadas.")
         }
-        Text("Confirmar o valor mantém a fatura aberta para novas compras e não registra pagamento.")
+        ReadingNote("Confirmar o valor mantém a fatura aberta para novas compras e não registra pagamento.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && !invoice.paid && amount != null,
@@ -1219,7 +1211,7 @@ private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, 
         var details by rememberSaveable { mutableStateOf(false) }
         androidx.compose.material3.FilledTonalButton(onClick = { details = !details }) { Text("Mais detalhes") }
         if (details) LeadDaysField(lead, { lead = it }, "Dias de antecedência · opcional")
-        Text("O valor real tem prioridade. O total inclui, no mínimo, as compras já lançadas.")
+        ReadingNote("O valor real tem prioridade. O total inclui, no mínimo, as compras já lançadas.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && (expected.isBlank() || e != null) && (actual.isBlank() || a != null) &&

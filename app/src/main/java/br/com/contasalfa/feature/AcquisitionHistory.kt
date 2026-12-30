@@ -178,15 +178,12 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     val active = slice.entries.filterNot { it.reversed }
                     val total = active.sumOf { it.total }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Comprados", style = MaterialTheme.typography.headlineSmall)
+                    SectionLabel("Comprados",active.size)
                     FinanceCard {
                         Text(collection?.name ?: "TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
-                        Text(formatMoney(total), style = MaterialTheme.typography.headlineMedium)
+                        Text(formatMoney(total),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.headlineMedium)
                         val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${active.sumOf { it.productCosts.size.coerceAtLeast(1) }} produtos", style = MaterialTheme.typography.bodySmall)
-                            Text("Neste mês  ${formatMoney(thisMonth)}", style = MaterialTheme.typography.labelMedium)
-                        }
+                        AmountLine("Neste mês",formatMoney(thisMonth),detail="${active.sumOf { it.productCosts.size.coerceAtLeast(1) }} produtos no recorte")
                     }
                     FinanceCard {
                         var cumulative by rememberSaveable { mutableStateOf(true) }

@@ -111,7 +111,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     primaryLabel = "Novo cenário", onPrimary = if (!busy && currentReference != null) ({ creating = true }) else null)
             } else
             SectionCard {
-                Text("Cenários salvos neste aparelho", style = MaterialTheme.typography.titleMedium)
+                SectionLabel("Cenários salvos neste aparelho",scenarios.size)
 
                 if (currentReference == null) Text("A referência financeira está indisponível no momento.")
                 Button(enabled = !busy && currentReference != null, onClick = { creating = true }) {
@@ -176,32 +176,24 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         selected = null
                     }) { Text("Cenários (${scenarios.size})") }
                 }
-                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.background) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Original (${months.size}m)", style = MaterialTheme.typography.labelSmall)
-                            Text(totals?.originalCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleSmall)
-                        }
-                        Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                            Text("Simulado (${months.size}m)", style = MaterialTheme.typography.labelSmall)
-                            Text(totals?.simulatedCents?.let(::formatMoney) ?: "Sem base", style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                }
-                OverviewLine("Impacto líquido", active.name, totals?.impactCents()?.let(::formatMoney) ?: "Sem base")
+                AmountLine("Original (${months.size}m)",totals?.originalCents?.let(::formatMoney)?:"Sem base")
+                AmountLine("Simulado (${months.size}m)",totals?.simulatedCents?.let(::formatMoney)?:"Sem base")
+                androidx.compose.material3.HorizontalDivider()
+                val impact=totals?.impactCents()
+                AmountLine("Impacto líquido",impact?.let(::formatMoney)?:"Sem base",active.name,true,
+                    if(impact==null||impact==0L) colors.onSurface else if(impact<0) colors.error else br.com.contasalfa.app.incomeAccent())
             }
             SectionCard {
-                Text("Trajetória Original × Simulada", style = MaterialTheme.typography.titleMedium)
+                PanelTitle("Trajetória Original × Simulada",br.com.contasalfa.app.ArcanumLineIcons.Trend)
                 ScenarioImpactChart(active, months)
             }
             SectionCard {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Hipóteses do cenário", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                PanelTitle("Hipóteses do cenário",br.com.contasalfa.app.ArcanumLineIcons.List) {
                     androidx.compose.material3.FilledTonalButton(enabled = !busy && !editorOpen, onClick = { addingHypothesis = true }) {
                         Text("+ Nova hipótese")
                     }
                 }
-                if (active.changes.isEmpty()) Text("Sem hipóteses neste cenário.")
+                if (active.changes.isEmpty()) ArcanumEmptyMessage("Sem hipóteses neste cenário.")
                 active.changes.forEachIndexed { index, item ->
                         val collides = item.advance?.let { move ->
                             active.changes.withIndex().any { (otherIndex, other) ->
@@ -495,7 +487,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 val selectedScenarios = otherScenarios.filter { it.id in comparisonIds }
                 val eligible = selectedScenarios.filter { active.reference.matches(it.reference) }
                 if (eligible.size < selectedScenarios.size) {
-                    Text("Atualize os cenários com referências diferentes para comparar sobre a mesma base.")
+                    ReadingNote("Atualize os cenários com referências diferentes para comparar sobre a mesma base.")
                 }
                 val first = eligible.firstOrNull()
                 if (first != null) {

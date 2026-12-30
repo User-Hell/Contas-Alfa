@@ -86,9 +86,9 @@ internal fun HomeInvoiceAndMetrics(
                         Text(if (utilization == null) "—" else "${(utilization * 100).toInt()}%",
                             style = MaterialTheme.typography.labelLarge)
                     }
-                    Text(formatMoney(invoiceTotal), style = MaterialTheme.typography.titleMedium)
+                    Text(formatMoney(invoiceTotal),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
                 } else {
-                    Text(formatMoney(invoiceTotal), style = MaterialTheme.typography.titleMedium)
+                    Text(formatMoney(invoiceTotal),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
                     if (utilization != null) CircularProgressIndicator(
                         progress = { utilization.coerceIn(0f, 1f) },
                         modifier = Modifier.size(44.dp),
@@ -158,8 +158,8 @@ private fun HomeMetric(
     Surface(onClick = onClick, modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(value, style = MaterialTheme.typography.titleMedium)
+            Text(label,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium)
+            Text(value,color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
             indicator()
         }
     }

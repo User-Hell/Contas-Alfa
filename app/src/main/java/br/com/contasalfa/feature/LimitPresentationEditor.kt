@@ -27,7 +27,7 @@ internal fun LimitPresentationEditor(
                     placeholder = { Text("#9050DD") }, isError = hex.isNotBlank() && parsedColor == null)
                 OutlinedTextField(threshold, { threshold = it }, singleLine = true,
                     label = { Text("Aviso de utilização (%)") }, isError = threshold.isNotBlank() && percent == null)
-                Text("Deixe em branco para usar a cor padrão ou desativar o aviso. Notificações exigem permissão no Android.")
+                ReadingNote("Deixe em branco para usar a cor padrão ou desativar o aviso. Notificações exigem permissão no Android.")
             }
         },
         confirmButton = {

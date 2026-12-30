@@ -96,17 +96,7 @@ internal fun MonthPill(month: YearMonth, showYear: Boolean, change: (YearMonth) 
 
 @Composable
 internal fun OverviewLine(label: String, subtitle: String, amount: String, total: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, fontWeight = FontWeight.Bold,
-                style = if (total) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-            if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(amount, fontWeight = FontWeight.Bold,
-            style = if (total) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
-    }
+    AmountLine(label,amount,subtitle,total)
 }
 
 @Composable

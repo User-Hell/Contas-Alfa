@@ -37,7 +37,7 @@ internal fun CalendarCashFlow(
         Text(if (projection == null) "Fluxo financeiro diário" else "Trajetória projetada",
             style = MaterialTheme.typography.titleMedium)
         if (points.isEmpty()) {
-            Text("Este período ainda não tem dias observados.")
+            ReadingNote("Este período ainda não tem dias observados.")
             return@SectionCard
         }
         val low = minOf(0L, points.first().previousCents, points.minOf { it.accumulatedCents })

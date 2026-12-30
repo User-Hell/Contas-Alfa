@@ -77,10 +77,10 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection, horizonPage
         if (horizonPage) {
             val margins = periods.mapNotNull { it.freeMarginCents }
             FinanceCard {
-                Text("Resultado livre projetado (${periods.size}m)", style = MaterialTheme.typography.labelMedium)
+                PanelTitle("Resultado livre projetado (${periods.size}m)",br.com.contasalfa.app.ArcanumLineIcons.Trend)
                 if (margins.isNotEmpty() && margins.size == periods.size) {
                     val sum = margins.sum()
-                    Text(formatMoney(sum), style = MaterialTheme.typography.headlineLarge)
+                    Text(formatMoney(sum),color=if(sum<0L)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.headlineMedium)
                     Text("Média ${formatMoney(sum / margins.size)}/mês · Não equivale a saldo disponível",
                         style = MaterialTheme.typography.bodySmall)
                 } else Text("Sem base para todo o período.")
@@ -264,7 +264,7 @@ private fun ProjectionHorizon(periods: List<ProjectedBudgetMonth>) {
                             floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
                 }
                 HorizontalDivider()
-                Text("Média mensal: ${formatMoney(accumulated.last() / known.size)}")
+                AmountLine("Média mensal",formatMoney(accumulated.last()/known.size))
                 Text("${known.count { it < 0 }} meses deficitários", style = MaterialTheme.typography.bodySmall)
             }
         } else {
@@ -451,7 +451,7 @@ private fun ProjectionSankey(period: ProjectedBudgetMonth?) {
         ProjectionFlow("Margem livre", margin.coerceAtLeast(0), positive),
     ).filter { it.cents > 0 }
     if (supplied <= 0 || income < 0 || flows.sumOf { it.cents } != supplied) {
-        Text("A composição proporcional só está disponível quando as fontes e os destinos fecham.")
+        ReadingNote("A composição proporcional só está disponível quando as fontes e os destinos fecham.")
         ProjectionMonthDetails(period)
         return
     }

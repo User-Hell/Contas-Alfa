@@ -178,7 +178,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val months = reserveDesiredMonths(account.targetCents, essentialCost)
             val covered = reserveCoveredWholeMonths(balance.savedCents, essentialCost)
             if (coverage == null || targetCoverage == null || months == null || covered == null) {
-                Text("Informe o custo essencial mensal para calcular a autonomia.")
+                ReadingNote("Informe o custo essencial mensal para calcular a autonomia.")
             } else {
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -903,7 +903,7 @@ private fun GoalOverviewCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(label, style = MaterialTheme.typography.labelLarge)
+                StatusMark(label,if(status==GoalStatus.ACTIVE)colors.primary else colors.onSurfaceVariant)
                 Box {
                     IconButton(onClick = { actions = true }) { Icon(Icons.Default.MoreVert, "Opções de ${account.name}") }
                     DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
@@ -917,11 +917,11 @@ private fun GoalOverviewCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(account.name, style = MaterialTheme.typography.titleMedium)
-                    Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineSmall)
-                    Text("de ${formatMoney(account.targetCents)}", style = MaterialTheme.typography.bodySmall)
+                    Text(account.name,style=MaterialTheme.typography.titleSmall,color=colors.onSurface)
+                    Text(formatMoney(balance.savedCents),style=MaterialTheme.typography.headlineSmall,color=colors.onSurface)
+                    Text("de ${formatMoney(account.targetCents)}",color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                 }
-                Surface(Modifier.size(52.dp), shape = RoundedCornerShape(14.dp),
+                if(!compactTextSpace()) Surface(Modifier.size(52.dp), shape = RoundedCornerShape(14.dp),
                     color = lerp(colors.surface, accent, .14f)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Star, null, tint = colors.primary) }
                 }
@@ -1104,7 +1104,7 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
         manual && raw.isNotBlank() && (parseMoney(raw) == null || (amounts[goal.id] ?: 0L) > goal.capacityCents)
     }
     ArcanumSheet(onDismissRequest = close, title = { Text("Distribuir dinheiro") }, text = {
-        Text("Saldo livre: ${formatMoney(free)}")
+        AmountLine("Saldo livre",formatMoney(free),strong=true)
         SheetMoneyField(amount, { amount = it }, "Valor para distribuir", !busy)
         AlfaSegments(listOf("Automático", "Manual"), if (manual) 1 else 0) {
             if (it == 1 && !beganManual) {
@@ -1138,9 +1138,9 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
                 }
             }
         }
-        Text("Distribuído: ${formatMoney(distributed)}")
-        Text("Não distribuído: ${formatMoney((requested - distributed).coerceAtLeast(0))}")
-        Text("Saldo livre após distribuição: ${formatMoney((free - distributed).coerceAtLeast(0))}")
+        AmountLine("Distribuído",formatMoney(distributed))
+        AmountLine("Não distribuído",formatMoney((requested-distributed).coerceAtLeast(0)))
+        AmountLine("Saldo livre após distribuição",formatMoney((free-distributed).coerceAtLeast(0)),strong=true)
         if (invalid) Text("Revise os aportes e o saldo disponível.", color = MaterialTheme.colorScheme.error)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {

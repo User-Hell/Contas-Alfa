@@ -1,0 +1,95 @@
+package br.com.contasalfa.feature
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import br.com.contasalfa.app.ArcanumLineIcons
+
+/** A section heading and its related command move together as type grows. */
+@Composable
+internal fun PanelTitle(title:String, icon: ImageVector, action:(@Composable ()->Unit)?=null) {
+    val colors=MaterialTheme.colorScheme
+    val stack=compactTextSpace()
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(34.dp).background(colors.primary.copy(alpha=.11f),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center) {
+                Icon(icon,null,Modifier.size(19.dp),tint=colors.primary)
+            }
+            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=colors.onSurface)
+            if(!stack)action?.invoke()
+        }
+        if(stack)action?.invoke()
+    }
+}
+
+@Composable
+internal fun ReadingNote(text:String,warning:Boolean=false) {
+    val colors=MaterialTheme.colorScheme
+    val ink=if(warning)colors.error else colors.primary
+    Row(Modifier.fillMaxWidth().background(ink.copy(alpha=.075f),RoundedCornerShape(12.dp)).padding(11.dp),
+        horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        Icon(if(warning) ArcanumLineIcons.Shield else ArcanumLineIcons.Diagnostic,null,Modifier.size(17.dp),tint=ink)
+        Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=if(warning)ink else colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun StatusMark(text:String,ink:Color=MaterialTheme.colorScheme.primary) {
+    Row(Modifier.background(ink.copy(alpha=.1f),RoundedCornerShape(10.dp)).padding(horizontal=9.dp,vertical=6.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(6.dp).background(ink,RoundedCornerShape(50)))
+        Text(text,style=MaterialTheme.typography.labelMedium,color=ink)
+    }
+}
+
+@Composable
+internal fun AmountLine(label:String,value:String,detail:String="",strong:Boolean=false,
+    ink:Color=MaterialTheme.colorScheme.onSurface) {
+    val colors=MaterialTheme.colorScheme
+    @Composable fun Caption(modifier:Modifier){
+        Column(modifier,verticalArrangement=Arrangement.spacedBy(2.dp)){
+            Text(label,style=if(strong)MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                color=if(strong)colors.onSurface else colors.onSurfaceVariant)
+            if(detail.isNotBlank()) Text(detail,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+        }
+    }
+    @Composable fun Value() {
+        Text(value,style=if(strong)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+            color=ink,fontWeight=FontWeight.SemiBold)
+    }
+    if(compactTextSpace() || value.length>18) {
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Caption(Modifier.fillMaxWidth())
+            Value()
+        }
+    } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+        Caption(Modifier.weight(1f))
+        Value()
+    }
+}
+
+@Composable
+internal fun PeriodStepper(label:String,previous:String,next:String,
+    canBack:Boolean,canAdvance:Boolean,back:()->Unit,advance:()->Unit) {
+    val colors=MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(colors.surfaceContainerHigh, RoundedCornerShape(14.dp)),
+        verticalAlignment=Alignment.CenterVertically) {
+        IconButton(onClick=back,enabled=canBack){
+            Icon(ArcanumLineIcons.Back,previous,Modifier.size(18.dp))
+        }
+        Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
+            Text(label,style=MaterialTheme.typography.labelLarge,color=colors.onSurface)
+        }
+        IconButton(onClick=advance,enabled=canAdvance){
+            Icon(ArcanumLineIcons.ChevronRight,next,Modifier.size(18.dp))
+        }
+    }
+}

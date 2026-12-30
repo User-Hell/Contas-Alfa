@@ -114,7 +114,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         }
         if (installments.isNotEmpty()) {
             Text("Compromissos parcelados", style = MaterialTheme.typography.titleMedium)
-            Text("A referência usa o valor previsto da próxima competência com cobrança e termina no último vencimento.")
+            ReadingNote("A referência usa o valor previsto da próxima competência com cobrança e termina no último vencimento.")
             installments.forEach { source ->
                 ContextAction(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {
                     Text("${source.name} · ${formatMoney(source.monthlyCents)}")
@@ -125,7 +125,7 @@ internal fun EssentialCostsEditor(account: ReserveAccount, candidates: List<Esse
         if (averagesVisible) {
         Text("Média de gastos por categoria", style = MaterialTheme.typography.titleMedium)
         AlfaSegments(listOf("3 meses", "6 meses", "12 meses"), historyWindow, !busy) { historyWindow = it }
-        Text("Considera competências encerradas com movimentação. Fixos e parcelas já vinculados ficam fora da média.")
+        ReadingNote("Considera competências encerradas com movimentação. Fixos e parcelas já vinculados ficam fora da média.")
         if (averages.isEmpty()) Text("Sem gastos elegíveis nesta janela.")
         averages.forEach { source ->
             ContextAction(enabled = !busy && essentialSourceIdentity(source.id) !in selected, onClick = { addSource(source) }) {

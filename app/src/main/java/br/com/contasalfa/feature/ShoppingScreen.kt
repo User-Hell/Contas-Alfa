@@ -226,7 +226,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(detail.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface)
                 androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { editorId = detail.id }) { Text("Editar") }
             }
             product.visible.forEach { index ->
@@ -238,16 +238,16 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     .background(shoppingColor(0xFF302D40, MaterialTheme.colorScheme.primaryContainer)), contentAlignment = Alignment.Center) {
                                     if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else ReferenceItemGlyph(detail.name, Modifier.size(58.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
-                                    Row(Modifier.align(Alignment.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        if (photo != null) FilledTonalButton(enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-                                        FilledTonalButton(enabled = !busy, onClick = { picker.launch("image/*") },
+                                }
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                        if (photo != null) FilledTonalButton(modifier=Modifier.weight(1f),enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
+                                        FilledTonalButton(modifier=Modifier.weight(1f),enabled = !busy, onClick = { picker.launch("image/*") },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                             colors = ButtonDefaults.filledTonalButtonColors(
                                                 containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
                                                 contentColor = MaterialTheme.colorScheme.onBackground)) {
-                                            Text("Alterar foto", style = MaterialTheme.typography.labelSmall)
+                                            Text("Alterar foto", style = MaterialTheme.typography.labelMedium)
                                         }
-                                    }
                                 }
                             }
                             1 -> {
@@ -261,12 +261,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                         ShoppingPriority(detail.priority, !busy, compact = true) { priority ->
                                             update { repository.save(detail.copy(priority = priority)) }
                                         }
-                                        if (detail.category.isNotBlank()) Text(detail.category, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    Text(detail.name, style = MaterialTheme.typography.headlineSmall)
+                                        }
                                     val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
                                     if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido", style = MaterialTheme.typography.headlineLarge)
+                                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.headlineMedium)
                                     ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                                     if (uri != null) androidx.compose.material3.FilledTonalButton(onClick = {
@@ -277,7 +275,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             }
                             2 -> {
                                 if (detail.status != ListStatus.BOUGHT) FinanceCard {
-                                    Text("Quando dá para comprar?", style = MaterialTheme.typography.titleMedium)
+                                    PanelTitle("Quando dá para comprar?",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
                                     OverviewLine("Preço estimado", "", detail.price?.let(::formatMoney) ?: "Não informado")
                                     monthlyBalance?.let { OverviewLine("Disponível agora", "", formatMoney(it)) }
                                     detail.price?.let { price ->
@@ -298,7 +296,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             }
                             3 -> {
                                 FinanceCard {
-                                    Text("Classificação e vínculos", style = MaterialTheme.typography.titleMedium)
+                                    PanelTitle("Classificação e vínculos",br.com.contasalfa.app.ArcanumLineIcons.Target)
                                     val linkedGoal by remember(repository, detail.id) { repository.observeProductGoal(detail.id) }
                                         .collectAsStateWithLifecycle(null)
                                     val goals by remember(repository) { repository.checkoutGoals() }.collectAsStateWithLifecycle(emptyList())

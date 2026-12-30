@@ -229,22 +229,9 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
         val reviewScroll = rememberScrollState()
         val paymentScroll = rememberScrollState()
         val sheetColor = shoppingColor(0xFF0E0F11, colors.background)
-        Box(Modifier.fillMaxWidth()) {
-          Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(onClick = ::back, enabled = !busy, shape = androidx.compose.foundation.shape.CircleShape,
-                color = colors.surfaceContainerHigh, modifier = Modifier.size(32.dp)) {
-                Box(contentAlignment = Alignment.Center) { Text("‹", fontSize = 21.sp) }
-            }
-            Text("Revisar carrinho", style = MaterialTheme.typography.titleMedium)
-        }
-            if (reviewingPayment) {
-                Text("RESUMO · $selectedCount/${items.size} SELECIONADOS",
-                    Modifier.padding(start = 32.dp, top = 10.dp, bottom = 5.dp), style = MaterialTheme.typography.labelSmall)
-            }
-          }
-          if (reviewingPayment) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .6f)))
+        if(reviewingPayment) {
+            Text("RESUMO · $selectedCount/${items.size} SELECIONADOS",Modifier.padding(horizontal=18.dp,vertical=8.dp),
+                color=colors.onSurfaceVariant,style=MaterialTheme.typography.labelMedium)
         }
         Surface(Modifier.weight(1f).fillMaxWidth(),
             shape = RoundedCornerShape(topStart = if (reviewingPayment) 24.dp else 0.dp, topEnd = if (reviewingPayment) 24.dp else 0.dp),
@@ -514,11 +501,11 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
           }
           preview?.second?.let { quote ->
             FinanceCard {
-                Text("Custos e vencimentos", style = MaterialTheme.typography.titleMedium)
-                Text("À vista: ${formatMoney(quote.cashCents)} · Juros: ${formatMoney(quote.interestCents)}")
+                PanelTitle("Custos e vencimentos",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+                Text("À vista: ${formatMoney(quote.cashCents)} · Juros: ${formatMoney(quote.interestCents)}",style=MaterialTheme.typography.labelLarge,color=colors.onSurface)
                 quote.cards.forEach { payment ->
                     val card = cards.cards.first { it.id == payment.component.cardId }
-                    Text("${card.name} · ${payment.quote.installments.size} parcelas · ${formatMoney(payment.quote.totalCents)}")
+                    AmountLine(card.name,formatMoney(payment.quote.totalCents),"${payment.quote.installments.size} parcelas")
                     payment.quote.installments.forEach { installment ->
                         val due = cardDue(installment.month, card.closeDay, card.dueDay)
                         CheckoutMoneyLine("${monthLabel(installment.month)} · ${due.format(transactionDateFormat)}", installment.cents)

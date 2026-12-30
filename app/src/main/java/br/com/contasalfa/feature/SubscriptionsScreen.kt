@@ -69,14 +69,13 @@ internal fun SubscriptionsScreen(
                     when (index) {
                         0 -> {
                             SectionCard {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Assinaturas", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                PanelTitle("Assinaturas",br.com.contasalfa.app.ArcanumLineIcons.Repeat) {
                                     androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
                                 }
                                 val monthly = active.sumOf { it.monthlyCents }
                                 val yearly = active.sumOf { it.annualCents }
                                 OverviewLine(if (annual) "Equivalente anual" else "Total da competência", "",
-                                    formatMoney(if (annual) yearly else monthly))
+                                    formatMoney(if (annual) yearly else monthly),total=true)
                                 if (active.isEmpty()) ArcanumEmptyMessage("Sem assinaturas ativas nesta competência.")
                                 else SubscriptionCostBreakdown(active, annual)
                             }

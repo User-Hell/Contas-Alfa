@@ -31,6 +31,7 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
             Text("Destinos ativos (3–5 · Home obrigatória)", style = MaterialTheme.typography.titleSmall)
             options.tabs.forEachIndexed { index, tab ->
                 if (index > 0) HorizontalDivider()
+                Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     if (tab == AppTab.HOME) {
@@ -38,6 +39,8 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                             Text("Obrigatória", Modifier.padding(5.dp), style = MaterialTheme.typography.labelSmall, color = incomeAccent())
                         }
                     }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End)){
                     if (index > 0) NavigationStep(onClick = { move(index, index - 1) },
                         modifier = Modifier.semantics { contentDescription = "Subir ${tab.label}" }) { Text("↑") }
                     if (index < options.tabs.lastIndex) NavigationStep(onClick = { move(index, index + 1) },
@@ -46,10 +49,11 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                         onClick = { encoded = options.copy(tabs = options.tabs - tab).encode() },
                         modifier = Modifier.semantics { contentDescription = "Remover ${tab.label} da barra" }) { Text("−") }
                 }
+                }
             }
-            if (options.tabs.size == 5) Text("A barra está com cinco destinos. Remova um para adicionar outro.")
+            if (options.tabs.size == 5) br.com.contasalfa.feature.ReadingNote("A barra está com cinco destinos. Remova um para adicionar outro.")
             AppTab.entries.filterNot { it in options.tabs }.forEach { tab ->
-                FilledTonalButton(enabled = options.tabs.size < 5,
+                FilledTonalButton(modifier=Modifier.fillMaxWidth(),enabled = options.tabs.size < 5,
                     onClick = { encoded = options.copy(tabs = options.tabs + tab).encode() }) {
                     Text("Adicionar ${tab.label}")
                 }
@@ -69,6 +73,6 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
 
 @Composable
 private fun NavigationStep(onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.size(42.dp), contentPadding = PaddingValues(0.dp),
+    OutlinedButton(onClick = onClick, modifier = modifier.size(48.dp), contentPadding = PaddingValues(0.dp),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { content() }
 }

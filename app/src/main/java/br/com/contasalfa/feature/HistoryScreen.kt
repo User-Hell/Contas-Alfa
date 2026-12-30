@@ -70,27 +70,10 @@ internal fun HistoryScreen(
     val latestMonth = maxOf(br.com.contasalfa.DemoEnvironment.month(), recentMonths.maxOfOrNull { it.month } ?: month)
     FinanceScreen(title = null, modifier = modifier) {
         ReferenceHeader(LocalPageBack.current, null) { Text("Histórico", style = MaterialTheme.typography.titleMedium) }
-        Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surface) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ContextAction(onClick = { onMonthChange(month.minusMonths(1)) }) { Text("Anterior") }
-            Text(
-                monthLabel(month),
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            ContextAction(
-                onClick = { onMonthChange(month.plusMonths(1)) },
-                enabled = month < latestMonth,
-            ) { Text("Próximo") }
-        }
-        }
+        PeriodStepper(monthControlLabel(month),"Anterior","Próximo",true,month<latestMonth,
+            {onMonthChange(month.minusMonths(1))},{onMonthChange(month.plusMonths(1))})
         if (recentMonths.isNotEmpty()) FinanceCard(compact = true) {
-            Text("Evolução e comparação", style = MaterialTheme.typography.titleMedium)
+            PanelTitle("Evolução e comparação",br.com.contasalfa.app.ArcanumLineIcons.Trend)
             val series = recentMonths.filter { it.month <= month }.sortedBy { it.month }.takeLast(6)
                 .map { it.month to calculateMonthlyBudget(it, today).realBalanceCents }
             ReferenceBalanceTrace(series.map { it.second }, "Saldo real por mês")
@@ -159,7 +142,7 @@ internal fun HistoryScreen(
         val categories = realizedExpenseCategories(transactions)
         if (categories.isNotEmpty()) {
             FinanceCard {
-                Text("Categorias", style = MaterialTheme.typography.titleMedium)
+                PanelTitle("Categorias",br.com.contasalfa.app.ArcanumLineIcons.List)
                 Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     categories.forEachIndexed { index, item ->
                         Box(Modifier.weight(item.cents.toFloat()).height(8.dp)
@@ -244,9 +227,9 @@ private fun MonthlyClosingCard(
     onCapturePlan: () -> Unit,
 ) {
     FinanceCard {
-        Text("Fechamento mensal", style = MaterialTheme.typography.titleMedium)
+        PanelTitle("Fechamento mensal",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
         if (closing.original == null) {
-            Text("O planejamento original deste mês ainda não foi registrado.")
+            ReadingNote("O planejamento original deste mês ainda não foi registrado.")
             ContextAction(onClick = onCapturePlan, enabled = !saving) {
                 Text("Registrar plano atual como original")
             }
@@ -277,13 +260,7 @@ private fun ClosingPlanRows(title: String, plan: MonthlyPlan) {
 
 @Composable
 private fun StatRow(label: String, amount: Long) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Text(formatMoney(amount), textAlign = TextAlign.End)
-    }
+    AmountLine(label,formatMoney(amount))
 }
 
 @Composable

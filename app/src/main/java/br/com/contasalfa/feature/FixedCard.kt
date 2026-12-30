@@ -193,7 +193,7 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 Checkbox(variableAmount, { variableAmount = it })
                 Text("Valor variável")
             }
-            if (variableAmount) Text("Informe o valor efetivo na realização. A estimativa dos próximos períodos é preservada.")
+            if (variableAmount) ReadingNote("Informe o valor efetivo na realização. A estimativa dos próximos períodos é preservada.")
             AlfaField(category, { category = it.take(80) }, label = { Text("Categoria · opcional") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (!income && !installment) Row(verticalAlignment = Alignment.CenterVertically) {

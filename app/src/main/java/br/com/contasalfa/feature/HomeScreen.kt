@@ -264,12 +264,20 @@ internal fun HomeScreen(
             }
 
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            QuickAction("Receita", HomeAction.Income, onAddIncome, Modifier.weight(1f))
-            QuickAction("Gasto", HomeAction.Expense, onAddExpense, Modifier.weight(1f))
-            QuickAction("Calendário", HomeAction.Calendar, onCalendar, Modifier.weight(1f))
-            QuickAction("Limites", HomeAction.Limits, onAdjustLimits, Modifier.weight(1f))
-            QuickAction("Fixos", HomeAction.Fixed, onFixedCenter, Modifier.weight(1f))
+        val small=compactTextSpace()
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            QuickAction("Receita",HomeAction.Income,onAddIncome,Modifier.weight(1f))
+            QuickAction("Gasto",HomeAction.Expense,onAddExpense,Modifier.weight(1f))
+            if(!small){
+                QuickAction("Calendário",HomeAction.Calendar,onCalendar,Modifier.weight(1f))
+                QuickAction("Limites",HomeAction.Limits,onAdjustLimits,Modifier.weight(1f))
+                QuickAction("Fixos",HomeAction.Fixed,onFixedCenter,Modifier.weight(1f))
+            }
+        }
+        if(small) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            QuickAction("Calendário",HomeAction.Calendar,onCalendar,Modifier.weight(1f))
+            QuickAction("Limites",HomeAction.Limits,onAdjustLimits,Modifier.weight(1f))
+            QuickAction("Fixos",HomeAction.Fixed,onFixedCenter,Modifier.weight(1f))
         }
         if (privateHome) {
             if (planningError != null) Text(planningError, color = MaterialTheme.colorScheme.error)
@@ -557,7 +565,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
         color = colors.surface,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val labelSize = if (maxWidth < 54.dp) 9.sp else 10.5.sp
+            val labelSize = if(maxWidth<70.dp)10.5.sp else 11.sp
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.size(34.dp).background(lerp(colors.surface, tint, .10f), RoundedCornerShape(12.dp)).padding(5.dp)) {
                     val unit = size.width / 24
@@ -598,7 +606,7 @@ private fun QuickAction(label: String, action: HomeAction, onClick: () -> Unit, 
                 }
                 Text(label, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurface, textAlign = TextAlign.Center, letterSpacing = 0.sp, fontSize = labelSize,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

@@ -335,7 +335,7 @@ fun TransactionsScreen(
                                 month = month, scope = scope.joinToString(" · "),
                             )
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.FilledTonalButton(onClick = { showFilters = true }, shape = AlfaTokens.Pill) {
+                                androidx.compose.material3.FilledTonalButton(modifier=Modifier.weight(1f),onClick = { showFilters = true }, shape = AlfaTokens.Card,contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=8.dp,vertical=13.dp)) {
                                     val tint = MaterialTheme.colorScheme.primary
                                     Canvas(Modifier.size(18.dp)) {
                                         listOf(.32f, .68f).forEachIndexed { index, fraction ->
@@ -346,10 +346,9 @@ fun TransactionsScreen(
                                     }
                                     Text("Filtros", Modifier.padding(start = 6.dp))
                                 }
-                                if (filtering) ContextAction(onClick = clearFilters) { Text("Limpar filtros") }
-                                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                                Button(onClick = { onEdit(0L) }, shape = AlfaTokens.Card) { Text("+ Lançar") }
+                                Button(onClick = { onEdit(0L) },modifier=Modifier.weight(1f),shape=AlfaTokens.Card,contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=8.dp,vertical=13.dp)) { Text("+ Lançar") }
                             }
+                            if(filtering) ContextAction(onClick=clearFilters,modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Text("Limpar filtros")}
                         }
                     }
                 }
@@ -618,7 +617,7 @@ internal fun TransactionList(
                 Text(transaction.description.ifBlank {
                     transaction.category.takeUnless { it == "Sem categoria" }.orEmpty()
                         .ifBlank { if (income) "Entrada" else "Gasto" }
-                }, style = MaterialTheme.typography.titleSmall,
+                }, color=colors.onSurface,style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (transaction.isManagedPayment && transaction.category == "Fixos") {
                     Text(if (income) "Fixo · Recebido" else "Fixo · Pago",

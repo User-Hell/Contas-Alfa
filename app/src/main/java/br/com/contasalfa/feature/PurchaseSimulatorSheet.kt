@@ -101,7 +101,7 @@ internal fun PurchaseSimulatorSheet(
                     } else if (initial != null) {
                         Text("O pagamento inicial ficará em aberto em ${monthLabel(initial.month)}.")
                     }
-                    Text("Os pagamentos ainda em aberto entram no planejamento nas datas previstas.")
+                    ReadingNote("Os pagamentos ainda em aberto entram no planejamento nas datas previstas.")
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 },
                 confirmButton = {
@@ -135,7 +135,7 @@ internal fun PurchaseSimulatorSheet(
             title = { Text("Simular compra") },
             text = {
                 Text(item.name)
-                if (simulations.isEmpty()) Text("Compare condições de pagamento antes de registrar uma compra.")
+                if (simulations.isEmpty()) ReadingNote("Compare condições de pagamento antes de registrar uma compra.")
                 simulations.forEach { saved ->
                     val selected = saved.id in compareIds
                     FinanceCard {

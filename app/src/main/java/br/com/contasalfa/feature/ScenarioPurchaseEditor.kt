@@ -116,7 +116,7 @@ internal fun ScenarioPurchaseEditor(
             }
             val warnings = purchase.creditWarnings(quote)
             if (warnings.isNotEmpty()) Text("Acima do limite capturado em: ${warnings.joinToString()}.", color = MaterialTheme.colorScheme.error)
-            if (purchase.cards.isNotEmpty()) Text("Limite capturado por compra. As projeções não estimam mudanças futuras no crédito.")
+            if (purchase.cards.isNotEmpty()) ReadingNote("Limite capturado por compra. As projeções não estimam mudanças futuras no crédito.")
             if (alternatives.isNotEmpty()) {
                 Text("Menor margem durante o pagamento", style = MaterialTheme.typography.titleSmall)
                 alternatives.forEach { impact ->

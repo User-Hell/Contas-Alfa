@@ -34,7 +34,7 @@ internal fun CardAdvanceEditor(
         runCatching { data.requireInvoicesEditable(card, listOf(it.destination, purchase.start.plusMonths(it.index.toLong() - 1))) }
     }
     ArcanumSheet(onDismissRequest = close, title = { Text("Antecipação de parcelas") }, text = {
-        Text("A parcela muda de fatura. O pagamento continua no gerenciador da fatura.")
+        ReadingNote("A parcela muda de fatura. O pagamento continua no gerenciador da fatura.")
         advances.forEach { saved ->
             ContextAction(enabled = !busy, onClick = { undoIndex = saved.index; index = 0 }) {
                 Text("Estornar parcela ${saved.index} · ${monthLabel(saved.destination)}")

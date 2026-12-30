@@ -168,16 +168,15 @@ internal fun TransactionEditorScreen(
 
     Column(Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
             val heading = when {
                 id != null -> "Editar lançamento"
                 initialCardId != null && isCredit -> "Nova compra no crédito"
                 type == TransactionType.INCOME -> "Nova receita"
                 else -> "Novo gasto"
             }
-            Text(heading, Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
-                style = MaterialTheme.typography.titleLarge)
-            IconButton(onClick = onCancel, enabled = !saving, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Text(heading,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
+            IconButton(onClick = onCancel, enabled = !saving) {
                 Icon(Icons.Outlined.Close, "Fechar lançamento")
             }
         }
@@ -300,10 +299,10 @@ internal fun TransactionEditorScreen(
             purchase != null && count != null && (total ?: 0L) >= count) {
             Text(if (saving) "Salvando" else "Salvar")
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            ContextAction(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ContextAction(modifier=Modifier.weight(1f),onClick = onCancel, enabled = !saving) { Text("Cancelar") }
             if (onDelete != null) ContextAction(onClick = { delete = true }, enabled = !saving,
-                modifier = Modifier.testTag("ledger-editor-delete")) { Text("Excluir") }
+                modifier = Modifier.weight(1f).testTag("ledger-editor-delete")) { Text("Excluir",color=MaterialTheme.colorScheme.error) }
         }
     }
     if (chooseCard) ArcanumSheet(
@@ -322,7 +321,7 @@ internal fun TransactionEditorScreen(
         title = { Text("Número de parcelas") },
         text = {
             val max = if (id == null) 24 else maxOf(24, installmentCount)
-            (1..max).chunked(4).forEach { row ->
+            (1..max).chunked(if(compactTextSpace())3 else 4).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { value ->
                         FilterChip(count == value, onClick = { installments = value.toString(); chooseCount = false },

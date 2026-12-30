@@ -58,7 +58,7 @@ internal fun ScenarioAdvanceEditor(
                 label = { Text("Pagar em (AAAA-MM-DD)") })
             if (move == null) Text("Escolha um valor ainda não antecipado e uma data anterior ao vencimento em competência com margem conhecida.")
             else if (reference.competence(move.date) == reference.competence(bill.due)) {
-                Text("A data muda dentro da mesma competência. A margem mensal permanece igual.")
+                ReadingNote("A data muda dentro da mesma competência. A margem mensal permanece igual.")
             } else {
                 OverviewLine("Desembolso antecipado", monthLabel(reference.competence(move.date)), formatMoney(move.cents))
                 OverviewLine("Liberado no vencimento", monthLabel(reference.competence(bill.due)), formatMoney(move.cents))

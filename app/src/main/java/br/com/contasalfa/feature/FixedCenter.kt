@@ -148,9 +148,9 @@ internal fun FixedCenter(
                                 if (choosingFilters) ArcanumSheet(onDismissRequest = { choosingFilters = false },
                                     title = { Text("Filtros de recorrências") },
                                     text = {
-                                        Text("Tipo")
+                                        PanelTitle("Tipo",br.com.contasalfa.app.ArcanumLineIcons.List)
                                         AlfaSegments(FixedKind.entries.map { it.label }, kind.ordinal) { kind = FixedKind.entries[it] }
-                                        Text("Situação")
+                                        PanelTitle("Situação",br.com.contasalfa.app.ArcanumLineIcons.Check)
                                         AlfaSegments(labels, status.ordinal) { status = FixedStatus.entries[it] }
                                     },
                                     confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })

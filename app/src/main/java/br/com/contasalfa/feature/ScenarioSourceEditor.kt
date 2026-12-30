@@ -59,7 +59,7 @@ internal fun ScenarioSourceEditor(
         runCatching { ScenarioOfficialChange(selected, cents, following) }.getOrNull() else null
     SectionCard {
         Text("Ajustar fonte oficial")
-        Text("Ajuste uma fonte da referência congelada. Os valores oficiais permanecem no orçamento original.")
+        ReadingNote("Ajuste uma fonte da referência congelada. Os valores oficiais permanecem no orçamento original.")
         Box {
             ContextAction(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
                 Text(selected?.let { "${it.title} · ${monthLabel(it.month)}" } ?: "Escolher previsão da referência")

@@ -40,8 +40,7 @@ internal fun PlanComparison(
     )
     val colors = MaterialTheme.colorScheme
     FinanceCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Planejamento × Realidade", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        PanelTitle("Planejamento × Realidade",br.com.contasalfa.app.ArcanumLineIcons.Chart) {
             if (edit != null) androidx.compose.material3.FilledTonalButton(onClick = edit) { Text("Ajustar plano") }
         }
         AlfaSegments(listOf("Categorias", "Resumo"), if (filter == 0) 0 else 1) { filter = it }

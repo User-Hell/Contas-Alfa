@@ -248,7 +248,7 @@ internal fun InsightsScreen(
             if (trend.isNotEmpty()) RealizedTrend(trend.takeLast(6), fullTrend)
             else FinanceCard {
                 InsightHeading("Evolução financeira")
-                Text("Nenhum histórico financeiro disponível.")
+                ArcanumEmptyMessage("Nenhum histórico financeiro disponível.")
             }
         }
         if (section == 2) FinanceCard {
@@ -665,8 +665,7 @@ internal fun InsightsScreen(
                             0 -> {
                                 val colors = MaterialTheme.colorScheme
                                 FinanceCard {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        InsightHeading("Situação financeira")
+                                    PanelTitle("Situação financeira",br.com.contasalfa.app.ArcanumLineIcons.Chart) {
                                         androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
                                     }
                                     Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
@@ -685,21 +684,21 @@ internal fun InsightsScreen(
                             }
                             2 -> {
                                 FinanceCard {
-                                    InsightHeading("Compromissos e saldo previsto")
+                                    PanelTitle("Compromissos e saldo previsto",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
                                     ReferenceCommitmentClock(calendar)
                                     OverviewLine("Em aberto", "", formatMoney(budget.periodOpenObligationsCents))
                                     OverviewLine("Saldo previsto", "", formatMoney(budget.plannedBalanceCents))
                                     onOpenProjections?.let { open ->
-                                        androidx.compose.material3.OutlinedButton(onClick = open) { Text("Projeções") }
+                                        ArcanumActionRow("Projeções",open)
                                     }
                                     onOpenCommitments?.let { open ->
-                                        androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver calendário") }
+                                        ArcanumActionRow("Ver calendário",open)
                                     }
                                 }
                             }
                             3 -> {
                                 FinanceCard {
-                                    InsightHeading("Saúde do orçamento")
+                                    PanelTitle("Saúde do orçamento",br.com.contasalfa.app.ArcanumLineIcons.Gauge)
                                     val limits = limitUsage.filter { it.first.cents > 0L }
                                     if (limits.isNotEmpty()) {
                                         val ceiling = limits.sumOf { it.first.cents }
@@ -743,7 +742,7 @@ internal fun InsightsScreen(
                             }
                             5 -> {
                                 FinanceCard {
-                                    InsightHeading("Explorar análises")
+                                    PanelTitle("Explorar análises",br.com.contasalfa.app.ArcanumLineIcons.Trend)
                                     InsightLink("Análise de gastos", Modifier.fillMaxWidth()) { section = 1 }
                                     HorizontalDivider()
                                     InsightLink("Comparar períodos", Modifier.fillMaxWidth()) { section = 2 }
@@ -915,11 +914,7 @@ private fun InsightHeading(label: String) {
 
 @Composable
 private fun InsightAmount(label: String, cents: Long) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Text(formatMoney(cents),Modifier.weight(.8f),color=MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold)
-    }
+    AmountLine(label,formatMoney(cents))
 }
 
 @Composable
@@ -1101,9 +1096,21 @@ private fun protectionDiagnosticFilter(change: Int?): Int = when {
 private fun DiagnosticBreakdown(groups: List<Int>) {
     val labels = listOf("Urgente", "Acompanhar", "Estável")
     val colors = listOf(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)
+    if(compactTextSpace()) {
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            labels.forEachIndexed { i,label ->
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                    Box(Modifier.size(8.dp).background(colors[i],MaterialTheme.shapes.small))
+                    Text(label,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
+                    Text(groups.count { it==i+1 }.toString(),color=colors[i],style=MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, label ->
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(if(i==1)1.35f else 1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth().height(4.dp).background(colors[i]))
                 Text(groups.count { it == i + 1 }.toString(), style = MaterialTheme.typography.titleLarge)
                 Text(label, style = MaterialTheme.typography.labelSmall)

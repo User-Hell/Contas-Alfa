@@ -69,15 +69,10 @@ internal fun FixedRealizationHistory(
                     Text("Histórico de recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     androidx.compose.material3.FilledTonalButton(onClick = onBack) { Text("Voltar a Fixos") }
                 }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                ContextAction(enabled = year > 1 || focus > 1, onClick = {
-                    if (focus == 1) { focus = 12; year-- } else focus--
-                }) { Text("Mês anterior") }
-                Text(monthLabel(period), style = MaterialTheme.typography.labelMedium)
-                ContextAction(enabled = period < br.com.contasalfa.DemoEnvironment.month(), onClick = {
-                    if (focus == 12) { focus = 1; year++ } else focus++
-                }) { Text("Mês seguinte") }
-            }
+            PeriodStepper(monthControlLabel(period),"Mês anterior","Mês seguinte",year>1 || focus>1,
+                period < br.com.contasalfa.DemoEnvironment.month(),
+                {if(focus==1){focus=12;year--}else focus--},
+                {if(focus==12){focus=1;year++}else focus++})
                 val payments = fixedHistoryTotals(rows, income, null).byMonth[period].orEmpty().sortedBy { it.date }
                 if (loaded == null) ReferenceLoading()
                 else if (payments.isEmpty()) Text(if (income) "Nenhum recebimento neste mês." else "Nenhum pagamento neste mês.")
@@ -91,7 +86,7 @@ internal fun FixedRealizationHistory(
                 val payments = fixedHistoryTotals(rows, income, null).byMonth[period].orEmpty().sortedBy { it.date }
                 FinanceCard {
                     Text(if (income) "Recebimentos registrados" else "Pagamentos registrados", style = MaterialTheme.typography.titleMedium)
-                    if (payments.isEmpty()) Text("Nenhuma realização registrada neste recorte.")
+                    if (payments.isEmpty()) ArcanumEmptyMessage("Nenhuma realização registrada neste recorte.")
                     payments.forEach { payment ->
                         Surface(onClick = { onOpenDate(payment.date) }, color = MaterialTheme.colorScheme.surface) {
                             OverviewLine(payment.name, payment.date.format(transactionDateFormat), formatMoney(payment.cents))
@@ -104,12 +99,7 @@ internal fun FixedRealizationHistory(
             return@FinanceScreen
         }
         AlfaSegments(listOf("Mensal", "Anual"), 1) { monthly = it == 0 }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.OutlinedButton(enabled = year > 1, onClick = { year-- }) { Text("Ano anterior") }
-            Text(year.toString(), style = MaterialTheme.typography.titleMedium)
-            androidx.compose.material3.OutlinedButton(enabled = year < br.com.contasalfa.DemoEnvironment.today().year,
-                onClick = { year++ }) { Text("Próximo ano") }
-        }
+        PeriodStepper(year.toString(),"Ano anterior","Próximo ano",year>1,year < br.com.contasalfa.DemoEnvironment.today().year,{year--},{year++})
         AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
         Box {
             ContextAction(onClick = { choosing = true }) {
@@ -171,7 +161,7 @@ internal fun FixedRealizationHistory(
                 if (selectedMonth != null) OverviewLine("Realizado no mês", monthLabel(selectedMonth),
                     totals.monthly[selectedMonth]?.let(::formatMoney) ?: "Sem registros")
             }
-            if (totals.byMonth.isEmpty()) Text("Nenhuma realização registrada neste recorte.")
+            if (totals.byMonth.isEmpty()) ArcanumEmptyMessage("Nenhuma realização registrada neste recorte.")
             totals.byMonth.toSortedMap(compareByDescending { it }).forEach { (month, entries) ->
                 SectionCard {
                     val expanded = selectedMonth == month

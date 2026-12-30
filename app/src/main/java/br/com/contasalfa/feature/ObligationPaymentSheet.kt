@@ -98,7 +98,7 @@ internal fun ObligationPaymentSheet(
                 }
             }
             if (!editingPayment && payments.any { it.date == date }) {
-                Text("Já existe um movimento nesse dia. Salvar atualiza o registro existente.")
+                ReadingNote("Já existe um movimento nesse dia. Salvar atualiza o registro existente.")
             }
             Text(if (closeObligation) "Encerra a obrigação e registra o valor efetivo."
                 else "Registra o valor e mantém o restante em aberto.", style = MaterialTheme.typography.bodySmall)

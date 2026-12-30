@@ -473,10 +473,10 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                 listOf(-1, 1).forEach { delta ->
                     if (delta == 1) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(quantity?.toString() ?: "—", color = accent, fontSize = 38.sp,
-                                letterSpacing = (-3).sp, fontWeight = FontWeight.SemiBold)
+                            Text(quantity?.toString() ?: "—", color = accent, fontSize = if(compactTextSpace())22.sp else 28.sp,
+                                letterSpacing = (-.5).sp, fontWeight = FontWeight.SemiBold)
                             if (quantity != null && step.suffix.isNotEmpty()) {
-                                Text(step.suffix, color = accent, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                                Text(step.suffix, color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

@@ -175,8 +175,11 @@ internal fun HabitPanel(
         result
     }
     SectionCard {
-        Text("Hábitos de consumo", style = MaterialTheme.typography.titleMedium)
-        if (habits != null) {
+        PanelTitle("Hábitos de consumo",br.com.contasalfa.app.ArcanumLineIcons.Trend)
+        if (habits != null && compactTextSpace()) {
+            AmountLine("Dias com compras",habits.days.size.toString())
+            AmountLine("Total em compras",formatMoney(habits.total.total),strong=true)
+        } else if (habits != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("Dias com compras" to habits.days.size.toString(),
                     "Total em compras" to formatMoney(habits.total.total)).forEach { (label, value) ->

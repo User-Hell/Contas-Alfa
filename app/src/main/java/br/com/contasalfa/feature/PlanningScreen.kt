@@ -171,19 +171,18 @@ internal fun PlanningScreen(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically) {
                                         if (onTools == null || budget.plannedIncomeCents == 0L || budget.freeMarginCents < 0L) {
-                                            Text("Planejamento mensal", style = MaterialTheme.typography.titleMedium)
+                                            Text("Planejamento mensal",Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
                                         }
                                         if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
-                                            Text(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
+                                            StatusMark(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
+                                                ink = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
                                                     else br.com.contasalfa.app.incomeAccent())
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir")
+                                            Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
                                                 color = planTint)
                                             androidx.compose.material3.Button(onClick = {
@@ -202,7 +201,7 @@ internal fun PlanningScreen(
                                                     strokeWidth = 11.dp,
                                                 )
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("${kotlin.math.round(fraction * 100).toInt()}%")
+                                                    Text("${kotlin.math.round(fraction * 100).toInt()}%",style=MaterialTheme.typography.titleSmall,color=planTint)
                                                     Text("distribuído", style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
@@ -224,9 +223,7 @@ internal fun PlanningScreen(
                             }
                             1 -> {
                                 SectionCard {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Distribuição do mês", style = MaterialTheme.typography.titleMedium)
+                                    PanelTitle("Distribuição do mês",br.com.contasalfa.app.ArcanumLineIcons.Chart) {
                                         onAdjustPlan?.let { adjust -> androidx.compose.material3.FilledTonalButton(onClick = adjust) { Text("Ajustar") } }
                                     }
                                     distribution.forEachIndexed { index, (label, cents) ->
@@ -259,7 +256,7 @@ internal fun PlanningScreen(
                             }
                             2 -> {
                                 if (onGoals != null && onReserve != null) SectionCard {
-                                    Text("Seus objetivos", style = MaterialTheme.typography.titleMedium)
+                                    SectionLabel("Seus objetivos",objectives.size)
                                     objectives.forEach { (account, saved) ->
                                         val reserve = account.id == EMERGENCY_RESERVE_ID
                                         val ratio = limitUsageRatio(saved, account.targetCents).coerceIn(0f, 1f)
@@ -293,7 +290,7 @@ internal fun PlanningScreen(
                             3 -> {
                                 if (onSimulator != null && onProjections != null && onCalendar != null && onGoals != null) {
                                     SectionCard {
-                                        Text("Ferramentas", style = MaterialTheme.typography.titleMedium)
+                                        PanelTitle("Ferramentas",br.com.contasalfa.app.ArcanumLineIcons.Sliders)
                                         val openLimits = onOpenLimits ?: { scrollScope.launch { limitsPosition.bringIntoView() }; Unit }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             PlanningTool("Limites", "Orçamento por categoria", Icons.Default.Settings, openLimits, Modifier.weight(1f))
@@ -362,7 +359,7 @@ internal fun PlanningScreen(
                 )
                 if (rules.weeklyLimits.isNotEmpty()) {
                     SectionCard {
-                        Text("Limites semanais", style = MaterialTheme.typography.titleMedium)
+                        PanelTitle("Limites semanais",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
                         Text("Segunda a domingo", style = MaterialTheme.typography.bodyMedium)
                         rules.weeklyLimits.values.sortedBy { it.name }.forEach { limit ->
                             val used = categorySpending(week, limit.name).cents
@@ -728,7 +725,7 @@ private fun SavingsSettings(
     val parsedSaved = if (savedInput.isBlank() || savedInput.trim() in listOf("0", "0,00", "0.00")) 0L
         else parseMoney(savedInput)
     SectionCard {
-        Text("Meta de dinheiro guardado", style = MaterialTheme.typography.titleMedium)
+        PanelTitle("Meta de dinheiro guardado",br.com.contasalfa.app.ArcanumLineIcons.Target)
         AlfaField(targetInput, { targetInput = it }, label = { Text("Meta opcional") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
