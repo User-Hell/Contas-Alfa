@@ -817,7 +817,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ShoppingThumbnail(bitmap, entry.name, 46.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(entry.name, color=colors.onSurface,maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Text(entry.name, color=colors.onSurface,maxLines = if(compactTextSpace()) 3 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     listOf(entry.platform, entry.category).filter(String::isNotBlank).joinToString(" · ").takeIf(String::isNotBlank)
                         ?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
                     Text(entry.price?.let(::formatMoney) ?: "Sem preço",color=colors.primary,style=MaterialTheme.typography.titleSmall)
@@ -829,10 +829,6 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     }
                 }
-            }
-            if (compact) IconButton(onClick = { showActions = !showActions }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.ArrowDropDown,
-                    if (showActions) "Recolher opções de ${entry.name}" else "Opções de ${entry.name}")
             }
             Column(horizontalAlignment = Alignment.End) {
                 Box(
@@ -852,6 +848,10 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
                         else br.com.contasalfa.app.ArcanumLineIcons.Back, null,
                         tint = colors.onPrimary, modifier = Modifier.size(20.dp))
                 }
+            if (compact) IconButton(onClick = { showActions = !showActions }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.ArrowDropDown,
+                    if (showActions) "Recolher opções de ${entry.name}" else "Opções de ${entry.name}")
+            }
             }
         }
         if (!compact || showActions) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),

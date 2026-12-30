@@ -80,7 +80,7 @@ internal fun MonthPill(month: YearMonth, showYear: Boolean, change: (YearMonth) 
             }
             val monthName = monthLabel(month)
             val label = when {
-                showYear -> monthName.replace(" de ", " ")
+                showYear -> monthControlLabel(month)
                 month.year == br.com.contasalfa.DemoEnvironment.month().year -> monthName.substringBefore(" de ")
                 else -> monthName
             }

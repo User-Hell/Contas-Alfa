@@ -109,6 +109,7 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
         border = BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = if (day && floating) 6.dp else 0.dp,
     ) {
+        val narrow=br.com.contasalfa.feature.compactTextSpace()
         Row(
             Modifier.fillMaxWidth().heightIn(min = if (shopping) 62.dp else 66.dp)
                 .then(when {
@@ -134,9 +135,9 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(tab.icon, null, Modifier.size(20.dp), tint = tint)
-                    if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
+                    if (options.labels) Text(if(narrow && tab==AppTab.SHOPPING)"Lista" else tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 2,
+                        fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontWeight = FontWeight(if (selected) 600 else 500))
                 }

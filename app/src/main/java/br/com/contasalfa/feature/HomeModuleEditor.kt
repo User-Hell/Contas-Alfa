@@ -32,7 +32,8 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
     var encoded by rememberSaveable(layout.name) { mutableStateOf(initial.joinToString(",") { it.name }) }
     var displayDraft by rememberSaveable(layout.name) { mutableStateOf(initialDisplay.encode()) }
     val display = decodeHomeDisplay(displayDraft) ?: layout.originalDisplay
-    val dragStep = with(LocalDensity.current) { 62.dp.toPx() }
+    val narrow=compactTextSpace()
+    val dragStep = with(LocalDensity.current) { if(narrow) 98.dp.toPx() else 62.dp.toPx() }
     val order = decodeHomeModules(encoded) ?: layout.originalModules
     fun update(modules: List<HomeModule>) { encoded = modules.joinToString(",") { it.name } }
     fun move(index: Int, next: Int) {
@@ -53,7 +54,8 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         if (order.isEmpty()) ArcanumEmptyMessage("Nenhum componente selecionado.")
         order.forEachIndexed { index, module ->
             key(module) {
-              Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh,MaterialTheme.shapes.small).padding(6.dp)) {
+              Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh,MaterialTheme.shapes.extraSmall).padding(6.dp)) {
+                if(narrow) Text(module.label,Modifier.padding(horizontal=10.dp,vertical=6.dp),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurface)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).pointerInput(module, dragStep) {
                     var offset = 0f
@@ -67,7 +69,7 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
                         }
                     }
                 }.semantics { contentDescription = "Arrastar ${module.label}" }, contentAlignment = Alignment.Center) { Icon(ArcanumLineIcons.List,null,Modifier.size(18.dp)) }
-                Text(module.label, Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurface)
+                if(narrow) Spacer(Modifier.weight(1f)) else Text(module.label, Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurface)
                 IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
                     modifier = Modifier.semantics { contentDescription = "Subir ${module.label}" }) { Icon(ArcanumLineIcons.ChevronRight,null,Modifier.size(18.dp).rotate(-90f)) }
                 IconButton(enabled = index < order.lastIndex, onClick = { move(index, index + 1) },
@@ -99,10 +101,10 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
             displayDraft = display.copy(density = HomeDensity.entries[it]).encode()
         }
         Text("Estilo dos limites", style = MaterialTheme.typography.titleMedium)
-        HomeLimitStyle.entries.chunked(2).forEach { styles ->
+        HomeLimitStyle.entries.chunked(if(narrow)1 else 2).forEach { styles ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 styles.forEach { style ->
-                    FilterChip(modifier=Modifier.weight(1f),selected=display.limits == style,onClick= { displayDraft = display.copy(limits = style).encode() }, label={ Text(style.label) })
+                    FilterChip(modifier=Modifier.weight(1f),selected=display.limits == style,onClick= { displayDraft = display.copy(limits = style).encode() }, label={ Text(style.label,style=MaterialTheme.typography.labelMedium) })
                 }
             }
         }

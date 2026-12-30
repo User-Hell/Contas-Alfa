@@ -898,7 +898,7 @@ private fun InsightMonthPicker(month: YearMonth, maxMonth: YearMonth, onChange: 
             IconButton(onClick = { onChange(month.minusMonths(1)) }) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mês anterior")
             }
-            Text(monthLabel(month).replace(" de ", " "), modifier = Modifier.weight(1f, fill = false), textAlign = TextAlign.Center,
+            Text(monthControlLabel(month), modifier = Modifier.weight(1f, fill = false), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelLarge)
             IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < maxMonth) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Próximo mês")

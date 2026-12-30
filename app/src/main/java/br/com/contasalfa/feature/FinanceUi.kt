@@ -56,23 +56,33 @@ import java.util.Locale
 internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean = true, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), color = colors.surfaceContainerHigh) {
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            labels.forEachIndexed { index, label ->
-                val active = selected == index
-                Surface(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                        .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
-                    shape = RoundedCornerShape(11.dp),
-                    color = if (active && enabled) colors.primaryContainer else Color.Transparent,
-                    contentColor = when {
-                        !enabled -> colors.onSurface.copy(alpha = .40f)
-                        active -> colors.onPrimaryContainer
-                        else -> colors.onSurfaceVariant
-                    },
-                ) {
-                    Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 3.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        val perRow=when {
+            !compactTextSpace() -> labels.size.coerceAtLeast(1)
+            labels.any { it.length>14 } -> 1
+            else -> 2
+        }
+        Column(Modifier.fillMaxWidth().selectableGroup().padding(3.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            labels.indices.chunked(perRow).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    group.forEach { index ->
+                        val label=labels[index]
+                        val active = selected == index
+                        Surface(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                                .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
+                            shape = RoundedCornerShape(11.dp),
+                            color = if (active && enabled) colors.primaryContainer else Color.Transparent,
+                            contentColor = when {
+                                !enabled -> colors.onSurface.copy(alpha = .40f)
+                                active -> colors.onPrimaryContainer
+                                else -> colors.onSurfaceVariant
+                            },
+                        ) {
+                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 3.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }
@@ -327,3 +337,14 @@ internal fun ContextAction(
         colors=colors, contentPadding=contentPadding, content=content
     )
 }
+
+
+@Composable
+internal fun compactTextSpace(): Boolean =
+    androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp /
+        androidx.compose.ui.platform.LocalDensity.current.fontScale < 340f
+
+@Composable
+internal fun monthControlLabel(month: YearMonth): String =
+    if (compactTextSpace()) monthLabel(month).take(3) + " " + month.year
+    else monthLabel(month).replace(" de ", " ")
