@@ -81,7 +81,7 @@ class PurchaseSimulatorScreenTest {
             compose.waitUntil(15_000) { compose.onAllNodesWithTag("shopping-loaded").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("shopping-list").performScrollToNode(hasText("Revisar"))
             compose.onNodeWithText("Revisar").performClick()
-            await("Revisar carrinho")
+            await("Revisão do Carrinho")
             compose.waitForIdle()
             br.com.contasalfa.data.captureArcanumRoute(102, "checkout")
             compose.onNodeWithText("Revisar e confirmar compra").performClick()

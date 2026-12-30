@@ -1,4 +1,5 @@
 package br.com.contasalfa.feature
+import androidx.compose.ui.test.assert
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -169,7 +170,7 @@ class FinancialScreensTest {
                 check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        compose.onNodeWithText("Personalização (2)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Personalização").performScrollTo().assertIsDisplayed().assert(hasText("2"))
         capture("ajustes")
         compose.onNodeWithText("Backup e restauração").performScrollTo().performClick()
         compose.onNodeWithText("Criar backup").revealControl()
@@ -192,7 +193,7 @@ class FinancialScreensTest {
                 }
             }
         }
-        compose.onNodeWithText("Aparência").performClick()
+        compose.onNodeWithText("Aparência").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Paleta clara").performClick()
         compose.onNodeWithText("Oceano").performScrollTo().performClick()
         compose.onNodeWithText("Paleta escura").performScrollTo().performClick()

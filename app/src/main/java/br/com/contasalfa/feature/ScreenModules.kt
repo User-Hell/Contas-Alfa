@@ -129,7 +129,7 @@ internal val LocalOrganize = staticCompositionLocalOf<()->Unit> { {} }
 @Composable
 internal fun SectionLabel(title:String, count:Int) {
     val c=MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(4.dp,16.dp).background(c.primary,MaterialTheme.shapes.small))
         Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=c.onSurface)
         Text(count.toString(),Modifier.background(c.primaryContainer,MaterialTheme.shapes.extraSmall).padding(horizontal=10.dp, vertical=5.dp),color=c.onPrimaryContainer,style=MaterialTheme.typography.labelLarge)
