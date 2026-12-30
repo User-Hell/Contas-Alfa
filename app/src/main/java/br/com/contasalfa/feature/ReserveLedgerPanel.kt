@@ -437,8 +437,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         }
         val progress = goalOverview(listOf(reserve.savedCents to reserve.account.targetCents))
         ProtectionPanel {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MetricGroup { slot ->
+                Column(slot, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SUA SEGURANÇA FINANCEIRA", style = MaterialTheme.typography.labelSmall)
                     Text(if (hidden) "••••" else formatMoney(reserve.savedCents), fontSize = 30.sp, style = MaterialTheme.typography.headlineMedium)
                     Text("de ${formatMoney(reserve.account.targetCents)} · ${progress.percent}%",
@@ -1226,8 +1226,8 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
     } ?: if (account.monthlyCents == 0L) "Sem plano" else "> 120m"
     FinanceCard {
         OverviewLine("Simulador “E se?”", "", "Não altera saldos")
-        Row(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(14.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        MetricGroup(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(14.dp)).padding(12.dp)) { slot ->
+            Column(slot) {
                 Text("Plano atual", style = MaterialTheme.typography.labelSmall)
                 Text(eta(base.months), style = MaterialTheme.typography.titleSmall)
             }
@@ -1239,7 +1239,7 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
                     else -> "${delta}m"
                 }, color = accent, style = MaterialTheme.typography.labelMedium)
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Column(slot, horizontalAlignment = Alignment.End) {
                 Text("Simulado", style = MaterialTheme.typography.labelSmall)
                 Text(if (scenario.months == null) "—" else eta(scenario.months),
                     color = accent, style = MaterialTheme.typography.titleSmall)
