@@ -256,7 +256,7 @@ internal fun TransactionEditorScreen(
                 if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
                     leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(24.dp)) },
                     label = { Text(if (purchase == today) "Hoje" else date) })
-                TextButton(onClick = { details = !details }, enabled = !saving) {
+                ContextAction(onClick = { details = !details }, enabled = !saving) {
                     Text(if (details) "Ocultar detalhes" else "Detalhes")
                 }
             }
@@ -301,8 +301,8 @@ internal fun TransactionEditorScreen(
             Text(if (saving) "Salvando" else "Salvar")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
-            if (onDelete != null) TextButton(onClick = { delete = true }, enabled = !saving,
+            ContextAction(onClick = onCancel, enabled = !saving) { Text("Cancelar") }
+            if (onDelete != null) ContextAction(onClick = { delete = true }, enabled = !saving,
                 modifier = Modifier.testTag("ledger-editor-delete")) { Text("Excluir") }
         }
     }
@@ -311,7 +311,7 @@ internal fun TransactionEditorScreen(
         title = { Text("Cartão da compra") },
         text = {
             (listOf<BankCard?>(null) + cards).forEach { card ->
-                TextButton(onClick = { cardId = card?.id; chooseCard = false }) {
+                ContextAction(onClick = { cardId = card?.id; chooseCard = false }) {
                     Text(card?.name ?: "Sem cartão · vencimento manual")
                 }
             }
@@ -350,7 +350,7 @@ internal fun TransactionEditorScreen(
                     pickingDate = false
                 }) { Text("Selecionar") }
             },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(onClick = { pickingDate = false }) { Text("Cancelar") } },
         )
     }
     if (delete && onDelete != null) {
@@ -374,7 +374,7 @@ private fun AmountField(
     BasicTextField(
         value = value,
         onValueChange = { amount.value = it },
-        textStyle = AlfaTokens.Number.copy(color = tint, fontSize = 42.sp),
+        textStyle = AlfaTokens.Number.copy(color = tint, fontSize = 27.sp,lineHeight=33.sp),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
             Surface(
@@ -384,9 +384,9 @@ private fun AmountField(
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("R$ ", style = AlfaTokens.Number.copy(fontSize = 42.sp), color = tint)
+                Text("R$ ", style = AlfaTokens.Number.copy(fontSize = 27.sp,lineHeight=33.sp), color = tint)
                 Box {
-                    if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 42.sp),
+                    if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 27.sp,lineHeight=33.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     field()
                 }

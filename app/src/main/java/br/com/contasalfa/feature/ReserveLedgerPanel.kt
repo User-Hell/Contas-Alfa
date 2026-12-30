@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
@@ -136,13 +135,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 title = { Text("Arquivar meta?") },
                 text = { Text("${goal.account.name} continuará no histórico de metas.") },
                 confirmButton = {
-                    TextButton(enabled = !busy && goal.savedCents == 0L, onClick = {
+                    ContextAction(enabled = !busy && goal.savedCents == 0L, onClick = {
                         write({ archiveGoalId = null }) {
                             repository.changeGoalStatus(id, GoalStatus.valueOf(goal.account.status), GoalStatus.ARCHIVED)
                         }
                     }) { Text("Arquivar") }
                 },
-                dismissButton = { TextButton(enabled = !busy, onClick = { archiveGoalId = null }) { Text("Cancelar") } },
+                dismissButton = { ContextAction(enabled = !busy, onClick = { archiveGoalId = null }) { Text("Cancelar") } },
             )
         }
     }
@@ -315,7 +314,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         val options = movableGoals.filter { initialMovementDirection == 0 || it.savedCents > 0L }
         ArcanumSheet(onDismissRequest = { goalMovementPicker = false }, title = { Text("Escolher meta") }, text = {
             options.forEach { goal ->
-                TextButton(onClick = {
+                ContextAction(onClick = {
                     goalMovementPicker = false
                     movementId = goal.account.id
                 }) { Text(goal.account.name) }
@@ -515,7 +514,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         var showCostHistory by rememberSaveable { mutableStateOf(false) }
         if (confirmations.isNotEmpty()) SectionCard {
             Text("Histórico de custos essenciais", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { showCostHistory = !showCostHistory }) {
+            ContextAction(onClick = { showCostHistory = !showCostHistory }) {
                 Text(if (showCostHistory) "Recolher histórico" else "Ver confirmações")
             }
             if (showCostHistory) confirmations.forEach { confirmation ->
@@ -663,10 +662,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             if (removePhoto) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { removePhoto = false },
                 title = { Text("Remover foto da meta?") },
-                confirmButton = { TextButton(onClick = {
+                confirmButton = { ContextAction(onClick = {
                     write({ removePhoto = false }) { repository.setGoalPhoto(detailId, null) }
                 }) { Text("Remover foto") } },
-                dismissButton = { TextButton(onClick = { removePhoto = false }) { Text("Cancelar") } },
+                dismissButton = { ContextAction(onClick = { removePhoto = false }) { Text("Cancelar") } },
             )
             GoalWhatIf(detail, month) {
                 simulatedMonthly = it
@@ -676,7 +675,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             SectionCard {
                 Text("Planejamento", style = MaterialTheme.typography.titleMedium)
                 GoalPlanSummary(detail, goalMoves, month, financialMonthStart)
-                TextButton(enabled = detail.account.status != GoalStatus.ARCHIVED.name,
+                ContextAction(enabled = detail.account.status != GoalStatus.ARCHIVED.name,
                     onClick = { simulatedMonthly = null; error = null; focusedEditor = "goal" }) { Text("Ajustar planejamento") }
             }
             SectionCard {
@@ -1158,7 +1157,7 @@ internal fun GoalLedgerScreen(
     FinanceScreen(title = null, referencePalette = ReferencePalette.GOALS) {
         var selectMonth by rememberSaveable { mutableStateOf(false) }
         ReferenceHeader(back, tools) {
-            TextButton(onClick = { selectMonth = !selectMonth }) {
+            ContextAction(onClick = { selectMonth = !selectMonth }) {
                 Text("Metas de Economia", style = MaterialTheme.typography.titleMedium,
                     color = if (br.com.contasalfa.app.LocalShellDark.current) androidx.compose.ui.graphics.Color(0xFFFFF8E8) else androidx.compose.ui.graphics.Color(0xFF14171F))
             }
@@ -1173,7 +1172,7 @@ internal fun ReserveHeader(title: String, month: YearMonth, change: (YearMonth) 
     var expanded by rememberSaveable { mutableStateOf(false) }
     ReferenceHeader(back, null) {
         val ink = androidx.compose.material3.LocalContentColor.current
-        TextButton(onClick = { expanded = !expanded }) {
+        ContextAction(onClick = { expanded = !expanded }) {
             Text(when (title) { "Reserva de emergência" -> "Reserva"; "Detalhes da meta" -> "Detalhes da Meta"; else -> title }, style = MaterialTheme.typography.titleMedium, color = ink)
         }
     }

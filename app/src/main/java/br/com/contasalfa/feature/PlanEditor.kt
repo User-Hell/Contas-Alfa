@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -101,7 +100,7 @@ internal fun PlanEditor(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Entradas previstas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            TextButton(enabled = !busy, onClick = { adding = true }) { Text("+ Adicionar") }
+            ContextAction(enabled = !busy, onClick = { adding = true }) { Text("+ Adicionar") }
         }
         val receipts = fixed.filter { it.income && it.competence == summary.month }.sortedBy { it.due }
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
@@ -154,7 +153,7 @@ internal fun PlanEditor(
         if (simulating) {
             Text("Simulação de limites. Distribua o valor em Ajustar categorias para alterar o plano.",
                 style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { proposed = baseLimit }) { Text("Cancelar simulação") }
+            ContextAction(onClick = { proposed = baseLimit }) { Text("Cancelar simulação") }
         }
         SheetButton(enabled = !busy && (simulating || valid),
             onClick = {
@@ -174,7 +173,7 @@ internal fun PlanEditor(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(monthLabel(summary.month), style = MaterialTheme.typography.titleSmall)
-            TextButton(enabled = !busy, onClick = { proposed = baseLimit; target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
+            ContextAction(enabled = !busy, onClick = { proposed = baseLimit; target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
                 Text("Restaurar edição")
             }
         }

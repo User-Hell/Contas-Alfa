@@ -3,7 +3,6 @@ package br.com.contasalfa.feature
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,16 +105,16 @@ internal fun ObligationPaymentSheet(
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (!editing && !editingPayment && !cancelOccurrence) onEditAmount?.let {
-            TextButton(onClick = { futureChange = false; editing = true }, enabled = !busy) { Text("Editar valor deste mês") }
+            ContextAction(onClick = { futureChange = false; editing = true }, enabled = !busy) { Text("Editar valor deste mês") }
         }
         if (!editing && !editingPayment && !cancelOccurrence && onReviseAmount != null) {
-            TextButton(onClick = { futureChange = true; editing = true }, enabled = !busy) {
+            ContextAction(onClick = { futureChange = true; editing = true }, enabled = !busy) {
                 Text("Programar reajuste")
             }
         }
         if (!editing && !editingPayment && !cancelOccurrence) {
-            onEditEntry?.let { TextButton(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
-            onEditAppearance?.let { TextButton(onClick = it, enabled = !busy) { Text("Observação e aparência") } }
+            onEditEntry?.let { ContextAction(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
+            onEditAppearance?.let { ContextAction(onClick = it, enabled = !busy) { Text("Observação e aparência") } }
             rateHistory?.let { history ->
                 Text("Histórico de valores", style = MaterialTheme.typography.labelLarge)
                 history.rates.asReversed().forEach { (month, cents) ->
@@ -130,7 +129,7 @@ internal fun ObligationPaymentSheet(
                 val label = payment.date.format(transactionDateFormat)
                 OverviewLine(label, if (payment.settled) "Quitação" else "Parcial", formatMoney(payment.cents))
                 payment.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                TextButton(onClick = {
+                ContextAction(onClick = {
                     paymentNote = payment.note.orEmpty()
                     editingPayment = true
                     paymentDate = label
@@ -138,13 +137,13 @@ internal fun ObligationPaymentSheet(
                     closeObligation = payment.settled
                 }, enabled = !busy) { Text("Editar movimento de $label") }
                 onReverse?.let { reverse ->
-                    TextButton(onClick = { reverse(payment.date) }, enabled = !busy) {
+                    ContextAction(onClick = { reverse(payment.date) }, enabled = !busy) {
                         Text("Estornar movimento de $label")
                     }
                 }
             }
             if (paidCents == 0L) onCancelOccurrence?.let {
-                TextButton(onClick = { cancelOccurrence = true }, enabled = !busy) { Text("Remover deste mês") }
+                ContextAction(onClick = { cancelOccurrence = true }, enabled = !busy) { Text("Remover deste mês") }
             }
         }
     }, confirmButton = {
@@ -166,7 +165,7 @@ internal fun ObligationPaymentSheet(
             onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date, paymentNote.takeIf { allowPaymentNote }) },
         ) { Text(if (closeObligation) "Registrar quitação" else "Registrar parcial") }
     }, dismissButton = {
-        TextButton(onClick = { when {
+        ContextAction(onClick = { when {
             cancelOccurrence -> cancelOccurrence = false
             editing -> editing = false
             editingPayment -> {

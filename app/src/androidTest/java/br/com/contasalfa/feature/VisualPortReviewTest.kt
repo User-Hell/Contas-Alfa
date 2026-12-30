@@ -297,7 +297,7 @@ class VisualPortReviewTest {
             compose.onNodeWithText("Limpar").revealControl().performClick()
             compose.onNodeWithText("Ver 6 produtos").assertIsDisplayed()
             compose.onNodeWithContentDescription("Fechar painel").performClick()
-            compose.onNodeWithText("Gerenciar coleções").revealControl().performClick()
+            compose.onNodeWithContentDescription("Gerenciar coleções").revealControl().performClick()
             compose.onNodeWithText("Nova coleção").revealControl()
             captureArcanumRoute(132, "collections")
             compose.onNodeWithContentDescription("Fechar painel").performClick()

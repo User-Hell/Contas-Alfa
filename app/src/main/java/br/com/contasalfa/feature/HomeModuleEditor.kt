@@ -1,6 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.*
+import br.com.contasalfa.app.ArcanumLineIcons
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
@@ -30,7 +32,7 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
     var encoded by rememberSaveable(layout.name) { mutableStateOf(initial.joinToString(",") { it.name }) }
     var displayDraft by rememberSaveable(layout.name) { mutableStateOf(initialDisplay.encode()) }
     val display = decodeHomeDisplay(displayDraft) ?: layout.originalDisplay
-    val dragStep = with(LocalDensity.current) { 54.dp.toPx() }
+    val dragStep = with(LocalDensity.current) { 62.dp.toPx() }
     val order = decodeHomeModules(encoded) ?: layout.originalModules
     fun update(modules: List<HomeModule>) { encoded = modules.joinToString(",") { it.name } }
     fun move(index: Int, next: Int) {
@@ -47,11 +49,11 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         }
     })
     ArcanumSheet(onDismissRequest = close, title = { Text("Organizar módulos") }, text = {
-        Text("Início · ${layout.label}", style = MaterialTheme.typography.labelMedium)
+        SectionLabel("Início · ${layout.label}",order.size)
         if (order.isEmpty()) ArcanumEmptyMessage("Nenhum componente selecionado.")
         order.forEachIndexed { index, module ->
             key(module) {
-              Column {
+              Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh,MaterialTheme.shapes.small).padding(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).pointerInput(module, dragStep) {
                     var offset = 0f
@@ -64,14 +66,14 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
                             offset = 0f
                         }
                     }
-                }.semantics { contentDescription = "Arrastar ${module.label}" }, contentAlignment = Alignment.Center) { Text("≡") }
-                Text(module.label, Modifier.weight(1f))
+                }.semantics { contentDescription = "Arrastar ${module.label}" }, contentAlignment = Alignment.Center) { Icon(ArcanumLineIcons.List,null,Modifier.size(18.dp)) }
+                Text(module.label, Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurface)
                 IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
-                    modifier = Modifier.semantics { contentDescription = "Subir ${module.label}" }) { Text("↑") }
+                    modifier = Modifier.semantics { contentDescription = "Subir ${module.label}" }) { Icon(ArcanumLineIcons.ChevronRight,null,Modifier.size(18.dp).rotate(-90f)) }
                 IconButton(enabled = index < order.lastIndex, onClick = { move(index, index + 1) },
-                    modifier = Modifier.semantics { contentDescription = "Descer ${module.label}" }) { Text("↓") }
+                    modifier = Modifier.semantics { contentDescription = "Descer ${module.label}" }) { Icon(ArcanumLineIcons.ChevronRight,null,Modifier.size(18.dp).rotate(90f)) }
                 IconButton(onClick = { update(order - module) },
-                    modifier = Modifier.semantics { contentDescription = "Ocultar ${module.label}" }) { Text("−") }
+                    modifier = Modifier.semantics { contentDescription = "Ocultar ${module.label}" }) { Icon(ArcanumLineIcons.Minus,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.error) }
                 }
                 if (module.canUseHalfWidth) FilterChip(module in display.halfWidth, {
                     val next = if (module in display.halfWidth) display.halfWidth - module else display.halfWidth + module
@@ -83,9 +85,12 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         val inactive = available.filterNot { it in order }
         if (inactive.isNotEmpty()) {
             HorizontalDivider()
-            Text("Componentes disponíveis", style = MaterialTheme.typography.titleMedium)
+            SectionLabel("Componentes disponíveis",inactive.size)
             inactive.forEach { module ->
-                TextButton(onClick = { update(order + module) }) { Text("Adicionar ${module.label}") }
+                OutlinedButton(onClick={update(order+module)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall) {
+                    Text("Adicionar ${module.label}",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+                    Icon(ArcanumLineIcons.Plus,null,Modifier.size(18.dp))
+                }
             }
         }
         HorizontalDivider()
@@ -97,7 +102,7 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         HomeLimitStyle.entries.chunked(2).forEach { styles ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 styles.forEach { style ->
-                    FilterChip(display.limits == style, { displayDraft = display.copy(limits = style).encode() }, { Text(style.label) })
+                    FilterChip(modifier=Modifier.weight(1f),selected=display.limits == style,onClick= { displayDraft = display.copy(limits = style).encode() }, label={ Text(style.label) })
                 }
             }
         }
@@ -108,16 +113,20 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
             HomeDensity.SPACIOUS -> 12.dp
         }
         HomeModuleGrid(order.filter { it in available }, display.halfWidth, gap) { module ->
-            Box(Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(8.dp)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    repeat(if(module==HomeModule.LIMITS) 3 else 1) {
+                        Box(Modifier.weight(1f).height(7.dp).background(MaterialTheme.colorScheme.primary.copy(alpha=if(it==0).75f else .28f),MaterialTheme.shapes.small))
+                    }
+                }
                 Text(if (module == HomeModule.LIMITS) "${module.label} · ${display.limits.label}" else module.label,
                     style = MaterialTheme.typography.labelMedium)
             }
         }
-        TextButton(onClick = {
+        OutlinedButton(onClick = {
             update(layout.originalModules)
             displayDraft = layout.originalDisplay.encode()
         }) { Text("Restaurar esta tela") }
     }, confirmButton = { SheetButton(onClick = { apply(order, display) }) { Text("Aplicar") } },
-        dismissButton = { TextButton(onClick = close) { Text("Cancelar") } })
+        dismissButton = { ContextAction(onClick = close) { Text("Cancelar") } })
 }

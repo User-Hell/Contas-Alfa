@@ -176,10 +176,10 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
                     }
                     Text("Próxima data elegível · ${automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
-                    TextButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                    ContextAction(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
                         Text("Trocar pasta")
                     }
-                    TextButton(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
+                    ContextAction(onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
                         Text("Retenção · ${automatic.retention} cópias gerenciadas")
                     }
                 }
@@ -202,7 +202,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     HorizontalDivider()
                     BackupHistoryRow(entry.kind.label, dates.format(Instant.ofEpochMilli(entry.dateMillis)))
                 }
-                if (history.size > 3) TextButton(onClick = { showHistory = true }) { Text("Histórico de backup") }
+                if (history.size > 3) ContextAction(onClick = { showHistory = true }) { Text("Histórico de backup") }
             }
         } else {
             DataPanel("Armazenamento") {
@@ -286,19 +286,19 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         },
         confirmButton = {
             val retention = copies.toIntOrNull()?.takeIf { it in 1..30 }
-            TextButton(enabled = !busy && retention != null, onClick = {
+            ContextAction(enabled = !busy && retention != null, onClick = {
                 run("Não foi possível salvar a retenção.") {
                     backups.automatic.setOptions(automatic.frequency, checkNotNull(retention))
                     showRetention = false
                 }
             }) { Text("Salvar") }
         },
-        dismissButton = { TextButton(onClick = { showRetention = false }) { Text("Cancelar") } })
+        dismissButton = { ContextAction(onClick = { showRetention = false }) { Text("Cancelar") } })
     if (confirmCacheCleanup) AlertDialog(onDismissRequest = { confirmCacheCleanup = false },
         title = { Text("Limpar cache?") },
         text = { Text("Remove arquivos do cache com mais de 24 horas.") },
         confirmButton = {
-            TextButton(enabled = !busy, onClick = {
+            ContextAction(enabled = !busy, onClick = {
                 confirmCacheCleanup = false
                 run("Não foi possível limpar o cache de importação.") {
                     val removed = backups.clearRecreatableCache()
@@ -306,7 +306,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 }
             }) { Text("Limpar") }
         },
-        dismissButton = { TextButton(onClick = { confirmCacheCleanup = false }) { Text("Cancelar") } })
+        dismissButton = { ContextAction(onClick = { confirmCacheCleanup = false }) { Text("Cancelar") } })
 
     resetName?.let { name ->
         val reset = DataResetScope.valueOf(name)
@@ -320,7 +320,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 Column {
                     Text(reset.details)
                     if (financial && finalStep) Text("Confirmação final. Para recuperar os dados depois, será necessário restaurar um backup.")
-                    TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
+                    ContextAction(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
                         Text("Criar backup antes")
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -329,7 +329,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                ContextAction(enabled = !busy, onClick = {
                     if (!finalStep) confirmFinancialReset = true
                     else run("Não foi possível concluir a redefinição.") {
                         backups.resetData(reset)
@@ -342,7 +342,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     else -> "Confirmar redefinição"
                 }, color = if (finalStep) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = closeReset) { Text("Cancelar") } },
+            dismissButton = { ContextAction(enabled = !busy, onClick = closeReset) { Text("Cancelar") } },
         )
     }
 
@@ -350,9 +350,9 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         AlertDialog(onDismissRequest = { diagnostic = null }, title = { Text("Diagnóstico local") },
             text = { Column { results.forEach { Text(it) } } },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = { exportDiagnostic.launch("arcanum-diagnostico.txt") }) { Text("Exportar diagnóstico") }
+                ContextAction(enabled = !busy, onClick = { exportDiagnostic.launch("arcanum-diagnostico.txt") }) { Text("Exportar diagnóstico") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { diagnostic = null }) { Text("Fechar") } })
+            dismissButton = { ContextAction(enabled = !busy, onClick = { diagnostic = null }) { Text("Fechar") } })
     }
 
     preview?.let { file ->
@@ -393,7 +393,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                TextButton(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
+                ContextAction(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
                     Text("Criar backup antes")
                 }
                 if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error
@@ -408,7 +408,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     }
                 }) { Text(if (replace) "Substituir e restaurar" else "Mesclar e restaurar") }
             },
-            dismissButton = { TextButton(onClick = { preview = null }, enabled = !busy) { Text("Cancelar") } },
+            dismissButton = { ContextAction(onClick = { preview = null }, enabled = !busy) { Text("Cancelar") } },
         )
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
@@ -67,7 +66,7 @@ internal fun ScenarioImpactChart(
     val selection = values[selectedIndex]
     var details by rememberSaveable(scenario.id) { mutableStateOf(false) }
     if (!accumulated && comparedWith == null && thirdScenario == null) {
-        TextButton(onClick = { details = !details }) {
+        ContextAction(onClick = { details = !details }) {
             Text(if (details) "Ver trajetória" else "Detalhar impacto mensal")
         }
     }
@@ -271,7 +270,7 @@ private fun ScenarioMonthBreakdown(
         }
     }
 
-    TextButton(onClick = { showValues = !showValues }) {
+    ContextAction(onClick = { showValues = !showValues }) {
         Text(if (showValues) "Ocultar valores do mês" else "Ver valores do mês")
     }
     if (showValues) {

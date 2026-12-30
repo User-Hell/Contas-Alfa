@@ -25,8 +25,8 @@ import br.com.contasalfa.data.ShoppingCollection
 @Composable
 internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Map<String, Int>, total: Int,
     selected: String?, select: (String?) -> Unit, manage: () -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         FilterChip(selected == null, { select(null) }, { Text("Todas  $total", style = MaterialTheme.typography.labelMedium) },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.surface))
         collections.sortedWith(compareByDescending<ShoppingCollection> { counts[it.id] ?: 0 }
@@ -44,7 +44,10 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
                 })
             }
         }
-        OutlinedButton(onClick = manage) { Text("Gerenciar coleções") }
+        }
+        FilledTonalIconButton(onClick=manage,shape=RoundedCornerShape(14.dp),modifier=Modifier.size(48.dp)){
+            Icon(br.com.contasalfa.app.ArcanumLineIcons.Edit,"Gerenciar coleções",Modifier.size(20.dp))
+        }
     }
 }
 
@@ -186,8 +189,8 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     collections.firstOrNull { it.id == removing }?.let { group ->
         AlertDialog(onDismissRequest = { removing = null }, title = { Text("Excluir ${group.name}?") },
             text = { Text("Os produtos continuam na lista e nas outras coleções.") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { delete(group); removing = null }) { Text("Excluir coleção") } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } })
+            confirmButton = { ContextAction(enabled = !busy, onClick = { delete(group); removing = null }) { Text("Excluir coleção") } },
+            dismissButton = { ContextAction(onClick = { removing = null }) { Text("Cancelar") } })
     }
 }
 

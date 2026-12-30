@@ -354,11 +354,11 @@ internal fun PlanningScreen(
                     title = { Text("Remover limite semanal?") },
                     text = { Text(removeWeekly.name) },
                     confirmButton = {
-                        TextButton(enabled = !saving, onClick = {
+                        ContextAction(enabled = !saving, onClick = {
                             limitRegistration.weekly(removeWeekly.name, removeWeekly.cents, null) { removeWeeklyKey = null }
                         }) { Text("Remover") }
                     },
-                    dismissButton = { TextButton(enabled = !saving, onClick = { removeWeeklyKey = null }) { Text("Cancelar") } },
+                    dismissButton = { ContextAction(enabled = !saving, onClick = { removeWeeklyKey = null }) { Text("Cancelar") } },
                 )
                 if (rules.weeklyLimits.isNotEmpty()) {
                     SectionCard {
@@ -368,7 +368,7 @@ internal fun PlanningScreen(
                             val used = categorySpending(week, limit.name).cents
                             OverviewLine(limit.name, "${formatMoney(used)} de ${formatMoney(limit.cents)}",
                                 formatMoney(limit.cents - used))
-                            TextButton(enabled = !saving, onClick = { removeWeeklyKey = limitCategoryKey(limit.name) }) {
+                            ContextAction(enabled = !saving, onClick = { removeWeeklyKey = limitCategoryKey(limit.name) }) {
                                 Text("Remover limite semanal")
                             }
                         }
@@ -601,13 +601,13 @@ internal fun PlanningScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = !saving, onClick = {
+                    ContextAction(enabled = !saving, onClick = {
                         onSaveLimit(CategoryLimitChange(limit.name, limit.name, null, limit.symbol, limit.recurring)) {
                             removingLimit = null
                         }
                     }) { Text("Remover") }
                 },
-                dismissButton = { TextButton(enabled = !saving, onClick = { removingLimit = null }) { Text("Cancelar") } })
+                dismissButton = { ContextAction(enabled = !saving, onClick = { removingLimit = null }) { Text("Cancelar") } })
         }
     }
     configureLimit?.let { name ->
@@ -713,7 +713,7 @@ private fun CopyLimitsDialog(
             ) { Text(if (saving) "Copiando…" else "Copiar (${selectedNames.size})") }
         },
         dismissButton = {
-            TextButton(onClick = onClose, enabled = !saving) { Text("Cancelar") }
+            ContextAction(onClick = onClose, enabled = !saving) { Text("Cancelar") }
         },
     )
 }

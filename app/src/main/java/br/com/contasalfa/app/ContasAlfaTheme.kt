@@ -28,11 +28,11 @@ internal object AlfaTokens {
     val Sheet = RoundedCornerShape(30.dp)
     val Pill = CircleShape
     private val Display = FontFamily(Font(R.font.barlow_extra_bold, FontWeight.ExtraBold))
-    val Number = TextStyle(fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.ExtraBold,
+    val Number = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold,
         fontFamily = Display, fontFeatureSettings = "tnum")
-    val Title = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-.35).sp,
+    val Title = TextStyle(fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-.35).sp,
         fontWeight = FontWeight.SemiBold)
-    val ResultAmount = TextStyle(fontSize = 32.sp, lineHeight = 38.sp,
+    val ResultAmount = TextStyle(fontSize = 23.sp, lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 }
 
@@ -174,11 +174,13 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
     }
     val baseTypography = Typography()
     val typography = baseTypography.copy(
-        headlineLarge = baseTypography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.65).sp),
-        headlineMedium = baseTypography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.5).sp),
-        titleLarge = baseTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
-        titleMedium = baseTypography.titleMedium.copy(fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.425).sp),
-        titleSmall = baseTypography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
+        bodyLarge = baseTypography.bodyLarge.copy(fontSize=14.sp,lineHeight=20.sp,letterSpacing=.05.sp),
+        headlineSmall = baseTypography.headlineSmall.copy(fontSize=19.sp,lineHeight=24.sp,fontWeight=FontWeight.SemiBold),
+        headlineLarge = baseTypography.headlineLarge.copy(fontSize=24.sp,lineHeight=29.sp,fontWeight = FontWeight.SemiBold, letterSpacing = (-.65).sp),
+        headlineMedium = baseTypography.headlineMedium.copy(fontSize=21.sp,lineHeight=26.sp,fontWeight = FontWeight.SemiBold, letterSpacing = (-.5).sp),
+        titleLarge = baseTypography.titleLarge.copy(fontSize=18.sp,lineHeight=23.sp,fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
+        titleMedium = baseTypography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.425).sp),
+        titleSmall = baseTypography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
         labelLarge = baseTypography.labelLarge.copy(fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight(550)),
         labelMedium = baseTypography.labelMedium.copy(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight(550)),
         labelSmall = baseTypography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = .05.sp, fontWeight = FontWeight.SemiBold),
@@ -190,7 +192,11 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
         LocalReferenceSwatch provides referenceSwatches.firstOrNull { it.seed == seed && overrides.isEmpty() },
         LocalLinha provides (seed == DefaultAccent)) {
         MaterialTheme(
-            colorScheme = scheme,
+            colorScheme = scheme.copy(
+                onSurface = androidx.compose.ui.graphics.lerp(scheme.onSurface,scheme.surface,.055f),
+                onBackground = androidx.compose.ui.graphics.lerp(scheme.onBackground,scheme.background,.06f),
+                onSurfaceVariant = androidx.compose.ui.graphics.lerp(scheme.onSurface,scheme.surface,.27f)
+            ),
             typography = typography,
             shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,
                 medium = AlfaTokens.Card, large = AlfaTokens.Card, extraLarge = AlfaTokens.Sheet),

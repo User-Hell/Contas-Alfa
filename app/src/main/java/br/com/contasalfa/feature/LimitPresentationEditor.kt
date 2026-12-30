@@ -3,7 +3,6 @@ package br.com.contasalfa.feature
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,10 +31,10 @@ internal fun LimitPresentationEditor(
             }
         },
         confirmButton = {
-            TextButton(enabled = valid, onClick = {
+            ContextAction(enabled = valid, onClick = {
                 save(if (parsedColor == null && percent == null) null else LimitPresentation(parsedColor, percent))
             }) { Text("Salvar") }
         },
-        dismissButton = { TextButton(onClick = close) { Text("Cancelar") } },
+        dismissButton = { ContextAction(onClick = close) { Text("Cancelar") } },
     )
 }

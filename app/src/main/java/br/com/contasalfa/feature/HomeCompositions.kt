@@ -21,7 +21,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -176,7 +175,7 @@ internal fun HomeCategoryLimits(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text("Limites do mês", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = onLimits) { Text("Ajustar") }
+            ContextAction(onClick = onLimits) { Text("Ajustar") }
         }
         if (usage.isEmpty()) Text("Nenhum limite configurado.")
         when (style) {
@@ -240,7 +239,7 @@ internal fun HomeAgenda(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text(if (compact) "Agenda compacta" else "Agenda do mês", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = onCalendar) { Text("Calendário") }
+            ContextAction(onClick = onCalendar) { Text("Calendário") }
         }
         if (!compact) AlfaSegments(listOf("Mensal", "Compromissos"), if (listMode) 1 else 0) { onListMode(it == 1) }
         if (calendar == null) {

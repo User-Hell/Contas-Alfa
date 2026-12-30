@@ -41,7 +41,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -193,13 +192,13 @@ internal fun InsightsScreen(
             }
         } else {
             ReferenceHeader({ section = 0 }, onTools) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth(),horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(when (section) {
                         1 -> "Análise de gastos"
                         2 -> "Evolução financeira"
                         4 -> "Plano × Realidade"
                         else -> "Diagnóstico"
-                    }, style = MaterialTheme.typography.labelSmall)
+                    }, style = MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
                     InsightMonthPicker(month, maxMonth, onMonthChange)
                 }
             }
@@ -303,7 +302,7 @@ internal fun InsightsScreen(
         if (section == 3 && hasDiagnostics) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             var reviewed by rememberSaveable(month.toString()) { mutableStateOf(arrayListOf<String>()) }
             var status by rememberSaveable(month.toString()) { mutableIntStateOf(0) }
-            val signals = buildList<Triple<String, String, Int>> {
+            val allSignals = buildList<Triple<String, String, Int>> {
                 diagnosticDetails?.income?.let { add(Triple("income", "Dependência de renda", if (it.paidShortfallWithoutLargestCents > 0L) 1 else 2)) }
                 diagnosticDetails?.commitments?.let { add(Triple("commitments", "Rigidez dos compromissos", if (it.commitmentsCents >= it.forecastIncomeCents) 1 else 2)) }
                 diagnosticDetails?.protection?.let { add(Triple("protection", "Proteção da Reserva", protectionDiagnosticFilter(diagnosticDetails.protectionChange))) }
@@ -311,40 +310,46 @@ internal fun InsightsScreen(
                 if (diagnostics.increaseInPaidSpending != null) add(Triple("growth", "Aumento das saídas", 1))
                 if (diagnostics.largestCategory != null) add(Triple("category", "Maior categoria de saída", 2))
                 trendEvidence.forEach { add(Triple(it.signal.name, it.signal.title(), if (it.signal == InsightSignal.DEFICIT_RECOVERY) 3 else 1)) }
-            }.filter { (key, _, band) ->
+            }
+            val signals=allSignals.filter { (key, _, band) ->
                 (diagnosticFilter == 0 || diagnosticFilter == band) && (status == 2 || (key in reviewed) == (status == 1))
             }
             val focused = if (expandedSignal == "closed") null else signals.firstOrNull { it.first == expandedSignal }?.first ?: signals.firstOrNull()?.first
-            FinanceCard {
-                Text("Diagnóstico financeiro", style = MaterialTheme.typography.titleMedium)
-                DiagnosticBreakdown(signals.map { it.third })
-                FilterChipRow(listOf("Pendentes", "Revisados", "Todos"), setOf(status)) {
+            FinanceCard(compact=true) {
+                SectionLabel("Diagnóstico financeiro",allSignals.size)
+                DiagnosticBreakdown(allSignals.map { it.third })
+                AlfaSegments(listOf("Pendentes", "Revisados", "Todos"), status) {
                     status = it
                     expandedSignal = null
                 }
+                DiagnosticFilterTabs(diagnosticFilter) { diagnosticFilter=it;expandedSignal=null }
+            }
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 if (signals.isEmpty()) ArcanumEmptyMessage("Nenhum diagnóstico neste recorte.")
                 signals.forEach { (key, name, band) ->
                     val active = focused == key
                     val ink = listOf(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)[(band - 1).coerceIn(0, 2)]
-                    HorizontalDivider()
+                    FinanceCard(compact=true) {
                     Row(Modifier.fillMaxWidth().clickable { expandedSignal = if (active) "closed" else key }
                         .padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("●", color = ink)
+                        Box(Modifier.size(4.dp,32.dp).background(ink,MaterialTheme.shapes.small))
                         Column(Modifier.weight(1f)) {
                             val label = listOf("Urgente", "Acompanhar", "Estável")[(band - 1).coerceIn(0, 2)]
-                            Text(label + if (key in reviewed) " · Revisado" else "", style = MaterialTheme.typography.labelSmall)
-                            Text(name, style = MaterialTheme.typography.titleSmall)
+                            Text(label + if (key in reviewed) " · Revisado" else "", color=ink,style = MaterialTheme.typography.labelSmall)
+                            Text(name, color=MaterialTheme.colorScheme.onSurface,style = MaterialTheme.typography.titleSmall)
                         }
-                        Text(if (active) "−" else "+")
+                        Icon(if(active)br.com.contasalfa.app.ArcanumLineIcons.Minus else br.com.contasalfa.app.ArcanumLineIcons.Plus,if(active)"Recolher" else "Expandir",Modifier.size(18.dp),tint=ink)
                     }
                     if (active) {
+                        HorizontalDivider()
+                        androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.bodySmall) {
+                        Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
             diagnosticDetails?.income?.let { income ->
                 val filter = if (income.paidShortfallWithoutLargestCents > 0L) 1 else 2
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     if (focused == "income") {
-                    FinanceCard {
-                        InsightHeading("Dependência de renda")
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         InsightBar(income.largest.cents, income.receivedCents, MaterialTheme.colorScheme.tertiary)
                         InsightAmount(income.largest.title, income.largest.cents)
                         InsightAmount("Receitas recebidas", income.receivedCents)
@@ -355,7 +360,7 @@ internal fun InsightsScreen(
                             InsightAmount("Saídas descobertas sem a maior origem", income.paidShortfallWithoutLargestCents)
                         }
                         Text("A participação usa apenas as receitas recebidas na competência.")
-                        androidx.compose.material3.FilledTonalButton(onClick = { onOpenTransactions(null) }) { Text("Ver lançamentos do mês") }
+                        androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = { onOpenTransactions(null) }) { Text("Ver lançamentos do mês") }
                     }
                     }
                 }
@@ -364,8 +369,7 @@ internal fun InsightsScreen(
                 val filter = if (commitments.commitmentsCents >= commitments.forecastIncomeCents) 1 else 2
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     if (focused == "commitments") {
-                    FinanceCard {
-                        InsightHeading("Rigidez dos compromissos")
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         InsightBar(commitments.commitmentsCents, commitments.forecastIncomeCents, MaterialTheme.colorScheme.primary)
                         InsightAmount("Fixos, faturas e parcelas planejados", commitments.commitmentsCents)
                         InsightAmount("Receitas recebidas e previstas", commitments.forecastIncomeCents)
@@ -374,7 +378,7 @@ internal fun InsightsScreen(
                             Text(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f%% das entradas", share))
                         } else Text("Sem receita prevista para calcular a proporção.")
                         onOpenCommitments?.let { open ->
-                            androidx.compose.material3.FilledTonalButton(onClick = open) { Text("Ver compromissos no Calendário") }
+                            androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = open) { Text("Ver compromissos no Calendário") }
                         }
                     }
                     }
@@ -385,7 +389,7 @@ internal fun InsightsScreen(
                 val filter = protectionDiagnosticFilter(change)
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     if (focused == "protection") {
-                    InsightHeading("Proteção da Reserva")
+
                     val previousCoverage = diagnosticDetails.previousProtection?.coverage?.toFloat()
                     val currentCoverage = protection.coverage?.toFloat()
                     if (previousCoverage != null && currentCoverage != null &&
@@ -421,7 +425,7 @@ internal fun InsightsScreen(
                             }
                         }
                         onOpenProtection?.let { open ->
-                            androidx.compose.material3.FilledTonalButton(onClick = open) { Text("Ver Reserva atual") }
+                            androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = open) { Text("Ver Reserva atual") }
                         }
                     }
                     }
@@ -443,7 +447,7 @@ internal fun InsightsScreen(
                 diagnostics.largestCategory?.let { leading ->
                     if (focused == "category") {
                     InsightAmount("Maior categoria de saída · ${leading.category}", leading.cents)
-                    androidx.compose.material3.FilledTonalButton(onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
+                    androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = { onOpenTransactions(leading.category) }) { Text("Ver lançamentos da categoria") }
                     }
                 }
             }
@@ -462,21 +466,23 @@ internal fun InsightsScreen(
                         evidence.months.forEach { sample ->
                             InsightEvidenceLine(evidence.signal, sample)
                         }
-                        androidx.compose.material3.FilledTonalButton(onClick = onOpenHistory) { Text("Ver histórico financeiro") }
+                        androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = onOpenHistory) { Text("Ver histórico financeiro") }
                     }
                 }
             }
-                        androidx.compose.material3.FilledTonalButton(onClick = {
+                        }
+                        }
+                        androidx.compose.material3.Button(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = {
                             reviewed = ArrayList(if (key in reviewed) reviewed - key else reviewed + key)
                             expandedSignal = null
                         }) { Text(if (key in reviewed) "Voltar para pendentes" else "Marcar como revisado") }
                     }
                 }
             }
-            DiagnosticFilterTabs(diagnosticFilter) { diagnosticFilter = it }
+            }
             androidx.compose.material3.OutlinedButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade") }
 
-            TextButton(onClick = { showEvidenceHistory = !showEvidenceHistory }) {
+            androidx.compose.material3.OutlinedButton(onClick = { showEvidenceHistory = !showEvidenceHistory }) {
                 Text(if (showEvidenceHistory) "Ocultar histórico de diagnósticos" else "Histórico de diagnósticos")
             }
             if (showEvidenceHistory) {
@@ -490,14 +496,14 @@ internal fun InsightsScreen(
                 history.forEach { occurrence ->
                     val competence = occurrence.months.last().month
                     val key = "$competence:${occurrence.signal.name}"
-                    TextButton(onClick = { expandedOccurrence = key.takeUnless { it == expandedOccurrence } }) {
+                    ContextAction(onClick = { expandedOccurrence = key.takeUnless { it == expandedOccurrence } }) {
                         Text("${monthLabel(competence)} · ${occurrence.signal.title()}")
                     }
                     if (expandedOccurrence == key) {
                         occurrence.months.forEach { sample ->
                             InsightEvidenceLine(occurrence.signal, sample)
                         }
-                        if (competence != month) TextButton(onClick = { onMonthChange(competence) }) {
+                        if (competence != month) ContextAction(onClick = { onMonthChange(competence) }) {
                             Text("Abrir competência")
                         }
                     }
@@ -572,7 +578,7 @@ internal fun InsightsScreen(
                                         }
                                     }
                                 }
-                                TextButton(onClick = { accumulated = true }) { Text("Participação acumulada") }
+                                ContextAction(onClick = { accumulated = true }) { Text("Participação acumulada") }
                             } else {
 
                             val visible = ranked.take(10)
@@ -910,8 +916,8 @@ private fun InsightHeading(label: String) {
 @Composable
 private fun InsightAmount(label: String, cents: Long) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(formatMoney(cents), textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium,
+        Text(label, Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(formatMoney(cents),Modifier.weight(.8f),color=MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold)
     }
 }
@@ -1109,10 +1115,13 @@ private fun DiagnosticBreakdown(groups: List<Int>) {
 @Composable
 private fun DiagnosticFilterTabs(selected: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("Todos", "Atenção", "Oportunidades", "Positivos").forEachIndexed { index, label ->
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        listOf("Todos", "Atenção", "Oportunidades", "Positivos").chunked(2).forEachIndexed { group, pair ->
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        pair.forEachIndexed { slot,label ->
+            val index=group*2+slot
             val active = index == selected
-            Surface(modifier = Modifier.weight(if (index == 2) 1.5f else 1f).heightIn(min = 44.dp)
+            Surface(modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { onSelect(index) },
                 shape = MaterialTheme.shapes.extraSmall,
                 color = if (active) colors.primaryContainer else colors.surfaceContainer) {
@@ -1122,6 +1131,9 @@ private fun DiagnosticFilterTabs(selected: Int, onSelect: (Int) -> Unit) {
                 }
             }
         }
+    }
+}
+
     }
 }
 

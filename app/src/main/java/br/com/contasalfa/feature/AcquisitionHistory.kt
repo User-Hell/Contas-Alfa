@@ -252,7 +252,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                 ) else MaterialTheme.colorScheme.primary)
                         }
                         OverviewLine("Ticket médio", "", formatMoney(total / active.size.coerceAtLeast(1)))
-                        TextButton(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
+                        ContextAction(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
                             Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
                         }
                     }

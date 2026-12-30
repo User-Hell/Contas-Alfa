@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -208,7 +207,7 @@ internal fun HabitPanel(
         } else if (all != null) ArcanumEmptyMessage("Nenhuma compra neste recorte.")
     }
     SectionCard {
-        if (weekday >= 0 || slot >= 0) TextButton(onClick = { weekday = -1; slot = -1 }) { Text("Limpar seleção") }
+        if (weekday >= 0 || slot >= 0) ContextAction(onClick = { weekday = -1; slot = -1 }) { Text("Limpar seleção") }
         CalendarFilterPicker("Dia da semana", weekday, listOf(-1 to "Todos") + weekNames.mapIndexed { i, label -> i to label }) { weekday = it }
         CalendarFilterPicker("Faixa de horário", slot, listOf(-1 to "Todas") + slotNames.mapIndexed { i, label -> i to label }) { slot = it }
         Text("Aquisições registradas em Compras, na data da aquisição.", style = MaterialTheme.typography.bodySmall)
@@ -269,7 +268,7 @@ internal fun HabitPanel(
                     val detail = if (category != null || store != null) "Custo dos produtos no recorte"
                         else if (entry.recorded) "" else "Só histórico"
                     OverviewLine(entry.title, detail, formatMoney(entry.total))
-                    TextButton(onClick = { expanded = entry.id.takeUnless { it == expanded } }) {
+                    ContextAction(onClick = { expanded = entry.id.takeUnless { it == expanded } }) {
                         Text(if (expanded == entry.id) "Ocultar detalhes" else "Detalhes da aquisição")
                     }
                     if (expanded == entry.id) Column {

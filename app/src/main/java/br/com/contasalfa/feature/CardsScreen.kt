@@ -155,7 +155,7 @@ internal fun CardsScreen(
                 var calendarOpen by rememberSaveable(tab) { mutableStateOf(false) }
                 if (tab == 1) {
                     ReferenceHeader({ tab = 0 }, tools) {
-                        TextButton(onClick = { calendarOpen = !calendarOpen }) {
+                        ContextAction(onClick = { calendarOpen = !calendarOpen }) {
                             Text("Parcelamentos", style = MaterialTheme.typography.titleMedium, color = androidx.compose.material3.LocalContentColor.current)
                         }
                     }
@@ -495,7 +495,7 @@ internal fun CardsScreen(
                     invoicePanel = null
                 }
             }) { Text(label) }
-        }, dismissButton = { TextButton(enabled = !busy, onClick = back) { Text("Voltar") } })
+        }, dismissButton = { ContextAction(enabled = !busy, onClick = back) { Text("Voltar") } })
     }
     if (invoicePanel == InvoicePanel.EARLY_PAYMENT && invoice != null) {
         EarlyInvoicePayment(invoice, today, busy, error, close = {
@@ -939,8 +939,8 @@ private fun InstallmentList(
                         androidx.compose.material3.FilledTonalButton(onClick = { onAdvance(purchase) }) { Text("Antecipar ou estornar parcelas") }
                     }
                     if (status == "Ativo" && purchase.advancedParts == null) {
-                        TextButton(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
-                        TextButton(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
+                        ContextAction(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
+                        ContextAction(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
                     }
                 }
             }
@@ -981,12 +981,12 @@ private fun InstallmentList(
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = preview.removedCount > 0, onClick = {
+                    ContextAction(enabled = preview.removedCount > 0, onClick = {
                         pendingId = null
                         stop(purchase, pendingStatus)
                     }) { Text("Confirmar alteração") }
                 },
-                dismissButton = { TextButton(onClick = { pendingId = null }) { Text("Voltar") } },
+                dismissButton = { ContextAction(onClick = { pendingId = null }) { Text("Voltar") } },
             )
         }
     }
@@ -1173,7 +1173,7 @@ private fun EarlyInvoicePayment(
             if (warning == null && amount != null && date != null) register(amount, date)
         }) { Text("Registrar pagamento") }
     }, dismissButton = {
-        TextButton(onClick = close, enabled = !busy) { Text("Voltar") }
+        ContextAction(onClick = close, enabled = !busy) { Text("Voltar") }
     })
 }
 
@@ -1199,7 +1199,7 @@ private fun ConfirmInvoiceValue(
         SheetButton(enabled = !busy && !invoice.paid && amount != null,
             onClick = { amount?.let(save) }) { Text("Confirmar valor") }
     }, dismissButton = {
-        TextButton(onClick = close, enabled = !busy) { Text("Voltar") }
+        ContextAction(onClick = close, enabled = !busy) { Text("Voltar") }
     })
 }
 

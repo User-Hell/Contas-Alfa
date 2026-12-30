@@ -63,14 +63,14 @@ internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean 
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                         .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
                     shape = RoundedCornerShape(11.dp),
-                    color = if (active && enabled) colors.surface else Color.Transparent,
+                    color = if (active && enabled) colors.primaryContainer else Color.Transparent,
                     contentColor = when {
                         !enabled -> colors.onSurface.copy(alpha = .40f)
-                        active -> colors.onSurface
+                        active -> colors.onPrimaryContainer
                         else -> colors.onSurfaceVariant
                     },
                 ) {
-                    Box(Modifier.heightIn(min = 38.dp).padding(horizontal = 3.dp, vertical = 5.dp),
+                    Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 3.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center) {
                         Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
@@ -125,7 +125,7 @@ internal fun ReferenceTheme(palette: ReferencePalette?, content: @Composable () 
     MaterialTheme(
         colorScheme = if (!useReference) current else current.copy(
             background = palette.canvas, onBackground = palette.foreground,
-            surface = palette.panel, onSurface = palette.foreground, onSurfaceVariant = palette.muted,
+            surface = palette.panel, onSurface = androidx.compose.ui.graphics.lerp(palette.foreground,palette.panel,.06f), onSurfaceVariant = androidx.compose.ui.graphics.lerp(palette.foreground,palette.panel,.28f),
             surfaceVariant = palette.raised, surfaceContainer = palette.panel,
             surfaceContainerLow = palette.panel, surfaceContainerLowest = palette.canvas,
             surfaceContainerHigh = palette.raised, surfaceContainerHighest = palette.raised,
@@ -174,7 +174,7 @@ internal fun FinanceScreen(
         ) {
             if (title != null) Text(title, style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
             val column = this
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                 content(column)
             }
         }
@@ -201,7 +201,12 @@ internal fun FinanceCard(
         Column(
             modifier = Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else LocalModuleSpacing.current),
-            content = content,
+            content = {
+                val scope=this
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                    androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content(scope) }
+                }
+            },
         )
     }
 }
@@ -259,9 +264,9 @@ internal fun ReferenceHeader(
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
     val day = !dark && swatch != null
-    val tone = if (day) swatch!!.card else swatch?.night ?: Color(0xFF242620)
-    val ink = if (day) Color(0xFF14171F) else Color(0xFFFFF8E8)
-    val controlTint = if (day) swatch!!.accent else ink
+    val tone = MaterialTheme.colorScheme.background
+    val ink = MaterialTheme.colorScheme.onSurface
+    val controlTint = MaterialTheme.colorScheme.onSurfaceVariant
     val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
         Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
@@ -277,7 +282,7 @@ internal fun ReferenceHeader(
         val width = constraints.maxWidth + 2 * inset
         val child = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
         layout(constraints.maxWidth, child.height) { child.placeRelative(-inset, 0) }
-    }.background(tone).padding(horizontal = AlfaTokens.ScreenPadding, vertical = 10.dp),
+    }.background(tone).padding(horizontal = AlfaTokens.ScreenPadding, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (back != null) control(back, "Voltar", true)
         else if (menu != null) control(menu, "Abrir menu Ferramentas", false)
@@ -301,4 +306,24 @@ internal fun ReferenceHeader(
         } else if (menu != null && back != null) control(menu, "Abrir menu Ferramentas", false)
         else if (back != null || menu != null) Box(Modifier.size(48.dp))
     }
+}
+
+/** Secondary commands keep an independent hit area, including inside sheets. */
+@Composable
+internal fun ContextAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
+    colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.065f),
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ),
+    contentPadding: PaddingValues = PaddingValues(horizontal=12.dp,vertical=8.dp),
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    androidx.compose.material3.FilledTonalButton(
+        onClick=onClick, modifier=modifier.heightIn(min=48.dp), enabled=enabled, shape=shape,
+        colors=colors, contentPadding=contentPadding, content=content
+    )
 }

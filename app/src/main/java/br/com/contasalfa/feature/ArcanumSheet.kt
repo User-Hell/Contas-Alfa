@@ -43,16 +43,16 @@ internal fun ArcanumSheet(
             content()
         } else {
             Column(
-                Modifier.fillMaxWidth().then(if (shopping) Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .76f).dp) else Modifier).imePadding()
+                Modifier.fillMaxWidth().heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .88f).dp).navigationBarsPadding().imePadding()
                     .padding(start = AlfaTokens.ScreenPadding, end = AlfaTokens.ScreenPadding, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (title != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Box(Modifier.align(if (shopping) Alignment.CenterStart else Alignment.Center).padding(start = if (shopping) 0.dp else 48.dp, end = 48.dp)) {
+                        Box(Modifier.align(Alignment.CenterStart).padding(start = 0.dp, end = 48.dp)) {
                             ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
-                                textAlign = if (shopping) TextAlign.Start else TextAlign.Center,
+                                textAlign = TextAlign.Start,
                             )) { title() }
                         }
                         if (shopping) {
@@ -68,14 +68,24 @@ internal fun ArcanumSheet(
                             Icon(Icons.Default.Close, "Fechar painel")
                         }
                     }
-                if (shopping && title != null) HorizontalDivider()
+                if (title != null) HorizontalDivider()
                 Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    text?.invoke(this)
+                    val scope=this
+                    androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text?.invoke(scope) }
+                    }
                 }
-                if (shopping && confirmButton != null) HorizontalDivider()
-                confirmButton?.invoke()
-                dismissButton?.invoke()
+                if (confirmButton != null) HorizontalDivider()
+                if (confirmButton != null && dismissButton != null) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f),contentAlignment=Alignment.Center){dismissButton()}
+                        Box(Modifier.weight(1.25f)){confirmButton()}
+                    }
+                } else {
+                    confirmButton?.invoke()
+                    dismissButton?.invoke()
+                }
             }
         }
     }

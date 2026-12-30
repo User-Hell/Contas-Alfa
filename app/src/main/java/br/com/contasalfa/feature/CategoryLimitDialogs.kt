@@ -92,7 +92,7 @@ internal fun LimitSuggestions(
                         supportingContent = { Text(formatMoney(item.cents)) },
                         leadingContent = { LimitGlyph(item.icon) },
                         trailingContent = {
-                            TextButton(onClick = { editing = item.name }, enabled = !busy) { Text("Revisar") }
+                            ContextAction(onClick = { editing = item.name }, enabled = !busy) { Text("Revisar") }
                         },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     )
@@ -315,10 +315,10 @@ internal fun LimitEditor(
                 }
                 if (duplicate) Text("Já existe um limite com esse nome no mês.", color = MaterialTheme.colorScheme.error)
                 else error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (current != null) TextButton(enabled = !busy, onClick = {
+                if (current != null) ContextAction(enabled = !busy, onClick = {
                     confirmingRemoval = true
                 }) { Text("Remover limite") }
-                if (onDiscard != null) TextButton(onClick = onDiscard, enabled = !busy) { Text("Descartar sugestão") }
+                if (onDiscard != null) ContextAction(onClick = onDiscard, enabled = !busy) { Text("Descartar sugestão") }
             }
         },
         confirmButton = {
@@ -326,7 +326,7 @@ internal fun LimitEditor(
                 onSave(CategoryLimitChange(current?.name, name, checkNotNull(value), icon, recurring, recurring && carry), onClose)
             }) { Text(if (suggestedCents == null) "Salvar" else "Usar limite") }
         },
-        dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text("Cancelar") } },
+        dismissButton = { ContextAction(onClick = onClose, enabled = !busy) { Text("Cancelar") } },
     )
     if (confirmingRemoval && current != null) {
         AlertDialog(
@@ -337,13 +337,13 @@ internal fun LimitEditor(
                     else "O limite deste mês será removido. Seus lançamentos serão preservados.")
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                ContextAction(enabled = !busy, onClick = {
                     confirmingRemoval = false
                     onSave(CategoryLimitChange(current.name, current.name, null, icon, current.recurring), onClose)
                 }) { Text("Remover") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingRemoval = false }) { Text("Cancelar") }
+                ContextAction(onClick = { confirmingRemoval = false }) { Text("Cancelar") }
             },
         )
     }

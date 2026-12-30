@@ -103,8 +103,8 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
     val floating = options.floating && !shopping
     Surface(
         modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.navigationBarsPadding())
-            .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp) else Modifier),
-        shape = if (floating) RoundedCornerShape(50) else RoundedCornerShape(0.dp),
+            .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp) else Modifier),
+        shape = if (floating) RoundedCornerShape(18.dp) else RoundedCornerShape(0.dp),
         color = bar,
         border = BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = if (day && floating) 6.dp else 0.dp,
@@ -121,16 +121,10 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
         ) {
             options.tabs.forEach { tab ->
                 val selected = tab == active
-                val tint = when {
-                    day -> if (selected) colors.onPrimary else colors.onSurface
-                    swatch != null && selected -> androidx.compose.ui.graphics.Color(0xFF221E19)
-                    swatch != null -> androidx.compose.ui.graphics.Color(0xFFFFF8E8)
-                    selected -> colors.onPrimary
-                    else -> colors.onBackground
-                }
+                val tint = if(selected) readableOn(activeFill) else colors.onSurfaceVariant
                 Column(
                     Modifier.weight(1f).heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(if (selected) activeFill else androidx.compose.ui.graphics.Color.Transparent)
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
                         .semantics { contentDescription = tab.label }
@@ -142,9 +136,9 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                     Icon(tab.icon, null, Modifier.size(20.dp), tint = tint)
                     if (options.labels) Text(tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 1,
+                        fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        fontWeight = FontWeight(if (selected) 750 else 650))
+                        fontWeight = FontWeight(if (selected) 600 else 500))
                 }
             }
         }

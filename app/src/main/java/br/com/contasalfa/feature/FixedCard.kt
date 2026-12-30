@@ -128,7 +128,7 @@ internal fun FixedPaymentRow(
                         else -> colors.onSurfaceVariant
                     })
                 onManagePayment?.let { manage ->
-                    TextButton(onClick = manage, enabled = enabled, modifier = Modifier.semantics {
+                    ContextAction(onClick = manage, enabled = enabled, modifier = Modifier.semantics {
                         contentDescription = "Detalhes de $name"
                     }) { Text("Detalhes") }
                 }
@@ -140,7 +140,7 @@ internal fun FixedPaymentRow(
                     contentDescription = if (paid) "Reabrir pagamento: $name" else "Marcar como pago: $name"
                 },
             )
-            if (onEnd != null) TextButton(onClick = onEnd, enabled = enabled) { Text("Encerrar") }
+            if (onEnd != null) ContextAction(onClick = onEnd, enabled = enabled) { Text("Encerrar") }
         }
     }
 }
@@ -200,7 +200,7 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 Checkbox(subscription, { subscription = it })
                 Text("Assinatura")
             }
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Mais detalhes") }
+            ContextAction(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Mais detalhes") }
             if (expanded) {
                 Text("Tipo", style = MaterialTheme.typography.labelLarge)
                 AlfaSegments(listOf("Recorrente", "Parcelado"), if (installment) 1 else 0) { installment = it == 1 }
@@ -265,7 +265,7 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                     (intervalDays != null || day.isBlank() || dueDay != null && dueDay in 1..31),
             ) { Text("Salvar fixo") }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+        dismissButton = { ContextAction(onClick = onClose) { Text("Cancelar") } },
     )
 }
 

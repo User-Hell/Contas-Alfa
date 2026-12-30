@@ -226,10 +226,10 @@ internal fun StatementCard(summary: MonthlySummary, budget: MonthlyBudget, detai
                 OverviewLine("Em aberto", "", formatMoney(budget.statementOutstandingCents))
                 TransactionList(details, onEdit)
                 Row {
-                    if (total > 0) TextButton(onClick = { onPayment(!summary.creditPaid) }) {
+                    if (total > 0) ContextAction(onClick = { onPayment(!summary.creditPaid) }) {
                         Text(if (summary.creditPaid) "Reabrir fatura" else "Marcar como paga")
                     }
-                    TextButton(onClick = onHistory) { Text("Editar previsão") }
+                    ContextAction(onClick = onHistory) { Text("Editar previsão") }
                 }
                 if (total > 0 && onManagePayment != null) {
                     androidx.compose.material3.FilledTonalButton(onClick = onManagePayment) { Text("Gerenciar pagamento") }

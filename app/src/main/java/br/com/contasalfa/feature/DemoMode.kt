@@ -18,7 +18,7 @@ internal fun DemoBanner(onExit: () -> Unit, statusInset: Boolean = true) {
         Row(Modifier.fillMaxWidth().then(if (statusInset) Modifier.statusBarsPadding() else Modifier).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Modo demonstração", Modifier.weight(1f))
-            TextButton(onClick = onExit) { Text("Sair e apagar") }
+            ContextAction(onClick = onExit) { Text("Sair e apagar") }
         }
     }
 }

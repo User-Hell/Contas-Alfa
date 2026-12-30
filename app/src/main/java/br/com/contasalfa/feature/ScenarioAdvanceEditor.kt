@@ -6,7 +6,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,13 +65,13 @@ internal fun ScenarioAdvanceEditor(
             }
         }
         Row {
-            TextButton(enabled = !busy && move != null, onClick = {
+            ContextAction(enabled = !busy && move != null, onClick = {
                 move?.let { advance ->
                     onSave(ScenarioChange(reference.competence(advance.date), "Antecipação · ${advance.sourceTitle}", 0,
                         enabled = old?.enabled ?: true, advance = advance))
                 }
             }) { Text("Salvar antecipação") }
-            TextButton(enabled = !busy, onClick = onClose) { Text("Cancelar") }
+            ContextAction(enabled = !busy, onClick = onClose) { Text("Cancelar") }
         }
     }
 }

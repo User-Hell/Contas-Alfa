@@ -33,23 +33,23 @@ internal fun ArcanumEmptyState(
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 34.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         br.com.contasalfa.app.ArcanumGlassIcon(icon, 48.dp)
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+        Text(title, style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         Text(description, Modifier.widthIn(max = 270.dp), fontSize = 13.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (primaryLabel != null && onPrimary != null) {
-            Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = CircleShape) {
-                Icon(ArcanumLineIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
+            Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = MaterialTheme.shapes.extraSmall) {
+                Icon(ArcanumLineIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(primaryLabel)
             }
         }
         if (secondaryLabel != null && onSecondary != null) {
-            TextButton(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
+            ContextAction(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
         }
         if (suggestions.isNotEmpty()) {
             Text(suggestions.joinToString(" · "), textAlign = TextAlign.Center,
@@ -110,7 +110,7 @@ internal fun ArcanumActionRow(label: String, onClick: () -> Unit, modifier: Modi
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Icon(ArcanumLineIcons.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+            Icon(ArcanumLineIcons.ChevronRight, null, Modifier.size(18.dp), tint = colors.primary)
         }
     }
 }

@@ -183,7 +183,7 @@ private data class DrawerEntry(val title: String, val route: String, val icon: I
 @Composable
 private fun DrawerSection(title: String, expanded: Boolean, toggle: () -> Unit, content: @Composable () -> Unit) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    TextButton(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
+    ContextAction(onClick = toggle, modifier = Modifier.fillMaxWidth().semantics {
         stateDescription = if (expanded) "Expandido" else "Recolhido"
     }, contentPadding = PaddingValues(horizontal = 6.dp)) {
         Text(title.uppercase(), Modifier.weight(1f), color = tint, style = MaterialTheme.typography.labelMedium)
@@ -368,7 +368,7 @@ private fun LeadDaysSheet(title: String, initial: Int, allowDefault: Boolean, cl
     val days = value.toIntOrNull()
     ArcanumSheet(onDismissRequest = close, title = { Text(title) }, text = {
         LeadDaysField(value, { value = it }, "Dias de antecedência")
-        if (allowDefault) TextButton(onClick = { save(null) }) { Text("Usar antecedência padrão") }
+        if (allowDefault) ContextAction(onClick = { save(null) }) { Text("Usar antecedência padrão") }
     }, confirmButton = {
         SheetButton(enabled = days != null && days in 0..30,
             onClick = { save(days) }) { Text("Salvar lembrete") }

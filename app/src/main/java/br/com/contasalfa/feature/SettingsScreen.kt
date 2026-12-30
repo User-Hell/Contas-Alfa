@@ -26,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -363,10 +362,10 @@ internal fun SettingsScreen(
                 }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                    ContextAction(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
                         enabled = financialMonthStart > 1) { Text("−") }
                     Text("Início no dia $financialMonthStart")
-                    TextButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                    ContextAction(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
                         enabled = financialMonthStart < 31) { Text("+") }
                 }
             }
@@ -390,9 +389,12 @@ private fun SettingsItemRow(item: SettingItem, foreground: Color, muted: Color, 
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = item.open)
         .heightIn(min = 48.dp).padding(top = if (first) 2.dp else 11.dp, bottom = if (last) 2.dp else 11.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(item.title, color = foreground, fontSize = 13.5.sp, lineHeight = 18.sp)
-            Text(item.detail, color = muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+        Surface(shape=MaterialTheme.shapes.extraSmall,color=tint.copy(alpha=.12f)) {
+            Box(Modifier.size(36.dp),contentAlignment=Alignment.Center) { Icon(item.icon,null,Modifier.size(19.dp),tint=tint) }
+        }
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Text(item.title, color = foreground, style=MaterialTheme.typography.titleSmall)
+            Text(item.detail, color = muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         item.indicator?.let { active -> Switch(checked = active, onCheckedChange = null) }
         item.badge?.let { badge ->
@@ -431,7 +433,7 @@ internal fun SettingsDestination(title: String, supporting: String, onClick: () 
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 13.5.sp, lineHeight = 18.sp)
-                Text(supporting, fontSize = 11.5.sp, lineHeight = 16.sp,
+                Text(supporting, fontSize = 12.sp, lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null,
@@ -526,7 +528,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             Slider(value = hsv[0], onValueChange = {
                 override(Color.hsv(it, hsv[1].coerceAtLeast(.40f), hsv[2].coerceAtLeast(.45f)).toArgb())
             }, valueRange = 0f..359f)
-            TextButton(onClick = { override(null) }, enabled = chosen != null) { Text("Redefinir ${role.label.lowercase()}") }
+            ContextAction(onClick = { override(null) }, enabled = chosen != null) { Text("Redefinir ${role.label.lowercase()}") }
             ContasAlfaTheme(!previewLight, seed, overrides) {
                 val colors = MaterialTheme.colorScheme
                 Surface(color = colors.background, shape = MaterialTheme.shapes.medium) {
@@ -545,7 +547,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 }
             }
         }
-        TextButton(onClick = {
+        ContextAction(onClick = {
             mode = 1
             systemPreviewLight = deviceLight
             day = DefaultAccent
@@ -554,6 +556,6 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
             nightRoles = ""
         }) { Text("Restaurar aparência original") }
         SheetButton(onClick = { apply(mode == 2, if (mode == 2) deviceLight else previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
-        TextButton(onClick = close) { Text("Cancelar") }
+        ContextAction(onClick = close) { Text("Cancelar") }
     }
 }

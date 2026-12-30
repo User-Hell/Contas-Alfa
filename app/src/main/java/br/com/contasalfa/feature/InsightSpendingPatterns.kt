@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,7 +126,7 @@ private fun SpendingHeatmap(
             val categories = selectedDay.categories
             val visiblePage = boundedSpendingPage(page, categories.size)
             categories.spendingPage(visiblePage).forEach { category ->
-                TextButton(onClick = { onOpenSpendingDay(selectedDay.date, category.category) }) {
+                ContextAction(onClick = { onOpenSpendingDay(selectedDay.date, category.category) }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(category.category, style = MaterialTheme.typography.bodyMedium)
@@ -172,7 +171,7 @@ private fun RecordedSpendingChanges(comparison: RecordedSpendingComparison?) {
             val active = selected == change
             val value = metric(change)
             val label = if (mode == 0) signedCurrency(change.difference) else percentageLabel(value)
-            TextButton(onClick = { selectedCategory = change.category.takeUnless { active } }) {
+            ContextAction(onClick = { selectedCategory = change.category.takeUnless { active } }) {
                 Text("${change.category} · $label", modifier = Modifier.semantics { this.selected = active })
             }
             SpendingDivergentBar(value, scale)
@@ -221,8 +220,8 @@ private fun <T> List<T>.spendingPage(page: Int): List<T> {
 private fun SpendingPageControls(page: Int, count: Int, onChange: (Int) -> Unit) {
     if (count <= spendingPageSize) return
     Row {
-        TextButton(onClick = { onChange(page - 1) }, enabled = page > 0) { Text("Categorias anteriores") }
-        TextButton(onClick = { onChange(page + 1) }, enabled = (page + 1) * spendingPageSize < count) {
+        ContextAction(onClick = { onChange(page - 1) }, enabled = page > 0) { Text("Categorias anteriores") }
+        ContextAction(onClick = { onChange(page + 1) }, enabled = (page + 1) * spendingPageSize < count) {
             Text("Mais categorias")
         }
     }
