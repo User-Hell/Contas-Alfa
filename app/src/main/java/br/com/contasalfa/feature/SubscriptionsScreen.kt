@@ -184,8 +184,7 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
     var focus by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = services.indexOfFirst { it.id == focus }.takeIf { it >= 0 } ?: 0
     val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
+    MetricGroup { slot ->
         Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.size(96.dp)) {
                 val total = amounts.sum().toFloat()
@@ -202,7 +201,7 @@ private fun SubscriptionCostBreakdown(services: List<FixedSubscription>, annual:
                 Text("do total", style = MaterialTheme.typography.labelSmall)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(slot, verticalArrangement = Arrangement.spacedBy(10.dp)) {
     services.forEachIndexed { index, service ->
         Row(Modifier.fillMaxWidth().clickable { focus = service.id }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

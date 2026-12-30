@@ -179,9 +179,8 @@ internal fun PlanningScreen(
                                                     else br.com.contasalfa.app.incomeAccent())
                                         }
                                     }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Column(Modifier.weight(1f)) {
+                                    MetricGroup { slot ->
+                                        Column(slot) {
                                             Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
                                                 color = planTint)

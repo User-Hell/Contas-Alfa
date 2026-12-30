@@ -336,9 +336,8 @@ private fun CalendarAgendaPanorama(calendar: FinancialCalendar) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), color = lerp(colors.surface, colors.surfaceVariant, .43f),
         shape = MaterialTheme.shapes.large) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        MetricGroup(Modifier.padding(14.dp)) { slot ->
+            Column(slot, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(shape = CircleShape, color = colors.primary.copy(alpha = .10f)) {
                     Text("Panorama do mês", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium, color = colors.primary)

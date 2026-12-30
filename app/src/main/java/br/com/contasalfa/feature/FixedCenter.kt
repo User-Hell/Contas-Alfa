@@ -105,10 +105,10 @@ internal fun FixedCenter(
         }
                                 Text("Total comprometido em despesas", style = MaterialTheme.typography.labelMedium)
                                 Text(formatMoney(paid + remaining), style = MaterialTheme.typography.headlineMedium)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FixedSummaryValue("Em aberto", remaining, outstanding, Modifier.weight(1f))
-                                    FixedSummaryValue("Já pago", paid, positive, Modifier.weight(1f))
-                                    Surface(onClick = { kind = FixedKind.INCOME }, modifier = Modifier.weight(1f),
+                                MetricGroup { slot ->
+                                    FixedSummaryValue("Em aberto", remaining, outstanding, slot)
+                                    FixedSummaryValue("Já pago", paid, positive, slot)
+                                    Surface(onClick = { kind = FixedKind.INCOME }, modifier = slot,
                                         shape = MaterialTheme.shapes.medium) {
                                         FixedSummaryValue("A receber", income.sumOf { it.remainingCents }, positive, Modifier.fillMaxWidth())
                                     }

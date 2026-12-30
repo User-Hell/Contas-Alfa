@@ -607,10 +607,9 @@ internal fun InsightsScreen(
                             androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             }
                         } else {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { donut() }
-                                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MetricGroup { slot ->
+                                Box(slot, contentAlignment = Alignment.Center) { donut() }
+                                Column(slot, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     chartCategories.forEachIndexed { index, category ->
                                         Row(Modifier.clickable { select(category.category) }, verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(9.dp).background(palette[index % palette.size], androidx.compose.foundation.shape.CircleShape))

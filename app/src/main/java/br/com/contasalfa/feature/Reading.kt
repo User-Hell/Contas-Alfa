@@ -93,3 +93,22 @@ internal fun PeriodStepper(label:String,previous:String,next:String,
         }
     }
 }
+
+// A legenda não pode consumir o espaço reservado ao valor ou ao gráfico.
+@Composable
+internal fun MetricGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit
+) {
+    if (compactTextSpace()) {
+        Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            content(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            content(Modifier.weight(1f))
+        }
+    }
+}

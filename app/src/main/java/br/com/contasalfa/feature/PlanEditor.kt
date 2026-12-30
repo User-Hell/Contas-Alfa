@@ -80,8 +80,8 @@ internal fun PlanEditor(
     FinanceScreen(title = null) {
         ArcanumInternalHeader("Ajustar plano", { if (!busy) onBack() })
         FinanceCard(compact = true) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            MetricGroup { slot ->
+                Column(slot) {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                         Text(if (margin < 0) "Plano furado" else "Equilibrado",

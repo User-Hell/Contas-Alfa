@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -205,13 +206,14 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val canMove = currentMonth && account.status != GoalStatus.ARCHIVED.name
             listOf("Aportar", "Retirar").forEachIndexed { direction, label ->
                 val ink = androidx.compose.ui.graphics.Color(if (direction == 0) 0xFF77E7BC else 0xFFF6ABB3)
-                OutlinedButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+                OutlinedButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp), shape = RoundedCornerShape(14.dp),
                     enabled = canMove && !busy && (direction == 0 || balance.savedCents > 0L),
                     border = androidx.compose.foundation.BorderStroke(1.dp, ink.copy(alpha = .35f)),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                         containerColor = ink.copy(alpha = .12f), contentColor = ink),
                     onClick = { openMovement(account.id, direction) }) {
-                    Text(if (direction == 0) "↑  " else "↓  ")
+                    if (!compactTextSpace()) Text(if (direction == 0) "↑  " else "↓  ")
                     Text(label)
                 }
             }
@@ -251,9 +253,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
                 Text("${summary.percent}%", color = income, style = MaterialTheme.typography.titleSmall)
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f, fill = false))
+            MetricGroup { slot ->
+                Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium, modifier = slot)
                 Text("de ${formatMoney(summary.target)}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -299,12 +300,16 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f).height(46.dp),
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 0) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = income, containerColor = income.copy(alpha = .10f)),
-                    enabled = currentMonth && movableGoals.isNotEmpty()) { Text("+  "); Text("Aportar") }
-                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f).height(46.dp),
+                    enabled = currentMonth && movableGoals.isNotEmpty()) { if (!compactTextSpace()) Text("+  ")
+                        Text("Aportar") }
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color(0xFFE7B0D5), containerColor = androidx.compose.ui.graphics.Color(0xFF30272F)),
-                    enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { Text("−  "); Text("Retirar") }
+                    enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { if (!compactTextSpace()) Text("−  ")
+                        Text("Retirar") }
             }
             ArcanumActionRow("Distribuir dinheiro", { error = null; distribute = true },
                 enabled = currentMonth && activeGoals.isNotEmpty())
@@ -632,24 +637,27 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         }
 
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatMoney(detail.savedCents), Modifier.weight(1f, fill = false), fontSize = 28.sp,
-                            lineHeight = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text(" de ${formatMoney(account.targetCents)}", Modifier.weight(.8f), color = colors.onSurfaceVariant, fontSize = 12.sp)
-                        Text("${total.percent}%", color = green, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(formatMoney(detail.savedCents), style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("de ${formatMoney(account.targetCents)}", Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            Text("${total.percent}%", color = green, style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                     Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(colors.surfaceVariant)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(limitUsageRatio(detail.savedCents, account.targetCents).coerceIn(0f, 1f))
                             .background(accent, RoundedCornerShape(50)))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Restante ${formatMoney(total.remaining)}", fontSize = 12.sp)
+                    MetricGroup { slot ->
+                        Text("Restante ${formatMoney(total.remaining)}", slot, fontSize = 12.sp)
                         Text("Plano " + if (account.monthlyCents > 0L) formatMoney(account.monthlyCents) + "/mês" else "—", fontSize = 12.sp)
                     }
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("+ Guardar", "− Retirar").forEachIndexed { direction, label ->
                             val tint = if (direction == 0) green else colors.error
-                            FilledTonalButton(modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+                            FilledTonalButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp), shape = RoundedCornerShape(14.dp),
                                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                                     containerColor = tint.copy(alpha = .14f), contentColor = tint),
                                 enabled = canMove && (direction == 0 || detail.savedCents > 0),
