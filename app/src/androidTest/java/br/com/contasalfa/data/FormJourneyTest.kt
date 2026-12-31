@@ -1,0 +1,151 @@
+package br.com.contasalfa.data
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import br.com.contasalfa.ContasAlfaApplication
+import br.com.contasalfa.MainActivity
+import br.com.contasalfa.app.HomeLayout
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+
+/** Full UI journeys, restricted to the disposable application and seeded clock. */
+class FormJourneyTest {
+    @get:Rule(order = 0) val clock = SceneClock()
+    @get:Rule(order = 1) val ui = createAndroidComposeRule<MainActivity>()
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    private fun node(m: SemanticsMatcher): SemanticsNodeInteraction {
+        ui.waitUntil(12000) { ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }
+        return ui.onAllNodes(m).onFirst()
+    }
+    private fun tap(label: String) = node(hasText(label)).assertIsDisplayed().performClick()
+    private fun select(value: String) = node(hasTestTag("registration-choice-$value"))
+        .performScrollTo().assertIsDisplayed().performClick()
+    private fun input(value: String) {
+        node(hasSetTextAction()).performTextReplacement(value)
+        ui.waitForIdle()
+    }
+    private fun scene(key: String, title: String) {
+        node(hasText(title)).assertIsDisplayed()
+        ui.waitForIdle()
+        Thread.sleep(250)
+        val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        java.io.File(ui.activity.cacheDir, "form-$key.jpg").outputStream().use {
+            check(image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, it))
+        }
+        image.recycle()
+        instrumentation.inspectScreen("form-$key")
+    }
+
+    @Test fun itemAndEntry() {
+        org.junit.Assume.assumeTrue(ui.activity.packageName == "br.com.contasalfa.cadastros.test" &&
+            InstrumentationRegistry.getArguments().getString("structure") == "disposable")
+        val app = ui.activity.application as ContasAlfaApplication
+        runBlocking {
+            app.preferencesRepository.setHomeLayout(HomeLayout.BENTO)
+            VisualScene.populate(app)
+        }
+        node(hasText("Layout: Bento"))
+        node(hasContentDescription("Gasto")).performScrollTo().performClick()
+        scene("expense01", "O que você vai lançar?")
+        tap("Continuar")
+        scene("expense02", "Qual foi o valor?")
+        node(hasText("Continuar")).assertIsNotEnabled()
+        input("52,90")
+        tap("Continuar")
+        scene("expense03", "Em qual categoria?")
+        tap("Pular")
+        scene("expense04", "Quando foi?")
+        select("other")
+        scene("expense05", "Qual foi a data?")
+        input("31/02/2026")
+        node(hasText("Continuar")).assertIsNotEnabled()
+        input("15/12/2026")
+        tap("Continuar")
+        scene("expense06", "Como você pagou?")
+        select("credit")
+        scene("expense07", "Em qual cartão?")
+        select("primary")
+        scene("expense08", "Em quantas parcelas?")
+        select("other")
+        scene("expense09", "Quantas parcelas?")
+        node(hasContentDescription("Aumentar")).performClick()
+        tap("Continuar")
+        scene("expense10", "Quer dar um nome?")
+        input("Ensaio parcelado")
+        tap("Continuar")
+        scene("expense11", "Revisar antes de salvar")
+        node(hasText("Pagamento")).performScrollTo().performClick()
+        select("pix")
+        node(hasText("Salvar")).assertIsDisplayed()
+        ui.onNodeWithText("Parcelas").assertDoesNotExist()
+        tap("Salvar")
+        scene("expense12", "Salvo!")
+        fun rows() = runBlocking {
+            app.financeRepository.observeTransactions(VisualScene.december).first().filter { it.description == "Ensaio parcelado" }
+        }
+        check(rows().single().amountCents == 5290L)
+        tap("Desfazer")
+        node(hasText("Salvar"))
+        check(rows().isEmpty())
+        node(hasContentDescription("Voltar")).performClick()
+        node(hasText("Quer dar um nome?"))
+        repeat(6) {
+            val back = ui.onAllNodes(hasContentDescription("Voltar"))
+            if (back.fetchSemanticsNodes().isNotEmpty()) back.onFirst().performClick()
+            ui.waitForIdle()
+        }
+        node(hasContentDescription("Fechar")).performClick()
+        node(hasTestTag("tab-lists")).performClick()
+        node(hasTestTag("shopping-loaded"))
+        node(hasTestTag("shopping-list")).performScrollToNode(hasText("+ Novo"))
+        tap("+ Novo")
+        scene("item01", "O que você quer comprar?")
+        node(hasText("Continuar")).assertIsNotEnabled()
+        input("Luminária articulada")
+        tap("Continuar")
+        scene("item02", "Quanto custa?")
+        input("125,90")
+        tap("Continuar")
+        scene("item03", "Em qual coleção fica?")
+        tap("Pular")
+        scene("item04", "Qual é a prioridade?")
+        select("HIGH")
+        scene("item05", "Em qual lista fica?")
+        select("SHOPPING")
+        scene("item06", "Em que etapa está?")
+        select("OPEN")
+        scene("item07", "Qual é a categoria?")
+        input("Estúdio")
+        tap("Continuar")
+        scene("item08", "Em qual loja ou plataforma?")
+        input("Loja de teste")
+        tap("Continuar")
+        scene("item09", "Qual é o link do produto?")
+        tap("Pular")
+        scene("item10", "Quer acrescentar alguma nota?")
+        input("Medir a distância até a tomada")
+        tap("Continuar")
+        scene("item11", "Quer adicionar uma foto?")
+        node(hasText("Escolher foto")).assertIsDisplayed()
+        tap("Pular")
+        scene("item12", "Revisar antes de salvar")
+        node(hasText("Nome")).performScrollTo().performClick()
+        node(hasText("O que você quer comprar?"))
+        input("Luminária de mesa")
+        tap("Continuar")
+        tap("Salvar")
+        scene("item13", "Salvo!")
+        fun products() = runBlocking { app.shoppingRepository.items.first().filter { it.name == "Luminária de mesa" } }
+        val item = products().single()
+        check(item.price == 12590L && item.category == "Estúdio" && item.priority == ListPriority.HIGH)
+        check(item.platform == "Loja de teste" && item.notes == "Medir a distância até a tomada")
+        check(item.status == ListStatus.OPEN && item.kind == ListKind.SHOPPING && item.link.isEmpty())
+        tap("Desfazer")
+        node(hasText("Salvar"))
+        check(products().isEmpty())
+    }
+}

@@ -26,14 +26,21 @@ for screen,num,issue in rows('extensoes.txt'):
     assert issue.strip() and int(num) == targets[screen] + 1
     targets[screen] = int(num)
 results = {}
-for screen,num,verdict,proof,reason in rows('evidencias.txt'):
-    assert screen in screens and 1 <= int(num) <= targets[screen] and proof and reason
-    assert verdict in ('ok','pendente','corrigido','inaplicável')
-    results[screen,int(num)] = verdict
-table = ['|ID|Tela ou fluxo|Inspecionadas|Resolvidas|Próxima aberta|','|---|---|---:|---:|---:|']
+for screen,num,stage,opportunity,change,commit,proof in rows('evidencias.txt'):
+    key = (screen,int(num))
+    assert screen in screens and 1 <= key[1] <= targets[screen]
+    assert stage in ('implementada','verificada','reaberta')
+    assert opportunity.strip() and change.strip() and commit.strip()
+    if stage == 'verificada':
+        assert key in results and proof.strip() and results[key][1:] == (change,commit)
+    if key[1] > 1:
+        assert results[screen,key[1]-1][0] == 'verificada'
+    assert all(k == key or k[0] != screen or v[1:] != (change,commit) for k,v in results.items())
+    results[key] = stage,change,commit
+table = ['|ID|Unidade|Implementadas|Verificadas|Próxima aberta|','|---|---|---:|---:|---:|']
 for key,name in screens.items():
     done = [n for (k,n) in results if k == key]
-    missing = [n for n in range(1,targets[key]+1) if results.get((key,n)) not in ('ok','inaplicável')]
+    missing = [n for n in range(1,targets[key]+1) if results.get((key,n),('',))[0] != 'verificada']
     table.append(f"|{key}|{name}|{len(done)}/{targets[key]}|{targets[key]-len(missing)}/{targets[key]}|{min(missing,default='—')}|")
 (root/'MATRIZ.md').write_text('\n'.join(table)+'\n')
-print(len(screens),'telas e fluxos;',len(results),'inspeções distintas de',sum(targets.values()))
+print(len(screens),'unidades;',sum(v[0]=='verificada' for v in results.values()),'melhorias verificadas de',sum(targets.values()))

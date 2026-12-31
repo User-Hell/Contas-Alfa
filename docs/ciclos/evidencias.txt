@@ -1,0 +1,12 @@
+emergency-reserve|1|implementada|Duas barras de título e dois comandos de voltar ocupavam a área do saldo|Manter a volta no cabeçalho e reunir competência, privacidade e opções na segunda linha com áreas de 48 dp|e2f15c6|
+goal-details|1|implementada|O título e a ação Voltar apareciam duas vezes|Substituir a segunda navegação pela competência e menu de ações com rótulo acessível|e2f15c6|
+home|1|implementada|Organizar esta tela isolado acima do mês|Trazer a identificação de Início para o eixo do comando e compactar o controle na largura menor|e2f15c6|
+cards|1|implementada|Carteira abria com um comando genérico sem nome do destino|Identificar Cartões no cabeçalho junto da personalização antes do seletor do mês|e2f15c6|
+calendar|1|implementada|O panorama aparecia sem identificação do destino ao abrir|Usar título Calendário junto do editor e manter o navegador de competência abaixo|e2f15c6|
+transactions|1|implementada|A identidade do extrato dependia da aba ativa|Agrupar o nome Extrato com o controle de organização e manter a busca independente|e2f15c6|
+transactions/03|1|implementada|Data e categoria disputavam largura e a data podia estourar|Reorganizar o par conforme escala e usar uma linha própria para detalhes no editor estreito|9d0a56f|
+cards/02|1|implementada|Três controles de cor dominavam o formulário e datas estreitas competiam|Colocar refinamento HSV sob Ajustar cor e agrupar datas sob Ciclo da fatura|9d0a56f|
+lists/03|1|implementada|O tratamento de prioridade e status se confundia com os campos abertos|Identificar as seções por ícone e mostrar a expansão dos dados complementares|9d0a56f|
+transactions/01/e09|1|implementada|A quantidade e o sufixo comprimiam o segundo controle|Centralizar valor e unidade entre alvos simétricos com superfície comum|379ec6f|
+transactions/01/e11|1|implementada|Rótulo e valor dividiam duas colunas apertadas na revisão|Dar largura integral ao valor com legenda acima e ícone de edição por linha|379ec6f|
+lists/02/e12|1|implementada|A revisão do produto com nome e loja longos era difícil de editar|Separar a identidade da revisão do título geral e reservar uma linha de valor por atributo com acesso de edição|379ec6f|
