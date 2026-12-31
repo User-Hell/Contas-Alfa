@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalFocusManager
@@ -187,15 +188,13 @@ internal fun RegistrationWizard(
                                     val amountIndex = visible.firstOrNull { steps[it].input == RegistrationInput.Money }
                                     val name = visible.firstOrNull { steps[it].label == "Nome" }
                                         ?.let { resolved(it).display(values[it]) }?.takeIf { it.isNotBlank() }
-                                    Text(title, fontSize = if (amountIndex == null && name == null) 18.sp else 14.sp,
-                                        color = if (amountIndex == null && name == null) WizardText else WizardMuted,
-                                        fontWeight = FontWeight.SemiBold)
+                                    StatusMark("Revisar antes de salvar", accent)
+                                    Spacer(Modifier.height(10.dp))
                                     if (amountIndex == null && name != null) {
                                         Text(name, fontSize = 19.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
                                     }
                                     amountIndex?.let { i ->
-                                        Text(resolved(i).display(values[i]), color = accent, fontSize = 25.sp,
-                                            lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(resolved(i).display(values[i]), color = accent, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
                                     }
                                     impact(values)?.let { message ->
                                         Surface(Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -209,12 +208,17 @@ internal fun RegistrationWizard(
                                     visible.forEachIndexed { row, i ->
                                         if (row > 0) HorizontalDivider(color = WizardField)
                                         Surface(onClick = { current = i; editing = true }, enabled = !busy, color = Color.Transparent) {
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 18.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(steps[i].label, Modifier.weight(1f), color = WizardMuted, fontSize = 14.sp)
-                                                Text(resolved(i).display(values[i]).ifBlank { "—" }, Modifier.weight(1f), color = WizardText,
-                                                    textAlign = TextAlign.End, fontSize = 16.sp)
-                                                Text("›", color = WizardMuted)
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(steps[i].label, color = WizardMuted, style = MaterialTheme.typography.labelMedium)
+                                                    Text(resolved(i).display(values[i]).ifBlank { "—" },
+                                                        color = WizardText, style = MaterialTheme.typography.titleSmall)
+                                                }
+                                                Icon(ArcanumLineIcons.Edit, "Editar ${steps[i].label}",
+                                                    Modifier.size(18.dp), tint = accent)
                                             }
                                         }
                                     }
@@ -222,7 +226,8 @@ internal fun RegistrationWizard(
                             }
                             else -> {
                                 val index = current
-                                Text(step.question, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+                                Text(step.question, Modifier.semantics { heading() },
+                                    style = MaterialTheme.typography.titleLarge, color = WizardText)
                                 step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 13.sp) }
                                 if (step.swatches) preview(index, values)
                                 when (step.input) {
@@ -239,7 +244,7 @@ internal fun RegistrationWizard(
                                             }),
                                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = WizardText),
                                             cursorBrush = SolidColor(accent),
-                                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).semantics { contentDescription = step.label },
                                             decorationBox = { input ->
                                                 Surface(shape = RoundedCornerShape(18.dp), color = WizardSurface,
                                                     border = BorderStroke(1.dp, WizardField)) {
@@ -286,7 +291,7 @@ internal fun RegistrationWizard(
                                 }
                                 if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {
-                                    OutlinedButton(onClick = alternative.second, enabled = !busy,
+                                    OutlinedButton(onClick = { pending?.cancel(); alternative.second() }, enabled = !busy,
                                         modifier = Modifier.padding(top=12.dp).fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall) { Text(alternative.first) }
                                 }
                             }
@@ -346,14 +351,26 @@ private fun RegistrationChoices(
 ) {
     Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (swatches) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                options.forEach { option ->
-                    val active = option.value == current
-                    Surface(onClick = { select(option.value) },
-                        modifier = Modifier.weight(1f, fill = false).size(54.dp)
-                            .semantics { selected = active; contentDescription = option.label },
-                        shape = RoundedCornerShape(50), color = option.tint ?: accent,
-                        border = BorderStroke(3.dp, if (active) WizardText else Color.Transparent)) {}
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val span = ((maxWidth + 8.dp) / 60.dp).toInt().coerceAtLeast(1)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.chunked(span).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                            group.forEach { option ->
+                                val active = option.value == current
+                                val fill = option.tint ?: accent
+                                Surface(onClick = { select(option.value) }, modifier = Modifier.size(52.dp)
+                                    .semantics { selected = active; contentDescription = option.label },
+                                    shape = RoundedCornerShape(50), color = fill,
+                                    border = BorderStroke(2.dp, if (active) WizardText else WizardField)) {
+                                    if (active) Box(contentAlignment = Alignment.Center) {
+                                        Icon(ArcanumLineIcons.Check, null, Modifier.size(20.dp),
+                                            tint = br.com.contasalfa.app.readableOn(fill))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         } else if (grid) {
@@ -420,7 +437,7 @@ private fun RegistrationChoices(
                 }
             }
         }
-        if (current.isNotBlank()) FilledTonalButton(onClick = clear, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),shape=MaterialTheme.shapes.extraSmall) {
+        if (current.isNotBlank()) ContextAction(onClick = clear, modifier = Modifier.align(Alignment.End)) {
             Icon(ArcanumLineIcons.Close,null,Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text("Remover escolha")
@@ -435,7 +452,7 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
             var input by rememberSaveable(step) {
                 mutableStateOf(value.toLongOrNull()?.let(::moneyInput).orEmpty())
             }
-            Column(Modifier.fillMaxWidth().padding(top = 34.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
                 SheetMoneyField(input, { entered ->
                     input = entered
                     change(br.com.contasalfa.finance.parseMoney(entered.trimEnd(','))
@@ -468,20 +485,20 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
         }
         RegistrationInput.Quantity -> {
             val quantity = value.toIntOrNull()
-            Row(Modifier.fillMaxWidth().padding(top = 50.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp).background(WizardSurface, RoundedCornerShape(18.dp)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
                 listOf(-1, 1).forEach { delta ->
                     if (delta == 1) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(quantity?.toString() ?: "—", color = accent, fontSize = if(compactTextSpace())22.sp else 28.sp,
                                 letterSpacing = (-.5).sp, fontWeight = FontWeight.SemiBold)
                             if (quantity != null && step.suffix.isNotEmpty()) {
-                                Text(step.suffix, color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(step.suffix, color = WizardMuted, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                     Surface(onClick = { change((quantity?.plus(delta) ?: step.range.first).coerceIn(step.range).toString()) },
-                        shape = RoundedCornerShape(50), color = WizardField, modifier = Modifier.size(64.dp)) {
+                        shape = RoundedCornerShape(16.dp), color = WizardField, modifier = Modifier.size(50.dp)) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(if (delta < 0) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus,
                                 if (delta < 0) "Diminuir" else "Aumentar", Modifier.size(24.dp), tint = WizardText)
