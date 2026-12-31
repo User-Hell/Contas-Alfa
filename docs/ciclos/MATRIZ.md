@@ -121,7 +121,7 @@
 |cards/01/e05|Novo cartão · Vencimento|0/15|0/15|1|
 |cards/01/e06|Novo cartão · Revisão|0/15|0/15|1|
 |cards/01/e07|Novo cartão · Confirmação de sucesso|0/15|0/15|1|
-|cards/04/e02|Pagar fatura · Quanto|0/15|0/15|1|
+|cards/04/e02|Pagar fatura · Quanto|1/15|0/15|1|
 |cards/04/e03|Pagar fatura · Valor|1/15|1/15|2|
 |cards/04/e04|Pagar fatura · Revisão|1/15|1/15|2|
 |cards/04/e05|Pagar fatura · Confirmação de sucesso|1/15|1/15|2|
