@@ -8,14 +8,14 @@
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
 |emergency-reserve|Reserva|1/15|0/15|1|
 |financial-goals|Metas|0/15|0/15|1|
-|fixed-center|Fixos|0/15|0/15|1|
+|fixed-center|Fixos|1/15|0/15|1|
 |fixed-realization-history|Histórico de recorrências|0/15|0/15|1|
-|fixed-subscriptions|Assinaturas|0/15|0/15|1|
+|fixed-subscriptions|Assinaturas|1/15|0/15|1|
 |general-simulator|Simulador|0/15|0/15|1|
 |goal-details|Detalhe de meta|1/15|0/15|1|
 |history|Histórico|0/15|0/15|1|
 |home|Início|1/15|0/15|1|
-|kyu-expression|Expressão do Kyu|0/15|0/15|1|
+|kyu-expression|Expressão do Kyu|1/15|0/15|1|
 |lists|Compras|0/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
 |monthly-overview|Visão mensal|0/15|0/15|1|
@@ -27,9 +27,9 @@
 |settings|Ajustes|0/15|0/15|1|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
 |storage-settings|Armazenamento|0/15|0/15|1|
-|tool-due|Vencimentos|0/15|0/15|1|
-|tool-frequent|Frequentes|0/15|0/15|1|
-|tool-plan|Alertas do plano|0/15|0/15|1|
+|tool-due|Vencimentos|1/15|0/15|1|
+|tool-frequent|Frequentes|1/15|0/15|1|
+|tool-plan|Alertas do plano|1/15|0/15|1|
 |tool-projection|Projeção|0/15|0/15|1|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|1/15|0/15|1|
@@ -48,7 +48,7 @@
 |cards/04|Pagar fatura · Cartão|0/15|0/15|1|
 |cards/05|Pagamento antecipado|0/15|0/15|1|
 |cards/06|Parcelamentos|0/15|0/15|1|
-|cards/07|Antecipação de parcelas|0/15|0/15|1|
+|cards/07|Antecipação de parcelas|1/15|0/15|1|
 |cards/08|Linha do tempo|0/15|0/15|1|
 |cards/09|Histórico de faturas|0/15|0/15|1|
 |cards/10|Compra no cartão · Nome|0/15|0/15|1|
@@ -76,26 +76,26 @@
 |planning-limits/03|Sugestões de categorias|0/15|0/15|1|
 |fixed-center/01|Nova conta fixa · Nome|0/15|0/15|1|
 |fixed-center/02|Editar recorrência|0/15|0/15|1|
-|fixed-center/03|Observação e aparência|0/15|0/15|1|
-|fixed-center/04|Realização e estorno|0/15|0/15|1|
+|fixed-center/03|Observação e aparência|1/15|0/15|1|
+|fixed-center/04|Realização e estorno|1/15|0/15|1|
 |fixed-center/05|Receita recorrente · Nome|0/15|0/15|1|
 |general-simulator/01|Novo cenário · Nome|0/15|0/15|1|
 |general-simulator/02|Detalhe do cenário|0/15|0/15|1|
 |general-simulator/03|Nova hipótese · Nome|0/15|0/15|1|
 |general-simulator/04|Editar hipótese|0/15|0/15|1|
-|general-simulator/05|Compra simulada|0/15|0/15|1|
-|general-simulator/06|Antecipação simulada|0/15|0/15|1|
-|general-simulator/07|Fonte de renda simulada|0/15|0/15|1|
+|general-simulator/05|Compra simulada|1/15|0/15|1|
+|general-simulator/06|Antecipação simulada|1/15|0/15|1|
+|general-simulator/07|Fonte de renda simulada|1/15|0/15|1|
 |settings/01|Menu Ferramentas|0/15|0/15|1|
 |settings/02|Aparência|0/15|0/15|1|
 |settings/03|Preferências gerais|0/15|0/15|1|
 |settings/04|Central do Kyu|0/15|0/15|1|
 |settings/05|Layout da Home|0/15|0/15|1|
-|settings/06|Notificações|0/15|0/15|1|
+|settings/06|Notificações|1/15|0/15|1|
 |tool-projection/01|Premissas de projeção|0/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
 |transactions/01/e02|Novo lançamento · Valor|0/15|0/15|1|
-|transactions/01/e03|Novo lançamento · Categoria|0/15|0/15|1|
+|transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
 |transactions/01/e04|Novo lançamento · Data|0/15|0/15|1|
 |transactions/01/e05|Novo lançamento · Outra data|0/15|0/15|1|
 |transactions/01/e06|Novo lançamento · Pagamento|0/15|0/15|1|
@@ -200,11 +200,13 @@
 |cards/p05|Fatura histórica|0/15|0/15|1|
 |cards/p06|Lançamentos da fatura|0/15|0/15|1|
 |cards/p07|Pagamentos e estornos|0/15|0/15|1|
+|cards/p08|Ajuste fino da cor|0/15|0/15|1|
+|cards/p09|Estorno de antecipação|0/15|0/15|1|
 |transactions/p01|Opções do lançamento|0/15|0/15|1|
 |transactions/p02|Excluir lançamento|0/15|0/15|1|
 |transactions/p03|Selecionar cartão na edição|0/15|0/15|1|
 |transactions/p04|Selecionar quantidade na edição|0/15|0/15|1|
-|transactions/p05|Selecionar categoria na edição|0/15|0/15|1|
+|transactions/p05|Data do lançamento|0/15|0/15|1|
 |lists/p01|Filtros e ordenação|0/15|0/15|1|
 |lists/p02|Nova coleção no cadastro|0/15|0/15|1|
 |lists/p03|Criar coleção|0/15|0/15|1|
@@ -237,6 +239,10 @@
 |fixed-center/p01|Filtros|0/15|0/15|1|
 |fixed-center/p02|Editar receita|0/15|0/15|1|
 |fixed-center/p03|Editar assinatura|0/15|0/15|1|
+|fixed-center/p04|Editar valor do mês|0/15|0/15|1|
+|fixed-center/p05|Programar reajuste|0/15|0/15|1|
+|fixed-center/p06|Editar movimento|0/15|0/15|1|
+|fixed-center/p07|Confirmar remoção da competência|0/15|0/15|1|
 |fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
 |planning/p01|Voltar aos registros|0/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|
@@ -256,6 +262,7 @@
 |settings/p03|Mês financeiro|0/15|0/15|1|
 |settings/p04|Relógio de notificações|0/15|0/15|1|
 |tool-due/p01|Antecedência|0/15|0/15|1|
+|tool-due/p02|Antecedência individual|0/15|0/15|1|
 |tool-projection/p01|Margens do corredor|0/15|0/15|1|
 |backup-settings/p01|Histórico de backup|0/15|0/15|1|
 |backup-settings/p02|Retenção automática|0/15|0/15|1|
@@ -267,3 +274,8 @@
 |storage-settings/p05|Redefinir dados locais|0/15|0/15|1|
 |storage-settings/p06|Confirmar redefinição local|0/15|0/15|1|
 |storage-settings/p07|Diagnóstico local|0/15|0/15|1|
+|kyu-expression/p01|Adicionar fala|0/15|0/15|1|
+|kyu-expression/p02|Editar fala|1/15|0/15|1|
+|kyu-expression/p03|Trocar de expressão|0/15|0/15|1|
+|kyu-expression/p04|Enquadrar imagem|0/15|0/15|1|
+|kyu-expression/p05|Confirmar remoção de mídia|0/15|0/15|1|

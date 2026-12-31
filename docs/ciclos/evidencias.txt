@@ -10,3 +10,18 @@ lists/03|1|implementada|O tratamento de prioridade e status se confundia com os 
 transactions/01/e09|1|implementada|A quantidade e o sufixo comprimiam o segundo controle|Centralizar valor e unidade entre alvos simétricos com superfície comum|379ec6f|
 transactions/01/e11|1|implementada|Rótulo e valor dividiam duas colunas apertadas na revisão|Dar largura integral ao valor com legenda acima e ícone de edição por linha|379ec6f|
 lists/02/e12|1|implementada|A revisão do produto com nome e loja longos era difícil de editar|Separar a identidade da revisão do título geral e reservar uma linha de valor por atributo com acesso de edição|379ec6f|
+fixed-center|1|implementada|A rolagem lateral escondia Assinaturas e Limites|Separar Nova recorrência em largura total e comandos de consulta adaptáveis|c015d93|
+fixed-subscriptions|1|implementada|O total repetia o título do destino|Nomear o painel por custo recorrente com acesso ao histórico|c015d93|
+transactions/01/e03|1|implementada|Categoria livre aparecia vazia na revisão e a ação dizia Pular|Resolver o texto personalizado também no CTA e no resumo sem aceitar cartões desconhecidos|61955b3|
+cards/07|1|implementada|Mês e valor de parcela apareciam num único botão corrido|Distinguir número, competência, valor e seleção na antecipação|61955b3|
+general-simulator/05|1|implementada|Salvar aquisição simulada concorria por espaço com cancelar|Usar confirmação completa em linha própria e indicar valores incompletos com nota|61955b3|
+general-simulator/06|1|implementada|Orientação genérica se confundia com a confirmação|Introduzir contexto de calendário e separar a ação de antecipação simulada de cancelar|61955b3|
+general-simulator/07|1|implementada|Fonte e limites hipotéticos em texto contínuo|Apresentar referência, mínimo e teto em linhas monetárias e realçar conflito de vigência|61955b3|
+fixed-center/03|1|implementada|As amostras de cor eram identificadas apenas pelo nome|Exibir amostra real junto ao rótulo, separar matiz e explicar efeito da edição|61955b3|
+kyu-expression|1|implementada|Campo para nova fala estreito e comandos em texto simples|Separar entrada e ação e adaptar comandos da prévia à largura|a4a5436|
+kyu-expression/p02|1|implementada|Ao editar uma fala filtrada ela sumia quando deixava de casar com o termo|Manter o índice em edição visível mesmo quando o texto muda|a4a5436|
+tool-due|1|implementada|Lembretes sucessivos pareciam um só e só a chave era acionável|Dividir obrigações e tornar a linha inteira acionável|a4a5436|
+tool-plan|1|implementada|Explicação isolada abaixo do status|Reunir frequência e condição do aviso em nota contextual|a4a5436|
+tool-frequent|1|implementada|Ausência de sugestões indistinta de erro|Desenhar estado inicial com orientação de uso e título para o conjunto preenchido|a4a5436|
+settings/06|1|implementada|A hora disputava espaço com o texto e os comandos exigiam precisão|Separar hora e descrição em tela estreita e habilitar toque em toda a linha de notificação|a4a5436|
+fixed-center/04|1|implementada|O registro com data futura ficava bloqueado sem explicação|Sinalizar formato inválido ou data futura junto ao campo e enfatizar valor em aberto|a4a5436|
