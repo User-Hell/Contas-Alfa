@@ -98,6 +98,47 @@ class MovementJourneyTest {
         check(invoice().remainingCents == before.remainingCents)
     }
 
+    @Test fun invoiceDecisions() {
+        enter("cards")
+        fun bill() = runBlocking {
+            val data = app.cardRepository.state.first()
+            data.invoice(data.cards.first { it.id == "primary" }, VisualScene.december)
+        }
+        val before = bill()
+        fun back() = find(hasText("Voltar") and hasClickAction()).assertIsDisplayed().performClick()
+        tap("Gerenciar fatura")
+        tap("Registrar pagamento antecipado")
+        find(hasText("Saldo após o pagamento")).assertIsDisplayed()
+        val field = hasText("Valor pago") and hasSetTextAction()
+        find(field).performScrollTo().performTextReplacement("99999,00")
+        find(hasText("Registrar pagamento") and hasClickAction()).assertIsNotEnabled()
+        find(field).performTextReplacement("20,00")
+        find(hasText(formatMoney(before.remainingCents - 2000))).performScrollTo().assertIsDisplayed()
+        capture("early")
+        back()
+        tap("Confirmar valor")
+        find(hasText("Compras lançadas")).assertIsDisplayed()
+        capture("bank")
+        back()
+        tap("Corrigir valor da fatura")
+        find(hasText("Total atual")).assertIsDisplayed()
+        capture("adjust")
+        find(hasContentDescription("Fechar painel")).performClick()
+        tap("Fechar e travar")
+        find(hasText("Após o fechamento")).assertIsDisplayed()
+        capture("lock")
+        find(hasClickAction() and hasText("Fechar e travar")).performClick()
+        ui.waitUntil(12000) { bill().locked }
+        tap("Gerenciar fatura")
+        tap("Reabrir fatura")
+        find(hasText("Após reabrir")).assertIsDisplayed()
+        capture("reopen")
+        find(hasClickAction() and hasText("Reabrir fatura")).performClick()
+        ui.waitUntil(12000) { !bill().locked }
+        check(bill().total == before.total && bill().payments == before.payments &&
+            bill().remainingCents == before.remainingCents)
+    }
+
     @Test fun settlement() {
         enter("cards")
         fun bill() = runBlocking {

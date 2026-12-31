@@ -132,3 +132,15 @@ fixed-center/p04|1|verificada|Correção mensal sem comparação direta e rascun
 fixed-center/p05|1|verificada|Reajuste sem identificação da primeira vigência acima da edição|Exibir mês efetivo e valor no resumo específico de reajuste|93cf44e|52980598936 compact-movement-revision mostra janeiro de 2027 e 110 antes dos campos de reajuste.
 fixed-center/p07|1|verificada|Confirmação genérica sem destaque do alcance da remoção|Exibir nome, mês e valor em aberto antes da confirmação|93cf44e|52980598936 compact-movement-remove identifica Internet Fibra, dezembro e 110 em aberto. Voltar cancelou a exclusão.
 cards/04/e02|1|implementada|Total, mínimo e outro valor não indicavam o efeito da escolha|Diferenciar quitação, saldo após o mínimo e digitação com prévia|b0e3f51|
+financial-goals|1|implementada|Título e percentuais disputavam espaço com Ver geral|Dar faixa própria ao nome e à ação, ligar o percentual ao progresso e separar totais mensais|a64acde|
+financial-goals/p01|1|implementada|Lista de nomes sem saldo antes de escolher a conta de retirada|Apresentar saldo disponível e progresso por meta com contexto da operação|a64acde|
+cards/p07|1|implementada|Estorno solto e de peso igual à edição|Agrupar data, valor e ações por movimento e diferenciar a ação destrutiva|12329c4|
+fixed-center/p06|1|implementada|Edição sem valor anterior e perda do rascunho ao voltar|Comparar registrado e proposto e restaurar data, parcial, nota e valor anteriores|12329c4|
+cards/05|1|implementada|Projeção distante do vencimento e do saldo de origem|Integrar saldo projetado ao quadro do cartão e explicar restrições no contexto|5460fac|
+cards/p01|1|implementada|O total recalculado ficava separado das compras|Comparar valor mínimo das compras e total atualizado no painel da competência|5460fac|
+cards/p02|1|implementada|Campos sem identificação do cartão e antecedência inválida ocultável|Identificar fatura e total e separar dados do banco e aviso com erros visíveis|5460fac|
+cards/p03|1|implementada|Cancelamento sem mês de corte claro|Exibir início neste mês, quantidade retirada e proteção de parcelas pagas em painel rolável|5460fac|
+cards/p04|1|implementada|Encerramento não explicitava a competência futura|Mostrar primeiro mês afetado e total a retirar, distinguindo parcelas protegidas|5460fac|
+cards/p10|1|implementada|Confirmação de trava sem separar impacto financeiro e regras de lançamento|Situar saldo e pagamentos antes de explicar o destino das compras e a restrição retroativa|5460fac|
+cards/p11|1|implementada|Reabertura sem indicar a posição financeira que será mantida|Destacar saldo em aberto e valor pago e identificar permanência das compras no destino|5460fac|
+financial-goals/p02|1|implementada|Arquivamento não explicava bloqueio por saldo|Apresentar saldo e objetivo com orientação de saldo zero antes da confirmação|5460fac|

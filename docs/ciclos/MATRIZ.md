@@ -7,7 +7,7 @@
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
 |emergency-reserve|Reserva|1/15|1/15|2|
-|financial-goals|Metas|0/15|0/15|1|
+|financial-goals|Metas|1/15|0/15|1|
 |fixed-center|Fixos|1/15|0/15|1|
 |fixed-realization-history|Histórico de recorrências|0/15|0/15|1|
 |fixed-subscriptions|Assinaturas|1/15|1/15|2|
@@ -46,7 +46,7 @@
 |cards/02|Editar cartão|1/15|0/15|1|
 |cards/03|Gerenciar fatura|1/15|1/15|2|
 |cards/04|Pagar fatura · Cartão|1/15|0/15|1|
-|cards/05|Pagamento antecipado|0/15|0/15|1|
+|cards/05|Pagamento antecipado|1/15|0/15|1|
 |cards/06|Parcelamentos|0/15|0/15|1|
 |cards/07|Antecipação de parcelas|1/15|0/15|1|
 |cards/08|Linha do tempo|0/15|0/15|1|
@@ -193,15 +193,17 @@
 |acquisition-history/p01|Filtros de aquisição|0/15|0/15|1|
 |calendar/p01|Filtros|0/15|0/15|1|
 |calendar/p02|Referência de abertura|0/15|0/15|1|
-|cards/p01|Confirmar valor|0/15|0/15|1|
-|cards/p02|Corrigir valor|0/15|0/15|1|
-|cards/p03|Cancelar parcelamento|0/15|0/15|1|
-|cards/p04|Encerrar parcelamento|0/15|0/15|1|
+|cards/p01|Confirmar valor|1/15|0/15|1|
+|cards/p02|Corrigir valor|1/15|0/15|1|
+|cards/p03|Cancelar parcelamento|1/15|0/15|1|
+|cards/p04|Encerrar parcelamento|1/15|0/15|1|
 |cards/p05|Fatura histórica|0/15|0/15|1|
 |cards/p06|Lançamentos da fatura|0/15|0/15|1|
-|cards/p07|Pagamentos e estornos|0/15|0/15|1|
+|cards/p07|Pagamentos e estornos|1/15|0/15|1|
 |cards/p08|Ajuste fino da cor|0/15|0/15|1|
 |cards/p09|Estorno de antecipação|0/15|0/15|1|
+|cards/p10|Fechar e travar fatura|1/15|0/15|1|
+|cards/p11|Reabrir fatura|1/15|0/15|1|
 |transactions/p01|Opções do lançamento|0/15|0/15|1|
 |transactions/p02|Excluir lançamento|0/15|0/15|1|
 |transactions/p03|Selecionar cartão na edição|0/15|0/15|1|
@@ -223,8 +225,8 @@
 |lists/p14|Opções avançadas|0/15|0/15|1|
 |lists/p15|Confirmar compra real|0/15|0/15|1|
 |lists/p16|Excluir simulação|0/15|0/15|1|
-|financial-goals/p01|Escolher meta|0/15|0/15|1|
-|financial-goals/p02|Arquivar meta|0/15|0/15|1|
+|financial-goals/p01|Escolher meta|1/15|0/15|1|
+|financial-goals/p02|Arquivar meta|1/15|0/15|1|
 |financial-goals/p03|Planejamento da meta|0/15|0/15|1|
 |goal-details/p01|Menu da meta|0/15|0/15|1|
 |goal-details/p02|Excluir foto|0/15|0/15|1|
@@ -241,7 +243,7 @@
 |fixed-center/p03|Editar assinatura|0/15|0/15|1|
 |fixed-center/p04|Editar valor do mês|1/15|1/15|2|
 |fixed-center/p05|Programar reajuste|1/15|1/15|2|
-|fixed-center/p06|Editar movimento|0/15|0/15|1|
+|fixed-center/p06|Editar movimento|1/15|0/15|1|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
 |planning/p01|Voltar aos registros|0/15|0/15|1|
