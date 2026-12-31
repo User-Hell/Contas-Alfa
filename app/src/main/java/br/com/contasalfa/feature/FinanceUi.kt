@@ -72,16 +72,18 @@ internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean 
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
                                 .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(index) },
                             shape = RoundedCornerShape(11.dp),
-                            color = if (active && enabled) colors.primaryContainer else Color.Transparent,
+                            color = if (active) colors.primary.copy(alpha = if (enabled) 1f else .18f) else Color.Transparent,
                             contentColor = when {
                                 !enabled -> colors.onSurface.copy(alpha = .40f)
-                                active -> colors.onPrimaryContainer
+                                active -> colors.onPrimary
                                 else -> colors.onSurfaceVariant
                             },
                         ) {
                             Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 3.dp, vertical = 5.dp),
                                 contentAlignment = Alignment.Center) {
-                                Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                                Text(label, style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                                    textAlign = TextAlign.Center)
                             }
                         }
                     }

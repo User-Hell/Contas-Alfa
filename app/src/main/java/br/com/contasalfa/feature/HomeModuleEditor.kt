@@ -98,11 +98,11 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
             }
         }
         HorizontalDivider()
-        Text("Densidade", style = MaterialTheme.typography.titleMedium)
+        FormLabel("Densidade", ArcanumLineIcons.Sliders)
         AlfaSegments(HomeDensity.entries.map { it.label }, display.density.ordinal) {
             displayDraft = display.copy(density = HomeDensity.entries[it]).encode()
         }
-        Text("Estilo dos limites", style = MaterialTheme.typography.titleMedium)
+        FormLabel("Estilo dos limites", ArcanumLineIcons.Gauge)
         HomeLimitStyle.entries.chunked(if(narrow)1 else 2).forEach { styles ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 styles.forEach { style ->
@@ -112,20 +112,19 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
                 }
             }
         }
-        Text("Prévia da organização", style = MaterialTheme.typography.titleMedium)
+        FormLabel("Prévia da organização", ArcanumLineIcons.List)
         val gap = when (display.density) {
             HomeDensity.COMPACT -> 4.dp
             HomeDensity.BALANCED -> 8.dp
             HomeDensity.SPACIOUS -> 12.dp
         }
+        if (narrow && order.any { it in display.halfWidth }) {
+            ReadingNote("A meia largura fica salva. Em telas estreitas ou com fonte ampliada, cada módulo ocupa uma linha.")
+        }
         HomeModuleGrid(order.filter { it in available }, display.halfWidth, gap) { module ->
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 if (module == HomeModule.LIMITS) LimitSample(display.limits)
-                else Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    repeat(if (module == HomeModule.AGENDA) 7 else 1) {
-                        Box(Modifier.weight(1f).height(7.dp).background(MaterialTheme.colorScheme.primary.copy(alpha=if(it==0).75f else .28f),MaterialTheme.shapes.small))
-                    }
-                }
+                else ModuleSample(module)
                 Text(if (module == HomeModule.LIMITS) "${module.label} · ${display.limits.label}" else module.label,
                     style = MaterialTheme.typography.labelMedium)
             }
@@ -152,6 +151,51 @@ private fun LimitSample(style: HomeLimitStyle) {
             HomeLimitStyle.BARS -> { bar(3, 6, 22); bar(3, 13, 14); bar(3, 20, 18) }
             HomeLimitStyle.SEGMENTS -> { bar(2, 13, 6); bar(11, 13, 15); bar(20, 13, 24) }
             HomeLimitStyle.COMPACT -> { drawCircle(ink, 3 * unit, Offset(5 * unit, 13 * unit)); bar(12, 13, 23) }
+        }
+    }
+}
+
+/** Silhuetas da composição, sem usar valores financeiros na prévia. */
+@Composable
+private fun ModuleSample(module: HomeModule) {
+    val ink = MaterialTheme.colorScheme.primary
+    val soft = ink.copy(alpha = .18f)
+    Canvas(Modifier.fillMaxWidth().height(32.dp)) {
+        val unit = 1.dp.toPx()
+        val radius = androidx.compose.ui.geometry.CornerRadius(3 * unit)
+        fun block(x: Float, top: Int, fraction: Float, height: Int, strong: Boolean = false) {
+            drawRoundRect(if (strong) ink else soft, Offset(size.width * x, top * unit),
+                androidx.compose.ui.geometry.Size(size.width * fraction, height * unit), radius)
+        }
+        when (module) {
+            HomeModule.INVOICE -> {
+                block(0f, 1, .35f, 30)
+                block(.04f, 7, .26f, 4, true)
+                block(.04f, 21, .10f, 4, true)
+                block(.41f, 5, .36f, 6, true)
+                block(.41f, 18, .59f, 8)
+            }
+            HomeModule.AGENDA -> repeat(14) { i ->
+                block((i % 7) / 7f, 1 + 17 * (i / 7), .125f, 13, i == 4)
+            }
+            HomeModule.OVERVIEW -> {
+                drawCircle(soft, 15 * unit, Offset(16 * unit, center.y))
+                drawCircle(ink, 8 * unit, Offset(16 * unit, center.y))
+                block(.34f, 6, .33f, 6, true)
+                block(.34f, 18, .63f, 8)
+            }
+            HomeModule.METRICS -> repeat(3) { i ->
+                block(i / 3f, 0, .30f, 32)
+                block(i / 3f + .04f, 7, .15f, 6, true)
+            }
+            HomeModule.DUE, HomeModule.RECENT -> repeat(2) { i ->
+                val y = 18 * i
+                if (module == HomeModule.DUE) block(0f, y, .15f, 14, true)
+                else drawCircle(ink, 5 * unit, Offset(6 * unit, (7 + y) * unit))
+                block(.20f, y + 4, if (i == 0) .44f else .33f, 6)
+                block(.77f, y + 4, .23f, 6, module == HomeModule.RECENT)
+            }
+            HomeModule.LIMITS -> Unit
         }
     }
 }
