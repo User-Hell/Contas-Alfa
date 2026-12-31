@@ -73,12 +73,22 @@ jobs:
             sleep 2
             adb shell am instrument -w -r -e structure disposable -e class br.com.contasalfa.data.RouteGalleryTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$1.txt"
             adb shell "run-as $pkg ls cache" | tr -d '\r' | grep '^rota-.*jpg$' | while read -r file; do
+              # Keep the full route suite, export only evidence under review by default.
+              case "$file" in
+                rota-cards.jpg|rota-emergency-reserve.jpg|rota-fixed-center.jpg|form-item12.jpg) ;;
+                *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
+              esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_$1-$file /"
             done
             grep -F 'OK (1 test)' "$1.txt" || return 1
             adb shell pm clear "$pkg" | grep -F Success || return 1
             adb shell am instrument -w -r -e structure disposable -e class br.com.contasalfa.data.FormJourneyTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "journey-$1.txt"
             adb shell "run-as $pkg ls cache" | tr -d '\r' | grep '^form-.*jpg$' | while read -r file; do
+              # Keep the full route suite, export only evidence under review by default.
+              case "$file" in
+                rota-cards.jpg|rota-emergency-reserve.jpg|rota-fixed-center.jpg|form-item12.jpg) ;;
+                *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
+              esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_$1-$file /"
             done
             if grep -F 'OK (1 test)' "journey-$1.txt"; then
@@ -89,6 +99,21 @@ jobs:
               return 1
             fi
           }
+          for scene in invoice reserve recurring; do
+            adb shell pm clear "$pkg" | grep -F Success
+            adb shell wm size 320x720
+            adb shell settings put system font_scale 1.3
+            sleep 2
+            adb shell am instrument -w -r -e structure disposable -e class "br.com.contasalfa.data.MovementJourneyTest#$scene" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "movement-$scene.txt"
+            adb shell "run-as $pkg ls cache" | tr -d '\r' | grep -E '^movement-[a-z-]+[.]jpg$' | while read -r file; do
+              adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_compact-$file /"
+            done || true
+            if ! grep -F 'OK (1 test)' "movement-$scene.txt"; then
+              line=$(grep -Eo 'MovementJourneyTest.kt:[0-9]+' "movement-$scene.txt" | sort -u | paste -sd, || true)
+              echo "::error title=Movimento $scene::Falha em ${line:-instrumentação}"
+              fail=1
+            fi
+          done
           gallery compact 320x720 1.3 || fail=1
           gallery standard 390x844 1.0 || fail=1
           adb shell pm clear "$pkg" | grep -F Success
