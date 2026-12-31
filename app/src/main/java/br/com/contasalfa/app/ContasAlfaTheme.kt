@@ -81,7 +81,11 @@ internal val referenceSwatches = listOf(
 private fun ReferenceSwatch.colors(dark: Boolean): LinhaColors {
     val background = if (dark) night else paper
     val surface = if (dark) nightCard else card
-    val ink = if (dark) Color(0xFFF5F6F8) else Color(0xFF14171F)
+    val ink = when {
+        !dark -> Color(0xFF14171F)
+        seed == CarbonAccent -> Color(0xFFE9ECF3)
+        else -> Color(0xFFF5F6F8)
+    }
     return LinhaColors(background, surface, if (dark) androidx.compose.ui.graphics.lerp(surface, ink, .11f) else rail,
         ink, androidx.compose.ui.graphics.lerp(ink, surface, .21f), if (dark) signal else accent)
 }
@@ -195,7 +199,8 @@ fun ContasAlfaTheme(dark: Boolean = true, seed: Int = DefaultAccent,
             colorScheme = scheme.copy(
                 onSurface = androidx.compose.ui.graphics.lerp(scheme.onSurface,scheme.surface,.055f),
                 onBackground = androidx.compose.ui.graphics.lerp(scheme.onBackground,scheme.background,.06f),
-                onSurfaceVariant = androidx.compose.ui.graphics.lerp(scheme.onSurface,scheme.surface,.27f)
+                onSurfaceVariant = if (dark && seed == CarbonAccent && overrides.isEmpty()) Color(0xFFAEB6C5)
+                    else androidx.compose.ui.graphics.lerp(scheme.onSurface,scheme.surface,.27f)
             ),
             typography = typography,
             shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = AlfaTokens.Pill,

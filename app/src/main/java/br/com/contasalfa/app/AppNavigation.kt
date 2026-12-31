@@ -122,22 +122,30 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
         ) {
             options.tabs.forEach { tab ->
                 val selected = tab == active
-                val tint = if(selected) readableOn(activeFill) else colors.onSurfaceVariant
+                val tint = if (selected) activeFill else colors.onSurfaceVariant
                 Column(
                     Modifier.weight(1f).heightIn(min = 52.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(if (selected) activeFill else androidx.compose.ui.graphics.Color.Transparent)
+
                         .then(if (preview) Modifier else Modifier.testTag("tab-${tab.route}"))
                         .semantics { contentDescription = tab.label }
                         .selectable(selected, enabled = !preview, role = Role.Tab, onClick = { onSelect(tab) })
                         .padding(horizontal = 2.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.icon, null, Modifier.size(20.dp), tint = tint)
+                    Box(
+                        Modifier.size(42.dp, 28.dp).background(
+                            if (selected) activeFill else androidx.compose.ui.graphics.Color.Transparent,
+                            RoundedCornerShape(12.dp)
+                        ), contentAlignment = Alignment.Center
+                    ) {
+                        Icon(tab.icon, null, Modifier.size(20.dp),
+                            tint = if (selected) readableOn(activeFill) else tint)
+                    }
                     if (options.labels) Text(if(narrow && tab==AppTab.SHOPPING)"Lista" else tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        fontSize = 10.5.sp, letterSpacing = 0.sp, maxLines = 1,
+                        fontSize = 11.sp, letterSpacing = 0.sp, maxLines = if (narrow) 2 else 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontWeight = FontWeight(if (selected) 600 else 500))
                 }

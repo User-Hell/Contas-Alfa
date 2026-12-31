@@ -46,23 +46,27 @@ internal fun SectionCard(modifier: Modifier = Modifier, content: @Composable Col
         shadowElevation = if (br.com.contasalfa.app.LocalAlfaDark.current) 0.dp else 2.dp,
         border = if (br.com.contasalfa.app.LocalAlfaDark.current) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.padding(if (compactTextSpace()) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val scope = this
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content(scope) }
+            }
+        }
     }
 }
 
 @Composable
 internal fun SectionHeading(title: String, icon: ImageVector, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!br.com.contasalfa.app.LocalLinha.current) Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (action != null) androidx.compose.material3.FilledTonalButton(onClick = onAction,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(action, style = MaterialTheme.typography.labelMedium)
+    if (action == null) {
+        PanelTitle(title, icon)
+    } else {
+        PanelTitle(title, icon) {
+            ContextAction(onClick = onAction,
+                modifier = if (compactTextSpace()) Modifier.fillMaxWidth() else Modifier,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                Text(action, style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

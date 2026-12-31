@@ -64,7 +64,8 @@ internal fun AmountLine(label:String,value:String,detail:String="",strong:Boolea
         }
     }
     @Composable fun Value() {
-        Text(value,style=if(strong)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+        val font = if (strong) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
+        Text(value,style=font.copy(fontFeatureSettings = "tnum"),
             color=ink,fontWeight=FontWeight.SemiBold)
     }
     if(compactTextSpace() || value.length>18) {
