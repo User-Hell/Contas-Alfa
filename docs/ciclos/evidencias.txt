@@ -56,3 +56,8 @@ transactions/01/e09|2|implementada|Diminuir com contador vazio selecionava o mí
 transactions/01/e10|1|implementada|Nome opcional sem vínculo com o destino|Orientar identificação futura no extrato|0e8d411|
 cards/10|1|implementada|Identificação da compra sem exemplo|Indicar nome de compra no campo com realce de foco|0e8d411|
 cards/10/e04|1|implementada|Parcelamento da compra no cartão exigia rolagem longa|Apresentar prazos em grade curta com opção personalizada|0e8d411|
+lists/02/e12|1|verificada|A revisão do produto com nome e loja longos era difícil de editar|Separar a identidade da revisão do título geral e reservar uma linha de valor por atributo com acesso de edição|379ec6f|52919912969 FormJourneyTest nas duas larguras acessou Nome na revisão, editou e salvou Luminária de mesa com loja e preço intactos, depois desfez. Verificação funcional do acesso por linha.
+transactions/01/e02|1|implementada|Valor zero deixava ação inativa sem motivo|Explicar zero e excesso sem modificar o limite financeiro|a4e24be|
+cards/01/e03|1|implementada|Tinta escura fixa e altura reduzida na prévia de cartão|Contraste pelo fundo e mais espaço para o nome na escala ampliada|a4e24be|
+registration-category|1|implementada|Nome reservado desabilitava avanço sem motivo|Dar exemplo e apontar nome reservado ao sair do campo|a4e24be|
+fixed-subscriptions/01/e03|1|implementada|Mensal e anual ocupavam duas linhas sem relação visual|Par de cartões selecionáveis de frequência com confirmação visual|a4e24be|

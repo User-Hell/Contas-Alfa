@@ -23,7 +23,7 @@
 |planning-limits|Limites|0/15|0/15|1|
 |planning-records|Registros do plano|0/15|0/15|1|
 |planning|Planejar|0/15|0/15|1|
-|registration-category|Nova categoria · Nome|0/15|0/15|1|
+|registration-category|Nova categoria · Nome|1/15|0/15|1|
 |settings|Ajustes|1/15|0/15|1|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
 |storage-settings|Armazenamento|0/15|0/15|1|
@@ -94,7 +94,7 @@
 |settings/06|Notificações|1/15|0/15|1|
 |tool-projection/01|Premissas de projeção|0/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
-|transactions/01/e02|Novo lançamento · Valor|0/15|0/15|1|
+|transactions/01/e02|Novo lançamento · Valor|1/15|0/15|1|
 |transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
 |transactions/01/e04|Novo lançamento · Data|1/15|0/15|1|
 |transactions/01/e05|Novo lançamento · Outra data|1/15|0/15|1|
@@ -116,7 +116,7 @@
 |cards/10/e06|Compra no cartão · Revisão|0/15|0/15|1|
 |cards/10/e07|Compra no cartão · Confirmação de sucesso|0/15|0/15|1|
 |cards/01/e02|Novo cartão · Limite total|0/15|0/15|1|
-|cards/01/e03|Novo cartão · Cor|0/15|0/15|1|
+|cards/01/e03|Novo cartão · Cor|1/15|0/15|1|
 |cards/01/e04|Novo cartão · Fechamento|0/15|0/15|1|
 |cards/01/e05|Novo cartão · Vencimento|0/15|0/15|1|
 |cards/01/e06|Novo cartão · Revisão|0/15|0/15|1|
@@ -135,7 +135,7 @@
 |lists/02/e09|Novo item · Link|1/15|0/15|1|
 |lists/02/e10|Novo item · Notas|1/15|0/15|1|
 |lists/02/e11|Novo item · Foto|1/15|0/15|1|
-|lists/02/e12|Novo item · Revisão|1/15|0/15|1|
+|lists/02/e12|Novo item · Revisão|1/15|1/15|2|
 |lists/02/e13|Novo item · Confirmação de sucesso|0/15|0/15|1|
 |financial-goals/01/e02|Nova meta · Valor|0/15|0/15|1|
 |financial-goals/01/e03|Nova meta · Prazo|0/15|0/15|1|
@@ -170,7 +170,7 @@
 |fixed-center/05/e05|Receita recorrente · Revisão|0/15|0/15|1|
 |fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|0/15|0/15|1|
 |fixed-subscriptions/01/e02|Nova assinatura · Valor|0/15|0/15|1|
-|fixed-subscriptions/01/e03|Nova assinatura · Cobrança|0/15|0/15|1|
+|fixed-subscriptions/01/e03|Nova assinatura · Cobrança|1/15|0/15|1|
 |fixed-subscriptions/01/e04|Nova assinatura · Vencimento|0/15|0/15|1|
 |fixed-subscriptions/01/e05|Nova assinatura · Pagamento|0/15|0/15|1|
 |fixed-subscriptions/01/e06|Nova assinatura · Revisão|0/15|0/15|1|
