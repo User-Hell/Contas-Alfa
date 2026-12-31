@@ -162,6 +162,27 @@ internal fun CalendarScreen(
                             contextError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                         1 -> {
+                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Column {
+                                    Text("Calendário financeiro", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                    if (view == 0 || projections) Text(
+                                        cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                ContextAction(modifier=Modifier.weight(1f),onClick = {
+                                    if (today in period) selectedDate = today.toString()
+                                    else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
+                                }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Hoje") }
+                                if (view == 0 || projections) {
+                                    ContextAction(modifier=Modifier.weight(1f),onClick = { editingFilters = true },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
+                                }
+                                }
+                            }
+                            if (view == 0) {
+                                AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
+                            }
                             if (habits) {
                                 if (shopping == null) Text("Histórico de aquisições indisponível.")
                                 else habitState.SaveableStateProvider("calendar-habits") {
@@ -252,35 +273,14 @@ internal fun CalendarScreen(
                                 }
                                 androidx.compose.material3.FilledTonalButton(onClick = { onOpenDay(day.date) }) { Text("Ver extrato do dia") }
                             }
-                            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Column {
-                                    Text("Calendário financeiro",color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
-                                    if (view == 0 || projections) Text(
-                                        cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
-                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                androidx.compose.material3.OutlinedButton(modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.extraSmall,onClick = {
-                                    if (today in period) selectedDate = today.toString()
-                                    else onMonthChange(br.com.contasalfa.finance.financialCompetence(today, period.startDay))
-                                }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Hoje") }
-                                if (view == 0 || projections) {
-                                    androidx.compose.material3.OutlinedButton(modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.extraSmall,onClick = { editingFilters = true },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { Text("Filtros") }
-                                }
-                                }
-                            }
-                            if (view == 0) {
-                                AlfaSegments(listOf("Mês", "Lista cronológica"), if (chronological) 1 else 0) { chronological = it == 1 }
-                            }
                                 if (view == 0 && !chronological) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        CalendarLegend("Entradas recebidas", AlfaTokens.Income)
-                                        CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary)
+                                    MetricGroup { slot ->
+                                        CalendarLegend("Entradas recebidas", AlfaTokens.Income, slot)
+                                        CalendarLegend("Pagamentos", MaterialTheme.colorScheme.primary, slot)
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary)
-                                        CalendarLegend("Atrasados", MaterialTheme.colorScheme.error)
+                                    MetricGroup { slot ->
+                                        CalendarLegend("Previstos", MaterialTheme.colorScheme.tertiary, slot)
+                                        CalendarLegend("Atrasados", MaterialTheme.colorScheme.error, slot)
                                     }
                                 }
                         }
@@ -368,9 +368,9 @@ private fun CalendarModePicker(selectedMode: Int, onSelect: (Int) -> Unit) {
                     val index = row * 2 + cell
                     val active = index == selectedMode
                     Surface(
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("calendar-mode-$index")
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("calendar-mode-$index")
                             .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) }),
-                        shape = br.com.contasalfa.app.AlfaTokens.Pill,
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = if (active) colors.primary else colors.surfaceContainerHigh,
                         contentColor = if (active) colors.onPrimary else colors.onSurface,
                         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
@@ -528,8 +528,8 @@ private fun CalendarCell(
 }
 
 @Composable
-internal fun CalendarLegend(label: String, color: androidx.compose.ui.graphics.Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun CalendarLegend(label: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(7.dp).background(color, CircleShape))
         Text(label, style = MaterialTheme.typography.labelSmall)
     }

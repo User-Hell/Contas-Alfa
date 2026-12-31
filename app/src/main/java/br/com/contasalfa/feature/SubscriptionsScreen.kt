@@ -69,8 +69,8 @@ internal fun SubscriptionsScreen(
                     when (index) {
                         0 -> {
                             SectionCard {
-                                PanelTitle("Assinaturas",br.com.contasalfa.app.ArcanumLineIcons.Repeat) {
-                                    androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
+                                PanelTitle("Custo recorrente",br.com.contasalfa.app.ArcanumLineIcons.Repeat) {
+                                    ContextAction(onClick = onHistory) { Text("Histórico") }
                                 }
                                 val monthly = active.sumOf { it.monthlyCents }
                                 val yearly = active.sumOf { it.annualCents }
@@ -140,7 +140,7 @@ internal fun SubscriptionsScreen(
                                     }
                                     if (expanded) {
                                         OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
-                                        androidx.compose.material3.FilledTonalButton(onClick = onHistory) { Text("Histórico") }
+                                        ContextAction(onClick = onHistory) { Text("Histórico") }
                                         item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
                                         if (item.endsBefore == null) ContextAction(enabled = !busy, onClick = { ending = item.id }) {
                                             Text("Encerrar assinatura")

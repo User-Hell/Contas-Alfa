@@ -1,8 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,13 +117,14 @@ internal fun FixedCenter(
                         1 -> {
                             val active = subscriptions.activeSubscriptions(month)
                             val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Button(onClick = { adding = true }) { Text("Nova recorrência") }
-                                androidx.compose.material3.FilledTonalButton(onClick = onSubscriptions) { Text("Assinaturas") }
-                                androidx.compose.material3.OutlinedButton(onClick = onLimits) { Text("Limites do mês") }
+                            androidx.compose.material3.Button(
+                                onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) { Text("Nova recorrência") }
+                            MetricGroup { slot ->
+                                ContextAction(onClick = onSubscriptions, modifier = slot) { Text("Assinaturas") }
+                                ContextAction(onClick = onLimits, modifier = slot) { Text("Limites do mês") }
                             }
-                            androidx.compose.material3.FilledTonalButton(onClick = { classic = !classic }) {
+                            ContextAction(onClick = { classic = !classic }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (classic) "Apresentação por data" else "Apresentação anterior")
                             }
                             if (active.isNotEmpty()) Text("$count · ${formatMoney(active.sumOf { it.monthlyCents })}/mês",
