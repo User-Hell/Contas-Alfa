@@ -75,3 +75,9 @@ transactions/01/e02|1|verificada|Valor zero deixava ação inativa sem motivo|Ex
 lists/02/e03|1|implementada|Coleções pareciam iguais e não indicavam conteúdo|Exibir símbolos e contagens reais por coleção junto da seleção|4af58fb|
 lists/p02|2|implementada|Após cancelar a criação o texto antigo reaparecia na próxima abertura|Focar ao abrir e descartar o nome ao cancelar explicitamente|4af58fb|
 lists/02/e12|2|implementada|Revisão de item sem preço reservava um título monetário em branco|Mostrar o nome como destaque na falta de preço|4af58fb|
+cards|2|implementada|A largura fixa cortava a borda direita no carrossel estreito|Limitar cada cartão ao espaço útil e acomodar nomes com duas linhas e limite abaixo|2c3507e|
+cards/01|1|implementada|Abrir opções avançadas apagava o nome digitado|Transferir os dados do cadastro sem salvar automaticamente|7e2044c|
+cards/04|1|implementada|A escolha da fatura mostrava somente o nome do cartão|Apresentar o saldo em aberto junto de cada cartão na seleção|7e2044c|
+fixed-center/01|1|implementada|Alternar para cadastro avançado apagava a identificação da conta|Entregar o nome e os valores preenchidos ao editor de recorrências|7e2044c|
+financial-goals/01|1|implementada|Ao trocar de editor a meta voltava em branco|Levar nome, alvo e prazo previamente preenchidos para a ficha avançada|7e2044c|
+planning-limits/01|1|implementada|A mudança para opções avançadas ignorava rascunho de categoria e valor|Usar as respostas na abertura da ficha sem mudar o limite vigente|7e2044c|

@@ -3,7 +3,7 @@
 |acquisition-history|Compras anteriores|0/15|0/15|1|
 |backup-settings|Backup|0/15|0/15|1|
 |calendar|Calendário|1/15|1/15|2|
-|cards|Cartões|1/15|1/15|2|
+|cards|Cartões|2/15|1/15|2|
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
 |emergency-reserve|Reserva|1/15|1/15|2|
@@ -42,10 +42,10 @@
 |calendar/01|Fluxo diário|0/15|0/15|1|
 |calendar/02|Hábitos|0/15|0/15|1|
 |calendar/03|Projeções do calendário|0/15|0/15|1|
-|cards/01|Novo cartão · Nome|0/15|0/15|1|
+|cards/01|Novo cartão · Nome|1/15|0/15|1|
 |cards/02|Editar cartão|1/15|0/15|1|
 |cards/03|Gerenciar fatura|0/15|0/15|1|
-|cards/04|Pagar fatura · Cartão|0/15|0/15|1|
+|cards/04|Pagar fatura · Cartão|1/15|0/15|1|
 |cards/05|Pagamento antecipado|0/15|0/15|1|
 |cards/06|Parcelamentos|0/15|0/15|1|
 |cards/07|Antecipação de parcelas|1/15|0/15|1|
@@ -59,7 +59,7 @@
 |lists/05|Revisão do carrinho|0/15|0/15|1|
 |lists/06|Simular compra|0/15|0/15|1|
 |lists/07|Condição de pagamento|0/15|0/15|1|
-|financial-goals/01|Nova meta · Nome|0/15|0/15|1|
+|financial-goals/01|Nova meta · Nome|1/15|0/15|1|
 |financial-goals/02|Editar meta|0/15|0/15|1|
 |financial-goals/03|Distribuir dinheiro|0/15|0/15|1|
 |financial-goals/04|Movimentar meta · Ação|0/15|0/15|1|
@@ -71,10 +71,10 @@
 |emergency-reserve/05|Movimentações da reserva|0/15|0/15|1|
 |emergency-reserve/06|Movimentar reserva · Ação|0/15|0/15|1|
 |planning/01|Ajustar plano · Entradas previstas|0/15|0/15|1|
-|planning-limits/01|Novo limite · Categoria|0/15|0/15|1|
+|planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
 |planning-limits/02|Editar limite|0/15|0/15|1|
 |planning-limits/03|Sugestões de categorias|0/15|0/15|1|
-|fixed-center/01|Nova conta fixa · Nome|0/15|0/15|1|
+|fixed-center/01|Nova conta fixa · Nome|1/15|0/15|1|
 |fixed-center/02|Editar recorrência|0/15|0/15|1|
 |fixed-center/03|Observação e aparência|1/15|0/15|1|
 |fixed-center/04|Realização e estorno|1/15|0/15|1|
