@@ -10,16 +10,16 @@ for route,*names in rows('fluxos.txt'):
     assert route in routes
     for i,name in enumerate(names,1):
         screens[f'{route}/{i:02}'] = name
-assert len(rows('criterios.txt')) == 30
+assert len(rows('criterios.txt')) == 15
 results = {}
 for screen,num,verdict,proof,reason in rows('evidencias.txt'):
-    assert screen in screens and 1 <= int(num) <= 30 and proof and reason
+    assert screen in screens and 1 <= int(num) <= 15 and proof and reason
     assert verdict in ('ok','pendente','corrigido','inaplicável')
     results[screen,int(num)] = verdict
 table = ['|ID|Tela ou fluxo|Inspecionadas|Resolvidas|Próxima aberta|','|---|---|---:|---:|---:|']
 for key,name in screens.items():
     done = [n for (k,n) in results if k == key]
-    missing = [n for n in range(1,31) if results.get((key,n)) not in ('ok','inaplicável')]
-    table.append(f"|{key}|{name}|{len(done)}/30|{30-len(missing)}/30|{min(missing,default='—')}|")
+    missing = [n for n in range(1,16) if results.get((key,n)) not in ('ok','inaplicável')]
+    table.append(f"|{key}|{name}|{len(done)}/15|{15-len(missing)}/15|{min(missing,default='—')}|")
 (root/'MATRIZ.md').write_text('\n'.join(table)+'\n')
-print(len(screens),'telas e fluxos;',len(results),'inspeções distintas de',30*len(screens))
+print(len(screens),'telas e fluxos;',len(results),'inspeções distintas de',15*len(screens))
