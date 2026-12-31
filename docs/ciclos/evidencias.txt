@@ -38,3 +38,21 @@ transactions|1|verificada|A identidade do extrato dependia da aba ativa|Agrupar 
 transactions/01/e09|1|verificada|A quantidade e o sufixo comprimiam o segundo controle|Centralizar valor e unidade entre alvos simétricos com superfície comum|379ec6f|52918475128 compact  form-expense09 mostra menos e mais simétricos, toque em Aumentar avançou para o nome e revisão.
 transactions/01/e11|1|verificada|Rótulo e valor dividiam duas colunas apertadas na revisão|Dar largura integral ao valor com legenda acima e ícone de edição por linha|379ec6f|52918475128 compact  form-expense11 mostra rótulo acima do valor com lápis por linha. Editar Pagamento para Pix removeu parcelas e salvar e desfazer passaram no repositório.
 fixed-subscriptions|1|verificada|O total repetia o título do destino|Nomear o painel por custo recorrente com acesso ao histórico|c015d93|52918475128 compact rota-fixed-subscriptions Painel Custo recorrente com Histórico em linha própria antes do valor e anel.
+lists/02|1|implementada|Nome sem indicação do que identificar|Exemplo de produto e contorno de foco no nome|5bfa726|
+lists/02/e02|1|implementada|Preço opcional parecia necessário para prosseguir|Informar como registrar um item ainda sem preço|5bfa726|
+lists/p02|1|implementada|Criar e selecionar espremido junto a Cancelar|Empilhar comandos em largura útil e diferenciar saída|5bfa726|
+lists/02/e04|1|implementada|Prioridades se diferenciavam só pelo rótulo|Escala crescente de três traços junto de cada nível|cb98cf6|
+lists/02/e05|1|implementada|Destinos com mesma aparência das etapas vizinhas|Par de seletores com carrinho e alvo para Compras e Desejos|5bfa726|
+lists/02/e06|1|implementada|Etapas de compra visualmente indistintas|Associar lista, carrinho e confirmação aos estados|5bfa726|
+lists/02/e07|1|implementada|Campo de categoria indistinto da coleção|Exemplo de categoria do produto em campo com realce de foco|5bfa726|
+lists/02/e08|1|implementada|Loja e URL com o mesmo placeholder|Orientar identificação por nome da loja ou site|5bfa726|
+lists/02/e09|1|implementada|Teclado textual comum ao digitar endereço|Teclado de URI e prefixo ilustrativo que não é gravado|5bfa726|
+lists/02/e10|1|implementada|Notas de 500 caracteres restritas a uma linha|Área de cinco linhas com contador e quebras de linha|5bfa726|
+lists/02/e11|1|implementada|Sem conferência da imagem antes da revisão|Prévia do JPEG com progresso e recuperação de leitura junto ao seletor|cb98cf6|
+transactions/01/e04|1|implementada|Datas relativas sem contexto do dia da semana|Associar Hoje e Ontem ao dia e mês da sessão|0e8d411|
+transactions/01/e05|1|implementada|Data impossível só bloqueava o próximo passo|Apontar o formato no campo e anunciar data inválida|0e8d411|
+transactions/01/e08|1|implementada|Seis opções curtas ocupavam seis linhas|Grade adaptativa de parcelas mantendo opção Outro|0e8d411|
+transactions/01/e09|2|implementada|Diminuir com contador vazio selecionava o mínimo|Desabilitar direção indisponível no início e nas duas extremidades|0e8d411|
+transactions/01/e10|1|implementada|Nome opcional sem vínculo com o destino|Orientar identificação futura no extrato|0e8d411|
+cards/10|1|implementada|Identificação da compra sem exemplo|Indicar nome de compra no campo com realce de foco|0e8d411|
+cards/10/e04|1|implementada|Parcelamento da compra no cartão exigia rolagem longa|Apresentar prazos em grade curta com opção personalizada|0e8d411|
