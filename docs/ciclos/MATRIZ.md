@@ -1,19 +1,19 @@
 |ID|Unidade|Implementadas|Verificadas|Próxima aberta|
 |---|---|---:|---:|---:|
-|acquisition-history|Compras anteriores|0/15|0/15|1|
-|backup-settings|Backup|0/15|0/15|1|
+|acquisition-history|Compras anteriores|1/15|0/15|1|
+|backup-settings|Backup|1/15|0/15|1|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
 |emergency-reserve|Reserva|1/15|1/15|2|
-|financial-goals|Metas|2/15|1/15|2|
+|financial-goals|Metas|2/15|2/15|3|
 |fixed-center|Fixos|2/15|2/15|3|
-|fixed-realization-history|Histórico de recorrências|0/15|0/15|1|
+|fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
 |fixed-subscriptions|Assinaturas|1/15|1/15|2|
 |general-simulator|Simulador|0/15|0/15|1|
 |goal-details|Detalhe de meta|1/15|1/15|2|
-|history|Histórico|0/15|0/15|1|
+|history|Histórico|1/15|1/15|2|
 |home|Início|1/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
 |lists|Compras|0/15|0/15|1|
@@ -26,19 +26,19 @@
 |registration-category|Nova categoria · Nome|1/15|0/15|1|
 |settings|Ajustes|1/15|0/15|1|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
-|storage-settings|Armazenamento|0/15|0/15|1|
+|storage-settings|Armazenamento|1/15|0/15|1|
 |tool-due|Vencimentos|1/15|0/15|1|
 |tool-frequent|Frequentes|1/15|0/15|1|
 |tool-plan|Alertas do plano|1/15|1/15|2|
 |tool-projection|Projeção|0/15|0/15|1|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
-|transactions|Extrato|1/15|1/15|2|
+|transactions|Extrato|2/15|2/15|3|
 |home/01|Editor Bento|0/15|0/15|1|
 |home/02|Editor de módulos|0/15|0/15|1|
-|transactions/01|Novo lançamento · Tipo|0/15|0/15|1|
+|transactions/01|Novo lançamento · Tipo|1/15|1/15|2|
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|1/15|0/15|1|
-|transactions/04|Filtros do extrato|0/15|0/15|1|
+|transactions/04|Filtros do extrato|1/15|1/15|2|
 |calendar/01|Fluxo diário|0/15|0/15|1|
 |calendar/02|Hábitos|0/15|0/15|1|
 |calendar/03|Projeções do calendário|0/15|0/15|1|
@@ -46,7 +46,7 @@
 |cards/02|Editar cartão|1/15|0/15|1|
 |cards/03|Gerenciar fatura|1/15|1/15|2|
 |cards/04|Pagar fatura · Cartão|2/15|2/15|3|
-|cards/05|Pagamento antecipado|1/15|0/15|1|
+|cards/05|Pagamento antecipado|1/15|1/15|2|
 |cards/06|Parcelamentos|0/15|0/15|1|
 |cards/07|Antecipação de parcelas|1/15|0/15|1|
 |cards/08|Linha do tempo|0/15|0/15|1|
@@ -98,23 +98,23 @@
 |transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
 |transactions/01/e04|Novo lançamento · Data|1/15|1/15|2|
 |transactions/01/e05|Novo lançamento · Outra data|1/15|1/15|2|
-|transactions/01/e06|Novo lançamento · Pagamento|0/15|0/15|1|
-|transactions/01/e07|Novo lançamento · Cartão|0/15|0/15|1|
+|transactions/01/e06|Novo lançamento · Pagamento|1/15|1/15|2|
+|transactions/01/e07|Novo lançamento · Cartão|1/15|1/15|2|
 |transactions/01/e08|Novo lançamento · Parcelas|1/15|1/15|2|
 |transactions/01/e09|Novo lançamento · Nº de parcelas|2/15|2/15|3|
 |transactions/01/e10|Novo lançamento · Nome|1/15|1/15|2|
-|transactions/01/e11|Novo lançamento · Revisão|1/15|1/15|2|
-|transactions/01/e12|Novo lançamento · Confirmação de sucesso|0/15|0/15|1|
-|transactions/02/e02|Imprevisto · Valor|0/15|0/15|1|
-|transactions/02/e03|Imprevisto · Origem|0/15|0/15|1|
-|transactions/02/e04|Imprevisto · Revisão|0/15|0/15|1|
-|transactions/02/e05|Imprevisto · Confirmação de sucesso|0/15|0/15|1|
+|transactions/01/e11|Novo lançamento · Revisão|2/15|2/15|3|
+|transactions/01/e12|Novo lançamento · Confirmação de sucesso|1/15|1/15|2|
+|transactions/02/e02|Imprevisto · Valor|1/15|1/15|2|
+|transactions/02/e03|Imprevisto · Origem|1/15|1/15|2|
+|transactions/02/e04|Imprevisto · Revisão|1/15|1/15|2|
+|transactions/02/e05|Imprevisto · Confirmação de sucesso|1/15|1/15|2|
 |cards/10/e02|Compra no cartão · Valor total|0/15|0/15|1|
-|cards/10/e03|Compra no cartão · Cartão|0/15|0/15|1|
+|cards/10/e03|Compra no cartão · Cartão|1/15|0/15|1|
 |cards/10/e04|Compra no cartão · Parcelas|1/15|0/15|1|
 |cards/10/e05|Compra no cartão · Nº de parcelas|0/15|0/15|1|
-|cards/10/e06|Compra no cartão · Revisão|0/15|0/15|1|
-|cards/10/e07|Compra no cartão · Confirmação de sucesso|0/15|0/15|1|
+|cards/10/e06|Compra no cartão · Revisão|1/15|0/15|1|
+|cards/10/e07|Compra no cartão · Confirmação de sucesso|1/15|0/15|1|
 |cards/01/e02|Novo cartão · Limite total|0/15|0/15|1|
 |cards/01/e03|Novo cartão · Cor|1/15|0/15|1|
 |cards/01/e04|Novo cartão · Fechamento|0/15|0/15|1|
@@ -190,11 +190,11 @@
 |home/p01|Seletor de layout|0/15|0/15|1|
 |home/p02|Configurar apresentação de limite|0/15|0/15|1|
 |home/p03|Disponibilidade para gastar|0/15|0/15|1|
-|acquisition-history/p01|Filtros de aquisição|0/15|0/15|1|
+|acquisition-history/p01|Filtros de aquisição|1/15|0/15|1|
 |calendar/p01|Filtros|0/15|0/15|1|
 |calendar/p02|Referência de abertura|0/15|0/15|1|
-|cards/p01|Confirmar valor|1/15|0/15|1|
-|cards/p02|Corrigir valor|1/15|0/15|1|
+|cards/p01|Confirmar valor|1/15|1/15|2|
+|cards/p02|Corrigir valor|1/15|1/15|2|
 |cards/p03|Cancelar parcelamento|1/15|0/15|1|
 |cards/p04|Encerrar parcelamento|1/15|0/15|1|
 |cards/p05|Fatura histórica|0/15|0/15|1|
@@ -202,12 +202,12 @@
 |cards/p07|Pagamentos e estornos|1/15|0/15|1|
 |cards/p08|Ajuste fino da cor|0/15|0/15|1|
 |cards/p09|Estorno de antecipação|0/15|0/15|1|
-|cards/p10|Fechar e travar fatura|1/15|0/15|1|
-|cards/p11|Reabrir fatura|1/15|0/15|1|
-|transactions/p01|Opções do lançamento|0/15|0/15|1|
-|transactions/p02|Excluir lançamento|0/15|0/15|1|
-|transactions/p03|Selecionar cartão na edição|0/15|0/15|1|
-|transactions/p04|Selecionar quantidade na edição|0/15|0/15|1|
+|cards/p10|Fechar e travar fatura|1/15|1/15|2|
+|cards/p11|Reabrir fatura|1/15|1/15|2|
+|transactions/p01|Opções do lançamento|1/15|0/15|1|
+|transactions/p02|Excluir lançamento|1/15|1/15|2|
+|transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
+|transactions/p04|Selecionar quantidade na edição|1/15|0/15|1|
 |transactions/p05|Data do lançamento|0/15|0/15|1|
 |lists/p01|Filtros e ordenação|0/15|0/15|1|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
@@ -266,16 +266,16 @@
 |tool-due/p01|Antecedência|0/15|0/15|1|
 |tool-due/p02|Antecedência individual|0/15|0/15|1|
 |tool-projection/p01|Margens do corredor|0/15|0/15|1|
-|backup-settings/p01|Histórico de backup|0/15|0/15|1|
-|backup-settings/p02|Retenção automática|0/15|0/15|1|
-|backup-settings/p03|Restaurar backup|0/15|0/15|1|
-|storage-settings/p01|Limpar cache|0/15|0/15|1|
-|storage-settings/p02|Restaurar preferências|0/15|0/15|1|
-|storage-settings/p03|Apagar finanças e cenários|0/15|0/15|1|
-|storage-settings/p04|Confirmar apagar finanças|0/15|0/15|1|
-|storage-settings/p05|Redefinir dados locais|0/15|0/15|1|
-|storage-settings/p06|Confirmar redefinição local|0/15|0/15|1|
-|storage-settings/p07|Diagnóstico local|0/15|0/15|1|
+|backup-settings/p01|Histórico de backup|1/15|0/15|1|
+|backup-settings/p02|Retenção automática|1/15|0/15|1|
+|backup-settings/p03|Restaurar backup|1/15|0/15|1|
+|storage-settings/p01|Limpar cache|1/15|0/15|1|
+|storage-settings/p02|Restaurar preferências|1/15|0/15|1|
+|storage-settings/p03|Apagar finanças e cenários|1/15|0/15|1|
+|storage-settings/p04|Confirmar apagar finanças|1/15|0/15|1|
+|storage-settings/p05|Redefinir dados locais|1/15|0/15|1|
+|storage-settings/p06|Confirmar redefinição local|1/15|0/15|1|
+|storage-settings/p07|Diagnóstico local|1/15|0/15|1|
 |kyu-expression/p01|Adicionar fala|0/15|0/15|1|
 |kyu-expression/p02|Editar fala|1/15|0/15|1|
 |kyu-expression/p03|Trocar de expressão|0/15|0/15|1|
