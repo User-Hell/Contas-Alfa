@@ -395,46 +395,35 @@ internal fun PlanningScreen(
                 }
                 val effective = budgetLimit
                 val used = budgetUsed
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(selectedLimit?.name ?: "Limite total", style = MaterialTheme.typography.labelSmall)
-                        Text(effective?.let(::formatMoney) ?: "Sem limite", style = MaterialTheme.typography.headlineSmall)
-                        Text("Utilizado: ${formatMoney(used)}")
-                        if (effective != null) {
-                            val remaining = effective - used
-                            Text(if (remaining < 0) "Excedido: ${formatMoney(-remaining)}"
-                                else "Restante: ${formatMoney(remaining)}",
-                                color = if (remaining < 0) colors.error else colors.onSurfaceVariant)
+                val surfaceColor = if (beyondBudget) colors.errorContainer else colors.surfaceContainerLow
+                val emphasis = br.com.contasalfa.app.readableRoleColor(if (beyondBudget) colors.error else colors.primary, surfaceColor)
+                Text(selectedLimit?.name ?: "Limite total", style = MaterialTheme.typography.labelLarge)
+                Text(effective?.let(::formatMoney) ?: "Sem limite", style = MaterialTheme.typography.titleLarge)
+                if (effective != null && effective > 0L) {
+                    val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
+                    val free = (effective - segments.sumOf { it.second.cents }).coerceAtLeast(0L)
+                    Row(Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(8.dp)),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        segments.forEach { (limit, spending) ->
+                            if (spending.cents > 0L) Box(Modifier.fillMaxHeight().weight(spending.cents.toFloat())
+                                .background(if (selectedLimit != null && used > effective) colors.error else categoryColor(limit.name))
+                                .clickable(onClickLabel = limit.name) { select(limit.name) })
                         }
-                        if (selectedLimit != null) {
-                            androidx.compose.material3.FilledTonalButton(onClick = { selectedLimitName = null }) { Text("Ver geral") }
-                            androidx.compose.material3.FilledTonalButton(onClick = { editing = selectedLimit.name }) { Text("Ajustar") }
-                        }
+                        if (free > 0L) Box(Modifier.fillMaxHeight().weight(free.toFloat()).background(colors.outlineVariant))
                     }
-                    if (effective != null && effective > 0) {
-                        val segments = if (selectedUsage != null) listOf(selectedUsage) else categoryUsage
-                        val plotted = segments.sumOf { it.second.cents }
-                        val free = (effective - plotted).coerceAtLeast(0L)
-                        Surface(shape = RoundedCornerShape(20.dp), color = colors.background,
-                            border = BorderStroke(1.dp, colors.outlineVariant)) {
-                            Column(Modifier.width(96.dp).padding(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                Column(Modifier.fillMaxWidth().height(146.dp).clip(RoundedCornerShape(12.dp)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    if (free > 0) Box(Modifier.fillMaxWidth().weight(free.toFloat())
-                                        .background(br.com.contasalfa.app.incomeAccent().copy(alpha = .55f)))
-                                    segments.asReversed().forEach { (limit, spending) ->
-                                        if (spending.cents > 0) Box(Modifier.fillMaxWidth().weight(spending.cents.toFloat()).clip(RoundedCornerShape(6.dp))
-                                            .background(if (selectedLimit != null && used > effective) colors.error
-                                                else categoryColor(limit.name))
-                                            .clickable(onClickLabel = limit.name) { select(limit.name) })
-                                    }
-                                }
-                                Text("${(limitUsageRatio(used, effective) * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
+                }
+                Text("Utilizado: ${formatMoney(used)}", style = MaterialTheme.typography.bodyMedium)
+                if (effective != null) {
+                    val remaining = effective - used
+                    Text(if (remaining < 0) "Excedido: ${formatMoney(-remaining)}" else "Restante: ${formatMoney(remaining)}",
+                        color = emphasis, style = MaterialTheme.typography.titleSmall)
+                    if (effective > 0L) Text("${(limitUsageRatio(used, effective) * 100).toInt()}% do limite",
+                        style = MaterialTheme.typography.labelMedium)
+                }
+                if (selectedLimit != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ContextAction(onClick = { selectedLimitName = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Ver geral") }
+                    androidx.compose.material3.Button(onClick = { editing = selectedLimit.name },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Ajustar") }
                 }
                 if (categoryUsage.isNotEmpty()) {
                     HorizontalDivider(color = colors.outlineVariant)
@@ -502,7 +491,8 @@ internal fun PlanningScreen(
                         }
                     }
                 }
-                categoryUsage.chunked(2).forEach { row ->
+                val columns = if (compactTextSpace()) 1 else 2
+                categoryUsage.chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (limit, spending) ->
                             val active = selectedLimitName == limit.name
@@ -547,19 +537,14 @@ internal fun PlanningScreen(
                                             }
                                         }
                                     }
-                                    Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelLarge)
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-                                            CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
-                                                modifier = Modifier.fillMaxSize(), color = tint, strokeWidth = 5.dp)
-                                            Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            Text(formatMoney(remaining), style = MaterialTheme.typography.labelMedium, color = tint)
-                                            Text(if (remaining < 0) "Excedido" else "Restante", style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
+                                    Text(limit.name, style = MaterialTheme.typography.titleSmall)
+                                    val tile = if (remaining < 0) colors.errorContainer else colors.surfaceContainer
+                                    val ink = br.com.contasalfa.app.readableRoleColor(tint, tile)
+                                    androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(6.dp), color = ink, trackColor = colors.outlineVariant)
+                                    Text("${(fraction * 100).toInt()}% utilizado", style = MaterialTheme.typography.labelSmall)
+                                    Text(if (remaining < 0) "Excedido" else "Restante", style = MaterialTheme.typography.labelMedium)
+                                    Text(formatMoney(remaining), style = MaterialTheme.typography.titleSmall, color = ink)
                                     if (remaining >= 0 && limitPresentation[limitCategoryKey(limit.name)]?.warns(spending.cents, limit.cents) == true) {
                                         Text("Faixa de atenção", style = MaterialTheme.typography.labelSmall)
                                     }
@@ -568,7 +553,7 @@ internal fun PlanningScreen(
                                 }
                             }
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                        if (columns == 2 && row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
                 selectedUsage?.let { (limit, spending) ->
@@ -589,15 +574,17 @@ internal fun PlanningScreen(
     }
     removingLimit?.let { name ->
         limits.firstOrNull { it.name == name }?.let { limit ->
-            AlertDialog(onDismissRequest = { if (!saving) removingLimit = null }, title = { Text("Remover limite?") },
+            ArcanumSheet(onDismissRequest = { if (!saving) removingLimit = null }, title = { Text("Remover limite?") },
                 text = {
-                    Column {
-                        Text("Remover o limite de ${limit.name}. Os lançamentos da categoria serão preservados.")
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MovementPanel(limit.name, br.com.contasalfa.app.ArcanumLineIcons.Gauge,
+                            listOf("Competência" to monthLabel(month)), "Limite atual" to formatMoney(limit.cents))
+                        ReadingNote("Os lançamentos da categoria serão preservados.", warning = true)
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
                 },
                 confirmButton = {
-                    ContextAction(enabled = !saving, onClick = {
+                    SheetButton(enabled = !saving, destructive = true, onClick = {
                         onSaveLimit(CategoryLimitChange(limit.name, limit.name, null, limit.symbol, limit.recurring)) {
                             removingLimit = null
                         }
@@ -677,7 +664,7 @@ private fun CopyLimitsDialog(
         onDismissRequest = { if (!saving) onClose() },
         title = { Text("Reaproveitar limites") },
         text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     if (candidates.isEmpty()) "Todos os limites de ${monthLabel(source).lowercase()} já foram configurados."
                     else "Escolha quais categorias de ${monthLabel(source).lowercase()} quer adicionar ao mês em exibição.",
@@ -695,8 +682,11 @@ private fun CopyLimitsDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Checkbox(checked, onCheckedChange = null, enabled = !saving)
-                        Text(limit.name, Modifier.weight(1f))
-                        Text(formatMoney(limit.cents))
+                        Column(Modifier.weight(1f)) {
+                            Text(limit.name, style = MaterialTheme.typography.titleSmall)
+                            Text(formatMoney(limit.cents), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

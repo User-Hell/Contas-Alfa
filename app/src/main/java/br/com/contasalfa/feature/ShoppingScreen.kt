@@ -731,6 +731,19 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }),
             ),
             close = { editorId = null; createdProductId = null },
+            reviewPanel = { values ->
+                val price = values[1].toLongOrNull()
+                MovementPanel(values[0].trim(), br.com.contasalfa.app.ArcanumLineIcons.Cart,
+                    listOf("Destino" to ListKind.valueOf(values[4]).label, "Etapa" to ListStatus.valueOf(values[5]).label),
+                    "Preço" to (price?.let(::formatMoney) ?: "Sem preço"))
+                if (price == null) ReadingNote("O item fica fora do total até receber um preço.")
+                else if (values[5] == ListStatus.BOUGHT.name) ReadingNote("A seguir, revise a compra antes de confirmar.")
+            },
+            receiptPanel = { values ->
+                MovementPanel(values[0].trim(), br.com.contasalfa.app.ArcanumLineIcons.Check,
+                    listOf("Lista" to ListKind.valueOf(values[4]).label, "Etapa" to ListStatus.valueOf(values[5]).label),
+                    "Preço" to (values[1].toLongOrNull()?.let(::formatMoney) ?: "Sem preço"))
+            },
             save = { values, complete ->
                 val reviewPurchase = values[5] == ListStatus.BOUGHT.name && values[1].toLongOrNull() != null
                 update({

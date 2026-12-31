@@ -89,9 +89,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection, horizonPage
         val active = periods.firstOrNull { it.month.toString() == expanded }
             ?: periods.firstOrNull { it.freeMarginCents != null }
         val editable = active ?: originals.firstOrNull { it.budget != null }
-        if (editable?.budget != null) androidx.compose.material3.FilledTonalButton(onClick = { editMonth = editable.month.toString() }) {
-            Text("Premissas da projeção")
-        }
+        if (editable?.budget != null) ArcanumActionRow("Premissas da projeção") { editMonth = editable.month.toString() }
         if (assumptionMonth != null && changes.isNotEmpty()) {
             Text("Hipóteses locais · ${monthLabel(java.time.YearMonth.parse(checkNotNull(assumptionMonth)))}",
                 style = MaterialTheme.typography.bodySmall)
@@ -292,8 +290,11 @@ private fun ProjectionMarginChart(
     val colors = MaterialTheme.colorScheme
     val positive = incomeAccent()
     val scale = margins.filterNotNull().maxOf { kotlin.math.abs(it.toDouble()) }.coerceAtLeast(1.0)
-    Text("Margem livre prevista", style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    Text("Margem livre prevista", style = MaterialTheme.typography.titleSmall)
+    val hasLoss = margins.any { it != null && it < 0L }
+    val hasGain = margins.any { it != null && it >= 0L }
+    val fit = periods.size <= 3
+    Row(if (fit) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         periods.zip(margins).forEach { (period, margin) ->
             val id = period.month.toString()
@@ -301,25 +302,27 @@ private fun ProjectionMarginChart(
             val amount = margin?.let(::formatMoney) ?: "Sem dados"
             val barHeight = (48 * kotlin.math.abs(margin?.toDouble() ?: 0.0) / scale).toFloat().dp
             Column(
-                Modifier.width(52.dp).clickable(enabled = margin != null) { onSelect(id) }.semantics {
+                (if (fit) Modifier.weight(1f) else Modifier.width(52.dp)).clickable(enabled = margin != null) { onSelect(id) }.semantics {
                     contentDescription = "$label · $amount"
                     selected = id == selectedMonth
                 },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
+                if (hasGain) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
                     if (margin != null && margin >= 0L) {
                         Box(Modifier.width(18.dp).height(if (margin == 0L) 2.dp else barHeight)
                             .background(if (id == selectedMonth) colors.primary else positive))
                     }
                 }
                 HorizontalDivider(Modifier.fillMaxWidth())
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.TopCenter) {
+                if (hasLoss) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.TopCenter) {
                     if (margin != null && margin < 0L) {
                         Box(Modifier.width(18.dp).height(barHeight).background(colors.error))
                     }
                 }
-                Text(label.take(3), style = MaterialTheme.typography.labelSmall)
+                Text(label.take(3), style = MaterialTheme.typography.labelSmall,
+                    color = if (id == selectedMonth) colors.primary else colors.onSurfaceVariant)
+                if (margin == null) Text("—", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -605,15 +608,26 @@ private fun ProjectionCorridor(
         onDismissRequest = { editing = false },
         title = { Text("Margens do corredor") },
         text = {
-            OutlinedTextField(draftSaving, { draftSaving = it }, label = { Text("Economia no cotidiano") }, singleLine = true)
-            OutlinedTextField(draftReserve, { draftReserve = it }, label = { Text("Imprevistos mensais") }, singleLine = true)
-            Text("Estas margens valem apenas para a comparação. A economia respeita o valor planejado para o cotidiano.")
+            FormLabel("Cenário favorável", br.com.contasalfa.app.ArcanumLineIcons.Trend)
+            ProjectionInput(draftSaving, "Economia no cotidiano") { draftSaving = it }
+            FormLabel("Cenário adverso", br.com.contasalfa.app.ArcanumLineIcons.Shield)
+            ProjectionInput(draftReserve, "Imprevistos mensais") { draftReserve = it }
+            ReadingNote("Estas margens valem apenas para a comparação. A economia respeita o valor planejado para o cotidiano.")
         },
         confirmButton = {
             SheetButton(enabled = projectionMarginInput(draftSaving) != null && projectionMarginInput(draftReserve) != null,
                 onClick = { saving = draftSaving; reserve = draftReserve; editing = false }) { Text("Aplicar margens") }
         },
     )
+}
+
+@Composable
+private fun ProjectionInput(value: String, label: String, change: (String) -> Unit) {
+    val invalid = projectionMarginInput(value) == null && value.isNotBlank()
+    OutlinedTextField(value, change, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
+        prefix = { Text("R$") }, singleLine = true, isError = invalid,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+    if (invalid) ReadingNote("Informe zero ou um valor positivo.", warning = true)
 }
 
 private fun projectionMarginInput(input: String): Long? =
@@ -640,7 +654,14 @@ private fun ProjectionAssumptionsSheet(
         onDismissRequest = onDismiss,
         title = { Text("Premissas da projeção") },
         text = {
-            Text(monthLabel(original.month), style = MaterialTheme.typography.titleSmall)
+            val changes = fields.filter { enabled[it.ordinal] }.mapNotNull { field ->
+                projectionMarginInput(inputs[field.ordinal])?.let { field to it }
+            }.toMap()
+            val complete = changes.size == enabled.count { it }
+            val simulated = if (complete) original.withAssumptions(changes).freeMarginCents else null
+            MovementPanel(monthLabel(original.month), br.com.contasalfa.app.ArcanumLineIcons.Trend,
+                listOf("Margem original" to (original.freeMarginCents?.let(::formatMoney) ?: "Sem base")),
+                "Margem simulada" to (simulated?.let(::formatMoney) ?: if (complete) "Sem base" else "Confira os valores"))
             fields.forEach { kind ->
                 val index = kind.ordinal
                 val amount = original.assumptionAmount(kind)
@@ -655,9 +676,9 @@ private fun ProjectionAssumptionsSheet(
                             enabled = ArrayList(enabled).apply { set(index, value) }
                         }, Modifier.semantics { contentDescription = "Ajustar ${labels[index]}" })
                     }
-                    if (enabled[index]) OutlinedTextField(inputs[index], { value ->
+                    if (enabled[index]) ProjectionInput(inputs[index], "Valor hipotético") { value ->
                         inputs = ArrayList(inputs).apply { set(index, value) }
-                    }, label = { Text("Valor hipotético") }, singleLine = true)
+                    }
                 }
             }
             Text("Aplicar altera só esta competência na projeção. Os registros reais e a agenda de parcelas permanecem intactos.")
