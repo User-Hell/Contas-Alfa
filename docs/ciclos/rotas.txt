@@ -1,0 +1,33 @@
+acquisition-history|Compras anteriores
+backup-settings|Backup
+calendar|Calendário
+cards|Cartões
+chart-preview|Gráficos
+edit-monthly-plan|Ajustar plano
+emergency-reserve|Reserva
+financial-goals|Metas
+fixed-center|Fixos
+fixed-realization-history|Histórico de recorrências
+fixed-subscriptions|Assinaturas
+general-simulator|Simulador
+goal-details|Detalhe de meta
+history|Histórico
+home|Início
+kyu-expression|Expressão do Kyu
+lists|Compras
+monthly-diagnostics|Diagnóstico
+monthly-overview|Visão mensal
+navigation-settings|Navegação
+planning-limits|Limites
+planning-records|Registros do plano
+planning|Planejar
+registration-category|Cadastro de categoria
+settings|Ajustes
+spending-analysis|Análise de gastos
+storage-settings|Armazenamento
+tool-due|Vencimentos
+tool-frequent|Frequentes
+tool-plan|Alertas do plano
+tool-projection|Projeção
+transaction-detail-list|Movimentações detalhadas
+transactions|Extrato

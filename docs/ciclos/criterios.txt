@@ -1,0 +1,30 @@
+Destino e identidade da tela ao abrir
+Conteúdo preenchido com dados conhecidos
+Hierarquia de título, valor, legenda e ação
+Leitura em 320 dp e fonte a 130%
+Leitura em 390 dp e fonte padrão
+Paleta clara e contraste semântico
+Paleta escura e contraste semântico
+Alvos de toque e distância entre ações
+Acessibilidade, nomes e seleção anunciada
+Rolagem até último item e insets
+Foco, teclado e acionamento sem teclado
+Entrada pelo caminho principal
+Entrada por atalho ou retomada
+Estado inicial sem dados
+Estado de carregamento e transição
+Falha e recuperação
+Ação primária e efeito observado
+Ações secundárias e ordem
+Criação ou início de operação
+Edição ou alteração de seleção
+Exclusão, reversão ou saída sem perda
+Cancelamento e retorno
+Validação de limites e entradas inválidas
+Nomes extensos e valores extremos
+Toques repetidos e operação em curso
+Persistência após recriação
+Dados e preferências após reabrir
+Integração financeira e ausência de efeitos indevidos
+Navegação de saída e atualização do destino
+Revalidação integrada da tela e pendências
