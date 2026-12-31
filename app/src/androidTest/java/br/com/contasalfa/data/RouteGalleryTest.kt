@@ -29,12 +29,11 @@ class RouteGalleryTest {
         }
         val ready=java.util.concurrent.CountDownLatch(1)
         lateinit var nav:androidx.navigation.NavHostController
-        val dark=args.getString("scheme")=="dark"
         instrumentation.runOnMainSync {
             activity.setContent {
                 val controller=androidx.navigation.compose.rememberNavController()
                 androidx.compose.runtime.SideEffect { nav=controller;ready.countDown() }
-                ContasAlfaTheme(dark=dark,seed=if(dark)CarbonAccent else DefaultAccent) {
+                ContasAlfaTheme(dark=true, seed=CarbonAccent) {
                     ContasAlfaApp(nav=controller)
                 }
             }

@@ -1,24 +1,13 @@
-home|Organizar Bento|Agenda da Home|Limites na Home|Saldo disponível|Detalhes da fatura mensal
-transactions|Novo lançamento|Imprevisto|Editar lançamento|Filtros de extrato|Ações de lançamento|Excluir lançamento|Escolher cartão|Escolher parcelas|Categoria do lançamento
-calendar|Filtros do calendário|Saldo de referência|Fluxo diário|Hábitos|Projeções|Dia e eventos
-cards|Novo cartão|Editar cartão|Detalhe de fatura|Gerenciar fatura|Confirmar valor|Corrigir valor|Pagamento antecipado|Pagamento e estorno|Fechar e reabrir|Parcelas|Antecipação de parcelas|Encerrar ou cancelar|Histórico anual|Composição por mês
-lists|Ficha de produto|Cadastrar produto|Editar produto|Filtros da loja|Ordenação|Coleções|Excluir coleção|Remover foto|Compartilhar|Carrinho|Revisão de pagamento|Confirmação à vista|Simular compra|Cenários de compra|Excluir simulação
-acquisition-history|Filtros de aquisição
-financial-goals|Cadastrar meta|Editar meta|Escolher meta|Distribuir dinheiro|Movimento da meta|Histórico de metas|Ações da meta
-goal-details|Simulador da meta|Remover foto da meta
-emergency-reserve|Criar reserva|Editar reserva|Objetivo|Custos essenciais|Plano de recomposição|Encerrar recomposição|Movimentações da reserva|Detalhe de movimento|Aporte e retirada
-planning|Assistente de percentuais|Restaurar plano|Comparação de planos|Poupança|Configurar semana|Excluir semana
-planning-limits|Sugestões de limites|Editar limite|Copiar limites|Remover limite|Apresentação dos limites
-planning-records|Registro de compromisso|Detalhes do compromisso
-fixed-center|Nova recorrência|Editar recorrência|Filtros de recorrência|Nota e aparência|Realização e estorno
-fixed-subscriptions|Cadastro de assinatura|Encerrar assinatura
-monthly-overview|Disponibilidade para gastar|Personalizar módulos
-monthly-diagnostics|Revisão de alerta|Sensibilidade de diagnóstico
-spending-analysis|Acumulado de gastos|Ritmo semanal
-general-simulator|Criar cenário|Editar cenário|Hipótese de compra|Hipótese de antecipação|Hipótese de renda|Resumo de cenário|Excluir cenário|Excluir hipótese
-history|Fechamento mensal|Detalhe do mês
-settings|Menu Ferramentas|Aparência|Ícones|Mês financeiro|Preferências Kyu|Notificações|Demonstração
-backup-settings|Histórico de backup|Retenção de cópias|Conferência de restauração
-storage-settings|Limpar cache|Redefinir dados|Diagnóstico local
-tool-projection|Detalhes do mês projetado|Premissas|Editar poupança projetada
-tool-due|Antecedência|Horário de lembrete
+home|Editor Bento|Editor de módulos
+transactions|Novo lançamento|Imprevisto|Editar lançamento|Filtros do extrato
+calendar|Fluxo diário|Hábitos|Projeções do calendário
+cards|Novo cartão|Editar cartão|Gerenciar fatura|Pagar fatura|Pagamento antecipado|Parcelamentos|Antecipação de parcelas|Linha do tempo|Histórico de faturas
+lists|Ficha do produto|Novo produto|Editar produto|Gerenciar coleções|Revisão do carrinho|Simular compra|Condição de pagamento
+financial-goals|Nova meta|Editar meta|Distribuir dinheiro|Movimentar meta|Histórico de metas
+emergency-reserve|Cadastro e edição da reserva|Objetivo de proteção|Custos essenciais|Plano de recomposição|Movimentações da reserva|Movimentar reserva
+planning|Assistente de percentuais
+planning-limits|Novo limite|Editar limite|Sugestões de categorias
+fixed-center|Cadastro de recorrência e assinatura|Editar recorrência|Observação e aparência|Realização e estorno
+general-simulator|Novo cenário|Detalhe do cenário|Nova hipótese|Editar hipótese|Compra simulada|Antecipação simulada|Fonte de renda simulada
+settings|Menu Ferramentas|Aparência|Preferências gerais|Central do Kyu|Layout da Home|Notificações
+tool-projection|Premissas de projeção

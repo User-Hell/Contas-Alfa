@@ -3,8 +3,8 @@ Conteúdo preenchido com dados conhecidos
 Hierarquia de título, valor, legenda e ação
 Leitura em 320 dp e fonte a 130%
 Leitura em 390 dp e fonte padrão
-Paleta clara e contraste semântico
-Paleta escura e contraste semântico
+Contraste Carbon de rótulos e valores em superfícies adjacentes
+Distinção de estados e ênfase sem depender apenas da cor em Carbon
 Alvos de toque e distância entre ações
 Acessibilidade, nomes e seleção anunciada
 Rolagem até último item e insets
