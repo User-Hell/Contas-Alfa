@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 internal enum class RegistrationInput { Text, Choice, Money, Day, Quantity }
 
-internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null, val level: Int? = null, val detail: String? = null)
+internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null, val level: Int? = null, val detail: String? = null, val symbol: String? = null)
 
 internal data class RegistrationStep(
     val label: String,
@@ -218,7 +218,7 @@ internal fun RegistrationWizard(
                             }
                             step == null -> {
                                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    val amountIndex = visible.firstOrNull { steps[it].input == RegistrationInput.Money }
+                                    val amountIndex = visible.firstOrNull { steps[it].input == RegistrationInput.Money && values[it].isNotBlank() }
                                     val name = visible.firstOrNull { steps[it].label == "Nome" }
                                         ?.let { resolved(it).display(values[it]) }?.takeIf { it.isNotBlank() }
                                     StatusMark("Revisar antes de salvar", accent)
@@ -513,10 +513,16 @@ private fun RegistrationChoices(
             val tint = option.tint ?: accent
             Surface(onClick = { select(option.value) }, modifier = Modifier.testTag("registration-choice-${option.value}").semantics { selected = marked },
                 shape = RoundedCornerShape(14.dp), color = WizardSurface,
-                border = BorderStroke(1.5.dp, if (marked) accent else Color.Transparent)) {
+                border = BorderStroke(1.5.dp, if (marked) accent else WizardField)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (option.level != null) {
+                    if (option.symbol != null) {
+                        val ink = readableRoleColor(tint, WizardSurface)
+                        Box(Modifier.size(40.dp).background(ink.copy(alpha = .12f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center) {
+                            CollectionSymbol(option.symbol, ink)
+                        }
+                    } else if (option.level != null) {
                         Row(Modifier.size(36.dp).background(accent.copy(alpha = .10f), RoundedCornerShape(10.dp)),
                             horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.Bottom) {

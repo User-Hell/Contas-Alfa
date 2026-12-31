@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.compose.ui.focus.focusRequester
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -620,12 +621,23 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
                     hint = "Escolha uma coleção existente ou crie uma aqui.",
                     optional = true, autoAdvance = false,
-                    options = collections.map { RegistrationChoice(it.id, it.name, br.com.contasalfa.app.ArcanumLineIcons.Cart) },
+                    options = collections.map { group ->
+                        val count = membersByCollection[group.id].orEmpty().size
+                        RegistrationChoice(group.id, group.name, br.com.contasalfa.app.ArcanumLineIcons.Cart,
+                            tint = group.tint?.let { Color(it) }, symbol = group.icon?.takeIf { it.isNotBlank() },
+                            detail = when (count) {
+                                0 -> "Coleção vazia"
+                                1 -> "1 item"
+                                else -> "$count itens"
+                            })
+                    },
                     choiceAction = { select ->
                         var creating by rememberSaveable { mutableStateOf(false) }
                         var name by rememberSaveable { mutableStateOf("") }
                         if (creating) {
-                            OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(),
+                            val request = remember { androidx.compose.ui.focus.FocusRequester() }
+                            LaunchedEffect(Unit) { request.requestFocus() }
+                            OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth().focusRequester(request),
                                 label = { Text("Nome da coleção") }, singleLine = true, enabled = !busy)
                             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 RegistrationAction("Criar e selecionar", Modifier.fillMaxWidth(), !busy && name.isNotBlank()) {
@@ -636,7 +648,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                         name = ""
                                     }) { repository.saveCollection(id, name) }
                                 }
-                                ContextAction({ creating = false }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Cancelar") }
+                                ContextAction({ name = ""; creating = false }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Cancelar") }
                             }
                         } else RegistrationAction("Nova coleção", Modifier.fillMaxWidth(), !busy) { creating = true }
                     }),
@@ -647,11 +659,15 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                         if (it == ListKind.SHOPPING) br.com.contasalfa.app.ArcanumLineIcons.Cart
                         else br.com.contasalfa.app.ArcanumLineIcons.Target) }),
                 RegistrationStep("Status", "Em que etapa está?", RegistrationInput.Choice,
-                    hint = "Com preço informado, Comprado abre a revisão da aquisição.",
+                    hint = null,
                     options = ListStatus.entries.map { RegistrationChoice(it.name, it.label, when (it) {
                         ListStatus.OPEN -> br.com.contasalfa.app.ArcanumLineIcons.List
                         ListStatus.CART -> br.com.contasalfa.app.ArcanumLineIcons.Cart
                         ListStatus.BOUGHT -> br.com.contasalfa.app.ArcanumLineIcons.Check
+                    }, detail = when (it) {
+                        ListStatus.OPEN -> "Manter na lista"
+                        ListStatus.CART -> "Incluir no carrinho"
+                        ListStatus.BOUGHT -> "Com preço, abre a revisão da compra"
                     }) }),
                 RegistrationStep("Categoria", "Qual é a categoria?", placeholder = "Ex.: iluminação", optional = true),
                 RegistrationStep("Loja", "Em qual loja ou plataforma?", placeholder = "Nome da loja ou do site", optional = true),

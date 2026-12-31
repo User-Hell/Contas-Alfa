@@ -222,7 +222,7 @@ private val collectionArt = mapOf(
 )
 
 @Composable
-private fun CollectionSymbol(key: String, color: Color) {
+internal fun CollectionSymbol(key: String, color: Color) {
     val resource = collectionArt[key]
     if (resource == null) Text(key, color = color)
     else Icon(painterResource(resource), key, Modifier.size(21.dp), tint = color)
