@@ -122,6 +122,7 @@ internal fun RegistrationWizard(
     tint: (List<String>) -> Color = { RegistrationBlue },
     impact: (List<String>) -> String? = { null },
     alternative: Pair<String, () -> Unit>? = null,
+    onAlternativeDraft: (List<String>) -> Unit = {},
     choiceDelayMillis: Long = 230L,
     preview: @Composable (Int, List<String>) -> Unit = { _, _ -> },
 ) {
@@ -356,7 +357,7 @@ internal fun RegistrationWizard(
                                 }
                                 if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {
-                                    OutlinedButton(onClick = { pending?.cancel(); alternative.second() }, enabled = !busy,
+                                    OutlinedButton(onClick = { pending?.cancel(); focus.clearFocus(); onAlternativeDraft(values.toList()); alternative.second() }, enabled = !busy,
                                         modifier = Modifier.padding(top=12.dp).fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall) { Text(alternative.first) }
                                 }
                             }

@@ -128,6 +128,7 @@ internal fun LimitEditor(
     scheduledLimits: Flow<Map<String, ScheduledCategoryLimit>>? = null,
     registration: LimitRegistrationAccess? = null,
 ) {
+    var entered by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     if (current == null && registration != null && !advanced) {
         val used = limits.map { it.name.lowercase() }.toSet()
@@ -160,6 +161,7 @@ internal fun LimitEditor(
             ),
             initial = listOf(suggestedName, suggestedCents?.toString().orEmpty(), ""),
             busy = busy, error = error, close = onClose,
+            onAlternativeDraft = { entered = ArrayList(it) },
             alternative = "Categoria e opções avançadas" to { advanced = true },
             impact = { values ->
                 values[1].toLongOrNull()?.let { cents ->
@@ -194,8 +196,8 @@ internal fun LimitEditor(
         )
         return
     }
-    var name by rememberSaveable { mutableStateOf(current?.name ?: suggestedName) }
-    var amount by rememberSaveable { mutableStateOf((current?.baseCents ?: suggestedCents)?.let(::moneyInput).orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(current?.name ?: entered.firstOrNull() ?: suggestedName) }
+    var amount by rememberSaveable { mutableStateOf((current?.baseCents ?: if (entered.isEmpty()) suggestedCents else entered.getOrNull(1)?.toLongOrNull())?.let(::moneyInput).orEmpty()) }
     var iconName by rememberSaveable { mutableStateOf((current?.symbol ?: suggestedIcon).name) }
     var confirmingRemoval by rememberSaveable { mutableStateOf(false) }
     var recurring by rememberSaveable { mutableStateOf(current?.recurring == true) }

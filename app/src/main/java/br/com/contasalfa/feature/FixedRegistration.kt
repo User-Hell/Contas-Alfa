@@ -22,9 +22,10 @@ internal fun FixedRegistration(
     close: () -> Unit,
     legacySave: (FixedDraft) -> Unit,
 ) {
+    var entered by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     if (access == null || advanced) {
-        FixedDialog(close, income, subscription, legacySave)
+        FixedDialog(close, income, subscription, entered, legacySave)
         return
     }
     var created by rememberSaveable { mutableStateOf<String?>(null) }
@@ -74,6 +75,7 @@ internal fun FixedRegistration(
             access.save(draft, !income && !subscription && values[3] == "no") { id -> created = id; done() }
         },
         undo = { done -> created?.let { id -> access.undo(id) { created = null; done() } } },
+        onAlternativeDraft = { entered = ArrayList(it) },
         alternative = "Opções avançadas" to { advanced = true },
     )
 }

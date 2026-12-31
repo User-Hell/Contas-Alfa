@@ -722,6 +722,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
         key(id) {
             val current = accounts.firstOrNull { it.account.id == id }
             var registered by rememberSaveable { mutableStateOf<String?>(null) }
+            var goalDraft by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
             var advanced by rememberSaveable { mutableStateOf(false) }
             val close = { if (!busy) editorId = null }
             if (id != EMERGENCY_RESERVE_ID && (current == null) && !advanced) {
@@ -735,6 +736,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                                 RegistrationChoice("24", "2 anos"), RegistrationChoice("none", "Sem prazo"))),
                     ),
                     close = close, busy = busy, error = error, tint = { RegistrationYellow },
+                    onAlternativeDraft = { goalDraft = ArrayList(it) },
                     alternative = "Opções avançadas" to { advanced = true },
                     impact = { values ->
                         val months = values[2].toLongOrNull()
@@ -755,7 +757,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         write(done) { repository.undoGoalRegistration(newId); registered = null }
                     } },
                 )
-            } else ReserveAccountEditor(id, current, busy, error, close) { account ->
+            } else ReserveAccountEditor(id, current, busy, error, close, goalDraft, month) { account ->
                 write({ editorId = null }) { repository.save(account) }
             }
         }
@@ -1027,16 +1029,18 @@ private fun GoalPlanSummary(balance: ReserveAccountBalance, movements: List<br.c
 
 @Composable
 private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, busy: Boolean, error: String?,
-    close: () -> Unit, save: (ReserveAccount) -> Unit) {
+    close: () -> Unit, draft: List<String>, draftMonth: YearMonth, save: (ReserveAccount) -> Unit) {
     val emergency = id == EMERGENCY_RESERVE_ID
-    var name by rememberSaveable { mutableStateOf(current?.account?.name ?: if (emergency) "Reserva de emergência" else "") }
-    var target by rememberSaveable { mutableStateOf(current?.account?.targetCents?.let(::moneyInput).orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(current?.account?.name ?: if (emergency) "Reserva de emergência" else draft.firstOrNull().orEmpty()) }
+    var target by rememberSaveable { mutableStateOf((current?.account?.targetCents ?: draft.getOrNull(1)?.toLongOrNull())?.let(::moneyInput).orEmpty()) }
     var monthly by rememberSaveable { mutableStateOf(current?.account?.monthlyCents?.let(::moneyInput).orEmpty()) }
     var priority by rememberSaveable { mutableStateOf(current?.account?.priority ?: GoalPriority.MEDIUM.name) }
     var status by rememberSaveable { mutableStateOf(current?.account?.status ?: GoalStatus.ACTIVE.name) }
     val targetCents = parseMoney(target)
     val monthlyCents = if (monthly.isBlank()) 0L else parseMoney(monthly)
-    var deadline by rememberSaveable { mutableStateOf(current?.account?.desiredMonth.orEmpty()) }
+    var deadline by rememberSaveable {
+        mutableStateOf(current?.account?.desiredMonth ?: draft.getOrNull(2)?.toLongOrNull()?.let { draftMonth.plusMonths(it).toString() }.orEmpty())
+    }
     val validDeadline = deadline.isBlank() || isDesiredMonth(deadline)
     var essentials by rememberSaveable { mutableStateOf(current?.account?.essentialMonthlyCents?.let(::moneyInput).orEmpty()) }
     var temporary by rememberSaveable { mutableStateOf(current?.account?.temporaryMonthlyCents?.let(::moneyInput).orEmpty()) }

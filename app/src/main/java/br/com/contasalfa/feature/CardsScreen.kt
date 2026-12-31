@@ -95,6 +95,7 @@ internal fun CardsScreen(
     var form by rememberSaveable { mutableStateOf<String?>(null) }
     var invoicePanel by rememberSaveable(initialCardId, month.toString()) { mutableStateOf<InvoicePanel?>(null) }
     var createdCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    var cardDraft by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var advancedCardForm by rememberSaveable { mutableStateOf(false) }
     var detailedPayment by rememberSaveable { mutableStateOf(false) }
     var advancingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -318,6 +319,7 @@ internal fun CardsScreen(
                 if (!busy) {
                     form = null
                     createdCardId = null
+                    cardDraft = arrayListOf()
                     advancedCardForm = false
                 }
             }
@@ -347,6 +349,7 @@ internal fun CardsScreen(
                     undo = { done ->
                         createdCardId?.let { newId -> write { repository.undoCardRegistration(newId); createdCardId = null; selected = null; done() } }
                     },
+                    onAlternativeDraft = { cardDraft = ArrayList(it) },
                     alternative = "Opções avançadas" to { advancedCardForm = true },
                     preview = { step, values ->
                         if (step == 2) {
@@ -359,10 +362,11 @@ internal fun CardsScreen(
                         }
                     },
                 )
-            } else CardForm(data.cards.firstOrNull { it.id == id }, busy, error, closeForm) { name, color, close, due, limit, ideal ->
+            } else CardForm(data.cards.firstOrNull { it.id == id }, busy, error, closeForm, cardDraft) { name, color, close, due, limit, ideal ->
                 write {
                     repository.saveCard(name, color, close, due, limit, id.ifBlank { null }, ideal)
                     form = null
+                    cardDraft = arrayListOf()
                     advancedCardForm = false
                 }
             }
@@ -421,7 +425,8 @@ internal fun CardsScreen(
                     title = "Pagar fatura",
                     steps = listOf(
                         RegistrationStep("Cartão", "Qual fatura você vai pagar?", RegistrationInput.Choice,
-                            options = issued.map { RegistrationChoice(it.card.id, it.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card) },
+                            options = issued.map { RegistrationChoice(it.card.id, it.card.name,
+                                br.com.contasalfa.app.ArcanumLineIcons.Card, detail = "Em aberto · ${formatMoney(it.remainingCents)}") },
                             hint = if (issued.isEmpty()) "Nenhuma fatura em aberto nesta competência." else null),
                         RegistrationStep("Quanto", "Quanto vai pagar?", RegistrationInput.Choice,
                             contextualOptions = { values ->
@@ -596,7 +601,7 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
 @Composable
 private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
     val background = Color(card.color.toInt())
-    val foreground = if (background.luminance() > .4f) Color.Black else Color.White
+    val foreground = br.com.contasalfa.app.readableOn(background)
     Surface(
         onClick = choose,
         modifier = Modifier.width(304.dp).height(152.dp).semantics { selected = active },
@@ -1047,13 +1052,13 @@ private val cardColors = listOf("Roxo" to 0xFF8067F2, "Azul" to 0xFF287FA8, "Ver
     "Preto" to 0xFF000000, "Branco" to 0xFFFFFFFF, "Cinza" to 0xFF808080, "Amarelo" to 0xFFFFD600)
 
 @Composable
-private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -> Unit,
+private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -> Unit, draft: List<String>,
     save: (String, Long, Int, Int, Long?, Int?) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(card?.name.orEmpty()) }
-    var closing by rememberSaveable { mutableStateOf(card?.closeDay?.toString().orEmpty()) }
-    var due by rememberSaveable { mutableStateOf(card?.dueDay?.toString().orEmpty()) }
-    var limit by rememberSaveable { mutableStateOf(card?.limitCents?.let(::moneyInput).orEmpty()) }
-    var color by rememberSaveable { mutableLongStateOf(card?.color ?: cardColors.first().second) }
+    var name by rememberSaveable { mutableStateOf((card?.name ?: draft.getOrNull(0)).orEmpty()) }
+    var closing by rememberSaveable { mutableStateOf((card?.closeDay?.toString() ?: draft.getOrNull(3)).orEmpty()) }
+    var due by rememberSaveable { mutableStateOf((card?.dueDay?.toString() ?: draft.getOrNull(4)).orEmpty()) }
+    var limit by rememberSaveable { mutableStateOf((card?.limitCents ?: draft.getOrNull(1)?.toLongOrNull())?.let(::moneyInput).orEmpty()) }
+    var color by rememberSaveable { mutableLongStateOf(card?.color ?: draft.getOrNull(2)?.toLongOrNull() ?: cardColors.first().second) }
     val c = closing.toIntOrNull()
     val d = due.toIntOrNull()
     val limitCents = parseMoney(limit)
@@ -1061,12 +1066,12 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
     val idealPercent = ideal.toIntOrNull()
     val idealValid = ideal.isBlank() || idealPercent?.let { it in 1..100 } == true
     val background = lerp(Color(color.toInt()), MaterialTheme.colorScheme.surface, .2f)
-    val foreground = if (background.luminance() > .4f) Color.Black else Color.White
+    val foreground = br.com.contasalfa.app.readableOn(background)
     var hsv by rememberSaveable {
         mutableStateOf(FloatArray(3).also { android.graphics.Color.colorToHSV(color.toInt(), it) })
     }
     ArcanumSheet(onDismissRequest = close, title = { Text(if (card == null) "Novo cartão" else "Editar cartão") }, text = {
-        Surface(Modifier.fillMaxWidth().heightIn(min = 112.dp), shape = AlfaTokens.Card,
+        Surface(Modifier.fillMaxWidth().heightIn(min = if (compactTextSpace()) 188.dp else 152.dp), shape = AlfaTokens.Card,
             color = background, contentColor = foreground) {
             WalletCardFace(name.ifBlank { "Nome do cartão" }, limitCents, background, foreground)
         }
@@ -1093,16 +1098,37 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
             AlfaField(due, { due = it.filter(Char::isDigit).take(2) }, { Text("Vencimento") }, modifier = slot,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
         }
+        val cycleIssue = when {
+            closing.isNotBlank() && (c == null || c !in 1..31) -> "O fechamento deve ficar entre os dias 1 e 31."
+            due.isNotBlank() && (d == null || d !in 1..31) -> "O vencimento deve ficar entre os dias 1 e 31."
+            else -> null
+        }
+        if (cycleIssue != null) ReadingNote(cycleIssue, warning = true)
         FormLabel("Cor do cartão", br.com.contasalfa.app.ArcanumLineIcons.Card)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            cardColors.forEach { (name, choice) ->
-                FilterChip(color == choice, {
-                    color = choice
-                    hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(choice.toInt(), it) }
-                }, label = {
-                    Box(Modifier.size(18.dp).clip(AlfaTokens.Pill).background(Color(choice.toInt())))
-                }, modifier = Modifier.semantics { contentDescription = name })
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = ((maxWidth + 6.dp) / 54.dp).toInt().coerceIn(1, 5)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                cardColors.chunked(columns).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { (label, choice) ->
+                            val active = color == choice
+                            val fill = Color(choice.toInt())
+                            Surface(onClick = {
+                                color = choice
+                                hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(choice.toInt(), it) }
+                            }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                .semantics { contentDescription = label; selected = active },
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shape = RoundedCornerShape(14.dp), color = fill) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (active) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null,
+                                        tint = br.com.contasalfa.app.readableOn(fill))
+                                }
+                            }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
         }
         var tune by rememberSaveable { mutableStateOf(false) }

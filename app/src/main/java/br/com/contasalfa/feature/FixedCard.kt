@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -147,14 +148,14 @@ internal fun FixedPaymentRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, initialSubscription: Boolean = false, onSave: (FixedDraft) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var amount by rememberSaveable { mutableStateOf("") }
+internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, initialSubscription: Boolean = false, entered: List<String> = emptyList(), onSave: (FixedDraft) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(entered.firstOrNull().orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf(entered.getOrNull(1)?.toLongOrNull()?.let(::moneyInput).orEmpty()) }
     var income by rememberSaveable { mutableStateOf(initialIncome) }
     var subscription by rememberSaveable { mutableStateOf(initialSubscription) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(entered.drop(2).any { it.isNotBlank() }) }
     var installment by rememberSaveable { mutableStateOf(false) }
-    var intervalIndex by rememberSaveable { mutableStateOf(0) }
+    var intervalIndex by rememberSaveable { mutableStateOf(if (initialSubscription && entered.getOrNull(2) == "annual") 4 else 0) }
     var firstDueInput by rememberSaveable { mutableStateOf("") }
     var variableAmount by rememberSaveable { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf("") }
@@ -164,7 +165,7 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
     var first by rememberSaveable { mutableStateOf("1") }
     var total by rememberSaveable { mutableStateOf("") }
     var reminder by rememberSaveable { mutableStateOf("") }
-    var day by rememberSaveable { mutableStateOf("") }
+    var day by rememberSaveable { mutableStateOf(entered.getOrNull(if (initialSubscription) 3 else 2).orEmpty()) }
     var category by rememberSaveable { mutableStateOf("") }
     var starts by rememberSaveable { mutableStateOf("") }
     var card by rememberSaveable { mutableStateOf("") }
@@ -189,18 +190,18 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
             AlfaField(name, { name = it }, label = { Text("Nome") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             SheetMoneyField(amount, { amount = it }, if (variableAmount) "Valor estimado por ocorrência" else "Valor previsto")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(variableAmount, { variableAmount = it })
-                Text("Valor variável")
-            }
+            FixedToggle("Valor variável", variableAmount) { variableAmount = it }
             if (variableAmount) ReadingNote("Informe o valor efetivo na realização. A estimativa dos próximos períodos é preservada.")
             AlfaField(category, { category = it.take(80) }, label = { Text("Categoria · opcional") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
-            if (!income && !installment) Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(subscription, { subscription = it })
-                Text("Assinatura")
+            if (!income && !installment) FixedToggle("Assinatura", subscription) { subscription = it }
+            DetailSwitch(expanded, true, "Frequência e detalhes") { expanded = !expanded }
+            if (!expanded && (!scheduleValid || !validStart ||
+                (intervalDays == null && day.isNotBlank() && (dueDay == null || dueDay !in 1..31)) ||
+                (!income && (dueDay != null || intervalDays != null) && reminder.isNotBlank() &&
+                    reminder.toIntOrNull()?.let { it in 0..30 } != true))) {
+                ReadingNote("Abra os detalhes para corrigir a programação.", warning = true)
             }
-            DetailSwitch(expanded, true) { expanded = !expanded }
             if (expanded) {
                 FormLabel("Tipo", br.com.contasalfa.app.ArcanumLineIcons.List)
                 AlfaSegments(listOf("Recorrente", "Parcelado"), if (installment) 1 else 0) { installment = it == 1 }
@@ -225,6 +226,9 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                         modifier = Modifier.fillMaxWidth(), singleLine = true)
                     if (!validStart) Text("Informe uma competência no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
                     FixedNumberField(day, { day = it }, "Dia do mês · opcional")
+                    if (day.isNotBlank() && (dueDay == null || dueDay !in 1..31)) {
+                        ReadingNote("Escolha um dia de 1 a 31.", warning = true)
+                    }
                 } else {
                     AlfaField(firstDueInput, { firstDueInput = it.take(10) },
                         label = { Text("Primeira ocorrência · DD/MM/AAAA") },
@@ -278,4 +282,20 @@ private fun FixedNumberField(
 ) {
     AlfaField(value, { onChange(it.filter(Char::isDigit).take(3)) }, { Text(label) },
         modifier = modifier, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+}
+
+
+@Composable
+private fun FixedToggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(14.dp),
+        color = if (checked) colors.secondaryContainer else colors.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch,
+            onValueChange = change).heightIn(min = 52.dp).padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                color = if (checked) colors.onSecondaryContainer else colors.onSurfaceVariant)
+            Switch(checked, onCheckedChange = null)
+        }
+    }
 }
