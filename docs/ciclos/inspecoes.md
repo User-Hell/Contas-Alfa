@@ -49,3 +49,9 @@ Em estrutura-editor e estrutura-previa, normal e estreito, conferi os controles 
 ### Inventário de Análises
 
 InsightsScreen alterna para Evolução financeira e Plano × Realidade com título, retorno, rolagem e tarefas próprias. As duas unidades internas da Visão mensal estavam ausentes. Os filtros e estados de expansão permanecem nas respectivas unidades.
+
+### 53043186904 • Planejamento e editores
+
+Após corrigir o parâmetro de toggleable apontado por 53042620623, a execução 53043186904 passou. Examinei em 320 dp com fonte 1,3 as capturas de ordem da barra, cópia, edição e remoção de Livros, premissas e margens, Planejar e editor, as cinco etapas percentuais, revisão e comprovante e o ciclo semanal de Lazer após escolher categoria. O ensaio de limite copiou de novembro para dezembro, cancelou e confirmou remoção, comparando o conjunto anterior. No semanal, a regra persistida retornou ao conjunto inicial após a remoção. No assistente de percentuais, a revisão ainda não tinha alterado preferências e desfazer recuperou o conjunto anterior. A distribuição repetia o valor restante no texto de apoio. A seleção de barra flutuante também tinha pouco contraste, já tratada no componente em 4b7d0a7.
+
+O registro não cobre nem confirma o retorno aos valores dos registros, o aviso customizado, as sugestões de categoria ou a gravação de uma edição de Livros. As capturas de Diagnóstico mostraram duas taxonomias para as mesmas prioridades e nenhuma forma direta de abrir os sinais pelos contadores.

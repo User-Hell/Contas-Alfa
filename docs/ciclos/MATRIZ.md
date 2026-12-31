@@ -5,7 +5,7 @@
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
 |chart-preview|Gráficos|0/15|0/15|1|
-|edit-monthly-plan|Ajustar plano|1/15|0/15|1|
+|edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|2/15|2/15|3|
 |fixed-center|Fixos|2/15|2/15|3|
@@ -17,12 +17,12 @@
 |home|Início|2/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
 |lists|Compras|0/15|0/15|1|
-|monthly-diagnostics|Diagnóstico|0/15|0/15|1|
+|monthly-diagnostics|Diagnóstico|1/15|0/15|1|
 |monthly-overview|Visão mensal|1/15|0/15|1|
-|navigation-settings|Navegação|1/15|0/15|1|
-|planning-limits|Limites|1/15|1/15|2|
+|navigation-settings|Navegação|1/15|1/15|2|
+|planning-limits|Limites|2/15|1/15|2|
 |planning-records|Registros do plano|1/15|0/15|1|
-|planning|Planejar|1/15|0/15|1|
+|planning|Planejar|1/15|1/15|2|
 |registration-category|Nova categoria · Nome|1/15|0/15|1|
 |settings|Ajustes|1/15|1/15|2|
 |spending-analysis|Análise de gastos|1/15|0/15|1|
@@ -70,9 +70,9 @@
 |emergency-reserve/04|Plano de recomposição|0/15|0/15|1|
 |emergency-reserve/05|Movimentações da reserva|0/15|0/15|1|
 |emergency-reserve/06|Movimentar reserva · Ação|1/15|1/15|2|
-|planning/01|Ajustar plano · Entradas previstas|1/15|0/15|1|
+|planning/01|Ajustar plano · Entradas previstas|1/15|1/15|2|
 |planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
-|planning-limits/02|Editar limite|1/15|0/15|1|
+|planning-limits/02|Editar limite|1/15|1/15|2|
 |planning-limits/03|Sugestões de categorias|1/15|0/15|1|
 |fixed-center/01|Nova conta fixa · Nome|1/15|1/15|2|
 |fixed-center/02|Editar recorrência|1/15|1/15|2|
@@ -92,7 +92,7 @@
 |settings/04|Central do Kyu|1/15|0/15|1|
 |settings/05|Layout da Home|1/15|0/15|1|
 |settings/06|Notificações|1/15|1/15|2|
-|tool-projection/01|Premissas de projeção|1/15|0/15|1|
+|tool-projection/01|Premissas de projeção|1/15|1/15|2|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
 |monthly-overview/01|Evolução financeira|1/15|0/15|1|
 |monthly-overview/02|Plano × Realidade|1/15|0/15|1|
@@ -151,16 +151,16 @@
 |emergency-reserve/06/e03|Movimentar reserva · Origem|1/15|1/15|2|
 |emergency-reserve/06/e04|Movimentar reserva · Revisão|1/15|1/15|2|
 |emergency-reserve/06/e05|Movimentar reserva · Confirmação de sucesso|1/15|1/15|2|
-|planning/01/e02|Ajustar plano · Contas fixas|1/15|0/15|1|
-|planning/01/e03|Ajustar plano · Cartões e parcelas|1/15|0/15|1|
-|planning/01/e04|Ajustar plano · Limites de gastos|1/15|0/15|1|
-|planning/01/e05|Ajustar plano · Dinheiro a guardar|1/15|0/15|1|
-|planning/01/e06|Ajustar plano · Revisão|1/15|0/15|1|
-|planning/01/e07|Ajustar plano · Confirmação de sucesso|1/15|0/15|1|
-|planning-limits/01/e02|Novo limite · Valor|1/15|0/15|1|
-|planning-limits/01/e03|Novo limite · Período|1/15|0/15|1|
-|planning-limits/01/e04|Novo limite · Revisão|1/15|0/15|1|
-|planning-limits/01/e05|Novo limite · Confirmação de sucesso|1/15|0/15|1|
+|planning/01/e02|Ajustar plano · Contas fixas|1/15|1/15|2|
+|planning/01/e03|Ajustar plano · Cartões e parcelas|1/15|1/15|2|
+|planning/01/e04|Ajustar plano · Limites de gastos|1/15|1/15|2|
+|planning/01/e05|Ajustar plano · Dinheiro a guardar|1/15|1/15|2|
+|planning/01/e06|Ajustar plano · Revisão|2/15|1/15|2|
+|planning/01/e07|Ajustar plano · Confirmação de sucesso|1/15|1/15|2|
+|planning-limits/01/e02|Novo limite · Valor|1/15|1/15|2|
+|planning-limits/01/e03|Novo limite · Período|1/15|1/15|2|
+|planning-limits/01/e04|Novo limite · Revisão|1/15|1/15|2|
+|planning-limits/01/e05|Novo limite · Confirmação de sucesso|1/15|1/15|2|
 |fixed-center/01/e02|Nova conta fixa · Valor|0/15|0/15|1|
 |fixed-center/01/e03|Nova conta fixa · Vencimento|0/15|0/15|1|
 |fixed-center/01/e04|Nova conta fixa · Lembrete|0/15|0/15|1|
@@ -250,11 +250,11 @@
 |fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|
-|planning/p03|Remover limite semanal|1/15|0/15|1|
-|planning-limits/p01|Reaproveitar limites|1/15|0/15|1|
-|planning-limits/p02|Remover limite|1/15|0/15|1|
+|planning/p03|Remover limite semanal|1/15|1/15|2|
+|planning-limits/p01|Reaproveitar limites|1/15|1/15|2|
+|planning-limits/p02|Remover limite|1/15|1/15|2|
 |planning-limits/p03|Revisar sugestão|1/15|0/15|1|
-|monthly-diagnostics/p01|Sensibilidade|0/15|0/15|1|
+|monthly-diagnostics/p01|Sensibilidade|1/15|0/15|1|
 |general-simulator/p01|Renomear cenário|0/15|0/15|1|
 |general-simulator/p02|Excluir cenário|0/15|0/15|1|
 |general-simulator/p03|Remover hipótese|0/15|0/15|1|
@@ -267,7 +267,7 @@
 |settings/p04|Relógio de notificações|0/15|0/15|1|
 |tool-due/p01|Antecedência|1/15|1/15|2|
 |tool-due/p02|Antecedência individual|1/15|1/15|2|
-|tool-projection/p01|Margens do corredor|1/15|0/15|1|
+|tool-projection/p01|Margens do corredor|1/15|1/15|2|
 |backup-settings/p01|Histórico de backup|1/15|0/15|1|
 |backup-settings/p02|Retenção automática|1/15|0/15|1|
 |backup-settings/p03|Restaurar backup|1/15|0/15|1|

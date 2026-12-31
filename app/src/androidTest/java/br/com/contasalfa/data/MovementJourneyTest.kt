@@ -189,6 +189,81 @@ class MovementJourneyTest {
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
     }
 
+    @Test fun diagnostics() {
+        enter("monthly-diagnostics")
+        fun preferences() = runBlocking { app.preferencesRepository.insightSensitivity.first() }
+        val original = preferences()
+        tap("Marcar como revisado")
+        tap("Revisados")
+        find(hasText("Voltar para pendentes")).performScrollTo().assertIsDisplayed()
+        find(hasText("Urgente") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).performScrollTo().performClick()
+        find(hasText("Urgente") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)).assertIsSelected()
+        capture("diagnosis-band")
+        tap("Voltar para pendentes")
+        tap("Ver todos os diagnósticos")
+        tap("Sensibilidade")
+        val increase = hasSetTextAction() and hasText("Aumento mínimo (%)")
+        find(increase).performScrollTo().performTextReplacement("1001")
+        find(hasText("Salvar") and hasClickAction()).assertIsNotEnabled()
+        find(hasText("Use de 0 a 1.000%", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("diagnosis-invalid")
+        find(increase).performScrollTo().performTextReplacement("8,50")
+        tap("Restaurar valores iniciais")
+        find(hasText("Salvar") and hasClickAction()).assertIsEnabled()
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(preferences() == original)
+    }
+
+    @Test fun alertColor() {
+        enter("planning-limits/${VisualScene.december}")
+        fun stored() = runBlocking { app.preferencesRepository.limitPresentation.first() }
+        val initial = stored()
+        fun open() {
+            find(hasContentDescription("Opções de Lazer")).performScrollTo().performClick()
+            find(hasText("Cor e aviso")).assertIsDisplayed().performClick()
+        }
+        open()
+        val color = hasSetTextAction() and hasText("Cor hexadecimal (opcional)")
+        find(color).performTextReplacement("#G")
+        find(hasText("Salvar") and hasClickAction()).assertIsNotEnabled()
+        find(color).performTextReplacement("#9050DD")
+        tap("90%")
+        find(hasText("Avisar a partir de 90%")).performScrollTo().assertIsDisplayed()
+        capture("alert-choice")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(stored() == initial)
+        open()
+        find(color).assertTextContains("")
+        tap("75%")
+        find(hasText("Salvar") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(12000) { stored()[limitCategoryKey("Lazer")]?.warningPercent == 75 }
+    }
+
+    @Test fun suggestions() {
+        val month = VisualScene.december.plusMonths(1)
+        enter("planning-limits/$month")
+        fun stored() = runBlocking { app.database.planningDao().monthLimits(month.toString()) }
+        val initial = stored()
+        check(initial.isEmpty())
+        find(hasText("Reaproveitar limites de", substring = true) and hasClickAction())
+            .performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Selecionadas")).performScrollTo().assertIsDisplayed()
+        capture("copy-empty-month")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(stored() == initial)
+        tap("Sugerir categorias")
+        val option = hasText("Mercado e alimentação") and hasClickAction()
+        find(option).performScrollTo().assertIsDisplayed()
+        capture("suggestions")
+        find(option).performClick()
+        find(hasText("Sugestão inicial de", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("suggestion-review")
+        tap("Descartar sugestão")
+        find(hasText("Concluir") and hasClickAction()).assertIsDisplayed()
+        ui.onNode(option).assertDoesNotExist()
+        check(initial == stored())
+    }
+
     @Test fun analysisModules() {
         enter("monthly-overview")
         find(hasText("Organizar esta tela") or hasContentDescription("Organizar esta tela"))
