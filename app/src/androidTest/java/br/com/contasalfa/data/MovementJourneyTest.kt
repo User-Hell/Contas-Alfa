@@ -189,6 +189,69 @@ class MovementJourneyTest {
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
     }
 
+    @Test fun planAllocation() {
+        enter("planning")
+        fun plans() = runBlocking { app.preferencesRepository.registrationRules.first().plans }
+        val before = plans()
+        find(hasText("Ajustar plano") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        capture("plan-home")
+        tap("Ajustar plano")
+        find(hasText("Meta de dinheiro a guardar") and hasSetTextAction()).performScrollTo().assertIsDisplayed()
+        capture("plan-money")
+        tap("Ajustar percentuais")
+        find(form and hasText("Previsão atual")).performScrollTo().assertIsDisplayed()
+        capture("plan-income")
+        action("Continuar").performClick()
+        listOf("contas fixas", "cartões e parcelas", "limites de gastos", "dinheiro a guardar").forEachIndexed { i, name ->
+            find(form and hasText("Quanto para $name?")).assertExists()
+            if (i == 0) find(form and hasContentDescription("Aumentar")).performScrollTo().performClick()
+            find(form and hasText("Margem simulada")).performScrollTo().assertIsDisplayed()
+            capture(listOf("plan-fixed", "plan-cards", "plan-limits", "plan-savings")[i])
+            action("Continuar").performClick()
+        }
+        find(form and hasText("Distribuição")).performScrollTo().assertIsDisplayed()
+        capture("plan-review")
+        check(before == plans())
+        action("Salvar").performClick()
+        find(form and hasText("Salvo!")).assertExists()
+        find(form and hasText("Entradas previstas")).performScrollTo().assertIsDisplayed()
+        capture("plan-saved")
+        check(plans() != before)
+        action("Desfazer").performClick()
+        ui.waitUntil(12000) { plans() == before }
+    }
+
+    @Test fun weeklyLimit() {
+        enter("planning-limits/${VisualScene.december}")
+        fun rules() = runBlocking { app.preferencesRepository.registrationRules.first().weeklyLimits }
+        val initial = rules()
+        tap("Adicionar limite")
+        choose("Lazer")
+        find(form and hasText("Gasto na semana")).performScrollTo().assertIsDisplayed()
+        capture("weekly-amount")
+        amount("220")
+        action("Continuar").performClick()
+        find(hasTestTag("registration-choice-weekly")).performScrollTo().assertIsDisplayed()
+        capture("weekly-period")
+        choose("weekly")
+        find(form and hasText("Utilizado")).performScrollTo().assertIsDisplayed()
+        capture("weekly-review")
+        check(rules() == initial)
+        action("Salvar").performClick()
+        find(form and hasText("Limite registrado")).performScrollTo().assertIsDisplayed()
+        capture("weekly-saved")
+        action("Concluir").performClick()
+        check(rules()[limitCategoryKey("Lazer")]?.cents == 22000L)
+        tap("Remover limite semanal")
+        find(hasText("Limite semanal")).performScrollTo().assertIsDisplayed()
+        capture("weekly-remove")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(rules() != initial)
+        tap("Remover limite semanal")
+        find(hasText("Remover") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(12000) { rules() == initial }
+    }
+
     @Test fun navigationOrder() {
         enter("navigation-settings")
         val up = hasContentDescription("Subir Início")

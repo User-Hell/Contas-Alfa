@@ -185,10 +185,14 @@ internal fun LimitEditor(
                     ReadingNote("Já existe um limite mensal para esta categoria. O semanal é independente.")
                 }
             },
-            reviewPanel = { values ->
+            reviewPanel = review@{ values ->
+                val cents = values[1].toLongOrNull()
+                if (cents == null) {
+                    ReadingNote("Complete o valor antes de salvar.", warning = true)
+                    return@review
+                }
                 val weekly = values[2] == "weekly"
                 val spent = categorySpending(if (weekly) week else transactions, values[0]).cents
-                val cents = values[1].toLong()
                 val remaining = cents - spent
                 MovementPanel(values[0], ArcanumLineIcons.category(defaultLimitIcon(values[0])),
                     listOf("Período" to periodTitle(values[2]), "Utilizado" to formatMoney(spent)),
