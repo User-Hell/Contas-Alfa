@@ -496,7 +496,10 @@ private fun RegistrationChoices(
                                 val tint = option.tint ?: accent
                                 Box(Modifier.size(36.dp).background(tint.copy(alpha = .16f), RoundedCornerShape(12.dp)),
                                     contentAlignment = Alignment.Center) {
-                                    option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
+                                    option.icon?.let {
+                                        val background = androidx.compose.ui.graphics.lerp(WizardSurface, tint, .16f)
+                                        br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = readableRoleColor(tint, background))
+                                    }
                                 }
                                 Text(option.label, color = if (active) WizardText else WizardMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
                             }
@@ -550,7 +553,10 @@ private fun RegistrationChoices(
                     } else if (option.icon != null || option.tint != null) {
                         Box(Modifier.size(40.dp).background(tint.copy(alpha = if (option.icon == null) 1f else .16f), RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center) {
-                            option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
+                            option.icon?.let {
+                                val background = androidx.compose.ui.graphics.lerp(WizardSurface, tint, .16f)
+                                br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = readableRoleColor(tint, background))
+                            }
                         }
                     }
                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {

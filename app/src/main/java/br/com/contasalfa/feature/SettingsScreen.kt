@@ -340,14 +340,32 @@ internal fun SettingsScreen(
         }
         ArcanumSheet(onDismissRequest = { sheet = null }, title = { Text(title) }, text = {
             when (sheet) {
-                "home" -> AlfaSegments(listOf("Mensal", "Compromissos"), if (agendaList) 1 else 0) {
-                    onAgendaList(it == 1)
+                "home" -> {
+                    listOf("Mensal" to "Ver os dias na grade do mês", "Compromissos" to "Consultar os eventos em lista")
+                        .forEachIndexed { index, (label, detail) ->
+                            val active = agendaList == (index == 1)
+                            Surface(color = if (active) colors.primaryContainer else colors.surfaceContainerHigh,
+                                shape = RoundedCornerShape(16.dp)) {
+                                Row(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) {
+                                    onAgendaList(index == 1)
+                                }.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (index == 0) ArcanumLineIcons.Calendar else ArcanumLineIcons.List, null)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(label, style = MaterialTheme.typography.titleSmall)
+                                        Text(detail, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (active) Icon(Icons.Default.Check, "Selecionado")
+                                }
+                            }
+                        }
                 }
                 "icons" -> {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ArcanumIconStyle.entries.forEach { option ->
                             Row(
-                                Modifier.fillMaxWidth().selectable(iconStyle == option, role = Role.RadioButton) { onIconStyleChange(option) }
+                                Modifier.fillMaxWidth().background(if (iconStyle == option) colors.primaryContainer
+                                    else colors.surfaceContainerHigh, RoundedCornerShape(14.dp)).selectable(iconStyle == option, role = Role.RadioButton) { onIconStyleChange(option) }
                                     .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -355,7 +373,7 @@ internal fun SettingsScreen(
                                 CompositionLocalProvider(LocalArcanumIconStyle provides option) {
                                     ArcanumGlassIcon(ArcanumLineIcons.Settings, 42.dp)
                                 }
-                                Text(option.label, Modifier.weight(1f))
+                                Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                 if (iconStyle == option) Icon(Icons.Default.Check, contentDescription = "Selecionado")
                             }
                         }
@@ -378,6 +396,11 @@ internal fun SettingsScreen(
                                 enabled = financialMonthStart < 31, contentPadding = PaddingValues(0.dp)) { Text("+") }
                         }
                     }
+                    val period = br.com.contasalfa.finance.FinancialMonth(br.com.contasalfa.DemoEnvironment.month(), financialMonthStart)
+                    FormLabel(monthLabel(period.competence), ArcanumLineIcons.Calendar)
+                    OverviewLine("Início", "", period.start.format(transactionDateFormat))
+                    OverviewLine("Último dia", "", period.endExclusive.minusDays(1).format(transactionDateFormat))
+                    if (financialMonthStart > 28) ReadingNote("Nos meses mais curtos, o início se ajusta ao último dia disponível.")
                 }
             }
         })

@@ -104,15 +104,15 @@ internal fun ToolsDrawer(
                 IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }
             }
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = surface) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Disponível real", style = MaterialTheme.typography.labelSmall, color = muted)
-                        Text(available?.let(::formatMoney) ?: "—", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Disponível real", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Text(available?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.titleLarge)
                     if (budget != null && !budget.neutral && budget.realBalanceCents >= 0L) {
+                        val ratio = budget.arc.toFloat().coerceIn(0f, 1f)
+                        LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                            color = green, trackColor = field)
                         Text("${kotlin.math.round(budget.arc * 100).toInt()}% livre",
-                            Modifier.background(field, RoundedCornerShape(14.dp)).padding(8.dp),
-                            style = MaterialTheme.typography.labelSmall, color = green)
+                            style = MaterialTheme.typography.labelMedium, color = br.com.contasalfa.app.readableRoleColor(green, surface))
                     }
                 }
             }
@@ -126,7 +126,7 @@ internal fun ToolsDrawer(
                                 contentColor = if (active) colors.primary else colors.onSurface) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(tab.icon, null, Modifier.size(20.dp), tint = if (active) colors.primary else muted)
-                                    Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(label, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -265,8 +265,9 @@ internal fun UpcomingPaymentsCard(
                     }, style = MaterialTheme.typography.headlineSmall)
                 }
             }
-            androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver todos ›") }
+            if (!compactTextSpace()) androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver todos ›") }
         }
+        if (compactTextSpace()) ArcanumActionRow("Ver todos ›", open)
         if (upcoming.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
         upcoming.forEachIndexed { index, payment ->
             val days = java.time.temporal.ChronoUnit.DAYS.between(today, payment.due)
@@ -288,12 +289,16 @@ internal fun UpcomingPaymentsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(9.dp).background(emphasis, androidx.compose.foundation.shape.CircleShape))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(payment.title, style = MaterialTheme.typography.titleSmall)
                     Text(payment.due.format(toolDateFormat), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant)
+                    if (compactTextSpace()) {
+                        Text(formatMoney(payment.cents), style = MaterialTheme.typography.titleSmall)
+                        Text(relative, style = MaterialTheme.typography.labelMedium, color = emphasis)
+                    }
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                if (!compactTextSpace()) Column(horizontalAlignment = Alignment.End) {
                     Text(formatMoney(payment.cents), style = MaterialTheme.typography.titleSmall)
                     Text(relative, style = MaterialTheme.typography.bodySmall, color = emphasis)
                 }
@@ -306,7 +311,25 @@ internal fun UpcomingPaymentsCard(
 
 @Composable
 private fun PaymentLine(payment: UpcomingPayment) {
-    OverviewLine(payment.title, payment.due.format(toolDateFormat), formatMoney(payment.cents))
+    val colors = MaterialTheme.colorScheme
+    val today = br.com.contasalfa.DemoEnvironment.today()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = if (payment.due < today) colors.errorContainer else colors.primaryContainer,
+            shape = RoundedCornerShape(12.dp)) {
+            Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(payment.due.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall)
+                Text(monthLabel(java.time.YearMonth.from(payment.due)).take(3), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(payment.title, style = MaterialTheme.typography.titleSmall)
+            Text(formatMoney(payment.cents), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            if (payment.due <= today) Text(if (payment.due == today) "Vence hoje" else "Em atraso",
+                color = colors.error, style = MaterialTheme.typography.labelMedium)
+            if (payment.due.year != today.year) Text(payment.due.format(toolDateFormat), style = MaterialTheme.typography.labelSmall)
+        }
+    }
 }
 
 @Composable
@@ -369,7 +392,19 @@ internal fun ToolDetail(
                 } else {
                     PanelTitle("Atalhos no novo lançamento", br.com.contasalfa.app.ArcanumLineIcons.Repeat)
                 }
-                frequent.forEach { OverviewLine(it.description, it.category, formatMoney(it.amountCents)) }
+                frequent.forEachIndexed { index, entry ->
+                    if (index > 0) HorizontalDivider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(ArcanumLineIcons.Repeat, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(entry.description, style = MaterialTheme.typography.titleSmall)
+                            if (entry.category.isNotBlank()) Text(entry.category, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatMoney(entry.amountCents), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
             ToolPage.CARDS -> Unit
         }
@@ -377,7 +412,7 @@ internal fun ToolDetail(
     editing?.let { key ->
         val payment = due.firstOrNull { it.preferenceKey == key }
         LeadDaysSheet(payment?.title ?: "Antecedência padrão", config.overrides[key] ?: config.leadDays,
-            allowDefault = key.isNotEmpty(), close = { editing = null }) { days ->
+            allowDefault = key.isNotEmpty(), due = payment?.due, defaultLead = config.leadDays, close = { editing = null }) { days ->
             setLead(key.ifEmpty { null }, days)
             editing = null
         }
@@ -385,16 +420,36 @@ internal fun ToolDetail(
 }
 
 @Composable
-private fun LeadDaysSheet(title: String, initial: Int, allowDefault: Boolean, close: () -> Unit, save: (Int?) -> Unit) {
-    var value by rememberSaveable { mutableStateOf(initial.toString()) }
-    val days = value.toIntOrNull()
+private fun LeadDaysSheet(
+    title: String, initial: Int, allowDefault: Boolean, close: () -> Unit,
+    due: java.time.LocalDate? = null, defaultLead: Int = initial, save: (Int?) -> Unit,
+) {
+    var value by rememberSaveable(title, initial) { mutableStateOf(initial.takeIf { it >= 0 }?.toString().orEmpty()) }
+    val days = value.toIntOrNull()?.takeIf { it in 0..30 }
     ArcanumSheet(onDismissRequest = close, title = { Text(title) }, text = {
+        FormLabel(if (allowDefault) "Apenas este compromisso" else "Para compromissos sem ajuste próprio", ArcanumLineIcons.Calendar)
+        if (due != null) OverviewLine("Vencimento", "", due.format(toolDateFormat))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 1, 3, 7).forEach { preset ->
+                val active = days == preset
+                Surface(onClick = { value = preset.toString() },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (preset == 0) "No dia" else "${preset}d", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
         LeadDaysField(value, { value = it }, "Dias de antecedência")
-        if (allowDefault) ContextAction(onClick = { save(null) }) { Text("Usar antecedência padrão") }
+        if (days == null) ReadingNote("Informe de 0 a 30 dias.", warning = true)
+        else if (due != null) ReadingNote("Início da janela de aviso · ${due.minusDays(days.toLong()).format(toolDateFormat)}")
+        else ReadingNote(if (days == 0) "Avisar no vencimento." else "A janela de aviso começa ${if (days == 1) "um dia" else "$days dias"} antes do vencimento.")
+        if (allowDefault) ArcanumActionRow("Usar antecedência padrão · $defaultLead dias") { save(null) }
     }, confirmButton = {
-        SheetButton(enabled = days != null && days in 0..30,
-            onClick = { save(days) }) { Text("Salvar lembrete") }
-    })
+        SheetButton(enabled = days != null, onClick = { days?.let(save) }) { Text("Salvar lembrete") }
+    }, dismissButton = { ContextAction(onClick = close) { Text("Cancelar") } })
 }
 
 @Composable
@@ -417,8 +472,9 @@ internal fun NotificationPreferences(
     FinanceScreen(title = null) {
         ReferenceHeader(back, tools) { Text("Notificações", style = MaterialTheme.typography.titleMedium) }
         FinanceCard {
-            Text("Notificações locais", style = MaterialTheme.typography.titleMedium)
-            Text("Agendamento offline no dispositivo", style = MaterialTheme.typography.bodySmall)
+            FormLabel("Notificações locais", ArcanumLineIcons.Calendar)
+            Text("Agendamento offline no dispositivo", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             val context = androidx.compose.ui.platform.LocalContext.current
             val minute = config.reminderMinute ?: br.com.contasalfa.tools.DEFAULT_REMINDER_MINUTE
             var picking by rememberSaveable { mutableStateOf(false) }
@@ -431,19 +487,19 @@ internal fun NotificationPreferences(
                 picker.show()
                 onDispose { picker.setOnDismissListener(null); picker.dismiss() }
             }
-            HorizontalDivider()
-            MetricGroup { slot ->
-                Column(slot) {
-                    Text("Horário padrão", style = MaterialTheme.typography.titleSmall)
-                    Text(if (config.reminderMinute == null) "Horário automático anterior" else "Hora local do dispositivo",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                OutlinedButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    Text(if (config.reminderMinute == null) "Definir horário"
-                        else "%02d:%02d".format(java.util.Locale.ROOT, minute / 60, minute % 60))
+            Surface(onClick = { picking = true }, modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Horário padrão", style = MaterialTheme.typography.labelMedium)
+                        Text(if (config.reminderMinute == null) "Definir horário"
+                            else "%02d:%02d".format(java.util.Locale.ROOT, minute / 60, minute % 60),
+                            style = MaterialTheme.typography.titleLarge)
+                        Text(if (config.reminderMinute == null) "Horário automático anterior" else "Hora local do dispositivo",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(ArcanumLineIcons.Edit, null, Modifier.size(20.dp))
                 }
             }
             HorizontalDivider()
