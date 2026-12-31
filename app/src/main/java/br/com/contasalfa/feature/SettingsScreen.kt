@@ -20,6 +20,7 @@ import br.com.contasalfa.data.HomeLayout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -183,26 +184,10 @@ internal fun SettingsScreen(
                     { expression -> sheet = null; open(expression) }
                 }, active = current?.first?.expression)
             }
-            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
-                shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Mascote", style = MaterialTheme.typography.titleMedium)
-                            Text("Mostrar o Kyu na Home", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Switch(checked = mascotEnabled, onCheckedChange = onMascotEnabled,
-                            modifier = Modifier.semantics { contentDescription = "Mostrar mascote" })
-                    }
-                    HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Reduzir movimento do Kyu", Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium)
-                        Switch(kyuReduceMotion, setKyuReduceMotion)
-                    }
-                }
+            FinanceCard {
+                KyuPreference("Mostrar mascote", "Mostrar o Kyu na Home", mascotEnabled, onMascotEnabled)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                KyuPreference("Reduzir movimento do Kyu", null, kyuReduceMotion, setKyuReduceMotion)
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -214,7 +199,7 @@ internal fun SettingsScreen(
             ReferenceHeader({ sheet = null }, tools) {
                 Text("Tela Inicial", style = MaterialTheme.typography.titleMedium)
             }
-            Text("Quatro presets de fábrica (§29.3.3)", style = MaterialTheme.typography.labelLarge)
+            Text("Escolha o destaque da tela inicial", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HomeLayout.entries.forEach { option ->
                 val active = homeLayout == option
                 Surface(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onHomeLayout(option) },
@@ -222,6 +207,8 @@ internal fun SettingsScreen(
                     border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            LayoutThumbnail(option, active)
+                            Spacer(Modifier.width(10.dp))
                             Text(when (option) {
                                 HomeLayout.ESSENTIAL -> "Original · Essencial"
                                 HomeLayout.BENTO -> "A · Bento"
@@ -557,5 +544,52 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
         }) { Text("Restaurar aparência original") }
         SheetButton(onClick = { apply(mode == 2, if (mode == 2) deviceLight else previewLight, day, night, SemanticColors(decodeRoles(dayRoles).orEmpty(), decodeRoles(nightRoles).orEmpty())) }) { Text("Aplicar aparência") }
         ContextAction(onClick = close) { Text("Cancelar") }
+    }
+}
+
+@Composable
+private fun KyuPreference(label: String, hint: String?, active: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(active, role = Role.Switch, onValueChange = change)
+        .heightIn(min = 56.dp).padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Switch(active, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun LayoutThumbnail(layout: HomeLayout, selected: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val ink = if (selected) colors.primary else colors.onSurfaceVariant
+    androidx.compose.foundation.Canvas(Modifier.size(42.dp).background(ink.copy(alpha = .08f),
+        RoundedCornerShape(11.dp)).padding(7.dp)) {
+        val u = size.width / 28
+        fun tile(x: Int, y: Int, w: Int, h: Int, opacity: Float = 1f) {
+            drawRoundRect(ink.copy(alpha = opacity), androidx.compose.ui.geometry.Offset(x*u, y*u),
+                androidx.compose.ui.geometry.Size(w*u, h*u), androidx.compose.ui.geometry.CornerRadius(1.5f*u))
+        }
+        when (layout) {
+            HomeLayout.ESSENTIAL -> {
+                tile(0, 2, 28, 13)
+                tile(0, 18, 21, 3, .55f)
+                tile(0, 24, 15, 3, .4f)
+            }
+            HomeLayout.BENTO -> {
+                tile(0, 0, 12, 16)
+                tile(15, 0, 13, 8, .65f)
+                tile(15, 11, 13, 17, .45f)
+                tile(0, 19, 12, 9, .65f)
+            }
+            HomeLayout.AGENDA -> {
+                tile(0, 1, 28, 4)
+                repeat(12) { tile(it%4*7, 8+it/4*7, 5, 5, if (it == 6) 1f else .45f) }
+            }
+            HomeLayout.ANALYTICAL -> listOf(9, 18, 13, 25).forEachIndexed { i, h ->
+                tile(i*7, 27-h, 5, h, if (i == 3) 1f else .55f)
+            }
+        }
     }
 }
