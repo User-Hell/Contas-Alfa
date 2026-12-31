@@ -1,5 +1,12 @@
 package br.com.contasalfa.data
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +44,21 @@ class FormJourneyTest {
         }
         image.recycle()
         instrumentation.inspectScreen("form-$key")
+    }
+
+    // Only the system file chooser is stubbed. The app still opens, compresses and persists the file.
+    private fun pick(button: String, uri: Uri) {
+        Intents.init()
+        try {
+            val request = hasAction(Intent.ACTION_GET_CONTENT)
+            Intents.intending(request).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(uri)))
+            node(hasText(button) and hasAnyAncestor(hasTestTag("registration-form")))
+                .performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            Intents.intended(request)
+        } finally {
+            Intents.release()
+        }
     }
 
     @Test fun itemAndEntry() {
@@ -129,10 +151,24 @@ class FormJourneyTest {
             .performScrollTo().assertIsDisplayed().performClick()
         tap("Pular")
         scene("item04", "Qual é a prioridade?")
+        node(hasContentDescription("Voltar")).performClick()
+        val group = VisualScene.keys[2]
+        select(group)
+        node(hasTestTag("registration-choice-$group")).assertIsSelected().assert(hasText("Casa"))
+        tap("Continuar")
+        node(hasText("Qual é a prioridade?")).assertIsDisplayed()
+        node(hasTestTag("registration-choice-LOW")).assert(hasText("Baixa"))
+        node(hasTestTag("registration-choice-MEDIUM")).assert(hasText("Média"))
+        node(hasTestTag("registration-choice-HIGH")).assert(hasText("Alta"))
         select("HIGH")
         scene("item05", "Em qual lista fica?")
+        node(hasTestTag("registration-choice-WISH")).assertIsDisplayed().assert(hasText("Desejos"))
+        node(hasTestTag("registration-choice-SHOPPING")).assertIsDisplayed().assert(hasText("Compras"))
         select("SHOPPING")
         scene("item06", "Em que etapa está?")
+        node(hasTestTag("registration-choice-BOUGHT")).performScrollTo().assertIsDisplayed()
+            .assert(hasText("Com preço, abre a revisão da compra"))
+        node(hasTestTag("registration-choice-CART")).assert(hasText("Incluir no carrinho"))
         select("OPEN")
         scene("item07", "Qual é a categoria?")
         node(hasText("Ex.: iluminação") and hasAnyAncestor(hasTestTag("registration-form"))).assertIsDisplayed()
@@ -151,7 +187,27 @@ class FormJourneyTest {
         tap("Continuar")
         scene("item11", "Quer adicionar uma foto?")
         node(hasText("Escolher foto")).assertIsDisplayed()
-        tap("Pular")
+        val image = java.io.File(ui.activity.cacheDir, "fixture-product.png")
+        val invalid = java.io.File(ui.activity.cacheDir, "fixture-invalid.png").apply { writeText("invalid") }
+        val pixel = Bitmap.createBitmap(96, 64, Bitmap.Config.ARGB_8888)
+        pixel.eraseColor(android.graphics.Color.rgb(65, 145, 134))
+        image.outputStream().use { check(pixel.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        pixel.recycle()
+        pick("Escolher foto", Uri.fromFile(invalid))
+        node(hasText("Imagem inválida. Escolha outra ou pule esta etapa.")).performScrollTo().assertIsDisplayed()
+        node(hasText("Pular")).assertIsEnabled()
+        pick("Escolher foto", Uri.fromFile(image))
+        node(hasContentDescription("Prévia da foto")).performScrollTo().assertIsDisplayed()
+        node(hasText("Remover foto")).performScrollTo().performClick()
+        node(hasText("Pular")).assertIsEnabled()
+        pick("Escolher foto", Uri.fromFile(image))
+        node(hasContentDescription("Prévia da foto")).performScrollTo().assertIsDisplayed()
+        pick("Trocar foto", Uri.fromFile(invalid))
+        node(hasText("Imagem inválida. A foto anterior foi mantida.")).performScrollTo().assertIsDisplayed()
+        node(hasContentDescription("Prévia da foto")).performScrollTo().assertIsDisplayed()
+        check(image.delete())
+        check(invalid.delete())
+        tap("Continuar")
         scene("item12", "Revisar antes de salvar")
         node(hasText("Nome")).performScrollTo().performClick()
         node(hasText("O que você quer comprar?"))
@@ -164,8 +220,17 @@ class FormJourneyTest {
         check(item.price == 12590L && item.category == "Estúdio" && item.priority == ListPriority.HIGH)
         check(item.platform == "Loja de teste" && item.notes == "Medir a distância\naté a tomada")
         check(item.status == ListStatus.OPEN && item.kind == ListKind.SHOPPING && item.link.isEmpty())
+        runBlocking {
+            val repository = app.shoppingRepository
+            validateProductPhoto(checkNotNull(repository.observeProductPhoto(item.id).first()).jpeg)
+            check(repository.collectionProducts.first().any { it.productId == item.id && it.collectionId == group })
+        }
         tap("Desfazer")
         node(hasText("Salvar"))
         check(products().isEmpty())
+        runBlocking {
+            check(app.shoppingRepository.observeProductPhoto(item.id).first() == null)
+            check(app.shoppingRepository.collectionProducts.first().none { it.productId == item.id })
+        }
     }
 }
