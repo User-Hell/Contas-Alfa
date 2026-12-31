@@ -61,20 +61,20 @@ internal fun ObligationPaymentSheet(
     val effectiveMonth = if (futureChange) runCatching { YearMonth.parse(firstAffected.trim()) }
         .getOrNull()?.takeIf { it > revisionAfter } else null
     ArcanumSheet(onDismissRequest = { if (!busy) onClose() }, title = { Text(name) }, text = {
-        Text("Competência · ${monthLabel(competence)}", style = MaterialTheme.typography.labelLarge)
+        FormLabel(monthLabel(competence), br.com.contasalfa.app.ArcanumLineIcons.Calendar)
         OverviewLine(if (variableAmount) "Estimativa original" else "Previsto originalmente", "", formatMoney(plannedCents))
-        ruleNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        ruleNote?.let { ReadingNote(it) }
         OverviewLine("Já registrado", "", formatMoney(paidCents))
-        OverviewLine("Em aberto", "", formatMoney(remainingCents))
+        OverviewLine("Em aberto", "", formatMoney(remainingCents), total = true)
         if (cancelOccurrence) {
-            Text("Remover a obrigação desta competência?", color = MaterialTheme.colorScheme.error)
+            ReadingNote("Remover a obrigação desta competência?", warning = true)
         } else if (editing) {
             SheetMoneyField(plannedText, { plannedText = it }, "Novo valor da obrigação", !busy)
             if (futureChange) {
                 AlfaField(firstAffected, { firstAffected = it.take(7) }, { Text("Primeira competência · AAAA-MM") },
                     modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-                Text(if (effectiveMonth == null) "Informe uma competência posterior a ${monthLabel(revisionAfter)}."
-                    else "O reajuste preserva os valores já realizados.", style = MaterialTheme.typography.bodySmall)
+                ReadingNote(if (effectiveMonth == null) "Informe uma competência posterior a ${monthLabel(revisionAfter)}."
+                    else "O reajuste preserva os valores já realizados.", warning = effectiveMonth == null)
             }
         } else if (!settled || editingPayment) {
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -85,6 +85,9 @@ internal fun ObligationPaymentSheet(
             SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
             AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy && !editingPayment, singleLine = true)
+            if (paymentDate.isNotEmpty() && (date == null || date > today)) {
+                ReadingNote(if (date == null) "Confira a data no formato DD/MM/AAAA." else "Use hoje ou uma data anterior.", warning = true)
+            }
             if (allowPaymentNote) AlfaField(paymentNote, { paymentNote = it.take(500) },
                 label = { Text("Observação do movimento · opcional") }, modifier = Modifier.fillMaxWidth())
             if (fixedIncome != null && closeObligation && amount != null && date != null) {
@@ -116,7 +119,7 @@ internal fun ObligationPaymentSheet(
             onEditEntry?.let { ContextAction(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
             onEditAppearance?.let { ContextAction(onClick = it, enabled = !busy) { Text("Observação e aparência") } }
             rateHistory?.let { history ->
-                Text("Histórico de valores", style = MaterialTheme.typography.labelLarge)
+                FormLabel("Histórico de valores", br.com.contasalfa.app.ArcanumLineIcons.Trend)
                 history.rates.asReversed().forEach { (month, cents) ->
                     OverviewLine(monthLabel(month), "", formatMoney(cents))
                 }

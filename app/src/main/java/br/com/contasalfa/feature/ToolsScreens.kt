@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.foundation.selection.toggleable
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -308,6 +310,18 @@ private fun PaymentLine(payment: UpcomingPayment) {
 }
 
 @Composable
+private fun ToolSwitch(label: String, enabled: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .toggleable(enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = change)
+        .semantics { contentDescription = label }.padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface)
+        Switch(checked = enabled, onCheckedChange = null)
+    }
+}
+
+@Composable
 internal fun ToolDetail(
     page: ToolPage, config: ToolSettings, budget: MonthlyBudget?, due: List<UpcomingPayment>,
     projection: ShoppingProjection?, frequent: List<TransactionEntity>,
@@ -328,17 +342,14 @@ internal fun ToolDetail(
             projection?.let { FinancialProjectionCard(it, horizonPage = true) } ?: ArcanumEmptyMessage("Sem projeção disponível.")
         }
         SectionCard {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(setting.title, Modifier.weight(1f))
-                Switch(checked = setting in config.enabled, onCheckedChange = { toggle(setting, it) },
-                    modifier = Modifier.semantics { contentDescription = setting.title })
-            }
+            ToolSwitch(setting.title, setting in config.enabled) { toggle(setting, it) }
             if (page == ToolPage.DUE) ArcanumActionRow("Antecedência padrão · ${config.leadDays} dias") { editing = "" }
         }
         when (page) {
             ToolPage.DUE -> SectionCard {
                 if (due.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
-                due.forEach { payment ->
+                due.forEachIndexed { position, payment ->
+                    if (position > 0) HorizontalDivider()
                     PaymentLine(payment)
                     val lead = config.lead(payment.preferenceKey)
                     ArcanumActionRow(if (lead < 0) "Mais detalhes · sem lembrete" else "Mais detalhes · lembrar $lead dias antes") {
@@ -348,11 +359,16 @@ internal fun ToolDetail(
             }
             ToolPage.PLAN -> {
                 if (budget != null) PlanNotice(budget.planOverrunCents)
-                Text("A notificação é enviada quando o plano passa da renda prevista, no máximo uma vez por dia.")
+                ReadingNote("Quando o plano passa da renda prevista, o app avisa no máximo uma vez por dia.")
             }
             ToolPage.PROJECTION -> Unit
             ToolPage.FREQUENT -> SectionCard {
-                Text("Os atalhos aparecem no Novo lançamento depois que você repete uma combinação de descrição, valor e categoria.")
+                if (frequent.isEmpty()) {
+                    ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Repeat, "Nenhum atalho ainda",
+                        "Repita a descrição, o valor e a categoria de um lançamento para criar uma sugestão.")
+                } else {
+                    PanelTitle("Atalhos no novo lançamento", br.com.contasalfa.app.ArcanumLineIcons.Repeat)
+                }
                 frequent.forEach { OverviewLine(it.description, it.category, formatMoney(it.amountCents)) }
             }
             ToolPage.CARDS -> Unit
@@ -416,13 +432,13 @@ internal fun NotificationPreferences(
                 onDispose { picker.setOnDismissListener(null); picker.dismiss() }
             }
             HorizontalDivider()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            MetricGroup { slot ->
+                Column(slot) {
                     Text("Horário padrão", style = MaterialTheme.typography.titleSmall)
                     Text(if (config.reminderMinute == null) "Horário automático anterior" else "Hora local do dispositivo",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                OutlinedButton(onClick = { picking = true }, shape = RoundedCornerShape(10.dp),
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurface)) {
@@ -432,11 +448,7 @@ internal fun NotificationPreferences(
             }
             HorizontalDivider()
             listOf(ToolSetting.DUE, ToolSetting.PLAN).forEach { setting ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(setting.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = setting in config.enabled, onCheckedChange = { toggle(setting, it) },
-                        modifier = Modifier.semantics { contentDescription = setting.title })
-                }
+                ToolSwitch(setting.title, setting in config.enabled) { toggle(setting, it) }
             }
             ArcanumActionRow("Antecedência padrão · ${config.leadDays} dias") { editing = true }
         }

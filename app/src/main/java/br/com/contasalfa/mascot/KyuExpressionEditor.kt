@@ -12,6 +12,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.feature.AlfaSegments
+import br.com.contasalfa.feature.ContextAction
+import br.com.contasalfa.feature.FormLabel
+import br.com.contasalfa.feature.MetricGroup
+import br.com.contasalfa.feature.PanelTitle
+import br.com.contasalfa.feature.ReadingNote
+import br.com.contasalfa.feature.compactTextSpace
+import br.com.contasalfa.app.ArcanumLineIcons
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.feature.FinanceCard
 import br.com.contasalfa.feature.FinanceScreen
 import kotlinx.coroutines.CancellationException
@@ -103,16 +112,16 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                     }
                 }
             }
-            Text("Modo de alternância de frases", style = MaterialTheme.typography.labelMedium)
+            FormLabel("Modo de alternância de frases", ArcanumLineIcons.Repeat)
             AlfaSegments(PhraseMode.entries.map { it.label }, mode.ordinal) {
                 mode = PhraseMode.entries[it]
             }
-            Text("Adicionar nova frase personalizada", style = MaterialTheme.typography.labelMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(newLine, { newLine = it }, Modifier.weight(1f),
+            FormLabel("Adicionar nova frase personalizada", ArcanumLineIcons.Edit)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Nova fala") },
                     placeholder = { Text("Ex.: Foco total nas metas!", style = MaterialTheme.typography.bodySmall) })
-                Button(enabled = newLine.isNotBlank(), onClick = {
+                Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = newLine.isNotBlank(), onClick = {
                     lines = ArrayList(lines).apply { add(newLine.trim()) }
                     newLine = ""
                     phraseQuery = ""
@@ -121,22 +130,22 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             }
         }
         FinanceCard {
-            Text("Frases ativas", style = MaterialTheme.typography.titleMedium)
+            PanelTitle("Frases ativas", ArcanumLineIcons.List)
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(lines.getOrNull(preview) ?: "Usar comentário original",
                     Modifier.fillMaxWidth().padding(10.dp), style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricGroup { slot ->
                 FilledTonalButton(shape = MaterialTheme.shapes.medium, onClick = { preview = (preview + 1) % lines.size },
-                    enabled = lines.size > 1, modifier = Modifier.weight(1f),
+                    enabled = lines.size > 1, modifier = slot.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
                     Text("Testar outra fala", style = MaterialTheme.typography.labelMedium)
                 }
                 FilledTonalButton(shape = MaterialTheme.shapes.medium, onClick = {
                     val existing = lines.toHashSet()
                     lines = ArrayList(lines + expression.defaultPhrases().lines.filterNot(existing::contains))
-                }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                }, modifier = slot.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
                     Text("Adicionar do catálogo", style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -144,14 +153,17 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             Text("Buscar fala", style = MaterialTheme.typography.labelLarge)
             TextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
                 Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Digite uma palavra") })
-            val matches = lines.withIndex().filter { it.value.contains(phraseQuery.trim(), ignoreCase = true) }
+            val matches = lines.withIndex().filter { it.index == editingLine || it.value.contains(phraseQuery.trim(), ignoreCase = true) }
             Text("${matches.size} de ${lines.size} falas", style = MaterialTheme.typography.labelMedium)
             matches.take(visiblePhrases).forEach { (index, line) ->
                 HorizontalDivider()
                 if (editingLine != index) {
-                    Text(line.ifBlank { "Editar frase" }, Modifier.fillMaxWidth()
-                        .clickable { editingLine = index }.padding(vertical = 11.dp),
-                        style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { editingLine = index }
+                        .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(line.ifBlank { "Editar frase" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Icon(ArcanumLineIcons.Edit, "Editar fala ${index + 1}", Modifier.size(18.dp))
+                    }
                 } else {
                     Text("Fala ${index + 1}", style = MaterialTheme.typography.labelLarge)
                     TextField(line, { value ->
@@ -168,35 +180,37 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                             shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
                             Text(if (mode == PhraseMode.FIXED && fixed == index) "Fixada" else "Fixar")
                         }
-                        TextButton(onClick = {
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
                             lines = ArrayList(lines).apply { removeAt(index) }
                             fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
                             preview = fixed
                             editingLine = null
                         }) { Text("Remover") }
                     }
-                    TextButton(onClick = { editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
+                    ContextAction(onClick = { editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
                 }
             }
             if (matches.size > visiblePhrases) {
-                TextButton(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
+                ContextAction(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
             }
             if (matches.isEmpty() && phraseQuery.isNotBlank()) Text("Nenhuma fala encontrada.")
-            if (lines.isEmpty()) Text("O Kyu usa o comentário original desta expressão.")
+            if (lines.isEmpty()) ReadingNote("O Kyu usa o comentário original desta expressão.")
         }
         pendingExpression?.let { next ->
             AlertDialog(onDismissRequest = { pendingExpression = null },
                 title = { Text("Trocar de expressão?") },
                 text = { Text("As alterações ainda não salvas serão descartadas.") },
-                confirmButton = { TextButton(onClick = {
+                confirmButton = { ContextAction(onClick = {
                     draftContext.filesDir.deleteRecursively()
                     pendingExpression = null
                     switchExpression?.invoke(next)
                 }) { Text("Descartar e trocar") } },
-                dismissButton = { TextButton(onClick = { pendingExpression = null }) { Text("Cancelar") } })
+                dismissButton = { ContextAction(onClick = { pendingExpression = null }) { Text("Cancelar") } })
         }
         FinanceCard {
-            Text("Imagens e GIFs", style = MaterialTheme.typography.titleMedium)
+            PanelTitle("Imagens e GIFs", ArcanumLineIcons.Mark)
             key(revision) {
                 MascotAvatar(MascotPresentation(expression, ""), Modifier.size(88.dp),
                     style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
@@ -208,7 +222,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 mediaDraft = media.copy(fixedSlot = -1).encode()
                 slot = -1
             }, { Text("Arte original") })
-            slots.chunked(3).forEach { row ->
+            slots.chunked(if (compactTextSpace()) 2 else 3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { imageSlot ->
                         FilterChip(imageSlot == slot, {
@@ -227,30 +241,32 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 }
             }
             val free = (0 until KYU_MEDIA_SLOTS).firstOrNull { it !in slots }
-            if (free != null) TextButton(enabled = !importing, onClick = {
+            if (free != null) ContextAction(enabled = !importing, onClick = {
                 pendingSlot = free
                 picker.launch(arrayOf("image/*"))
             }) { Text("Importar imagem ou GIF") }
             if (slot in slots) {
-                if (media.mode == PhraseMode.FIXED) TextButton(onClick = {
+                if (media.mode == PhraseMode.FIXED) ContextAction(onClick = {
                     mediaDraft = media.copy(fixedSlot = slot).encode()
                 }, enabled = media.fixedSlot != slot) { Text("Usar como imagem fixa") }
-                TextButton(enabled = !importing, onClick = {
+                ContextAction(enabled = !importing, onClick = {
                     pendingSlot = slot
                     picker.launch(arrayOf("image/*"))
                 }) { Text("Substituir mídia") }
-                Text("Enquadramento horizontal")
+                FormLabel("Enquadramento horizontal", ArcanumLineIcons.Sliders)
                 Slider(currentCrop.horizontal.toFloat(), { crop(currentCrop.copy(horizontal = it.toInt())) },
+                    modifier = Modifier.semantics { contentDescription = "Enquadramento horizontal" },
                     valueRange = -100f..100f)
-                Text("Enquadramento vertical")
+                FormLabel("Enquadramento vertical", ArcanumLineIcons.Sliders)
                 Slider(currentCrop.vertical.toFloat(), { crop(currentCrop.copy(vertical = it.toInt())) },
+                    modifier = Modifier.semantics { contentDescription = "Enquadramento vertical" },
                     valueRange = -100f..100f)
-                TextButton(onClick = { crop(AvatarCrop()) }) { Text("Centralizar") }
-                TextButton(enabled = !importing, onClick = { removing = true }) { Text("Remover mídia") }
+                ContextAction(onClick = { crop(AvatarCrop()) }) { Text("Centralizar") }
+                ContextAction(enabled = !importing, onClick = { removing = true }) { Text("Remover mídia") }
             }
         }
         if (removing) AlertDialog(onDismissRequest = { removing = false }, title = { Text("Remover mídia?") },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { ContextAction(onClick = {
                 removed = ArrayList(removed + slot)
                 mediaDraft = media.copy(crops = media.crops - slot,
                     fixedSlot = if (media.fixedSlot == slot) -1 else media.fixedSlot).encode()
@@ -258,7 +274,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 slot = -1
                 removing = false
             }) { Text("Remover mídia") } },
-            dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancelar") } })
+            dismissButton = { ContextAction(onClick = { removing = false }) { Text("Cancelar") } })
         Button(enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
             val phrases = KyuPhrases(mode, lines.map(String::trim), fixed)
             val options = media.copy(crops = media.crops.toMap())
