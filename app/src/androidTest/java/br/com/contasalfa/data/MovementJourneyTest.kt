@@ -189,6 +189,54 @@ class MovementJourneyTest {
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
     }
 
+    @Test fun preferences() {
+        enter("settings")
+        val search = hasSetTextAction()
+        find(search).performTextReplacement("mes financeiro")
+        find(hasText("Mês financeiro") and hasClickAction()).assertIsDisplayed()
+        capture("search")
+        find(search).performTextReplacement("termo inexistente")
+        tap("Ver todos os ajustes")
+        tap("Mês financeiro")
+        find(hasText("Último dia")).assertIsDisplayed()
+        capture("month-range")
+        find(hasContentDescription("Fechar painel")).performClick()
+        tap("Agenda da Home")
+        find(hasText("Ver os dias na grade do mês")).assertIsDisplayed()
+        capture("agenda-choice")
+        find(hasContentDescription("Fechar painel")).performClick()
+        tap("Estilo dos ícones")
+        find(hasContentDescription("Selecionado")).performScrollTo().assertIsDisplayed()
+        capture("icon-choice")
+        find(hasContentDescription("Fechar painel")).performClick()
+        tap("Notificações")
+        find(hasText("Horário padrão")).assertIsDisplayed()
+        capture("notifications")
+    }
+
+    @Test fun reminders() {
+        enter("tool-due")
+        tap("Antecedência padrão · 3 dias")
+        val field = hasSetTextAction() and hasText("Dias de antecedência")
+        find(field).performTextReplacement("31")
+        find(hasText("Informe de 0 a 30 dias.")).performScrollTo().assertIsDisplayed()
+        find(hasText("Salvar lembrete") and hasClickAction()).assertIsNotEnabled()
+        tap("No dia")
+        find(hasText("Avisar no vencimento.")).performScrollTo().assertIsDisplayed()
+        capture("lead")
+        find(hasText("Cancelar") and hasClickAction()).performClick()
+        find(hasText("Antecedência padrão · 3 dias")).assertIsDisplayed()
+        val buttons = ui.onAllNodes(hasText("Mais detalhes · lembrar", substring = true) and hasClickAction())
+        ui.waitUntil(12000) { buttons.fetchSemanticsNodes().isNotEmpty() }
+        buttons.onFirst().performScrollTo().assertIsDisplayed()
+        capture("due")
+        buttons.onFirst().performClick()
+        tap("7d")
+        find(hasText("Início da janela de aviso", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("individual-lead")
+        find(hasText("Cancelar") and hasClickAction()).performClick()
+    }
+
     @Test fun dataControls() {
         enter("storage-settings")
         fun entries() = runBlocking { app.financeRepository.observeTransactions(VisualScene.december).first().toSet() }

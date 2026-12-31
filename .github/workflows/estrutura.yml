@@ -75,7 +75,7 @@ jobs:
             adb shell "run-as $pkg ls cache" | tr -d '\r' | grep '^rota-.*jpg$' | while read -r file; do
               # Keep the full route suite, export only evidence under review by default.
               case "$file" in
-                rota-transactions.jpg|rota-history.jpg|rota-fixed-realization-history.jpg|form-expense0[167].jpg|form-expense1[12].jpg) ;;
+                rota-tool-frequent.jpg|rota-tool-due.jpg|rota-home.jpg|form-expense01.jpg) ;;
                 *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
               esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_$1-$file /"
@@ -86,7 +86,7 @@ jobs:
             adb shell "run-as $pkg ls cache" | tr -d '\r' | grep '^form-.*jpg$' | while read -r file; do
               # Keep the full route suite, export only evidence under review by default.
               case "$file" in
-                rota-transactions.jpg|rota-history.jpg|rota-fixed-realization-history.jpg|form-expense0[167].jpg|form-expense1[12].jpg) ;;
+                rota-tool-frequent.jpg|rota-tool-due.jpg|rota-home.jpg|form-expense01.jpg) ;;
                 *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
               esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_$1-$file /"
@@ -99,7 +99,7 @@ jobs:
               return 1
             fi
           }
-          for scene in invoice reserve recurring goals settlement duplicate invoiceDecisions unexpected periods dataControls acquisitions; do
+          for scene in invoice reserve recurring goals settlement duplicate invoiceDecisions unexpected periods dataControls acquisitions preferences reminders; do
             adb shell pm clear "$pkg" | grep -F Success
             adb shell wm size 320x720
             adb shell settings put system font_scale 1.3
