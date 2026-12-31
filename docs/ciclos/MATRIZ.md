@@ -7,8 +7,8 @@
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
 |emergency-reserve|Reserva|1/15|1/15|2|
-|financial-goals|Metas|1/15|0/15|1|
-|fixed-center|Fixos|1/15|0/15|1|
+|financial-goals|Metas|2/15|1/15|2|
+|fixed-center|Fixos|2/15|2/15|3|
 |fixed-realization-history|Histórico de recorrências|0/15|0/15|1|
 |fixed-subscriptions|Assinaturas|1/15|1/15|2|
 |general-simulator|Simulador|0/15|0/15|1|
@@ -45,7 +45,7 @@
 |cards/01|Novo cartão · Nome|1/15|1/15|2|
 |cards/02|Editar cartão|1/15|0/15|1|
 |cards/03|Gerenciar fatura|1/15|1/15|2|
-|cards/04|Pagar fatura · Cartão|1/15|0/15|1|
+|cards/04|Pagar fatura · Cartão|2/15|2/15|3|
 |cards/05|Pagamento antecipado|1/15|0/15|1|
 |cards/06|Parcelamentos|0/15|0/15|1|
 |cards/07|Antecipação de parcelas|1/15|0/15|1|
@@ -121,7 +121,7 @@
 |cards/01/e05|Novo cartão · Vencimento|0/15|0/15|1|
 |cards/01/e06|Novo cartão · Revisão|0/15|0/15|1|
 |cards/01/e07|Novo cartão · Confirmação de sucesso|0/15|0/15|1|
-|cards/04/e02|Pagar fatura · Quanto|1/15|0/15|1|
+|cards/04/e02|Pagar fatura · Quanto|1/15|1/15|2|
 |cards/04/e03|Pagar fatura · Valor|1/15|1/15|2|
 |cards/04/e04|Pagar fatura · Revisão|1/15|1/15|2|
 |cards/04/e05|Pagar fatura · Confirmação de sucesso|1/15|1/15|2|
@@ -141,10 +141,10 @@
 |financial-goals/01/e03|Nova meta · Prazo|0/15|0/15|1|
 |financial-goals/01/e04|Nova meta · Revisão|0/15|0/15|1|
 |financial-goals/01/e05|Nova meta · Confirmação de sucesso|0/15|0/15|1|
-|financial-goals/04/e02|Movimentar meta · Meta|1/15|0/15|1|
-|financial-goals/04/e03|Movimentar meta · Valor|1/15|0/15|1|
-|financial-goals/04/e04|Movimentar meta · Revisão|1/15|0/15|1|
-|financial-goals/04/e05|Movimentar meta · Confirmação de sucesso|1/15|0/15|1|
+|financial-goals/04/e02|Movimentar meta · Meta|1/15|1/15|2|
+|financial-goals/04/e03|Movimentar meta · Valor|1/15|1/15|2|
+|financial-goals/04/e04|Movimentar meta · Revisão|1/15|1/15|2|
+|financial-goals/04/e05|Movimentar meta · Confirmação de sucesso|1/15|1/15|2|
 |emergency-reserve/06/e02|Movimentar reserva · Valor|1/15|1/15|2|
 |emergency-reserve/06/e03|Movimentar reserva · Origem|1/15|1/15|2|
 |emergency-reserve/06/e04|Movimentar reserva · Revisão|1/15|1/15|2|
@@ -225,7 +225,7 @@
 |lists/p14|Opções avançadas|0/15|0/15|1|
 |lists/p15|Confirmar compra real|0/15|0/15|1|
 |lists/p16|Excluir simulação|0/15|0/15|1|
-|financial-goals/p01|Escolher meta|1/15|0/15|1|
+|financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
 |financial-goals/p03|Planejamento da meta|0/15|0/15|1|
 |goal-details/p01|Menu da meta|0/15|0/15|1|
