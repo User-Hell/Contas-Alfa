@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.lerp
 import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.app.readableOn
-import androidx.compose.foundation.rememberScrollState
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -127,7 +127,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         if (message.isNotBlank()) Text(message, color = if (failed) colors.error else colors.onSurface)
         if (!storageScreen) {
             val verified = incomeAccent()
-            val verifiedBackground = lerp(colors.surface, verified, 0.17f)
+            val verifiedBackground = if (lastBackup == 0L) colors.surfaceContainerHigh else lerp(colors.surface, verified, 0.17f)
             val verifiedText = readableOn(verifiedBackground)
             val last = if (lastBackup == 0L) "Nenhum backup" else Instant.ofEpochMilli(lastBackup)
                 .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
@@ -136,8 +136,8 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Último backup", style = MaterialTheme.typography.labelMedium, color = verified)
-                            Text(last, style = MaterialTheme.typography.titleLarge)
+                            Text("Último backup", style = MaterialTheme.typography.labelMedium, color = verifiedText)
+                            Text(last, style = MaterialTheme.typography.titleMedium)
                         }
                         if (lastBackup != 0L) Icon(Icons.Default.Check, contentDescription = null, tint = verified)
                     }
@@ -145,11 +145,11 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BackupAction("Criar backup", "Arquivo ZIP", Icons.Default.KeyboardArrowUp, !busy,
-                    Modifier.weight(1f)) { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }
-                BackupAction("Restaurar", "De um ZIP", Icons.Default.KeyboardArrowDown, !busy,
-                    Modifier.weight(1f)) { import.launch(arrayOf("*/*")) }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackupAction("Criar backup", "Exportar para um arquivo ZIP", Icons.Default.KeyboardArrowUp, !busy,
+                    Modifier.fillMaxWidth()) { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }
+                BackupAction("Restaurar", "Revisar um ZIP antes de importar", Icons.Default.KeyboardArrowDown, !busy,
+                    Modifier.fillMaxWidth()) { import.launch(arrayOf("*/*")) }
             }
             DataPanel("Backup automático") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -252,6 +252,9 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 }
                 HorizontalDivider()
                 DataAction("Limpar cache", !busy) { confirmCacheCleanup = true }
+            }
+            DataPanel("Redefinição") {
+                ReadingNote("Revise o que será removido antes de confirmar.", warning = true)
                 DataResetScope.entries.forEach { choice ->
                     HorizontalDivider()
                     DataAction(choice.label, !busy, destructive = true) {
@@ -267,7 +270,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
     if (showHistory) ArcanumSheet(onDismissRequest = { showHistory = false },
         title = { Text("Histórico de backup") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (history.isEmpty()) Text("Nenhuma operação registrada.")
                 val dates = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
                 history.forEach { entry ->
@@ -275,30 +278,38 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 }
             }
         }, confirmButton = { SheetButton(onClick = { showHistory = false }) { Text("Fechar") } })
-    if (showRetention) AlertDialog(onDismissRequest = { if (!busy) showRetention = false },
+    if (showRetention) ArcanumSheet(onDismissRequest = { if (!busy) showRetention = false },
         title = { Text("Retenção automática") },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormLabel("Manter cópias na pasta", ArcanumLineIcons.Calendar)
                 ReadingNote("A limpeza considera as cópias gerenciadas nessa pasta. Exporte um ZIP manual para guardar uma cópia avulsa.")
                 OutlinedTextField(copies, { copies = it.filter(Char::isDigit).take(2) },
-                    label = { Text("Quantidade de 1 a 30") }, singleLine = true)
+                    label = { Text("Quantidade de 1 a 30") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    enabled = !busy, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                if (copies.toIntOrNull()?.let { it in 1..30 } != true) ReadingNote("Escolha entre 1 e 30 cópias.", warning = true)
             }
         },
         confirmButton = {
             val retention = copies.toIntOrNull()?.takeIf { it in 1..30 }
-            ContextAction(enabled = !busy && retention != null, onClick = {
+            SheetButton(enabled = !busy && retention != null, onClick = {
                 run("Não foi possível salvar a retenção.") {
                     backups.automatic.setOptions(automatic.frequency, checkNotNull(retention))
                     showRetention = false
                 }
             }) { Text("Salvar") }
         },
-        dismissButton = { ContextAction(onClick = { showRetention = false }) { Text("Cancelar") } })
-    if (confirmCacheCleanup) AlertDialog(onDismissRequest = { confirmCacheCleanup = false },
+        dismissButton = { ContextAction(enabled = !busy, onClick = { showRetention = false }) { Text("Cancelar") } })
+    if (confirmCacheCleanup) ArcanumSheet(onDismissRequest = { confirmCacheCleanup = false },
         title = { Text("Limpar cache?") },
-        text = { Text("Remove arquivos do cache com mais de 24 horas.") },
+        text = {
+            FormLabel("Arquivos temporários", ArcanumLineIcons.Trash)
+            ReadingNote("Remove arquivos do cache com mais de 24 horas.")
+            usage?.let { ReadingNote("Cache total · ${android.text.format.Formatter.formatShortFileSize(context, it.cache)}. A limpeza pode liberar apenas parte desse espaço.") }
+        },
         confirmButton = {
-            ContextAction(enabled = !busy, onClick = {
+            SheetButton(enabled = !busy, destructive = true, onClick = {
                 confirmCacheCleanup = false
                 run("Não foi possível limpar o cache de importação.") {
                     val removed = backups.clearRecreatableCache()
@@ -313,12 +324,14 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         val financial = reset != DataResetScope.PREFERENCES
         val finalStep = !financial || confirmFinancialReset
         val closeReset = { resetName = null; confirmFinancialReset = false }
-        AlertDialog(
+        ArcanumSheet(
             onDismissRequest = { if (!busy) closeReset() },
             title = { Text(if (financial && finalStep) "Confirmar exclusão dos dados?" else reset.label) },
             text = {
-                Column {
-                    Text(reset.details)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FormLabel(if (financial) (if (finalStep) "2 de 2 · ${reset.label}" else "1 de 2 · Revisar alcance")
+                        else "Configurações do aplicativo", ArcanumLineIcons.Sliders)
+                    ReadingNote(reset.details, warning = financial)
                     if (financial && finalStep) ReadingNote("Confirmação final. Para recuperar os dados depois, será necessário restaurar um backup.",warning=true)
                     ContextAction(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
                         Text("Criar backup antes")
@@ -329,7 +342,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                 }
             },
             confirmButton = {
-                ContextAction(enabled = !busy, onClick = {
+                SheetButton(enabled = !busy, destructive = finalStep, onClick = {
                     if (!finalStep) confirmFinancialReset = true
                     else run("Não foi possível concluir a redefinição.") {
                         backups.resetData(reset)
@@ -340,17 +353,25 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     !finalStep -> "Continuar"
                     financial -> "Apagar dados"
                     else -> "Confirmar redefinição"
-                }, color = if (finalStep) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+                }) }
             },
             dismissButton = { ContextAction(enabled = !busy, onClick = closeReset) { Text("Cancelar") } },
         )
     }
 
     diagnostic?.let { results ->
-        AlertDialog(onDismissRequest = { diagnostic = null }, title = { Text("Diagnóstico local") },
-            text = { Column { results.forEach { Text(it) } } },
+        ArcanumSheet(onDismissRequest = { diagnostic = null }, title = { Text("Diagnóstico local") },
+            text = {
+                val labels = listOf("Esquema", "Integridade", "Restauração", "Pasta automática")
+                results.forEachIndexed { index, value ->
+                    if (index != 0) HorizontalDivider()
+                    Text(labels.getOrElse(index) { "Verificação" }, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                }
+            },
             confirmButton = {
-                ContextAction(enabled = !busy, onClick = { exportDiagnostic.launch("arcanum-diagnostico.txt") }) { Text("Exportar diagnóstico") }
+                SheetButton(enabled = !busy, onClick = { exportDiagnostic.launch("arcanum-diagnostico.txt") }) { Text("Exportar diagnóstico") }
             },
             dismissButton = { ContextAction(enabled = !busy, onClick = { diagnostic = null }) { Text("Fechar") } })
     }
@@ -369,8 +390,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         Text("Integridade e versão conferidas.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Text("Resumo do arquivo", style = MaterialTheme.typography.titleMedium)
-                DataPanel("Conteúdo validado") {
+                DataPanel("Resumo do arquivo") {
                     listOf(
                         "Lançamentos" to summary.transactions,
                         "Fixos" to summary.fixed,
@@ -379,7 +399,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         "Imagens do Kyu" to summary.images,
                     ).forEach { (label, count) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Text(count.toString(), style = MaterialTheme.typography.labelLarge)
                         }
                     }
@@ -387,10 +407,10 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 AlfaSegments(listOf("Mesclar", "Substituir tudo"), if (replace) 1 else 0, !busy) { replace = it == 1 }
-                Text(
+                ReadingNote(
                     if (replace) "Substitui os dados e as imagens atuais pelo conteúdo do ZIP."
                     else "Mantém os dados locais quando houver conflito e acrescenta os registros do backup.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    warning = replace,
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 ContextAction(enabled = !busy, onClick = { export.launch("Arcanum-${br.com.contasalfa.DemoEnvironment.today()}.zip") }) {
@@ -423,10 +443,14 @@ private fun BackupAction(
     Surface(onClick = onClick, enabled = enabled, modifier = modifier,
         shape = MaterialTheme.shapes.large, color = if (primary) colors.primary else colors.surfaceContainerHigh,
         contentColor = if (primary) colors.onPrimary else colors.onSurface) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center) {
-            Icon(icon, supporting, modifier = Modifier.size(18.dp))
-            Text(title, style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, modifier = Modifier.size(24.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(supporting, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(ArcanumLineIcons.ChevronRight, null, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -444,9 +468,8 @@ private fun DataPanel(title: String, content: @Composable ColumnScope.() -> Unit
 
 @Composable
 private fun BackupHistoryRow(action: String, date: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(action, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(action, style = MaterialTheme.typography.titleSmall)
         Text(date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

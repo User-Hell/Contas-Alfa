@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -165,6 +168,29 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             contentPadding = PaddingValues(start = inset, end = inset, bottom = inset),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ArcanumInternalHeader("Histórico de Compras", close) }
+            item(key = "acquisition-search") {
+                val activeCount = (if (months != 0) 1 else 0) + (if (filter != 0) 1 else 0)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(query, { query = it }, placeholder = { Text("Buscar produto") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        trailingIcon = if (query.isBlank()) null else {
+                            { IconButton(onClick = { query = "" }) { Icon(ArcanumLineIcons.Close, "Limpar busca") } }
+                        })
+                    Surface(onClick = { filtersOpen = true }, modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(ArcanumLineIcons.Sliders, null)
+                            Column(Modifier.weight(1f)) {
+                                Text(if (activeCount == 0) "Filtros" else "Filtros ($activeCount)", style = MaterialTheme.typography.titleSmall)
+                                Text("${periodLabels[periods.indexOf(months)]} · ${statusLabels[filter]}",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(ArcanumLineIcons.ChevronRight, null)
+                        }
+                    }
+                }
+            }
             collection?.let { selected ->
                 item { ArcanumActionRow("Limpar seleção · " + selected.name) { selectedCollection = null } }
             }
@@ -187,12 +213,12 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     }
                     FinanceCard {
                         var cumulative by rememberSaveable { mutableStateOf(true) }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             val ranges = if (months == 12) listOf(3, 6, 12, 0) else listOf(3, 6, 0)
-                            HistoryModes(ranges.map { if (it == 0) "Tudo" else "${it}M" }, ranges.indexOf(months), Modifier.weight(1.15f)) {
+                            HistoryModes(ranges.map { if (it == 0) "Tudo" else "${it}M" }, ranges.indexOf(months), Modifier.fillMaxWidth()) {
                                 months = ranges[it]
                             }
-                            HistoryModes(listOf("Acumulado", "Mensal"), if (cumulative) 0 else 1, Modifier.weight(1f)) {
+                            HistoryModes(listOf("Acumulado", "Mensal"), if (cumulative) 0 else 1, Modifier.fillMaxWidth()) {
                                 cumulative = it == 0
                             }
                         }
@@ -208,7 +234,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                     .mapValues { (_, lines) -> lines.sumOf { it.cents } }
                         }
                         FinanceCard {
-                            Text("SUAS COLEÇÕES", style = MaterialTheme.typography.labelSmall)
+                            FormLabel("Suas coleções", ArcanumLineIcons.Cart)
                             if (members.values.flatten().groupingBy { it }.eachCount().any { it.value > 1 }) {
                                 Text("Um produto pode aparecer em mais de uma coleção.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -238,7 +264,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                         }
                     }
                     FinanceCard {
-                        Text("MAIS COMPRADOS", style = MaterialTheme.typography.labelSmall)
+                        FormLabel("Valor por categoria", ArcanumLineIcons.Cart)
                         val categories = active.flatMap { it.categoryTotals.entries }.groupBy { it.key }
                             .mapValues { (_, rows) -> rows.sumOf { it.value } }.toList().sortedByDescending { it.second }
                         categories.forEachIndexed { index, (name, value) ->
@@ -253,25 +279,6 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                             Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
                         }
                     }
-                    }
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        OutlinedTextField(query, { query = it }, placeholder = { Text("Buscar produto") },
-                            singleLine = true, modifier = Modifier.weight(1f))
-                        val activeCount = (if (months != 0) 1 else 0) + (if (filter != 0) 1 else 0)
-                        OutlinedButton(onClick = { filtersOpen = true },
-                            contentPadding = PaddingValues(horizontal = 10.dp)) {
-                            Text(if (activeCount == 0) "Filtros" else "Filtros ($activeCount)")
-                        }
-                    }
-                    if (months != 0 || filter != 0) {
-                        Text(listOfNotNull(periodLabels[periods.indexOf(months)].takeIf { months != 0 },
-                            statusLabels[filter].takeIf { filter != 0 }).joinToString(" · "),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -314,11 +321,11 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             var draftStatus by rememberSaveable { mutableIntStateOf(filter) }
             ArcanumSheet(onDismissRequest = { filtersOpen = false }, title = { Text("Filtros de aquisições") },
                 text = {
-                    Text("Período", style = MaterialTheme.typography.titleSmall)
-                    FilterChipRow(periodLabels, setOf(periods.indexOf(draftMonths))) { draftMonths = periods[it] }
-                    Text("Situação", style = MaterialTheme.typography.titleSmall)
-                    FilterChipRow(statusLabels, setOf(draftStatus)) { draftStatus = it }
-                    OutlinedButton(onClick = { draftMonths = 0; draftStatus = 0 }) { Text("Limpar seleção") }
+                    FormLabel("Período", ArcanumLineIcons.Calendar)
+                    AcquisitionOptions(periodLabels, periods.indexOf(draftMonths)) { draftMonths = periods[it] }
+                    FormLabel("Situação", ArcanumLineIcons.Sliders)
+                    AcquisitionOptions(statusLabels, draftStatus) { draftStatus = it }
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { draftMonths = 0; draftStatus = 0 }) { Text("Limpar seleção") }
                 },
                 confirmButton = { SheetButton(onClick = {
                     months = draftMonths
@@ -397,11 +404,32 @@ private fun HistoryModes(labels: List<String>, selected: Int, modifier: Modifier
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
         Row(Modifier.padding(2.dp)) {
             labels.forEachIndexed { i, label ->
-                Surface(onClick = { choose(i) }, modifier = Modifier.weight(label.length.toFloat().coerceAtLeast(3f)),
+                Surface(onClick = { choose(i) }, modifier = Modifier.weight(label.length.toFloat().coerceAtLeast(3f)).semantics { this.selected = selected == i },
                     color = if (selected == i) colors.surface else colors.surfaceContainerHigh,
                     shape = MaterialTheme.shapes.small) {
-                    Box(Modifier.heightIn(min = 30.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Box(Modifier.heightIn(min = 48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(label, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AcquisitionOptions(labels: List<String>, index: Int, select: (Int) -> Unit) {
+    labels.indices.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { i ->
+                val active = index == i
+                val colors = MaterialTheme.colorScheme
+                Surface(onClick = { select(i) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics { selected = active }, shape = MaterialTheme.shapes.medium,
+                    color = if (active) colors.primaryContainer else colors.surfaceContainerHigh) {
+                    Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(labels[i], Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        if (active) Icon(ArcanumLineIcons.Check, null, Modifier.size(16.dp))
                     }
                 }
             }
