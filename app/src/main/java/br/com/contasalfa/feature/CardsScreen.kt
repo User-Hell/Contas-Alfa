@@ -175,8 +175,16 @@ internal fun CardsScreen(
                             Text("+ Novo cartão",style=MaterialTheme.typography.labelLarge)
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ordered.forEach { entry -> WalletCard(entry.card, !allCards && entry.card.id == card.id) { selected = entry.card.id; allCards = false } }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val width = minOf(maxWidth, 304.dp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ordered.forEach { entry ->
+                                WalletCard(entry.card, !allCards && entry.card.id == card.id, width) {
+                                    selected = entry.card.id
+                                    allCards = false
+                                }
+                            }
+                        }
                     }
                     if (overdue.isNotEmpty()) {
                         var expandedOverdue by rememberSaveable { mutableStateOf(false) }
@@ -599,12 +607,12 @@ private fun AnnualInvoiceHistory(data: CardSnapshot, card: BankCard, selected: Y
 }
 
 @Composable
-private fun WalletCard(card: BankCard, active: Boolean, choose: () -> Unit) {
+private fun WalletCard(card: BankCard, active: Boolean, width: androidx.compose.ui.unit.Dp, choose: () -> Unit) {
     val background = Color(card.color.toInt())
     val foreground = br.com.contasalfa.app.readableOn(background)
     Surface(
         onClick = choose,
-        modifier = Modifier.width(304.dp).height(152.dp).semantics { selected = active },
+        modifier = Modifier.width(width).heightIn(min = if (compactTextSpace()) 176.dp else 152.dp).semantics { selected = active },
         shape = AlfaTokens.Card,
         color = background,
         contentColor = foreground,
@@ -622,7 +630,8 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
         verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Canvas(Modifier.size(24.dp, 18.dp)) {
                 drawRoundRect(foreground.copy(alpha = .55f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
                 drawLine(background, center.copy(y = 0f), center.copy(y = size.height), 1.dp.toPx())
@@ -632,7 +641,8 @@ private fun WalletCardFace(name: String, limitCents: Long?, background: Color, f
         Column {
             Text("Limite total", style = MaterialTheme.typography.labelSmall)
             Text(limitCents?.let(::formatMoney) ?: "Sem limite cadastrado",
-                style = MaterialTheme.typography.headlineSmall)
+                style = if (limitCents == null || compactTextSpace()) MaterialTheme.typography.titleMedium
+                    else MaterialTheme.typography.headlineSmall)
         }
     }
 }
