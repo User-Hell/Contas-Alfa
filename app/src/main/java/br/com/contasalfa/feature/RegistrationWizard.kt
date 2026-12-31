@@ -339,7 +339,10 @@ internal fun RegistrationWizard(
                                     RegistrationInput.Choice -> if (!step.editingChoice) RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, step.shortChoices, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
-                                        if (!step.swatches && step.autoAdvance) pending = scope.launch { delay(choiceDelayMillis); next(index) }
+                                        if (!step.swatches && step.autoAdvance) pending = scope.launch {
+                                            delay(choiceDelayMillis)
+                                            if (blockingReason(index, values) == null) next(index)
+                                        }
                                     }, clear = {
                                         pending?.cancel()
                                         set(index, "")

@@ -247,27 +247,28 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     .map { it.cents }).net
             }
             val income = br.com.contasalfa.app.incomeAccent()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(selectedGoal?.account?.name ?: "Total reservado", Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall)
-                if (selectedGoal != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedGoalId = null }) { Text("Ver geral") }
-                Text("${summary.percent}%", color = income, style = MaterialTheme.typography.titleSmall)
-            }
-            MetricGroup { slot ->
-                Text(formatMoney(summary.saved), style = MaterialTheme.typography.headlineMedium, modifier = slot)
-                Text("de ${formatMoney(summary.target)}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Restante", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(summary.remaining), style = MaterialTheme.typography.titleMedium)
+            val palette = MaterialTheme.colorScheme
+            Column(Modifier.fillMaxWidth().background(palette.primaryContainer.copy(alpha = .35f),
+                RoundedCornerShape(20.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(selectedGoal?.account?.name ?: "Total reservado", style = MaterialTheme.typography.titleSmall)
+                Text(formatMoney(summary.saved), style = MaterialTheme.typography.titleLarge)
+                LinearProgressIndicator(progress = { limitUsageRatio(summary.saved, summary.target).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(7.dp), color = income, trackColor = palette.surface)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("de ${formatMoney(summary.target)}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = palette.onSurfaceVariant)
+                    Text("${summary.percent}%", color = palette.onSurface, style = MaterialTheme.typography.labelLarge)
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("Líquido no mês", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(net), color = if (net > 0) income else MaterialTheme.colorScheme.onSurface)
-
+                if (selectedGoal != null) ContextAction(onClick = { selectedGoalId = null },
+                    modifier = Modifier.fillMaxWidth()) { Text("Ver geral") }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Restante" to summary.remaining, "Líquido no mês" to net).forEachIndexed { index, pair ->
+                    MetricGroup { slot ->
+                        Text(pair.first, modifier = slot, color = palette.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                        Text(formatMoney(pair.second), style = MaterialTheme.typography.titleSmall,
+                            color = if (index == 1 && pair.second > 0) income else palette.onSurface)
+                    }
                 }
             }
             HorizontalDivider()
@@ -305,7 +306,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = income, containerColor = income.copy(alpha = .10f)),
                     enabled = currentMonth && movableGoals.isNotEmpty()) { if (!compactTextSpace()) Text("+  ")
                         Text("Aportar") }
-                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                OutlinedButton(onClick = { openMovement(selectedGoal?.account?.id, 1) }, modifier = Modifier.testTag("goal-withdraw").weight(1f).heightIn(min = 48.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(14.dp), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = androidx.compose.ui.graphics.Color(0xFFE7B0D5), containerColor = androidx.compose.ui.graphics.Color(0xFF30272F)),
                     enabled = currentMonth && (selectedGoal?.let { it.savedCents > 0L } ?: movableGoals.any { it.savedCents > 0L })) { if (!compactTextSpace()) Text("−  ")
@@ -318,11 +319,32 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (goalMovementPicker) {
         val options = movableGoals.filter { initialMovementDirection == 0 || it.savedCents > 0L }
         ArcanumSheet(onDismissRequest = { goalMovementPicker = false }, title = { Text("Escolher meta") }, text = {
-            options.forEach { goal ->
-                ContextAction(onClick = {
-                    goalMovementPicker = false
-                    movementId = goal.account.id
-                }) { Text(goal.account.name) }
+            val withdrawing = initialMovementDirection == 1
+            val colors = MaterialTheme.colorScheme
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormLabel(if (withdrawing) "Retirar de" else "Aportar em", br.com.contasalfa.app.ArcanumLineIcons.Target)
+                options.forEach { goal ->
+                    val account = goal.account
+                    androidx.compose.material3.Surface(onClick = {
+                        goalMovementPicker = false
+                        movementId = account.id
+                    }, modifier = Modifier.fillMaxWidth().testTag("goal-picker-${account.id}"),
+                        color = colors.surfaceContainerHigh, shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ReferenceItemGlyph(account.name, Modifier.size(24.dp), colors.primary)
+                                Text(account.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            }
+                            LinearProgressIndicator(progress = { limitUsageRatio(goal.savedCents, account.targetCents).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(5.dp))
+                            Text(if (withdrawing) "Disponível para retirar" else "Guardado",
+                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            Text(formatMoney(goal.savedCents), style = MaterialTheme.typography.titleMedium)
+                            if (!withdrawing) Text("Objetivo · ${formatMoney(account.targetCents)}",
+                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         })
     }

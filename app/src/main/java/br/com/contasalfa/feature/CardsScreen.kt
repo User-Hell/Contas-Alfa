@@ -464,11 +464,16 @@ internal fun CardsScreen(
                     initial = listOf(invoice.card.id, "", ""),
                     tint = { RegistrationGreen },
                     close = { invoicePanel = InvoicePanel.MANAGE },
+                    onAlternativeDraft = { answers ->
+                        issued.firstOrNull { it.card.id == answers[0] }?.let { selected = it.card.id }
+                    },
                     alternative = "Histórico e ajustes de pagamento" to { detailedPayment = true },
                     saveLabel = "Registrar pagamento",
                     blockingReason = { index, answers ->
                         val bill = issued.firstOrNull { it.card.id == answers[0] }
                         when {
+                            index == 0 && bill != null && bill.payments.any { it.date == today } ->
+                                "Já existe um pagamento hoje. Abra o histórico para consultar ou estornar."
                             index != null && index != 2 -> null
                             bill == null || bill.remainingCents <= 0 -> "Selecione uma fatura em aberto."
                             bill.payments.any { it.date == today } -> "Já existe um pagamento hoje. Use o histórico para ajustar esse registro."
@@ -478,6 +483,13 @@ internal fun CardsScreen(
                         }
                     },
                     preview = { index, answers ->
+                        if (index == 0) issued.firstOrNull { it.card.id == answers[0] }?.let { bill ->
+                            bill.payments.firstOrNull { it.date == today }?.let {
+                                MovementPanel(bill.card.name, br.com.contasalfa.app.ArcanumLineIcons.Check,
+                                    listOf("Total já pago" to formatMoney(bill.paidCents)),
+                                    "Em aberto" to formatMoney(bill.remainingCents), Modifier.padding(top = 12.dp))
+                            }
+                        }
                         if (index == 2) issued.firstOrNull { it.card.id == answers[0] }?.let { bill ->
                             val entered = paymentAmount(bill, answers) ?: 0L
                             if (entered <= bill.remainingCents) {
