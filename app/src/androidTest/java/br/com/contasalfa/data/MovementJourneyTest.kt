@@ -189,6 +189,54 @@ class MovementJourneyTest {
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
     }
 
+    @Test fun dataControls() {
+        enter("storage-settings")
+        fun entries() = runBlocking { app.financeRepository.observeTransactions(VisualScene.december).first().toSet() }
+        val before = entries()
+        check(before.isNotEmpty())
+        fun footer(label: String) = find(hasText(label) and hasClickAction()).assertIsDisplayed().performClick()
+        tap("Limpar cache")
+        find(hasText("Arquivos temporários")).assertIsDisplayed()
+        capture("cache")
+        footer("Cancelar")
+        tap("Restaurar preferências")
+        find(hasText("Configurações do aplicativo")).assertIsDisplayed()
+        capture("preferences")
+        footer("Cancelar")
+        for ((key, label) in listOf("finance" to "Apagar finanças e cenários", "local" to "Redefinir dados locais")) {
+            tap(label)
+            find(hasText("1 de 2 · Revisar alcance")).assertIsDisplayed()
+            capture("scope-$key")
+            footer("Continuar")
+            find(hasText("2 de 2 · $label")).assertIsDisplayed()
+            find(hasText("Apagar dados") and hasClickAction()).assertIsDisplayed()
+            capture("confirm-$key")
+            footer("Cancelar")
+            check(entries() == before)
+        }
+        tap("Diagnóstico local")
+        find(hasText("Integridade")).assertIsDisplayed()
+        capture("diagnostic")
+        footer("Fechar")
+        check(entries() == before)
+    }
+
+    @Test fun acquisitions() {
+        enter("acquisition-history")
+        tap("Filtros")
+        find(hasText("Período")).assertIsDisplayed()
+        tap("3 meses")
+        tap("Estornadas")
+        capture("purchase-filters")
+        find(hasText("Aplicar filtros") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("3 meses · Estornadas")).assertIsDisplayed()
+        capture("purchase-results")
+        tap("Filtros (2)")
+        tap("Limpar seleção")
+        find(hasText("Aplicar filtros") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Tudo · Todas")).assertIsDisplayed()
+    }
+
     @Test fun unexpected() {
         enter("transactions")
         fun reserve() = runBlocking { app.reserveLedger.state.first().single { it.account.id == VisualScene.id } }
