@@ -170,7 +170,7 @@ internal fun HomeScreen(
         var organizing by rememberSaveable { mutableStateOf(false) }
         if (onToggleTheme != null) {
             Column(Modifier.fillMaxWidth()) {
-                ModuleTrigger { organizing = true }
+                ModuleTrigger("Início") { organizing = true }
                 ReferenceHeader(null, onTools, onToggleTheme) { MonthPill(month, true, onMonth) }
             }
         } else {

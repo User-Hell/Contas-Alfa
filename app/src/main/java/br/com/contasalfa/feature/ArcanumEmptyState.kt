@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -29,7 +30,7 @@ internal fun ArcanumEmptyState(
     onSecondary: (() -> Unit)? = null,
     suggestions: List<String> = emptyList(),
 ) {
-    Surface(modifier.fillMaxWidth().padding(top = 20.dp), shape = br.com.contasalfa.app.AlfaTokens.Card,
+    Surface(modifier.fillMaxWidth().padding(top = 8.dp), shape = br.com.contasalfa.app.AlfaTokens.Card,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     Column(
@@ -38,18 +39,18 @@ internal fun ArcanumEmptyState(
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         br.com.contasalfa.app.ArcanumGlassIcon(icon, 48.dp)
-        Text(title, style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+        Text(title, Modifier.semantics { heading() }, style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         Text(description, Modifier.widthIn(max = 270.dp), fontSize = 13.sp, lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (primaryLabel != null && onPrimary != null) {
-            Button(onClick = onPrimary, modifier = Modifier.heightIn(min = 52.dp), shape = MaterialTheme.shapes.extraSmall) {
+            Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = MaterialTheme.shapes.medium) {
                 Icon(ArcanumLineIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(primaryLabel)
             }
         }
         if (secondaryLabel != null && onSecondary != null) {
-            ContextAction(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
+            ContextAction(onClick = onSecondary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(secondaryLabel) }
         }
         if (suggestions.isNotEmpty()) {
             Text(suggestions.joinToString(" · "), textAlign = TextAlign.Center,
@@ -78,7 +79,7 @@ private fun EmptyIconPlate(icon: ImageVector) {
 internal fun ArcanumInternalHeader(title: String, onBack: () -> Unit, onAdd: (() -> Unit)? = null) {
     ReferenceHeader(onBack, null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             if (onAdd != null) IconButton(onClick = onAdd) { Icon(ArcanumLineIcons.Plus, "Adicionar") }
         }
     }
@@ -86,7 +87,7 @@ internal fun ArcanumInternalHeader(title: String, onBack: () -> Unit, onAdd: (()
 
 @Composable
 internal fun ArcanumBackButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    androidx.compose.material3.Surface(onClick = onClick, modifier = modifier.size(46.dp), enabled = enabled,
+    androidx.compose.material3.Surface(onClick = onClick, modifier = modifier.size(48.dp), enabled = enabled,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -105,12 +106,12 @@ internal fun ArcanumActionRow(label: String, onClick: () -> Unit, modifier: Modi
     val colors = MaterialTheme.colorScheme
     Surface(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().semantics { role = androidx.compose.ui.semantics.Role.Button },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        color = colors.surfaceContainerHigh, contentColor = colors.onSurface,
+        color = colors.surfaceContainerHigh, contentColor = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = .55f),
         border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Icon(ArcanumLineIcons.ChevronRight, null, Modifier.size(18.dp), tint = colors.primary)
+            Icon(ArcanumLineIcons.ChevronRight, null, Modifier.size(18.dp), tint = if (enabled) colors.primary else colors.onSurfaceVariant.copy(alpha = .55f))
         }
     }
 }

@@ -220,7 +220,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             dismissButton = { ContextAction(onClick = { removePhoto = false }) { Text("Cancelar") } })
         FinanceScreen(title = null, referencePalette = ReferencePalette.SHOPPING) {
             val product = rememberScreenModules("Foto", "Produto", "Simulação", "Classificação e vínculos")
-            product.Header("Detalhes do Produto") {
+            product.Header("Detalhes do Produto", section = "Compras") {
                 ReferenceHeader({ onProductDetailChanged(null) }, onTools) {
                     Text("Detalhes do Produto", style = MaterialTheme.typography.titleMedium)
                 }

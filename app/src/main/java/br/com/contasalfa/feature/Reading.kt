@@ -6,6 +6,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,7 +25,7 @@ internal fun PanelTitle(title:String, icon: ImageVector, action:(@Composable ()-
             Box(Modifier.size(34.dp).background(colors.primary.copy(alpha=.11f),RoundedCornerShape(11.dp)),contentAlignment=Alignment.Center) {
                 Icon(icon,null,Modifier.size(19.dp),tint=colors.primary)
             }
-            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=colors.onSurface)
+            Text(title,Modifier.weight(1f).semantics { heading() },style=MaterialTheme.typography.titleMedium,color=colors.onSurface)
             if(!stack)action?.invoke()
         }
         if(stack)action?.invoke()

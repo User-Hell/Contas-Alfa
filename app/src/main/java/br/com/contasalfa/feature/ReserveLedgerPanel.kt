@@ -223,7 +223,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     if (detailId == null && !emergencyOnly && goals.isNotEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Metas", style = MaterialTheme.typography.headlineLarge)
+                Text("Objetivos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text("${activeGoals.size} ativas · Livre ${formatMoney(freeReserveCash(budget))}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -414,11 +414,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             primaryLabel = "Configurar reserva", onPrimary = { error = null; editorId = EMERGENCY_RESERVE_ID })
     }
     if (emergencyOnly && reserve != null) {
-        val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
         var more by rememberSaveable { mutableStateOf(false) }
         var hidden by rememberSaveable { mutableStateOf(false) }
-        ReserveBar("Reserva", { dispatcher?.onBackPressed() }) {
-            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { hidden = !hidden }, modifier = Modifier.size(36.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(monthControlLabel(month), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { hidden = !hidden }, modifier = Modifier.size(48.dp)) {
                 val ink = androidx.compose.material3.LocalContentColor.current
                 val label = if (hidden) "Mostrar saldo" else "Ocultar saldo"
                 androidx.compose.foundation.Canvas(Modifier.size(19.dp, 13.dp).semantics { contentDescription = label }) {
@@ -428,7 +430,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 }
             }
             Box {
-                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { more = true }, modifier = Modifier.size(36.dp)) { Text("•••") }
+                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { more = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Opções da reserva" }) { Text("•••") }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                     DropdownMenuItem(text = { Text("Editar") }, onClick = { more = false; error = null; editorId = reserve.account.id })
                     DropdownMenuItem(text = { Text("Ver movimentações") }, onClick = { more = false; showHistory = true })
@@ -579,17 +581,13 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val total = goalOverview(listOf(detail.savedCents to account.targetCents))
             val canMove = currentMonth && !busy && state != GoalStatus.ARCHIVED
             var options by rememberSaveable(detailId) { mutableStateOf(false) }
-            val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(),
-                    onClick = { back?.onBackPressed() }, modifier = Modifier.size(36.dp)) {
-                    Icon(br.com.contasalfa.app.ArcanumLineIcons.Back, "Voltar às metas", Modifier.size(19.dp))
-                }
-                Text("Detalhes da meta", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(monthControlLabel(month), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant)
                         Box {
                             androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { options = true },
-                                modifier = Modifier.size(36.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
                             DropdownMenu(options, { options = false }) {
                                 DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
                                     onClick = { options = false; error = null; editorId = detailId })
@@ -1167,7 +1165,7 @@ internal fun GoalLedgerScreen(
         ReferenceHeader(back, tools) {
             ContextAction(onClick = { selectMonth = !selectMonth }) {
                 Text("Metas de Economia", style = MaterialTheme.typography.titleMedium,
-                    color = if (br.com.contasalfa.app.LocalShellDark.current) androidx.compose.ui.graphics.Color(0xFFFFF8E8) else androidx.compose.ui.graphics.Color(0xFF14171F))
+                    color = MaterialTheme.colorScheme.onSurface)
             }
         }
         if (selectMonth) MonthPill(month, true, changeMonth)

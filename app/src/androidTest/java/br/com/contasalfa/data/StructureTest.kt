@@ -39,7 +39,7 @@ class StructureTest {
         }
         find(hasText("Layout: Bento"))
         snap("inicio")
-        find(hasText("Organizar esta tela")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Organizar esta tela") or hasContentDescription("Organizar esta tela")).performScrollTo().assertIsDisplayed().performClick()
         find(hasText("Aplicar")).assertIsDisplayed()
         snap("editor")
         find(hasText("Restaurar esta tela")).performScrollTo().assertIsDisplayed()

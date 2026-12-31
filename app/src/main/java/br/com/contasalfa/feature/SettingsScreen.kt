@@ -288,7 +288,7 @@ internal fun SettingsScreen(
     val search = query.trim()
     FinanceScreen(title = null, modifier = Modifier.background(background)) {
         val panels = rememberScreenModules(*groups.map { it.first }.toTypedArray())
-        panels.Header("Central de Ajustes") {
+        panels.Header("Central de Ajustes", section = "Preferências") {
             ReferenceHeader(back, tools) { Text("Central de Ajustes", style = MaterialTheme.typography.titleMedium) }
         }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,

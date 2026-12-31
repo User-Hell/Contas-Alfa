@@ -66,6 +66,7 @@ class RouteGalleryTest {
                 check(image.compress(android.graphics.Bitmap.CompressFormat.JPEG,94,it))
             }
             image.recycle()
+            instrumentation.inspectCarbon(path)
             check(actual==route){"$path abriu $actual"}
         }
     }

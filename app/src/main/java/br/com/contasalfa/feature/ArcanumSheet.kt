@@ -11,6 +11,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,14 +51,14 @@ internal fun ArcanumSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (title != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Box(Modifier.align(Alignment.CenterStart).padding(start = 0.dp, end = 48.dp)) {
+                        Box(Modifier.align(Alignment.CenterStart).padding(end = 54.dp).semantics { heading() }) {
                             ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Start,
                             )) { title() }
                         }
                         if (shopping) {
-                            Surface(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd).size(32.dp),
+                            Surface(onClick = onDismissRequest, modifier = Modifier.align(Alignment.CenterEnd).size(48.dp),
                                 shape = androidx.compose.foundation.shape.CircleShape,
                                 color = MaterialTheme.colorScheme.surface,
                                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -77,7 +79,7 @@ internal fun ArcanumSheet(
                     }
                 }
                 if (confirmButton != null) HorizontalDivider()
-                if (confirmButton != null && dismissButton != null) {
+                if (confirmButton != null && dismissButton != null && !compactTextSpace()) {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.weight(1f),contentAlignment=Alignment.Center){dismissButton()}
                         Box(Modifier.weight(1.25f)){confirmButton()}

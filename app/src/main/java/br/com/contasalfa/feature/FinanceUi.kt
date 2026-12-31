@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +58,7 @@ internal fun AlfaSegments(labels: List<String>, selected: Int, enabled: Boolean 
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, colors.outlineVariant), color = colors.surfaceContainerHigh) {
         val perRow=when {
-            !compactTextSpace() -> labels.size.coerceAtLeast(1)
+            !compactTextSpace() && labels.size <= 4 && labels.none { it.length > 16 } -> labels.size.coerceAtLeast(1)
             labels.any { it.length>14 } -> 1
             else -> 2
         }
@@ -182,7 +183,7 @@ internal fun FinanceScreen(
                     top = if (title == null) 0.dp else 12.dp, bottom = bottomSpace + LocalBottomBarClearance.current)),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (title != null) Text(title, style = AlfaTokens.Title, color = MaterialTheme.colorScheme.onBackground)
+            if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
             val column = this
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                 content(column)
@@ -274,12 +275,13 @@ internal fun ReferenceHeader(
     val swatch = br.com.contasalfa.app.LocalReferenceSwatch.current
     val dark = br.com.contasalfa.app.LocalShellDark.current
     val day = !dark && swatch != null
-    val tone = MaterialTheme.colorScheme.background
+    val colors = MaterialTheme.colorScheme
+    val tone = colors.background
     val ink = MaterialTheme.colorScheme.onSurface
     val controlTint = MaterialTheme.colorScheme.onSurfaceVariant
-    val edge = if (day) swatch!!.rail else ink.copy(alpha = .16f)
+    val edge = if (day) swatch!!.rail else colors.outlineVariant
     @Composable fun control(action: () -> Unit, label: String, arrow: Boolean) {
-        Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
+        Surface(shape = RoundedCornerShape(16.dp), color = if (day) tone else colors.surfaceContainerHigh,
             border = BorderStroke(1.dp, edge)) {
             IconButton(onClick = action, modifier = Modifier.size(48.dp)) {
                 Icon(if (arrow) ArcanumLineIcons.Back else ArcanumLineIcons.Menu, label,
@@ -301,7 +303,7 @@ internal fun ReferenceHeader(
             CompositionLocalProvider(LocalContentColor provides ink) { center() }
         }
         if (toggle != null) {
-            Surface(shape = RoundedCornerShape(14.dp), color = if (day) tone else ink.copy(alpha = .07f),
+            Surface(shape = RoundedCornerShape(16.dp), color = if (day) tone else colors.surfaceContainerHigh,
                 border = BorderStroke(1.dp, edge)) {
                 IconButton(onClick = toggle) {
                     androidx.compose.foundation.Canvas(Modifier.size(19.dp).then(
@@ -327,7 +329,7 @@ internal fun ContextAction(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
     colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
         containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.065f),
-        contentColor = MaterialTheme.colorScheme.onSurface
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     ),
     contentPadding: PaddingValues = PaddingValues(horizontal=12.dp,vertical=8.dp),
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit

@@ -53,7 +53,7 @@ internal fun SubscriptionsScreen(
     val upcoming = active.mapNotNull { it.next }.filter { it.due != null }.sortedBy { it.due }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         val modules = rememberScreenModules("Custo das assinaturas", "Próxima cobrança", "Seus serviços")
-        modules.Header("Assinaturas") {
+        modules.Header("Assinaturas", section = "Recorrências") {
             ArcanumInternalHeader("Assinaturas", onBack, if (services.isNotEmpty() && !busy) ({ adding = true }) else null)
         }
         if (services.isEmpty()) {

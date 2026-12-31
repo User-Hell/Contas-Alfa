@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,10 +51,10 @@ internal class ScreenModules(
     }
 
     @Composable
-    fun Header(title: String, inline: Boolean = false, content: @Composable () -> Unit) {
+    fun Header(title: String, inline: Boolean = false, section: String = title, content: @Composable () -> Unit) {
         var editing by rememberSaveable { mutableStateOf(false) }
         Column(Modifier.fillMaxWidth()) {
-            if (!inline) ModuleTrigger { editing = true }
+            if (!inline) ModuleTrigger(section) { editing = true }
             CompositionLocalProvider(LocalOrganize provides { editing = true }) { content() }
         }
         if (editing) ArcanumSheet(onDismissRequest = { editing = false }, title = { Text("Organizar módulos") },
@@ -113,12 +114,24 @@ internal fun rememberScreenModules(vararg names: String): ScreenModules {
 }
 
 @Composable
-internal fun ModuleTrigger(open: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
-        Surface(onClick=open, shape=MaterialTheme.shapes.extraSmall, color=MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Row(Modifier.heightIn(min=48.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Icon(br.com.contasalfa.app.ArcanumLineIcons.Sliders,null,Modifier.size(17.dp),tint=MaterialTheme.colorScheme.primary)
-                Text("Organizar esta tela",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun ModuleTrigger(section: String, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(4.dp, 16.dp).background(colors.primary, RoundedCornerShape(2.dp)))
+        Text(section, Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        Surface(onClick = open, shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceContainerHigh,
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val iconOnly = compactTextSpace()
+                Icon(br.com.contasalfa.app.ArcanumLineIcons.Sliders,
+                    if (iconOnly) "Organizar esta tela" else null, Modifier.size(18.dp), tint = colors.primary)
+                if (!iconOnly) Text("Organizar esta tela", style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant)
             }
         }
     }

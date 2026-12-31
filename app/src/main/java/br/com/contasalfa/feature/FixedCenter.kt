@@ -77,7 +77,7 @@ internal fun FixedCenter(
     }.sortedWith(compareBy<FixedCommitment> { it.due == null }.thenBy { it.due }.thenBy { it.name })
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         val modules = rememberScreenModules("Total comprometido", "Atalhos", "Recorrências do mês")
-        modules.Header("Fixos e recorrências") {
+        modules.Header("Fixos e recorrências", section = "Compromissos") {
             ReferenceHeader(onBack, tools) { MonthPill(month, true, onMonth) }
         }
         if ((items.isEmpty() && subscriptions.isEmpty()) || 0 !in modules.visible) {
