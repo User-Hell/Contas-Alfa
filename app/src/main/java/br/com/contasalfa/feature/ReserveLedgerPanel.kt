@@ -775,10 +775,14 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     RegistrationStep("Origem", "De onde sai o dinheiro?", RegistrationInput.Choice,
                         options = listOf(RegistrationChoice("source", if (initialMovementDirection == 0) "Saldo livre" else "Dinheiro guardado")),
                         contextualOptions = { answers ->
-                            listOf(RegistrationChoice("source", if (answers[0] == "withdraw") "Dinheiro guardado" else "Saldo livre"))
+                            val withdrawal = answers[0] == "withdraw"
+                            listOf(RegistrationChoice("source", if (withdrawal) "Dinheiro guardado" else "Saldo livre",
+                                br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                                detail = if (withdrawal) "Destino · saldo livre" else "Destino · reserva"))
                         }))
                 else listOf(action, RegistrationStep("Meta", "Em qual meta?", RegistrationInput.Choice,
-                    options = selectable.map { RegistrationChoice(it.account.id, it.account.name, br.com.contasalfa.app.ArcanumLineIcons.Target) }), value)
+                    options = selectable.map { RegistrationChoice(it.account.id, it.account.name, br.com.contasalfa.app.ArcanumLineIcons.Target,
+                        detail = "Guardado · ${formatMoney(it.savedCents)}") }), value)
                 var operation by rememberSaveable { mutableStateOf<String?>(null) }
                 var movementAccount by rememberSaveable { mutableStateOf<String?>(null) }
                 var receipt by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -789,11 +793,45 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     busy = busy, error = error,
                     close = { if (!busy) movementId = null },
                     tint = { if (it[0] == "withdraw") RegistrationPink else RegistrationGreen },
-                    impact = { answers ->
-                        val cents = answers[if (emergency) 1 else 2].toLongOrNull()
+                    saveLabel = "Registrar movimento",
+                    blockingReason = { index, answers ->
+                        val position = if (emergency) 1 else 2
                         val selected = if (emergency) balance else selectable.firstOrNull { it.account.id == answers[1] }
-                        if (cents == null || selected == null) null else "Guardado após a operação: " +
-                            formatMoney(selected.savedCents + if (answers[0] == "withdraw") -cents else cents)
+                        val amount = answers[position].toLongOrNull()
+                        if ((index == position || index == null) && answers[0] == "withdraw" &&
+                            selected != null && amount != null && amount > selected.savedCents)
+                            "Você pode retirar até ${formatMoney(selected.savedCents)}." else null
+                    },
+                    preview = { index, answers ->
+                        val position = if (emergency) 1 else 2
+                        val selected = if (emergency) balance else selectable.firstOrNull { it.account.id == answers[1] }
+                        if (selected != null && (index == position || index == 0)) {
+                            val withdrawal = answers[0] == "withdraw"
+                            val amount = if (index == position) answers[position].toLongOrNull() else null
+                            val projected = selected.savedCents + (amount ?: 0L) * if (withdrawal) -1 else 1
+                            MovementPanel(selected.account.name, br.com.contasalfa.app.ArcanumLineIcons.Target,
+                                listOf("Objetivo" to formatMoney(selected.account.targetCents)),
+                                if (amount == null || projected < 0) "Guardado agora" to formatMoney(selected.savedCents)
+                                else "Após o movimento" to formatMoney(projected), Modifier.padding(top = 12.dp))
+                        }
+                    },
+                    reviewPanel = { answers ->
+                        val selected = if (emergency) balance else selectable.firstOrNull { it.account.id == answers[1] }
+                        val amount = answers[if (emergency) 1 else 2].toLongOrNull()
+                        if (selected != null && amount != null) {
+                            val withdrawal = answers[0] == "withdraw"
+                            MovementPanel(selected.account.name, br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                                listOf("Guardado agora" to formatMoney(selected.savedCents),
+                                    (if (withdrawal) "Retirada" else "Aporte") to formatMoney(amount)),
+                                "Guardado após a operação" to formatMoney(selected.savedCents + if (withdrawal) -amount else amount))
+                        }
+                    },
+                    receiptPanel = { answers ->
+                        val selected = if (emergency) balance else accounts.firstOrNull { it.account.id == movementAccount }
+                        MovementPanel(selected?.account?.name ?: "Movimento", br.com.contasalfa.app.ArcanumLineIcons.Check,
+                            listOf("Data" to br.com.contasalfa.DemoEnvironment.today().format(transactionDateFormat)),
+                            (if (answers[0] == "withdraw") "Retirada registrada" else "Aporte registrado") to
+                                formatMoney(answers[if (emergency) 1 else 2].toLong()), Modifier.padding(top = 12.dp))
                     },
                     save = { answers, done ->
                         val account = if (emergency) id else answers[1]

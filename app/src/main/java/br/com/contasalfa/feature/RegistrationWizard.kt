@@ -123,6 +123,10 @@ internal fun RegistrationWizard(
     initial: List<String> = List(steps.size) { "" },
     tint: (List<String>) -> Color = { RegistrationBlue },
     impact: (List<String>) -> String? = { null },
+    reviewPanel: (@Composable (List<String>) -> Unit)? = null,
+    receiptPanel: (@Composable (List<String>) -> Unit)? = null,
+    blockingReason: (Int?, List<String>) -> String? = { _, _ -> null },
+    saveLabel: String = "Salvar",
     alternative: Pair<String, () -> Unit>? = null,
     onAlternativeDraft: (List<String>) -> Unit = {},
     choiceDelayMillis: Long = 230L,
@@ -141,6 +145,7 @@ internal fun RegistrationWizard(
         candidate.contextualOptions?.let { candidate.copy(options = it(values)) } ?: candidate
     }
     val step = current.takeIf { it in steps.indices }?.let(::resolved)
+    val restriction = if (saved) null else blockingReason(current.takeIf { step != null }, values)
     fun set(index: Int, value: String) {
         values = ArrayList(values).apply { this[index] = value }
     }
@@ -215,7 +220,7 @@ internal fun RegistrationWizard(
                                     .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
                                 val receipt = visible.filter { steps[it].label == "Nome" || steps[it].input == RegistrationInput.Money }
                                     .map { resolved(it).display(values[it]) }.filter { it.isNotBlank() }
-                                if (receipt.isNotEmpty()) {
+                                if (receiptPanel != null) receiptPanel(values) else if (receipt.isNotEmpty()) {
                                     Column(Modifier.fillMaxWidth().padding(top = 12.dp).background(WizardSurface, RoundedCornerShape(16.dp))
                                         .padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -230,10 +235,10 @@ internal fun RegistrationWizard(
                                         ?.let { resolved(it).display(values[it]) }?.takeIf { it.isNotBlank() }
                                     StatusMark("Revisar antes de salvar", accent)
                                     Spacer(Modifier.height(10.dp))
-                                    if (amountIndex == null && name != null) {
+                                    if (reviewPanel != null) reviewPanel(values) else if (amountIndex == null && name != null) {
                                         Text(name, fontSize = 19.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
                                     }
-                                    amountIndex?.let { i ->
+                                    if (reviewPanel == null) amountIndex?.let { i ->
                                         Text(resolved(i).display(values[i]), color = accent, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
                                     }
                                     impact(values)?.let { message ->
@@ -368,7 +373,7 @@ internal fun RegistrationWizard(
                                 }
                             }
                         }
-                        error?.let {
+                        (restriction ?: error)?.let {
                             Box(Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                                 ReadingNote(it, warning = true)
                             }
@@ -392,7 +397,7 @@ internal fun RegistrationWizard(
                                 else -> save(values.toList()) { saved = true }
                             }
                         },
-                        enabled = !busy && step?.canAdvance != false && (saved || step == null || step.optional || step.answered(values[current])),
+                        enabled = !busy && restriction == null && step?.canAdvance != false && (saved || step == null || step.optional || step.answered(values[current])),
                         modifier = Modifier.fillMaxWidth().heightIn(min=50.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent),
@@ -400,7 +405,7 @@ internal fun RegistrationWizard(
                     ) {
                         Text(when {
                             saved -> "Cadastrar outro"
-                            step == null -> "Salvar"
+                            step == null -> saveLabel
                             step.optional && !step.answered(values[current]) -> "Pular"
                             else -> "Continuar"
                         }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)

@@ -429,6 +429,12 @@ internal fun CardsScreen(
                 var savedCents by rememberSaveable { mutableLongStateOf(0) }
                 val issued = data.cards.map { data.invoice(it, invoice.month) }
                     .filter { (!it.paid && it.remainingCents > 0L) || it.card.id == savedCard }
+                fun paymentAmount(selected: CardInvoice, answers: List<String>): Long? = when (answers[1]) {
+                    "total" -> selected.remainingCents
+                    "minimum" -> minimumFor(selected)
+                    "other" -> answers[2].toLongOrNull()
+                    else -> null
+                }
                 RegistrationWizard(
                     title = "Pagar fatura",
                     steps = listOf(
@@ -453,8 +459,46 @@ internal fun CardsScreen(
                     tint = { RegistrationGreen },
                     close = { invoicePanel = InvoicePanel.MANAGE },
                     alternative = "Histórico e ajustes de pagamento" to { detailedPayment = true },
-                    impact = { values ->
-                        issued.firstOrNull { it.card.id == values[0] }?.let { "Em aberto: ${formatMoney(it.remainingCents)}" }
+                    saveLabel = "Registrar pagamento",
+                    blockingReason = { index, answers ->
+                        val bill = issued.firstOrNull { it.card.id == answers[0] }
+                        when {
+                            index != null && index != 2 -> null
+                            bill == null || bill.remainingCents <= 0 -> "Selecione uma fatura em aberto."
+                            bill.payments.any { it.date == today } -> "Já existe um pagamento hoje. Use o histórico para ajustar esse registro."
+                            (paymentAmount(bill, answers) ?: 0L) > bill.remainingCents ->
+                                "O pagamento ultrapassa o saldo de ${formatMoney(bill.remainingCents)}."
+                            else -> null
+                        }
+                    },
+                    preview = { index, answers ->
+                        if (index == 2) issued.firstOrNull { it.card.id == answers[0] }?.let { bill ->
+                            val entered = paymentAmount(bill, answers) ?: 0L
+                            if (entered <= bill.remainingCents) {
+                                MovementPanel(bill.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card,
+                                    listOf("Em aberto" to formatMoney(bill.remainingCents)),
+                                    "Restará na fatura" to formatMoney(bill.remainingCents - entered),
+                                    Modifier.padding(top = 12.dp))
+                            }
+                        }
+                    },
+                    reviewPanel = { answers ->
+                        issued.firstOrNull { it.card.id == answers[0] }?.let { bill ->
+                            paymentAmount(bill, answers)?.let { amount ->
+                                MovementPanel(bill.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card,
+                                    listOf("Em aberto" to formatMoney(bill.remainingCents),
+                                        "Restará na fatura" to formatMoney(bill.remainingCents - amount)),
+                                    "Pagamento de hoje" to formatMoney(amount))
+                                Spacer(Modifier.height(8.dp))
+                                ReadingNote("O registro não envia dinheiro ao banco.")
+                            }
+                        }
+                    },
+                    receiptPanel = {
+                        MovementPanel(data.cards.firstOrNull { it.id == savedCard }?.name ?: "Fatura",
+                            br.com.contasalfa.app.ArcanumLineIcons.Check,
+                            listOf("Data" to (savedDate?.let { LocalDate.parse(it).format(transactionDateFormat) }.orEmpty())),
+                            "Pagamento registrado" to formatMoney(savedCents), Modifier.padding(top = 12.dp))
                     },
                     save = { values, done ->
                         write {
@@ -720,6 +764,12 @@ private fun InvoiceManagement(
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) { InvoiceSummary(invoice) }
             }
+            if (invoice.total > 0L || invoice.paidCents > 0L) {
+                if (!invoice.paid && invoice.remainingCents > 0L && invoice.due > br.com.contasalfa.DemoEnvironment.today()) {
+                    ArcanumActionRow("Registrar pagamento antecipado", earlyPayment, enabled = !busy)
+                }
+                SheetButton(onClick = payment, enabled = !busy) { Text("Pagamentos e estornos") }
+            }
             CardSection {
                 Text(if (invoice.locked) "Fatura fechada" else "Fechar fatura", style = MaterialTheme.typography.titleMedium)
                 if (!invoice.locked && !invoice.paid) {
@@ -750,12 +800,6 @@ private fun InvoiceManagement(
                     HorizontalDivider()
                     OverviewLine(part.purchase.name, "${part.index}/${part.purchase.count}", formatMoney(part.cents))
                 }
-            }
-            if (invoice.total > 0L || invoice.paidCents > 0L) {
-                if (!invoice.paid && invoice.remainingCents > 0L && invoice.due > br.com.contasalfa.DemoEnvironment.today()) {
-                    ArcanumActionRow("Registrar pagamento antecipado", earlyPayment, enabled = !busy)
-                }
-                SheetButton(onClick = payment, enabled = !busy) { Text("Pagamentos e estornos") }
             }
             if (invoice.total > 0L || invoice.paid) {
                 androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = togglePaid, enabled = !busy) {

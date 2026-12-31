@@ -145,3 +145,40 @@ internal fun FormLabel(label: String, icon: ImageVector) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
     }
 }
+
+/** Distinguish a simulated balance from the amount that will actually be posted. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MovementPanel(
+    title: String, icon: ImageVector, lines: List<Pair<String, String>>,
+    emphasis: Pair<String, String>, modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val ink = colors.primary
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        color = colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.background(colors.primaryContainer, RoundedCornerShape(10.dp)).size(32.dp),
+                    contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(18.dp), tint = colors.onPrimaryContainer)
+                }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            }
+            lines.forEach { (label, value) ->
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant)
+                    Text(value, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                }
+            }
+            HorizontalDivider(color = colors.outlineVariant)
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                Text(emphasis.first, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                Text(emphasis.second, color = ink,
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
+            }
+        }
+    }
+}
