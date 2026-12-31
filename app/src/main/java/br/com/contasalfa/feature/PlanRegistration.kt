@@ -80,8 +80,8 @@ internal fun PlanRegistration(
                     listOf("Receita prevista" to formatMoney(choice.incomeCents),
                         "Distribuição" to "${choice.fixed + choice.cards + choice.limits + choice.savings}%"),
                     (if (margin < 0) "Excesso" else "Restante") to formatMoney(kotlin.math.abs(margin)))
-                if (margin < 0) ReadingNote("O plano passa ${formatMoney(-margin)} da renda prevista", warning = true)
-                else ReadingNote("Restam ${formatMoney(margin)} para distribuir")
+                if (margin < 0) ReadingNote("A distribuição ultrapassa a renda prevista.", warning = true)
+                else ReadingNote("Toque em uma linha para ajustar a distribuição antes de salvar.")
             }
         },
         receiptPanel = { answers ->

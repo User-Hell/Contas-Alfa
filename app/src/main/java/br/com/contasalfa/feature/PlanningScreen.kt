@@ -438,30 +438,23 @@ internal fun PlanningScreen(
                     Text("Sem limites por categoria", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.material3.FilledTonalButton(onClick = { suggesting = true }) { Text("Sugerir categorias") }
                 }
-                if (copyCandidates.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = { copyPreview = true },
-                        enabled = !saving,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Reaproveitar limites de ${monthLabel(previousMonth).lowercase()}") }
-                }
-                copiedLimits?.let { count ->
-                    Text(
-                        when (count) {
-                            0 -> "Nenhum limite novo para copiar."
-                            1 -> "1 limite copiado."
-                            else -> "$count limites copiados."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
               }
+            }
+            if (copyCandidates.isNotEmpty()) {
+                ArcanumActionRow("Reaproveitar limites de ${monthLabel(previousMonth).lowercase()}",
+                    { copyPreview = true }, enabled = !saving)
+            }
+            copiedLimits?.let { count ->
+                ReadingNote(when (count) {
+                    0 -> "Nenhum limite novo para copiar."
+                    1 -> "1 limite copiado."
+                    else -> "$count limites copiados."
+                })
             }
             if (categoryUsage.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Categorias", style = MaterialTheme.typography.titleMedium)
+                    Text("Categorias", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Box {
                         androidx.compose.material3.FilledTonalButton(onClick = { sorting = true }) { Text("Organizar") }
                         DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {

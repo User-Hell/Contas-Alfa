@@ -48,10 +48,11 @@ internal fun LimitPresentationEditor(
                 LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().height(8.dp),
                     color = br.com.contasalfa.app.readableRoleColor(swatch, colors.surface))
             }
-            AlfaSegments(listOf("75%", "90%", "100%"), listOf(75, 90, 100).indexOf(percent ?: -1)) {
-                threshold = listOf("75", "90", "100")[it]
+            val choices = listOf(75, 90, 100)
+            AlfaSegments(listOf("75%", "90%", "100%", "Sem aviso"),
+                if (threshold.isBlank()) 3 else choices.indexOf(percent ?: -1)) {
+                threshold = choices.getOrNull(it)?.toString().orEmpty()
             }
-            if (threshold.isNotBlank()) ContextAction(onClick = { threshold = "" }) { Text("Desativar aviso") }
             ReadingNote("Deixe em branco para usar a cor padrão ou desativar o aviso. Notificações exigem permissão no Android.")
         },
         confirmButton = {
