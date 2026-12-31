@@ -189,6 +189,49 @@ class MovementJourneyTest {
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
     }
 
+    @Test fun unexpected() {
+        enter("transactions")
+        fun reserve() = runBlocking { app.reserveLedger.state.first().single { it.account.id == VisualScene.id } }
+        fun rows() = runBlocking { app.financeRepository.observeTransactions(VisualScene.december).first().toSet() }
+        val before = reserve()
+        val ledger = rows()
+        tap("+ Lançar")
+        tap("Lançar imprevisto")
+        choose("Casa")
+        amount("99999,00")
+        find(form and hasText("Excede a reserva em")).performScrollTo().assertIsDisplayed()
+        capture("unexpected-value")
+        action("Continuar").performClick()
+        choose("reserve")
+        find(form and hasText("O valor excede", substring = true)).performScrollTo().assertIsDisplayed()
+        action("Continuar").assertIsNotEnabled()
+        capture("unexpected-limit")
+        find(form and hasContentDescription("Voltar")).performClick()
+        amount("22,00")
+        action("Continuar").performClick()
+        choose("cash")
+        find(form and hasText("Gasto imprevisto")).assertIsDisplayed()
+        capture("unexpected-review")
+        action("Salvar").performClick()
+        find(form and hasText("Gasto registrado")).assertIsDisplayed()
+        capture("unexpected-receipt")
+        check((rows() - ledger).single().amountCents == 2200L && before == reserve())
+        action("Desfazer").performClick()
+        action("Salvar")
+        check(rows() == ledger && before == reserve())
+    }
+
+    @Test fun periods() {
+        enter("fixed-realization-history")
+        find(hasText("Mensal")).assertIsDisplayed()
+        capture("history-month")
+        find(hasText("Anual")).assertIsDisplayed().performClick()
+        find(hasText("Realizado no ano")).performScrollTo().assertIsDisplayed()
+        find(hasText("Dez")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Realizado no mês")).performScrollTo().assertIsDisplayed()
+        capture("history-year")
+    }
+
     @Test fun goals() {
         enter("financial-goals")
         fun balance() = runBlocking { app.reserveLedger.state.first().single { it.account.id == "g1" } }
