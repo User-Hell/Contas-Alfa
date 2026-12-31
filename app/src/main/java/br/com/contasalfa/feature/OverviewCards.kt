@@ -288,12 +288,22 @@ internal fun SpendingAvailabilitySheet(availability: SpendingAvailability, onClo
 
 @Composable
 private fun SpendingRhythm(daily: Long, weekly: Long) {
-    Text("${formatMoney(daily)} por dia · ${formatMoney(weekly)} por semana",
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(daily to "por dia", weekly to "por semana").forEach { (amount, period) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(if (period == "por dia") br.com.contasalfa.app.ArcanumLineIcons.Cash
+                        else br.com.contasalfa.app.ArcanumLineIcons.Calendar, null,
+                        Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("${formatMoney(amount)} $period", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun SpendingDeficit(label: String, cents: Long) {
-    Text("$label · ${formatMoney(cents)}",
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    ReadingNote("$label · ${formatMoney(cents)}", warning = true)
 }

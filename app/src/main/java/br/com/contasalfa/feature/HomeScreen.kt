@@ -24,6 +24,7 @@ import br.com.contasalfa.data.HomeLayout
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.DropdownMenuItem
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -90,6 +91,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 internal fun HomeScreen(
     summary: MonthlySummary,
     month: YearMonth,
@@ -394,17 +396,26 @@ internal fun HomeScreen(
                 if (status.reservedCents > 0) OverviewLine("Guardado", "Separado neste mês", formatMoney(status.reservedCents))
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box {
                 androidx.compose.material3.FilledTonalButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
                 DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Organizar componentes") }, onClick = {
+                    DropdownMenuItem(text = { Text("Organizar componentes") }, leadingIcon = { Icon(ArcanumLineIcons.Sliders, null) }, onClick = {
                         layoutMenuOpen = false
                         organizing = true
                     })
+                    androidx.compose.material3.HorizontalDivider()
                     HomeLayout.entries.forEach { option ->
-                        DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                        val glyph = when (option) {
+                            HomeLayout.ESSENTIAL -> ArcanumLineIcons.Home
+                            HomeLayout.BENTO -> ArcanumLineIcons.Gauge
+                            HomeLayout.AGENDA -> ArcanumLineIcons.Calendar
+                            HomeLayout.ANALYTICAL -> ArcanumLineIcons.Chart
+                        }
+                        DropdownMenuItem(text = { Text(option.label) }, leadingIcon = { Icon(glyph, null) },
+                            trailingIcon = { if (option == layout) Icon(ArcanumLineIcons.Check, "Layout atual") },
+                            onClick = {
                             layoutMenuOpen = false
                             onLayoutChange(option)
                         })
