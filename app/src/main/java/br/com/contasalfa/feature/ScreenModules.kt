@@ -1,8 +1,8 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.rotate
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -59,33 +59,39 @@ internal class ScreenModules(
         }
         if (editing) ArcanumSheet(onDismissRequest = { editing = false }, title = { Text("Organizar módulos") },
             text = {
-                Text(title, style = MaterialTheme.typography.labelMedium)
+                SectionLabel(title, visible.size)
                 positions.value.forEachIndexed { position, index ->
                     key(index) {
                         val name = labels[index]
                         val off = index in hidden.value
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                Text(name, style = MaterialTheme.typography.titleSmall)
-                                Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment = Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    OutlinedIconButton(enabled = position > 0, onClick = { move(position, position - 1) },
-                                        modifier = Modifier.semantics { contentDescription = "Subir $name" }) { Text("↑") }
-                                    OutlinedIconButton(enabled = position < labels.lastIndex, onClick = { move(position, position + 1) },
-                                        modifier = Modifier.semantics { contentDescription = "Descer $name" }) { Text("↓") }
-                                    FilledTonalButton(onClick = {
+                        val colors = MaterialTheme.colorScheme
+                        Surface(color = if (off) colors.surfaceContainerLow else colors.surfaceContainerHigh,
+                            shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text((position + 1).toString(), Modifier.background(colors.primaryContainer, MaterialTheme.shapes.small)
+                                        .padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge,
+                                        color = colors.onPrimaryContainer)
+                                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    OrderButtons(name, position, labels.lastIndex) { target -> move(position, target) }
+                                    ContextAction(onClick = {
                                         hidden.value = if (off) hidden.value - index else hidden.value + index
-                                    }) { Text(if (off) "Mostrar" else "Ocultar") }
-                                    var open by remember { mutableStateOf(false) }
-                                    val choices = listOf("Padrão", "Compacto", "Grande")
-                                    Box {
-                                        FilledTonalButton(onClick = { open = true }) { Text(choices[density.value[index]]) }
-                                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                                            choices.forEachIndexed { value, label ->
-                                                DropdownMenuItem(text = { Text(label) }, onClick = {
-                                                    density.value = density.value.toMutableList().apply { set(index, value) }
-                                                    open = false
-                                                })
-                                            }
+                                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (off) "Mostrar" else "Ocultar") }
+                                }
+                                var open by remember { mutableStateOf(false) }
+                                val choices = listOf("Padrão", "Compacto", "Grande")
+                                Box {
+                                    ArcanumActionRow("Espaçamento · ${choices[density.value[index]]}") { open = true }
+                                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                                        choices.forEachIndexed { value, label ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                density.value = density.value.toMutableList().apply { set(index, value) }
+                                                open = false
+                                            })
                                         }
                                     }
                                 }
@@ -146,5 +152,21 @@ internal fun SectionLabel(title:String, count:Int) {
         Box(Modifier.size(4.dp,16.dp).background(c.primary,MaterialTheme.shapes.small))
         Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=c.onSurface)
         Text(count.toString(),Modifier.background(c.primaryContainer,MaterialTheme.shapes.extraSmall).padding(horizontal=10.dp, vertical=5.dp),color=c.onPrimaryContainer,style=MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+internal fun OrderButtons(label: String, position: Int, last: Int, move: (Int) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = position > 0, onClick = { move(position - 1) }, modifier = Modifier.size(48.dp)) {
+                Icon(ArcanumLineIcons.ChevronRight, "Subir $label", Modifier.size(20.dp).rotate(-90f))
+            }
+            Box(Modifier.width(1.dp).height(20.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            IconButton(enabled = position < last, onClick = { move(position + 1) }, modifier = Modifier.size(48.dp)) {
+                Icon(ArcanumLineIcons.ChevronRight, "Descer $label", Modifier.size(20.dp).rotate(90f))
+            }
+        }
     }
 }

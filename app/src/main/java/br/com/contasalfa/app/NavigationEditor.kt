@@ -5,10 +5,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.toggleable
+import br.com.contasalfa.feature.OrderButtons
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import br.com.contasalfa.feature.AlfaSegments
 import br.com.contasalfa.feature.FinanceCard
 import br.com.contasalfa.feature.FinanceScreen
@@ -33,6 +33,7 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                 if (index > 0) HorizontalDivider()
                 Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(tab.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     if (tab == AppTab.HOME) {
                         Surface(shape = MaterialTheme.shapes.large, color = incomeAccent().copy(alpha = .12f)) {
@@ -41,13 +42,12 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
                     }
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End)){
-                    if (index > 0) NavigationStep(onClick = { move(index, index - 1) },
-                        modifier = Modifier.semantics { contentDescription = "Subir ${tab.label}" }) { Text("↑") }
-                    if (index < options.tabs.lastIndex) NavigationStep(onClick = { move(index, index + 1) },
-                        modifier = Modifier.semantics { contentDescription = "Descer ${tab.label}" }) { Text("↓") }
-                    if (tab != AppTab.HOME) IconButton(enabled = options.tabs.size > 3,
+                    OrderButtons(tab.label, index, options.tabs.lastIndex) { move(index, it) }
+                    if (tab != AppTab.HOME) OutlinedIconButton(enabled = options.tabs.size > 3,
                         onClick = { encoded = options.copy(tabs = options.tabs - tab).encode() },
-                        modifier = Modifier.semantics { contentDescription = "Remover ${tab.label} da barra" }) { Text("−") }
+                        modifier = Modifier.size(48.dp)) {
+                        Icon(ArcanumLineIcons.Minus, "Remover ${tab.label} da barra")
+                    }
                 }
                 }
             }
@@ -61,18 +61,14 @@ internal fun NavigationEditor(initial: NavigationOptions, back: () -> Unit, save
         }
         FinanceCard {
             AppBottomBar(AppTab.HOME, options, preview = true) {}
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(options.labels,
+                role = androidx.compose.ui.semantics.Role.Switch) { encoded = options.copy(labels = it).encode() },
+                verticalAlignment = Alignment.CenterVertically) {
                 Text("Mostrar nomes", Modifier.weight(1f))
-                Switch(options.labels, { encoded = options.copy(labels = it).encode() })
+                Switch(options.labels, onCheckedChange = null)
             }
         }
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { encoded = NavigationOptions().encode() }) { Text("Restaurar navegação original") }
         Button(onClick = { save(options) }, modifier = Modifier.fillMaxWidth()) { Text("Aplicar navegação") }
     }
-}
-
-@Composable
-private fun NavigationStep(onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.size(48.dp), contentPadding = PaddingValues(0.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) { content() }
 }

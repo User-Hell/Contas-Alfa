@@ -2,7 +2,9 @@ package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.*
 import br.com.contasalfa.app.ArcanumLineIcons
-import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,12 +72,12 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
                     }
                 }.semantics { contentDescription = "Arrastar ${module.label}" }, contentAlignment = Alignment.Center) { Icon(ArcanumLineIcons.List,null,Modifier.size(18.dp)) }
                 if(narrow) Spacer(Modifier.weight(1f)) else Text(module.label, Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurface)
-                IconButton(enabled = index > 0, onClick = { move(index, index - 1) },
-                    modifier = Modifier.semantics { contentDescription = "Subir ${module.label}" }) { Icon(ArcanumLineIcons.ChevronRight,null,Modifier.size(18.dp).rotate(-90f)) }
-                IconButton(enabled = index < order.lastIndex, onClick = { move(index, index + 1) },
-                    modifier = Modifier.semantics { contentDescription = "Descer ${module.label}" }) { Icon(ArcanumLineIcons.ChevronRight,null,Modifier.size(18.dp).rotate(90f)) }
-                IconButton(onClick = { update(order - module) },
-                    modifier = Modifier.semantics { contentDescription = "Ocultar ${module.label}" }) { Icon(ArcanumLineIcons.Minus,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.error) }
+                OrderButtons(module.label, index, order.lastIndex) { move(index, it) }
+                Spacer(Modifier.width(6.dp))
+                FilledTonalIconButton(onClick = { update(order - module) },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                    modifier = Modifier.size(48.dp)) { Icon(ArcanumLineIcons.Minus,"Ocultar ${module.label}",Modifier.size(18.dp)) }
                 }
                 if (module.canUseHalfWidth) FilterChip(module in display.halfWidth, {
                     val next = if (module in display.halfWidth) display.halfWidth - module else display.halfWidth + module
@@ -104,7 +106,9 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         HomeLimitStyle.entries.chunked(if(narrow)1 else 2).forEach { styles ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 styles.forEach { style ->
-                    FilterChip(modifier=Modifier.weight(1f),selected=display.limits == style,onClick= { displayDraft = display.copy(limits = style).encode() }, label={ Text(style.label,style=MaterialTheme.typography.labelMedium) })
+                    FilterChip(modifier = Modifier.weight(1f).heightIn(min = 48.dp), selected = display.limits == style,
+                        onClick = { displayDraft = display.copy(limits = style).encode() },
+                        leadingIcon = { LimitSample(style) }, label = { Text(style.label, style = MaterialTheme.typography.labelMedium) })
                 }
             }
         }
@@ -116,8 +120,9 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         }
         HomeModuleGrid(order.filter { it in available }, display.halfWidth, gap) { module ->
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    repeat(if(module==HomeModule.LIMITS) 3 else 1) {
+                if (module == HomeModule.LIMITS) LimitSample(display.limits)
+                else Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    repeat(if (module == HomeModule.AGENDA) 7 else 1) {
                         Box(Modifier.weight(1f).height(7.dp).background(MaterialTheme.colorScheme.primary.copy(alpha=if(it==0).75f else .28f),MaterialTheme.shapes.small))
                     }
                 }
@@ -131,4 +136,22 @@ internal fun HomeModuleEditor(layout: HomeLayout, initial: List<HomeModule>, ini
         }) { Text("Restaurar esta tela") }
     }, confirmButton = { SheetButton(onClick = { apply(order, display) }) { Text("Aplicar") } },
         dismissButton = { ContextAction(onClick = close) { Text("Cancelar") } })
+}
+
+@Composable
+private fun LimitSample(style: HomeLimitStyle) {
+    val ink = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(26.dp)) {
+        val unit = size.width / 26f
+        fun bar(x: Int, y: Int, end: Int) = drawLine(ink, Offset(x * unit, y * unit),
+            Offset(end * unit, y * unit), 3f * unit, StrokeCap.Round)
+        when (style) {
+            HomeLimitStyle.RINGS -> drawArc(ink, -90f, 270f, false, Offset(4 * unit, 4 * unit),
+                androidx.compose.ui.geometry.Size(18 * unit, 18 * unit),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(3 * unit, cap = StrokeCap.Round))
+            HomeLimitStyle.BARS -> { bar(3, 6, 22); bar(3, 13, 14); bar(3, 20, 18) }
+            HomeLimitStyle.SEGMENTS -> { bar(2, 13, 6); bar(11, 13, 15); bar(20, 13, 24) }
+            HomeLimitStyle.COMPACT -> { drawCircle(ink, 3 * unit, Offset(5 * unit, 13 * unit)); bar(12, 13, 23) }
+        }
+    }
 }
