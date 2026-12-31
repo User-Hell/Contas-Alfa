@@ -72,37 +72,33 @@ internal fun HistoryScreen(
         ReferenceHeader(LocalPageBack.current, null) { Text("Histórico", style = MaterialTheme.typography.titleMedium) }
         PeriodStepper(monthControlLabel(month),"Anterior","Próximo",true,month<latestMonth,
             {onMonthChange(month.minusMonths(1))},{onMonthChange(month.plusMonths(1))})
-        if (recentMonths.isNotEmpty()) FinanceCard(compact = true) {
-            PanelTitle("Evolução e comparação",br.com.contasalfa.app.ArcanumLineIcons.Trend)
-            val series = recentMonths.filter { it.month <= month }.sortedBy { it.month }.takeLast(6)
-                .map { it.month to calculateMonthlyBudget(it, today).realBalanceCents }
-            ReferenceBalanceTrace(series.map { it.second }, "Saldo real por mês")
-            val peak = series.maxOfOrNull { kotlin.math.abs(it.second.toDouble()) }?.coerceAtLeast(1.0) ?: 1.0
-            series.forEach { (date, value) ->
-                OverviewLine(monthLabel(date), "", formatMoney(value))
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { (kotlin.math.abs(value.toDouble()) / peak).toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = if (value < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            }
-        }
-        androidx.compose.material3.FilledTonalButton(onClick = onViewTransactions) { Text("Ver lançamentos do mês") }
+        MovementPanel(monthLabel(month), br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+            listOf("Saldo real" to formatMoney(budget.realBalanceCents),
+                "Saldo previsto" to formatMoney(budget.plannedBalanceCents)),
+            "Disponível agora" to formatMoney(budget.availability.nowCents))
+        ArcanumActionRow("Ver lançamentos do mês", onViewTransactions)
         FinanceCard {
-            Text("Saldo previsto", style = MaterialTheme.typography.labelLarge)
-            Text(formatMoney(budget.plannedBalanceCents), style = AlfaTokens.Number,
-                color = if (budget.plannedBalanceCents < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             val scale = maxOf(budget.spendingCents, budget.plannedIncomeCents)
-            StatRow("Saldo real", budget.realBalanceCents)
+            FormLabel("Entradas", br.com.contasalfa.app.ArcanumLineIcons.Cash)
             StatRow("Entradas recebidas", budget.receivedIncomeCents)
             if (budget.futureIncomeCents > 0L) StatRow("Entradas a receber", budget.futureIncomeCents)
             SpendingBar(budget.plannedIncomeCents, scale)
+            FormLabel("Saídas e reservas", br.com.contasalfa.app.ArcanumLineIcons.Swap)
             StatRow("Obrigações em aberto na competência", budget.periodOpenObligationsCents)
             StatRow("Saídas realizadas", budget.cashExpenseCents)
             StatRow("Dia a dia", budget.everydayCents)
             if (budget.reservedCents > 0L) StatRow("Guardado", budget.reservedCents)
             StatRow("Saídas realizadas e previstas", budget.spendingCents)
             SpendingBar(budget.spendingCents, scale)
-            StatRow("Disponível agora", budget.availability.nowCents)
+        }
+        val series = recentMonths.filter { it.month <= month }.sortedBy { it.month }.takeLast(6)
+            .map { it.month to calculateMonthlyBudget(it, today).realBalanceCents }
+        if (series.isNotEmpty()) FinanceCard(compact = true) {
+            PanelTitle("Evolução e comparação",br.com.contasalfa.app.ArcanumLineIcons.Trend)
+            if (series.size > 1) ReferenceBalanceTrace(series.map { it.second }, "Saldo real por mês")
+            series.asReversed().forEach { (date, value) ->
+                OverviewLine(monthLabel(date), "", formatMoney(value))
+            }
         }
         closing?.let { MonthlyClosingCard(it, closingSaving, closingError, onCapturePlan) }
         val creditTotal = budget.statementCents
@@ -124,17 +120,20 @@ internal fun HistoryScreen(
                 Text("Repetir nos próximos meses", Modifier.clickable(enabled = !statementSaving) { recurring = !recurring })
             }
             val parsed = if (expected.isBlank()) 0L else parseMoney(expected)
+            if (parsed == null) ReadingNote("Informe um valor positivo ou deixe em branco.", warning = true)
             androidx.compose.material3.FilledTonalButton(
+                modifier = Modifier.fillMaxWidth(),
                 onClick = { if (parsed != null) onSaveStatement(parsed, recurring) },
                 enabled = parsed != null && !statementSaving,
             ) { Text("Salvar previsão") }
             if (creditTotal > 0) {
                 androidx.compose.material3.FilledTonalButton(
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = { onStatementPaid(!summary.creditPaid) },
                     enabled = !statementSaving,
                 ) { Text(if (summary.creditPaid) "Reabrir pagamento" else "Marcar como paga") }
                 onManageStatement?.let { manage ->
-                    androidx.compose.material3.FilledTonalButton(onClick = manage, enabled = !statementSaving) { Text("Gerenciar pagamento") }
+                    ArcanumActionRow("Gerenciar pagamento", manage, enabled = !statementSaving)
                 }
             }
             statementError?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -47,18 +47,22 @@ internal fun TransactionRegistration(
         UnexpectedExpenseRegistration(model, close)
         return
     }
+    val issuers = cards.map { card ->
+        RegistrationChoice(card.id, card.name, ArcanumLineIcons.Card,
+            detail = "Fecha dia ${card.closeDay} · Vence dia ${card.dueDay}")
+    }
     val steps = if (isDedicated) listOf(
         RegistrationStep("Nome", "Qual é a compra?", placeholder = "Ex.: passagem de ônibus"),
         RegistrationStep("Valor total", "Qual foi o valor total?", RegistrationInput.Money),
         RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
-            options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) }),
+            options = issuers),
         RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions),
         RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[3] == "other" }),
     ) else listOf(
         RegistrationStep("Tipo", "O que você vai lançar?", RegistrationInput.Choice,
-            options = listOf(RegistrationChoice(expense, "Gasto", ArcanumLineIcons.Cart, RegistrationPink),
-                RegistrationChoice(income, "Receita", ArcanumLineIcons.Cash, RegistrationGreen))),
+            options = listOf(RegistrationChoice(expense, "Gasto", ArcanumLineIcons.Cart, RegistrationPink, detail = "Pix ou compra no cartão"),
+                RegistrationChoice(income, "Receita", ArcanumLineIcons.Cash, RegistrationGreen, detail = "Entrada no extrato"))),
         RegistrationStep("Valor", "Qual foi o valor?", RegistrationInput.Money),
         RegistrationStep("Categoria", "Em qual categoria?", RegistrationInput.Choice, optional = true, hint = "Opcional", allowCustomText = true,
             visible = { it[0] == expense },
@@ -77,11 +81,13 @@ internal fun TransactionRegistration(
             invalidMessage = "Confira o dia, o mês e o ano. Use DD/MM/AAAA.",
             validate = { parseRegistrationDate(it) != null }, visible = { it[3] == "other" }),
         RegistrationStep("Pagamento", "Como você pagou?", RegistrationInput.Choice,
-            options = listOf(RegistrationChoice("pix", "Pix", ArcanumLineIcons.Swap), RegistrationChoice(credit, "Cartão", ArcanumLineIcons.Card)),
+            options = listOf(RegistrationChoice("pix", "Pix", ArcanumLineIcons.Swap, detail = "Registrar à vista no extrato"),
+                RegistrationChoice(credit, "Cartão", ArcanumLineIcons.Card,
+                    detail = if (cards.isEmpty()) "Requer um cartão cadastrado" else "Escolher cartão e parcelas")),
             visible = { it[0] == expense }),
         RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
             hint = if (cards.isEmpty()) "Cadastre um cartão para usar esta forma de pagamento." else null,
-            options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) },
+            options = issuers,
             visible = { it[0] == expense && it[5] == credit }),
         RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions,
             visible = { it[0] == expense && it[5] == credit }),
@@ -94,6 +100,28 @@ internal fun TransactionRegistration(
         "yesterday" -> today.minusDays(1)
         else -> parseRegistrationDate(values[4])
     }
+    @Composable
+    fun entrySummary(values: List<String>, saved: Boolean) {
+        val isCard = isDedicated || values[0] == expense && values[5] == credit
+        val isIncome = !isDedicated && values[0] == income
+        val name = values[if (isDedicated) 0 else 9].trim()
+        val label = when {
+            isCard -> "Compra no cartão"
+            isIncome -> "Receita"
+            else -> "Gasto via Pix"
+        }
+        val lines = buildList {
+            date(values)?.let { add("Data" to it.format(transactionDateFormat)) }
+            if (isCard) {
+                val position = if (isDedicated) 3 else 7
+                cards.firstOrNull { it.id == values[position - 1] }?.let { add("Cartão" to it.name) }
+                val count = if (values[position] == "other") values[position + 1] else values[position]
+                add("Parcelas" to "${count}x")
+            } else add("Tipo" to label)
+        }
+        MovementPanel(name.ifBlank { label }, if (isCard) ArcanumLineIcons.Card else ArcanumLineIcons.Cash,
+            lines, (if (saved) "Valor registrado" else "Total") to formatMoney(values[1].toLong()))
+    }
     RegistrationWizard(
         title = if (isDedicated) "Compra no cartão" else "Novo lançamento",
         steps = steps,
@@ -103,6 +131,8 @@ internal fun TransactionRegistration(
         error = state.error ?: validationError,
         close = close,
         tint = { if (isDedicated) RegistrationBlue else if (it[0] == income) RegistrationGreen else RegistrationPink },
+        reviewPanel = { entrySummary(it, false) },
+        receiptPanel = { entrySummary(it, true) },
         impact = { values ->
             val category = values.getOrNull(2).orEmpty()
             val amount = values[1].toLongOrNull()
@@ -177,17 +207,44 @@ private fun UnexpectedExpenseRegistration(model: FinanceViewModel, close: () -> 
                     RegistrationChoice("Casa", "Casa", icons.Home), RegistrationChoice("Outro", "Outro", icons.Diagnostic))),
             RegistrationStep("Valor", "Quanto custou?", RegistrationInput.Money),
             RegistrationStep("Origem", "De onde sai o dinheiro?", RegistrationInput.Choice,
-                options = listOf(RegistrationChoice("reserve", "Reserva", icons.Shield),
-                    RegistrationChoice("cash", "Saldo do mês", icons.Cash))),
+                options = listOf(RegistrationChoice("reserve", "Reserva", icons.Shield,
+                    detail = reserve?.let { "Guardado · ${formatMoney(it.savedCents)}" } ?: "Consultar saldo da reserva"),
+                    RegistrationChoice("cash", "Saldo do mês", icons.Cash, detail = "Sem retirada da reserva"))),
         ),
         busy = state.saving, error = state.error,
         close = close,
         tint = { RegistrationPink },
-        impact = { values ->
-            val cents = values[1].toLongOrNull()
-            if (values[2] == "reserve" && cents != null && reserve != null) {
-                "Reserva após a retirada: ${formatMoney(reserve.savedCents - cents)}"
-            } else null
+        blockingReason = { index, values ->
+            val available = reserve?.savedCents
+            val amount = values[1].toLongOrNull()
+            if ((index == null || index == 2) && values[2] == "reserve" && available != null &&
+                amount != null && amount > available) "O valor excede a reserva. Escolha o saldo do mês ou ajuste o valor."
+            else null
+        },
+        preview = { index, answers ->
+            if (index == 1 && reserve != null) {
+                val amount = answers[1].toLongOrNull()
+                val available = reserve.savedCents
+                MovementPanel("Reserva de emergência", icons.Shield,
+                    listOf("Guardado" to formatMoney(available)),
+                    if (amount != null && amount > available) "Excede a reserva em" to formatMoney(amount - available)
+                    else "Se usar a reserva, restará" to formatMoney(available - (amount ?: 0L)))
+            }
+        },
+        reviewPanel = { values ->
+            val fromReserve = values[2] == "reserve"
+            val amount = values[1].toLong()
+            MovementPanel(values[0], if (fromReserve) icons.Shield else icons.Cash,
+                buildList {
+                    add("Origem" to if (fromReserve) "Reserva" else "Saldo do mês")
+                    if (fromReserve && reserve != null && amount <= reserve.savedCents)
+                        add("Após retirar" to formatMoney(reserve.savedCents - amount))
+                }, "Gasto imprevisto" to formatMoney(amount))
+        },
+        receiptPanel = { values ->
+            MovementPanel("Imprevisto · ${values[0]}", icons.Check,
+                listOf("Origem" to if (operationId != null) "Reserva" else "Saldo do mês"),
+                "Gasto registrado" to formatMoney(values[1].toLong()))
         },
         save = { values, done ->
             val movement = if (values[2] == "reserve") java.util.UUID.randomUUID().toString() else null

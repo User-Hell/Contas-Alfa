@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
@@ -62,31 +63,30 @@ internal fun FixedRealizationHistory(
     val selectedMonth = selection.takeIf { it in 1..12 }?.let { YearMonth.of(year, it) }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         ArcanumInternalHeader("Histórico de recorrências", onBack)
+        AlfaSegments(listOf("Mensal", "Anual"), if (monthly) 0 else 1) { monthly = it == 0 }
+        AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
         if (monthly) {
             val period = YearMonth.of(year, focus)
+            val payments = fixedHistoryTotals(rows, income, null).byMonth[period].orEmpty().sortedBy { it.date }
             FinanceCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Histórico de recorrências", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    androidx.compose.material3.FilledTonalButton(onClick = onBack) { Text("Voltar a Fixos") }
-                }
-            PeriodStepper(monthControlLabel(period),"Mês anterior","Mês seguinte",year>1 || focus>1,
+                PeriodStepper(monthControlLabel(period),"Mês anterior","Mês seguinte",year>1 || focus>1,
                 period < br.com.contasalfa.DemoEnvironment.month(),
                 {if(focus==1){focus=12;year--}else focus--},
                 {if(focus==12){focus=1;year++}else focus++})
-                val payments = fixedHistoryTotals(rows, income, null).byMonth[period].orEmpty().sortedBy { it.date }
                 if (loaded == null) ReferenceLoading()
-                else if (payments.isEmpty()) Text(if (income) "Nenhum recebimento neste mês." else "Nenhum pagamento neste mês.")
+                else if (payments.isEmpty()) ArcanumEmptyMessage(if (income) "Nenhum recebimento neste mês." else "Nenhum pagamento neste mês.")
                 else {
-                    val points = payments.runningFold(0L) { sum, item -> sum + item.cents }
-                    ReferenceBalanceTrace(points, "Realizado por dia no mês")
-                    OverviewLine(if (income) "Recebido no mês" else "Pago no mês", "", formatMoney(points.last()))
+                    val daily = payments.groupBy { it.date }.values.map { day -> day.sumOf { it.cents } }
+                    val points = daily.runningFold(0L) { sum, value -> sum + value }
+                    MovementPanel(monthLabel(period), br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                        listOf("Movimentos" to payments.size.toString(), "Dias com registros" to daily.size.toString()),
+                        (if (income) "Recebido no mês" else "Pago no mês") to formatMoney(points.last()))
+                    if (daily.size > 1) ReferenceBalanceTrace(points, "Realizado por dia no mês")
                 }
             }
-            if (loaded != null) {
-                val payments = fixedHistoryTotals(rows, income, null).byMonth[period].orEmpty().sortedBy { it.date }
+            if (loaded != null && payments.isNotEmpty()) {
                 FinanceCard {
                     Text(if (income) "Recebimentos registrados" else "Pagamentos registrados", style = MaterialTheme.typography.titleMedium)
-                    if (payments.isEmpty()) ArcanumEmptyMessage("Nenhuma realização registrada neste recorte.")
                     payments.forEach { payment ->
                         Surface(onClick = { onOpenDate(payment.date) }, color = MaterialTheme.colorScheme.surface) {
                             OverviewLine(payment.name, payment.date.format(transactionDateFormat), formatMoney(payment.cents))
@@ -94,13 +94,10 @@ internal fun FixedRealizationHistory(
                     }
                 }
             }
-            AlfaSegments(listOf("Mensal", "Anual"), 0) { monthly = it == 0 }
-            AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
+            ContextAction(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Voltar a Fixos") }
             return@FinanceScreen
         }
-        AlfaSegments(listOf("Mensal", "Anual"), 1) { monthly = it == 0 }
         PeriodStepper(year.toString(),"Ano anterior","Próximo ano",year>1,year < br.com.contasalfa.DemoEnvironment.today().year,{year--},{year++})
-        AlfaSegments(listOf("Despesas", "Receitas"), if (income) 1 else 0) { income = it == 1 }
         Box {
             ContextAction(onClick = { choosing = true }) {
                 Text(candidates.firstOrNull { it.fixedId == fixedId }?.name ?: "Todas as recorrências")
@@ -116,44 +113,31 @@ internal fun FixedRealizationHistory(
             Text("Carregando realizações…")
         } else {
             SectionCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Realizado no ano", style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(totals.total), style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("Média mensal", style = MaterialTheme.typography.labelMedium)
-                        Text(totals.average?.let(::formatMoney) ?: "Indisponível",
-                            style = MaterialTheme.typography.titleSmall)
-                        Text("${totals.monthly.size} meses com registros", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                MovementPanel("Realizado no ano", br.com.contasalfa.app.ArcanumLineIcons.Trend,
+                    listOf("Média mensal" to (totals.average?.let(::formatMoney) ?: "Indisponível"),
+                        "Meses com registros" to totals.monthly.size.toString()),
+                    year.toString() to formatMoney(totals.total))
                 val largest = totals.monthly.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-                if (totals.monthly.isNotEmpty()) {
-                    ReferenceBalanceTrace((1..12).map { totals.monthly[YearMonth.of(year, it)] ?: 0L }, "Total realizado por mês")
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    (1..12).forEach { index ->
-                        val month = YearMonth.of(year, index)
-                        val cents = totals.monthly[month]
-                        val colors = MaterialTheme.colorScheme
-                        Surface(
-                            onClick = { selection = if (selection == index) 0 else index },
-                            modifier = Modifier.weight(1f).semantics {
-                                selected = selection == index
-                                contentDescription = "${monthLabel(month)}. ${cents?.let(::formatMoney) ?: "Sem registros"}"
-                            },
-                            color = androidx.compose.ui.graphics.Color.Transparent,
-                        ) {
-                            Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.height(18.dp), contentAlignment = Alignment.BottomCenter) {
-                                    if (cents != null) Box(Modifier.fillMaxWidth(.7f)
-                                         .height(((cents.toDouble() / largest) * 16).dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(colors.primary.copy(alpha = if (selection == index) 1f else .55f)))
+                val palette = MaterialTheme.colorScheme
+                (1..12).chunked(if (compactTextSpace()) 3 else 4).forEach { group ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        group.forEach { index ->
+                            val month = YearMonth.of(year, index)
+                            val cents = totals.monthly[month]
+                            val active = selection == index
+                            Surface(onClick = { selection = if (active) 0 else index },
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp).semantics {
+                                    selected = active
+                                    contentDescription = "${monthLabel(month)}. ${cents?.let(::formatMoney) ?: "Sem registros"}"
+                                }, shape = RoundedCornerShape(12.dp),
+                                color = if (active) palette.primaryContainer else palette.surfaceContainerHigh) {
+                                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(monthLabel(month).take(3), style = MaterialTheme.typography.labelLarge)
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { ((cents ?: 0L).toDouble() / largest).toFloat().coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth().height(5.dp))
                                 }
-                                Text(monthLabel(month).take(1), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

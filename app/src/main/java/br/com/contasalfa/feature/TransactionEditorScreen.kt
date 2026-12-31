@@ -308,8 +308,22 @@ internal fun TransactionEditorScreen(
         title = { Text("Cartão da compra") },
         text = {
             (listOf<BankCard?>(null) + cards).forEach { card ->
-                ContextAction(onClick = { cardId = card?.id; chooseCard = false }) {
-                    Text(card?.name ?: "Sem cartão · vencimento manual")
+                val selected = card?.id == cardId
+                val colors = MaterialTheme.colorScheme
+                Surface(onClick = { cardId = card?.id; chooseCard = false },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(if (card == null) br.com.contasalfa.app.ArcanumLineIcons.Calendar else br.com.contasalfa.app.ArcanumLineIcons.Card, null)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(card?.name ?: "Sem cartão · vencimento manual", style = MaterialTheme.typography.titleSmall)
+                            if (card != null) Text("Fecha dia ${card.closeDay} · Vence dia ${card.dueDay}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (selected) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, "Selecionado")
+                    }
                 }
             }
         },
@@ -319,12 +333,16 @@ internal fun TransactionEditorScreen(
         title = { Text("Número de parcelas") },
         text = {
             val max = if (id == null) 24 else maxOf(24, installmentCount)
-            (1..max).chunked(if(compactTextSpace())3 else 4).forEach { row ->
+            FormLabel(if (byParcel) "Valor por parcela" else "Valor total", br.com.contasalfa.app.ArcanumLineIcons.Card)
+            parseMoney(amount.value)?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleMedium) }
+            val columns = if (compactTextSpace()) 3 else 4
+            (1..max).chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { value ->
                         FilterChip(count == value, onClick = { installments = value.toString(); chooseCount = false },
-                            label = { Text("${value}x") }, modifier = Modifier.weight(1f))
+                            label = { Text("${value}x") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         },
@@ -371,22 +389,25 @@ private fun AmountField(
     BasicTextField(
         value = value,
         onValueChange = { amount.value = it },
-        textStyle = AlfaTokens.Number.copy(color = tint, fontSize = 27.sp,lineHeight=33.sp),
+        textStyle = AlfaTokens.Number.copy(color = tint, fontSize = 22.sp, lineHeight = 28.sp),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
             Surface(
                 shape = AlfaTokens.Card,
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = .4f)),
             ) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("R$ ", style = AlfaTokens.Number.copy(fontSize = 27.sp,lineHeight=33.sp), color = tint)
-                Box {
-                    if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 27.sp,lineHeight=33.sp),
+                Text("R$ ", style = AlfaTokens.Number.copy(fontSize = 22.sp, lineHeight = 28.sp), color = tint)
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Text("0,00", style = AlfaTokens.Number.copy(fontSize = 22.sp, lineHeight = 28.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     field()
                 }
+                Icon(br.com.contasalfa.app.ArcanumLineIcons.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp))
             }
             }
         },

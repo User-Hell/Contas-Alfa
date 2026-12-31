@@ -465,8 +465,7 @@ private fun LedgerFilterSheet(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LedgerFilterGroup("Período") {
-                        Text("Dias 1 a ${monthDays.last} da competência, desde ${period.start.format(transactionDateFormat)}",
-                            style = MaterialTheme.typography.bodySmall)
+                        ReadingNote("Dias 1 a ${monthDays.last} da competência, desde ${period.start.format(transactionDateFormat)}")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(start, { start = it }, Modifier.weight(1f), singleLine = true,
                                 label = { Text("Dia inicial") },
@@ -477,7 +476,7 @@ private fun LedgerFilterSheet(
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
                         }
-                        if (!valid) Text("Informe dias válidos em ordem crescente.", color = MaterialTheme.colorScheme.error)
+                        if (!valid) ReadingNote("Informe dias válidos em ordem crescente.", warning = true)
                     }
                     LedgerFilterGroup("Tipos") {
                         androidx.compose.foundation.layout.FlowRow(
@@ -495,8 +494,14 @@ private fun LedgerFilterSheet(
                     if (categories.isNotEmpty() || selectedCategory != null) {
                         LedgerFilterGroup("Categoria") {
                             val choices = (categories + listOfNotNull(category)).distinct()
-                            FilterChipRow(choices, setOf(choices.indexOf(selectedCategory))) { index ->
-                                selectedCategory = choices[index].takeUnless { it == selectedCategory }
+                            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                choices.forEach { choice ->
+                                    androidx.compose.material3.FilterChip(selected = selectedCategory == choice,
+                                        onClick = { selectedCategory = choice.takeUnless { it == selectedCategory } },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        label = { Text(choice, style = MaterialTheme.typography.labelMedium) })
+                                }
                             }
                         }
                     }
@@ -596,6 +601,19 @@ internal fun TransactionList(
             Modifier.clickable(onClickLabel = "Editar lançamento") { onEdit(transaction.id) }
         } else Modifier
         val row: @Composable () -> Unit = {
+        val narrow = compactTextSpace() || formatMoney(transaction.amountCents).length > 13
+        val amountBlock: @Composable () -> Unit = {
+            Column(horizontalAlignment = if (narrow) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    (if (transaction.isManagedPayment && !integrated) "" else "$sign ") + formatMoney(transaction.amountCents),
+                    color = if (income) tint else colors.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                if (showDate) Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         var menuOpen by rememberSaveable(transaction.id) { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().then(rowStyle)
@@ -630,17 +648,9 @@ internal fun TransactionList(
                 } else if (transaction.category != "Sem categoria" && transaction.description.isNotBlank()) {
                     CategoryTag(transaction.category)
                 }
+                if (narrow) amountBlock()
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    (if (transaction.isManagedPayment && !integrated) "" else "$sign ") + formatMoney(transaction.amountCents),
-                    color = if (income) tint else colors.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                if (showDate) Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (!narrow) amountBlock()
             if (deleteEntry != null) {
                 Box {
                     if (!integrated) IconButton(onClick = { menuOpen = true }) {
@@ -650,11 +660,10 @@ internal fun TransactionList(
                         onDismissRequest = { menuOpen = false },
                         title = { Text("Opções do lançamento") },
                         text = {
-                            Column {
-                                Text(transaction.description.ifBlank { transaction.category })
-                                Text(formatMoney(transaction.amountCents), fontWeight = FontWeight.Bold)
-                                Text(LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
-                            }
+                            MovementPanel(transaction.description.ifBlank { transaction.category.ifBlank { "Lançamento" } },
+                                symbol, listOf("Data" to LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
+                                    "Categoria" to transaction.category.ifBlank { "Sem categoria" }),
+                                (if (income) "Entrada" else "Saída") to formatMoney(transaction.amountCents))
                         },
                         confirmButton = {
                             if (onEdit != null) SheetButton(onClick = {
@@ -663,7 +672,8 @@ internal fun TransactionList(
                             }) { Text("Editar") }
                         },
                         dismissButton = {
-                            ContextAction(onClick = {
+                            ContextAction(modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colors.errorContainer, contentColor = colors.onErrorContainer), onClick = {
                                 menuOpen = false
                                 deleteEntry(transaction.id)
                             }) { Text("Excluir") }
@@ -712,35 +722,20 @@ private fun LedgerFilterGroup(title: String? = null, content: @Composable () -> 
 internal fun LedgerDeleteDialog(
     entry: TransactionEntity?, bundled: Boolean, dismiss: () -> Unit, confirm: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    AlertDialog(
+    ArcanumSheet(
         onDismissRequest = dismiss,
-        icon = {
-            Box(Modifier.size(44.dp).background(colors.errorContainer, AlfaTokens.Pill),
-                contentAlignment = Alignment.Center) {
-                br.com.contasalfa.app.ArcanumGlassIcon(ArcanumLineIcons.Trash, 36.dp)
-            }
-        },
         title = { Text("Excluir lançamento?") },
         text = {
-            if (entry == null) Text("Este lançamento não está mais disponível.")
-            else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (bundled) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.")
-                Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerLow) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.description.ifBlank { "Lançamento" }, Modifier.weight(1f))
-                        Text(formatMoney(entry.amountCents), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
+            if (entry == null) ReadingNote("Este lançamento não está mais disponível.", warning = true)
+            else {
+                MovementPanel(entry.description.ifBlank { "Lançamento" }, ArcanumLineIcons.Trash,
+                    listOf("Data" to LocalDate.ofEpochDay(entry.dateEpochDay).format(transactionDateFormat),
+                        "Categoria" to entry.category.ifBlank { "Sem categoria" }),
+                    (if (bundled) "Valor desta parcela" else "Valor do lançamento") to formatMoney(entry.amountCents))
+                ReadingNote(if (bundled) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.", warning = true)
             }
         },
-        confirmButton = {
-            Button(onClick = confirm, enabled = entry != null,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
-                Text("Excluir")
-            }
-        },
+        confirmButton = { SheetButton(onClick = confirm, enabled = entry != null, destructive = true) { Text("Excluir") } },
         dismissButton = { ContextAction(onClick = dismiss) { Text("Cancelar") } },
     )
 }
