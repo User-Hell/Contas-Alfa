@@ -608,6 +608,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var createdProductId by rememberSaveable { mutableStateOf<Long?>(null) }
     if (editorId == 0L) {
         val itemTint = shoppingColor(0xFFE9D5FF, MaterialTheme.colorScheme.primary)
+        var photoLoading by remember { mutableStateOf(false) }
         RegistrationWizard(
             title = "Novo item da lista",
             tint = { itemTint },
@@ -658,46 +659,52 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     keyboard = androidx.compose.ui.text.input.KeyboardType.Uri, optional = true, length = 2048),
                 RegistrationStep("Notas", "Quer acrescentar alguma nota?", textLines = 5,
                     placeholder = "Medidas, modelo ou detalhes para lembrar", optional = true, length = 500),
-                RegistrationStep("Foto", "Quer adicionar uma foto?", optional = true,
+                RegistrationStep("Foto", "Quer adicionar uma foto?", optional = true, canAdvance = !photoLoading,
                     displayValue = { if (it.isBlank()) "" else "Foto selecionada" },
                     customContent = { selected, set ->
-                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-                        uri?.let { set(it.toString()) }
-                    }
-                    key(selected) {
-                        val colors = MaterialTheme.colorScheme
+                        val pickerScope = rememberCoroutineScope()
                         var failed by remember { mutableStateOf(false) }
-                        val encoded by produceState<String?>(null) {
-                            if (selected.isNotBlank()) {
-                                try {
-                                    value = encodeProductPhoto(context.contentResolver, Uri.parse(selected))
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (_: Exception) {
-                                    failed = true
+                        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                            if (uri != null) {
+                                photoLoading = true
+                                failed = false
+                                pickerScope.launch {
+                                    try {
+                                        // Keep exactly the bounded JPEG shown in the preview, never a temporary grant.
+                                        set(encodeProductPhoto(context.contentResolver, uri))
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (_: Exception) {
+                                        failed = true
+                                    } finally {
+                                        photoLoading = false
+                                    }
                                 }
                             }
                         }
-                        val bitmap = rememberProductBitmap(encoded)
+                        val colors = MaterialTheme.colorScheme
+                        val bitmap = key(selected) { rememberProductBitmap(selected.ifBlank { null }) }
                         Surface(Modifier.fillMaxWidth().padding(top = 14.dp), color = colors.surface,
                             shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (bitmap != null) {
+                                if (photoLoading) {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                } else if (bitmap != null) {
                                     Image(bitmap, "Prévia da foto", Modifier.fillMaxWidth().height(144.dp),
                                         contentScale = ContentScale.Fit)
-                                } else if (selected.isBlank()) {
+                                } else if (selected.isBlank() && !failed) {
                                     Text("A foto aparecerá na lista e na ficha do produto.",
                                         color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                } else if (failed) {
-                                    Text("Não foi possível abrir a imagem. Troque ou remova a foto.",
-                                        color = colors.error, style = MaterialTheme.typography.bodySmall)
-                                } else {
-                                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                                if (failed) {
+                                    ReadingNote(if (selected.isEmpty()) "Imagem inválida. Escolha outra ou pule esta etapa."
+                                        else "Imagem inválida. A foto anterior foi mantida.", warning = true)
                                 }
                                 RegistrationAction(if (selected.isBlank()) "Escolher foto" else "Trocar foto",
-                                    Modifier.fillMaxWidth(), !busy) { picker.launch("image/*") }
+                                    Modifier.fillMaxWidth(), !busy && !photoLoading) { picker.launch("image/*") }
                                 if (selected.isNotBlank()) {
-                                    ContextAction({ set("") }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Remover foto") }
+                                    ContextAction({ failed = false; set("") }, Modifier.fillMaxWidth(),
+                                        enabled = !busy && !photoLoading) { Text("Remover foto") }
                                 }
                             }
                         }
@@ -717,9 +724,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     val item = ShoppingItem(values[0].trim(), ListKind.valueOf(values[4]), values[1].toLongOrNull(),
                         values[6].trim(), ListPriority.valueOf(values[3]), values[7].trim(),
                         values[8].trim(), values[9].trim(), status = if (reviewPurchase) ListStatus.CART else ListStatus.valueOf(values[5]))
-                    val photo = values[10].takeIf { it.isNotBlank() }?.let {
-                        encodeProductPhoto(context.contentResolver, Uri.parse(it))
-                    }
+                    val photo = values[10].takeIf { it.isNotBlank() }
                     createdProductId = repository.createProduct(item, values[2].ifBlank { null }, photo)
                 }
             },

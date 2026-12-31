@@ -72,6 +72,7 @@ internal data class RegistrationStep(
     val displayValue: ((String) -> String)? = null,
     val autoAdvance: Boolean = true,
     val choiceAction: (@Composable ((String) -> Unit) -> Unit)? = null,
+    val canAdvance: Boolean = true,
     val shortChoices: Boolean = false,
     val invalidMessage: String? = null,
     val placeholder: String? = null,
@@ -384,7 +385,7 @@ internal fun RegistrationWizard(
                                 else -> save(values.toList()) { saved = true }
                             }
                         },
-                        enabled = !busy && (saved || step == null || step.optional || step.answered(values[current])),
+                        enabled = !busy && step?.canAdvance != false && (saved || step == null || step.optional || step.answered(values[current])),
                         modifier = Modifier.fillMaxWidth().heightIn(min=50.dp),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent),
