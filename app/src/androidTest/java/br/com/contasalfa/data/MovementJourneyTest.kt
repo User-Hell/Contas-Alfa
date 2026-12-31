@@ -24,10 +24,10 @@ class MovementJourneyTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val form = hasAnyAncestor(hasTestTag("registration-form"))
 
-    private fun enter(route: String) {
+    private fun enter(route: String, prepare: suspend () -> Unit = {}) {
         org.junit.Assume.assumeTrue(ui.activity.packageName == "br.com.contasalfa.cadastros.test" &&
             InstrumentationRegistry.getArguments().getString("structure") == "disposable")
-        runBlocking { VisualScene.populate(app) }
+        runBlocking { VisualScene.populate(app); prepare() }
         lateinit var nav: NavHostController
         ui.runOnUiThread {
             ui.activity.setContent {
@@ -187,6 +187,87 @@ class MovementJourneyTest {
         find(hasText("Voltar") and hasClickAction()).performClick()
         find(field).assertTextContains("12,00")
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
+    }
+
+    @Test fun navigationOrder() {
+        enter("navigation-settings")
+        val up = hasContentDescription("Subir Início")
+        find(up).performScrollTo().assertIsNotEnabled()
+        find(hasContentDescription("Descer Início")).performClick()
+        find(up).performScrollTo().assertIsEnabled()
+        capture("nav-order")
+        find(up).performClick()
+        find(up).assertIsNotEnabled()
+        tap("Mostrar nomes")
+        find(hasText("Mostrar nomes") and isToggleable()).assertIsOff()
+        tap("Mostrar nomes")
+        find(hasText("Mostrar nomes") and isToggleable()).assertIsOn()
+    }
+
+    @Test fun limits() {
+        val month = VisualScene.december
+        enter("planning-limits/$month") {
+            app.database.planningDao().saveLimit(CategoryLimit(month.minusMonths(1).toString(),
+                "Livros", 12345L, LimitIcon.GENERAL.name))
+        }
+        fun data() = runBlocking { app.database.planningDao().monthLimits(month.toString()).toSet() }
+        fun footer(label: String) = find(hasText(label) and hasClickAction()).assertIsDisplayed().performClick()
+        val before = data()
+        val copy = hasText("Reaproveitar limites de", substring = true) and hasClickAction()
+        find(copy).performScrollTo().assertIsDisplayed().performClick()
+        tap("Limpar seleção")
+        find(hasText("Copiar (0)")).assertIsNotEnabled()
+        tap("Selecionar todas")
+        find(hasText("Livros") and isToggleable()).performScrollTo().assertIsOn()
+        capture("limits-copy")
+        footer("Cancelar")
+        check(data() == before)
+        find(copy).performScrollTo().performClick()
+        footer("Copiar (1)")
+        val options = hasContentDescription("Opções de Livros")
+        find(options).performScrollTo().assertIsDisplayed().performClick()
+        check(data().single { it.name == "Livros" }.cents == 12345L)
+        find(hasText("Editar limite e ícone")).performClick()
+        find(hasContentDescription("Limite mensal")).performScrollTo().assertIsDisplayed()
+        capture("limits-editor")
+        footer("Cancelar")
+        find(options).performScrollTo().performClick()
+        find(hasText("Remover") and hasClickAction()).performClick()
+        find(hasText("Limite atual")).performScrollTo().assertIsDisplayed()
+        capture("limits-remove")
+        footer("Cancelar")
+        check(data().any { it.name == "Livros" })
+        find(options).performScrollTo().performClick()
+        find(hasText("Remover") and hasClickAction()).performClick()
+        find(hasText("Remover limite?")).assertIsDisplayed()
+        footer("Remover")
+        ui.waitUntil(12000) { data() == before }
+    }
+
+    @Test fun projection() {
+        enter("tool-projection")
+        fun footer(label: String) = find(hasText(label) and hasClickAction()).assertIsDisplayed()
+        tap("Premissas da projeção")
+        find(hasContentDescription("Ajustar Receitas")).performScrollTo().performClick()
+        footer("Aplicar premissas").assertIsNotEnabled()
+        find(hasSetTextAction() and hasText("Valor hipotético")).performTextReplacement("5200")
+        find(hasText("Margem simulada")).performScrollTo().assertIsDisplayed()
+        capture("projection-draft")
+        footer("Aplicar premissas").assertIsEnabled().performClick()
+        tap("Restaurar base")
+        tap("Comparar cenários")
+        tap("Ajustar margens do corredor")
+        val risk = hasSetTextAction() and hasText("Imprevistos mensais")
+        find(risk).performScrollTo().performTextReplacement("")
+        footer("Aplicar margens").assertIsNotEnabled()
+        find(risk).performTextReplacement("75")
+        footer("Aplicar margens").assertIsEnabled()
+        find(hasText("Cenário favorável")).performScrollTo().assertIsDisplayed()
+        capture("projection-range")
+        footer("Cancelar").performClick()
+        tap("Ajustar margens do corredor")
+        find(risk).assertTextContains("0")
+        footer("Cancelar").performClick()
     }
 
     @Test fun preferences() {
