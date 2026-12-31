@@ -208,7 +208,7 @@
 |transactions/p04|Selecionar quantidade na edição|0/15|0/15|1|
 |transactions/p05|Data do lançamento|0/15|0/15|1|
 |lists/p01|Filtros e ordenação|0/15|0/15|1|
-|lists/p02|Nova coleção no cadastro|2/15|1/15|2|
+|lists/p02|Nova coleção no cadastro|3/15|3/15|4|
 |lists/p03|Criar coleção|0/15|0/15|1|
 |lists/p04|Editar coleção|0/15|0/15|1|
 |lists/p05|Excluir coleção|0/15|0/15|1|
