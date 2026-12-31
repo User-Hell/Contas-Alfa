@@ -167,55 +167,31 @@ internal fun PlanningScreen(
                         when (index) {
                             0 -> {
                                 SectionCard {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        if (onTools == null || budget.plannedIncomeCents == 0L || budget.freeMarginCents < 0L) {
-                                            Text("Planejamento mensal",Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)
-                                        }
-                                        if (budget.plannedIncomeCents > 0L || budget.freeMarginCents < 0L) {
-                                            StatusMark(if (budget.freeMarginCents < 0) "Plano furado" else "Plano equilibrado",
-                                                ink = if (budget.freeMarginCents < 0L) MaterialTheme.colorScheme.error
-                                                    else br.com.contasalfa.app.incomeAccent())
-                                        }
+                                    val deficit = budget.freeMarginCents < 0L
+                                    if (onTools == null || budget.plannedIncomeCents == 0L || deficit) {
+                                        FormLabel("Planejamento mensal", br.com.contasalfa.app.ArcanumLineIcons.Chart)
                                     }
-                                    MetricGroup { slot ->
-                                        Column(slot) {
-                                            Text(if (budget.freeMarginCents < 0) "Déficit no plano" else "Disponível para distribuir",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.headlineMedium,
-                                                color = planTint)
-                                            androidx.compose.material3.Button(onClick = {
-                                                if (onAdjustPlan != null) onAdjustPlan()
-                                                else scrollScope.launch { planPosition.bringIntoView() }
-                                            }) { Text("Ajustar plano") }
-                                        }
-                                        if (budget.plannedIncomeCents > 0) {
-                                            val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
-                                            Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
-                                                CircularProgressIndicator(
-                                                    progress = { fraction.coerceIn(0f, 1f) },
-                                                    modifier = Modifier.fillMaxSize().padding(4.dp),
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                                    strokeWidth = 11.dp,
-                                                )
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("${kotlin.math.round(fraction * 100).toInt()}%",style=MaterialTheme.typography.titleSmall,color=planTint)
-                                                    Text("distribuído", style = MaterialTheme.typography.labelSmall)
-                                                }
-                                            }
-                                        }
+                                    if (budget.plannedIncomeCents > 0L || deficit) {
+                                        StatusMark(if (deficit) "Plano furado" else "Plano equilibrado",
+                                            ink = if (deficit) MaterialTheme.colorScheme.error else br.com.contasalfa.app.incomeAccent())
                                     }
-                                    HorizontalDivider()
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Entradas previstas", style = MaterialTheme.typography.labelMedium)
-                                            Text(formatMoney(budget.plannedIncomeCents), style = MaterialTheme.typography.titleSmall)
-                                        }
-                                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            Text("Total planejado", style = MaterialTheme.typography.labelMedium)
-                                            Text(formatMoney(distributed), style = MaterialTheme.typography.titleSmall)
-                                        }
+                                    Text(if (deficit) "Déficit no plano" else "Disponível para distribuir",
+                                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(formatMoney(budget.freeMarginCents), style = MaterialTheme.typography.titleLarge, color = planTint)
+                                    if (budget.plannedIncomeCents > 0L) {
+                                        val fraction = limitUsageRatio(distributed, budget.plannedIncomeCents)
+                                        LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth().height(8.dp),
+                                            color = if (deficit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                        Text("${kotlin.math.round(fraction * 100).toInt()}% distribuído",
+                                            style = MaterialTheme.typography.labelMedium, color = planTint)
                                     }
+                                    OverviewLine("Entradas previstas", "", formatMoney(budget.plannedIncomeCents))
+                                    OverviewLine("Total planejado", "", formatMoney(distributed))
+                                    SheetButton(onClick = {
+                                        if (onAdjustPlan != null) onAdjustPlan()
+                                        else scrollScope.launch { planPosition.bringIntoView() }
+                                    }) { Text("Ajustar plano") }
                                 }
                                 PlanNotice(budget.planOverrunCents, onPlanTool, compact = true)
                             }
@@ -235,19 +211,22 @@ internal fun PlanningScreen(
                                             2 -> onOpenLimits
                                             else -> onAdjustPlan
                                         }
-                                        Box(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))) {
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                ReferenceItemGlyph(label, Modifier.size(16.dp), tint)
-                                                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                                                Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall)
-                                            }
-                                        }
                                         val share = if (budget.plannedIncomeCents > 0L)
                                             limitUsageRatio(cents, budget.plannedIncomeCents).coerceIn(0f, 1f) else 0f
-                                        Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(9.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                            if (share > 0f) Box(Modifier.fillMaxWidth(share).fillMaxHeight()
-                                                .background(tint, RoundedCornerShape(9.dp)))
+                                        Column(Modifier.fillMaxWidth().then(if (open == null) Modifier else Modifier.clickable(onClick = open))
+                                            .heightIn(min = 56.dp).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                ReferenceItemGlyph(label, Modifier.size(22.dp), tint)
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                                    Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall)
+                                                }
+                                                if (open != null) Icon(br.com.contasalfa.app.ArcanumLineIcons.ChevronRight, null,
+                                                    modifier = Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                            }
+                                            LinearProgressIndicator(progress = { share }, modifier = Modifier.fillMaxWidth().height(6.dp),
+                                                color = tint, trackColor = colors.surfaceContainerHighest)
                                         }
                                     }
                                 }
@@ -713,14 +692,22 @@ private fun SavingsSettings(
         else parseMoney(savedInput)
     SectionCard {
         PanelTitle("Meta de dinheiro guardado",br.com.contasalfa.app.ArcanumLineIcons.Target)
+        val targetError = targetInput.isNotBlank() && parsedTarget == null
+        if (!targetError && parsedSaved != null && parsedTarget != null) {
+            val fraction = limitUsageRatio(parsedSaved, parsedTarget)
+            LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            Text("${(fraction * 100).toInt()}% da meta", style = MaterialTheme.typography.labelLarge)
+        }
         AlfaField(targetInput, { targetInput = it }, label = { Text("Meta opcional") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        if (targetError) ReadingNote("Informe uma meta válida ou deixe em branco.", warning = true)
         AlfaField(savedInput, { savedInput = it }, label = { Text("Já guardei no mês") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             supportingText = { Text("Esse valor é separado do dinheiro disponível.") })
-        Button(
+        if (parsedSaved == null) ReadingNote("Informe o valor já guardado ou zero.", warning = true)
+        SheetButton(
             onClick = { parsedSaved?.let { onSave(parsedTarget, it) } },
             enabled = !busy && parsedSaved != null && (targetInput.isBlank() || parsedTarget != null),
         ) { Text("Salvar reserva") }

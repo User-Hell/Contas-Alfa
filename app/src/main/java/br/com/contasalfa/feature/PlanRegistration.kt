@@ -1,6 +1,6 @@
 package br.com.contasalfa.feature
 
-import androidx.compose.material3.AlertDialog
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,16 +54,44 @@ internal fun PlanRegistration(
         error = error,
         close = close,
         alternative = "Ver registros e opções avançadas" to advanced,
-        preview = { step, _ ->
-            if (step == 0 && previous != null) ContextAction(onClick = { restoring = true }, enabled = !busy) {
-                Text("Voltar aos valores dos registros", color = RegistrationBlue)
+        preview = { step, answers ->
+            if (step == 0) {
+                MovementPanel(monthLabel(summary.month), ArcanumLineIcons.Cash,
+                    listOf("Origem" to if (previous == null) "Registros" else "Distribuição manual"),
+                    "Previsão atual" to formatMoney(official.plannedIncomeCents))
+                if (previous != null) ArcanumActionRow("Voltar aos valores dos registros", { restoring = true }, enabled = !busy)
+            } else decode(answers)?.let { choice ->
+                val label = listOf("Contas fixas", "Cartões e parcelas", "Limites de gastos", "Dinheiro a guardar")[step - 1]
+                val icon = listOf(ArcanumLineIcons.Repeat, ArcanumLineIcons.Card, ArcanumLineIcons.Gauge, ArcanumLineIcons.Target)[step - 1]
+                val projected = listOf(choice.fixedCents, choice.cardCents, choice.limitCents, choice.savingsCents)[step - 1]
+                val base = listOf(official.plannedFixedCents, official.plannedOtherObligationsCents,
+                    official.plannedEverydayLimitCents, official.plannedSavingsCents)[step - 1]
+                val margin = calculateMonthlyBudget(summary.copy(planOverride = choice),
+                    br.com.contasalfa.DemoEnvironment.today()).freeMarginCents
+                MovementPanel(label, icon, listOf("Plano atual" to (base?.let(::formatMoney) ?: "Sem limite"),
+                    "Margem simulada" to formatMoney(margin)), "Com ${answers[step]}%" to formatMoney(projected))
             }
         },
-        impact = { answers ->
+        reviewPanel = { answers ->
             decode(answers)?.let { choice ->
-                val margin = calculateMonthlyBudget(summary.copy(planOverride = choice), br.com.contasalfa.DemoEnvironment.today()).freeMarginCents
-                if (margin < 0) "O plano passa ${formatMoney(-margin)} da renda prevista"
-                else "Restam ${formatMoney(margin)} para distribuir"
+                val margin = calculateMonthlyBudget(summary.copy(planOverride = choice),
+                    br.com.contasalfa.DemoEnvironment.today()).freeMarginCents
+                MovementPanel(monthLabel(summary.month), ArcanumLineIcons.Chart,
+                    listOf("Receita prevista" to formatMoney(choice.incomeCents),
+                        "Distribuição" to "${choice.fixed + choice.cards + choice.limits + choice.savings}%"),
+                    (if (margin < 0) "Excesso" else "Restante") to formatMoney(kotlin.math.abs(margin)))
+                if (margin < 0) ReadingNote("O plano passa ${formatMoney(-margin)} da renda prevista", warning = true)
+                else ReadingNote("Restam ${formatMoney(margin)} para distribuir")
+            }
+        },
+        receiptPanel = { answers ->
+            decode(answers)?.let { choice ->
+                MovementPanel(monthLabel(summary.month), ArcanumLineIcons.Chart,
+                    listOf("Contas fixas" to formatMoney(choice.fixedCents),
+                        "Cartões e parcelas" to formatMoney(choice.cardCents),
+                        "Limites de gastos" to formatMoney(choice.limitCents),
+                        "Dinheiro a guardar" to formatMoney(choice.savingsCents)),
+                    "Entradas previstas" to formatMoney(choice.incomeCents))
             }
         },
         save = { answers, done ->
@@ -76,12 +104,18 @@ internal fun PlanRegistration(
         },
         undo = { done -> save(decode(savedReceipt), decode(priorReceipt), done) },
     )
-    if (restoring && previous != null) AlertDialog(
+    if (restoring && previous != null) ArcanumSheet(
         onDismissRequest = { if (!busy) restoring = false },
         title = { Text("Voltar aos valores dos registros?") },
-        text = { Text("A distribuição manual será removida desta competência.") },
+        text = {
+            val restored = calculateMonthlyBudget(summary.copy(planOverride = null), br.com.contasalfa.DemoEnvironment.today())
+            MovementPanel(monthLabel(summary.month), ArcanumLineIcons.Repeat,
+                listOf("Margem manual" to formatMoney(official.freeMarginCents)),
+                "Margem pelos registros" to formatMoney(restored.freeMarginCents))
+            ReadingNote("A distribuição manual será removida desta competência.", warning = true)
+        },
         confirmButton = {
-            ContextAction(enabled = !busy, onClick = { save(previous, null) { restoring = false; close() } }) {
+            SheetButton(enabled = !busy, destructive = true, onClick = { save(previous, null) { restoring = false; close() } }) {
                 Text("Restaurar")
             }
         },

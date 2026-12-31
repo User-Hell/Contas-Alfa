@@ -79,24 +79,10 @@ internal fun PlanEditor(
     val savingCeiling = maxOf(budget.freeMarginCents + currentSaving, currentSaving).coerceIn(0L, MAX_AMOUNT_CENTS)
     FinanceScreen(title = null) {
         ArcanumInternalHeader("Ajustar plano", { if (!busy) onBack() })
-        FinanceCard(compact = true) {
-            MetricGroup { slot ->
-                Column(slot) {
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                        Text(if (margin < 0) "Plano furado" else "Equilibrado",
-                            Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall,
-                            color = if (margin < 0) MaterialTheme.colorScheme.error else incomeAccent())
-                    }
-                    Text(formatMoney(margin),color=if(margin<0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.headlineSmall)
-                    Text("Restante não alocado", style = MaterialTheme.typography.bodySmall)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Entradas: ${formatMoney(budget.plannedIncomeCents)}", style = MaterialTheme.typography.labelSmall)
-                    Text("Planejado: ${formatMoney(total)}", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
+        MovementPanel(monthLabel(summary.month), br.com.contasalfa.app.ArcanumLineIcons.Chart,
+            listOf("Entradas" to formatMoney(budget.plannedIncomeCents), "Planejado" to formatMoney(total)),
+            (if (margin < 0L) "Déficit no plano" else "Restante não alocado") to formatMoney(margin))
+        if (margin < 0L) ReadingNote("Plano furado", warning = true)
         PanelTitle("Entradas previstas",br.com.contasalfa.app.ArcanumLineIcons.Cash) {
             ContextAction(enabled = !busy, onClick = { adding = true }) { Text("+ Adicionar") }
         }
@@ -124,20 +110,23 @@ internal fun PlanEditor(
                                 Text(listOfNotNull(item.due?.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM", java.util.Locale.forLanguageTag("pt-BR")))?.removeSuffix("."),
                                     if (item.settled) "Recebida" else "Prevista").joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall)
+                                Text(formatMoney(item.paidCents + item.remainingCents), color = incomeAccent(),
+                                    style = MaterialTheme.typography.labelLarge)
                             }
-                            Text(formatMoney(item.paidCents + item.remainingCents), color = incomeAccent(),
-                                style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
             }
         }
-        Text("Compromissos (derivados)", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FormLabel("Compromissos (derivados)", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+        if (compactTextSpace()) {
+            PlanCommitment("Contas fixas", budget.plannedFixedCents, Modifier.fillMaxWidth(), onFixed)
+            PlanCommitment("Cartões e parcelas", budget.plannedOtherObligationsCents, Modifier.fillMaxWidth(), onCards)
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlanCommitment("Contas fixas", budget.plannedFixedCents, Modifier.weight(1f), onFixed)
             PlanCommitment("Cartões e parcelas", budget.plannedOtherObligationsCents, Modifier.weight(1f), onCards)
         }
-        Text("Distribuição ajustável", style = MaterialTheme.typography.titleMedium)
+        FormLabel("Distribuição ajustável", br.com.contasalfa.app.ArcanumLineIcons.Gauge)
         FinanceCard(compact = true) {
             PlanRange("Limites de gastos", proposed, maxOf(300_000L, baseLimit), !busy,
                 if (!simulating && budget.plannedEverydayLimitCents == null) "Sem limite" else formatMoney(proposed), floor = minOf(50_000L, baseLimit)) {
@@ -147,7 +136,14 @@ internal fun PlanEditor(
             PlanRange("Dinheiro a guardar", currentSaving, maxOf(currentSaving, minOf(250_000L, savingCeiling)), !busy && valid, formatMoney(currentSaving)) {
                 target = moneyInput(it)
             }
+            SheetMoneyField(target, { target = it }, "Meta de dinheiro a guardar", !busy)
+            if (!valid) ReadingNote("Informe um valor válido.", warning = true)
+            ContextAction(enabled = !busy, onClick = {
+                proposed = baseLimit
+                target = summary.savingsTargetCents?.let(::moneyInput).orEmpty()
+            }) { Text("Restaurar edição") }
         }
+        error?.let { ReadingNote(it, warning = true) }
         if (simulating) {
             Text("Simulação de limites. Distribua o valor em Ajustar categorias para alterar o plano.",
                 style = MaterialTheme.typography.bodySmall)
@@ -165,23 +161,14 @@ internal fun PlanEditor(
         }
         SectionCard {
             ArcanumActionRow("Ajustar categorias", onLimits)
-            SheetMoneyField(target, { target = it }, "Meta de dinheiro a guardar", !busy)
-            if (!valid) Text("Informe um valor válido.", color = MaterialTheme.colorScheme.error)
             ArcanumActionRow("Ver metas", onGoals)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(monthLabel(summary.month), style = MaterialTheme.typography.titleSmall)
-            ContextAction(enabled = !busy, onClick = { proposed = baseLimit; target = summary.savingsTargetCents?.let(::moneyInput).orEmpty() }) {
-                Text("Restaurar edição")
+            onPercentages?.let { open ->
+                ArcanumActionRow("Ajustar percentuais", open, enabled = !busy)
+            }
+            onOpenRecords?.let { open ->
+                ArcanumActionRow("Ver registros do plano", open, Modifier.testTag("plan-open-records"), !busy)
             }
         }
-        onPercentages?.let { open ->
-            ArcanumActionRow("Ajustar percentuais", open, enabled = !busy)
-        }
-        onOpenRecords?.let { open ->
-            ArcanumActionRow("Ver registros do plano", open, Modifier.testTag("plan-open-records"), !busy)
-        }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
     }
     if (adding) FixedRegistration(fixedRegistration, income = true, busy = busy, error = error, close = { adding = false }) {
@@ -207,11 +194,11 @@ private fun PlanCommitment(label: String, amount: Long, modifier: Modifier, open
 @Composable
 private fun PlanRange(label: String, amount: Long, ceiling: Long, enabled: Boolean, value: String, floor: Long = 0L, change: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
-        ReferenceRange(value = amount.coerceIn(0L, ceiling).toFloat(), tint = Color(0xFF0879FE),
+        ReferenceRange(value = amount.coerceIn(0L, ceiling).toFloat(), tint = MaterialTheme.colorScheme.primary,
             onValueChange = { raw ->
                 change(if (raw >= ceiling.toFloat()) ceiling else ((raw / 5000f).roundToLong() * 5000L).coerceIn(floor, ceiling))
             },
