@@ -276,3 +276,6 @@ planning/01/e05|1|implementada|Aporte desejado não mostrava margem disponível 
 planning/01/e06|1|implementada|Revisão destacava apenas renda|Consolidar percentual distribuído e indicar excesso ou restante antes de salvar|7849330|
 planning/01/e07|1|implementada|Comprovante sem divisão monetária por destino|Detalhar valores das quatro rubricas e renda prevista no mês salvo|7849330|
 planning/p01|1|implementada|Retorno aos registros sem mostrar efeito|Comparar margens manual e restaurada na competência antes da confirmação|7849330|
+home/p01|1|implementada|Ações de privacidade e layout disputavam a mesma linha e o menu não marcava o layout vigente|Permitir quebra do grupo, separar organização de escolha e identificar ícones e seleção|ee2e9da|
+home/p02|1|implementada|Dois campos sem amostra nem orientação de valores|Visualizar cor e patamar, oferecer atalhos de percentual e limpeza independente com erros no campo|ee2e9da|
+home/p03|1|implementada|Quantias diárias e semanais misturadas em frases longas|Separar ritmos com símbolos e destacar alertas de déficit em cada cenário|ee2e9da|

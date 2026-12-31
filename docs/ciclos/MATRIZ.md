@@ -187,9 +187,9 @@
 |registration-category/e03|Nova categoria · Cor|0/15|0/15|1|
 |registration-category/e04|Nova categoria · Revisão|0/15|0/15|1|
 |registration-category/e05|Nova categoria · Confirmação de sucesso|0/15|0/15|1|
-|home/p01|Seletor de layout|0/15|0/15|1|
-|home/p02|Configurar apresentação de limite|0/15|0/15|1|
-|home/p03|Disponibilidade para gastar|0/15|0/15|1|
+|home/p01|Seletor de layout|1/15|0/15|1|
+|home/p02|Configurar apresentação de limite|1/15|0/15|1|
+|home/p03|Disponibilidade para gastar|1/15|0/15|1|
 |acquisition-history/p01|Filtros de aquisição|1/15|1/15|2|
 |calendar/p01|Filtros|0/15|0/15|1|
 |calendar/p02|Referência de abertura|0/15|0/15|1|
