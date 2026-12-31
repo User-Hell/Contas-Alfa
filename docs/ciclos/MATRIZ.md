@@ -44,7 +44,7 @@
 |calendar/03|Projeções do calendário|0/15|0/15|1|
 |cards/01|Novo cartão · Nome|1/15|1/15|2|
 |cards/02|Editar cartão|1/15|0/15|1|
-|cards/03|Gerenciar fatura|0/15|0/15|1|
+|cards/03|Gerenciar fatura|1/15|0/15|1|
 |cards/04|Pagar fatura · Cartão|1/15|0/15|1|
 |cards/05|Pagamento antecipado|0/15|0/15|1|
 |cards/06|Parcelamentos|0/15|0/15|1|
@@ -69,13 +69,13 @@
 |emergency-reserve/03|Custos essenciais|0/15|0/15|1|
 |emergency-reserve/04|Plano de recomposição|0/15|0/15|1|
 |emergency-reserve/05|Movimentações da reserva|0/15|0/15|1|
-|emergency-reserve/06|Movimentar reserva · Ação|0/15|0/15|1|
+|emergency-reserve/06|Movimentar reserva · Ação|1/15|0/15|1|
 |planning/01|Ajustar plano · Entradas previstas|0/15|0/15|1|
 |planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
 |planning-limits/02|Editar limite|0/15|0/15|1|
 |planning-limits/03|Sugestões de categorias|0/15|0/15|1|
 |fixed-center/01|Nova conta fixa · Nome|1/15|1/15|2|
-|fixed-center/02|Editar recorrência|0/15|0/15|1|
+|fixed-center/02|Editar recorrência|1/15|0/15|1|
 |fixed-center/03|Observação e aparência|1/15|0/15|1|
 |fixed-center/04|Realização e estorno|1/15|0/15|1|
 |fixed-center/05|Receita recorrente · Nome|0/15|0/15|1|
@@ -122,9 +122,9 @@
 |cards/01/e06|Novo cartão · Revisão|0/15|0/15|1|
 |cards/01/e07|Novo cartão · Confirmação de sucesso|0/15|0/15|1|
 |cards/04/e02|Pagar fatura · Quanto|0/15|0/15|1|
-|cards/04/e03|Pagar fatura · Valor|0/15|0/15|1|
-|cards/04/e04|Pagar fatura · Revisão|0/15|0/15|1|
-|cards/04/e05|Pagar fatura · Confirmação de sucesso|0/15|0/15|1|
+|cards/04/e03|Pagar fatura · Valor|1/15|0/15|1|
+|cards/04/e04|Pagar fatura · Revisão|1/15|0/15|1|
+|cards/04/e05|Pagar fatura · Confirmação de sucesso|1/15|0/15|1|
 |lists/02/e02|Novo item · Valor|1/15|1/15|2|
 |lists/02/e03|Novo item · Coleção|1/15|1/15|2|
 |lists/02/e04|Novo item · Prioridade|1/15|1/15|2|
@@ -141,14 +141,14 @@
 |financial-goals/01/e03|Nova meta · Prazo|0/15|0/15|1|
 |financial-goals/01/e04|Nova meta · Revisão|0/15|0/15|1|
 |financial-goals/01/e05|Nova meta · Confirmação de sucesso|0/15|0/15|1|
-|financial-goals/04/e02|Movimentar meta · Meta|0/15|0/15|1|
-|financial-goals/04/e03|Movimentar meta · Valor|0/15|0/15|1|
-|financial-goals/04/e04|Movimentar meta · Revisão|0/15|0/15|1|
-|financial-goals/04/e05|Movimentar meta · Confirmação de sucesso|0/15|0/15|1|
-|emergency-reserve/06/e02|Movimentar reserva · Valor|0/15|0/15|1|
-|emergency-reserve/06/e03|Movimentar reserva · Origem|0/15|0/15|1|
-|emergency-reserve/06/e04|Movimentar reserva · Revisão|0/15|0/15|1|
-|emergency-reserve/06/e05|Movimentar reserva · Confirmação de sucesso|0/15|0/15|1|
+|financial-goals/04/e02|Movimentar meta · Meta|1/15|0/15|1|
+|financial-goals/04/e03|Movimentar meta · Valor|1/15|0/15|1|
+|financial-goals/04/e04|Movimentar meta · Revisão|1/15|0/15|1|
+|financial-goals/04/e05|Movimentar meta · Confirmação de sucesso|1/15|0/15|1|
+|emergency-reserve/06/e02|Movimentar reserva · Valor|1/15|0/15|1|
+|emergency-reserve/06/e03|Movimentar reserva · Origem|1/15|0/15|1|
+|emergency-reserve/06/e04|Movimentar reserva · Revisão|1/15|0/15|1|
+|emergency-reserve/06/e05|Movimentar reserva · Confirmação de sucesso|1/15|0/15|1|
 |planning/01/e02|Ajustar plano · Contas fixas|0/15|0/15|1|
 |planning/01/e03|Ajustar plano · Cartões e parcelas|0/15|0/15|1|
 |planning/01/e04|Ajustar plano · Limites de gastos|0/15|0/15|1|
@@ -239,10 +239,10 @@
 |fixed-center/p01|Filtros|0/15|0/15|1|
 |fixed-center/p02|Editar receita|0/15|0/15|1|
 |fixed-center/p03|Editar assinatura|0/15|0/15|1|
-|fixed-center/p04|Editar valor do mês|0/15|0/15|1|
-|fixed-center/p05|Programar reajuste|0/15|0/15|1|
+|fixed-center/p04|Editar valor do mês|1/15|0/15|1|
+|fixed-center/p05|Programar reajuste|1/15|0/15|1|
 |fixed-center/p06|Editar movimento|0/15|0/15|1|
-|fixed-center/p07|Confirmar remoção da competência|0/15|0/15|1|
+|fixed-center/p07|Confirmar remoção da competência|1/15|0/15|1|
 |fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
 |planning/p01|Voltar aos registros|0/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|

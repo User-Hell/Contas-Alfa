@@ -100,3 +100,20 @@ lists/p02|2|reaberta|O foco automático podia ocultar os comandos em 390 dp|Desc
 lists/p02|2|verificada|O foco automático podia ocultar os comandos em 390 dp|Descartar o nome cancelado sem forçar a abertura do teclado|cb0fb2d|52978517107 FormJourneyTest em 320 e 390 dp digitou Nome provisório, cancelou e reabriu. Criar e selecionar voltou ao estado desabilitado.
 lists/p02|3|implementada|A lista de coleções e a ação Pular continuavam concorrendo com o cadastro interno|Substituir a listagem pela criação, ocultar o avanço do produto e tratar Voltar dentro da coleção|cb0fb2d|
 lists/p02|3|verificada|A lista de coleções e a ação Pular continuavam concorrendo com o cadastro interno|Substituir a listagem pela criação, ocultar o avanço do produto e tratar Voltar dentro da coleção|cb0fb2d|52978517107 em 320 e 390 dp verificou ausência de Pular no editor, voltou à seleção, avançou e retornou à mesma etapa. Selecionou Casa, gravou e desfez o vínculo.
+cards/03|1|implementada|A gestão escondia pagamentos depois de composição e ajustes|Colocar acesso aos pagamentos imediatamente após o resumo|5694235|
+cards/04/e03|1|implementada|Outro valor não explicava excesso nem projetava saldo|Mostrar o restante e bloquear excesso pelo saldo vigente|5694235|
+cards/04/e04|1|implementada|A revisão não diferenciava registro e envio ao banco|Reunir cartão, saldo anterior, valor a registrar e saldo projetado com ação explícita|5694235|
+cards/04/e05|1|implementada|A confirmação do pagamento total ficava sem valor|Usar o valor efetivamente registrado, a data e o cartão na confirmação|5694235|
+emergency-reserve/06|1|implementada|A escolha entre retirar e aportar não mostrava o saldo|Trazer o saldo guardado e o objetivo para a área da decisão|5694235|
+emergency-reserve/06/e02|1|implementada|O usuário só descobria o excesso da retirada ao gravar|Exibir projeção durante a digitação e impedir retirada acima do saldo|5694235|
+emergency-reserve/06/e03|1|implementada|O seletor indicava apenas origem|Mostrar o sentido do movimento com ícone e destino para cada direção|5694235|
+emergency-reserve/06/e04|1|implementada|Texto de saldo após a operação sem a base de comparação|Comparar o valor atual, a variação e o projetado no painel|5694235|
+emergency-reserve/06/e05|1|implementada|Valor isolado sem tipo de operação|Identificar conta, dia e direção no recibo|5694235|
+financial-goals/04/e02|1|implementada|Nomes de metas semelhantes sem contexto de saldo|Mostrar o acumulado de cada meta na escolha|5694235|
+financial-goals/04/e03|1|implementada|Retiradas excessivas podiam chegar à gravação|Usar o saldo do objetivo escolhido como referência e informar insuficiência|5694235|
+financial-goals/04/e04|1|implementada|A revisão ocultava a base do cálculo|Agrupar nome do objetivo, variação e saldos antes e depois|5694235|
+financial-goals/04/e05|1|implementada|Recibo sem identificação da meta e tipo|Confirmar o movimento com a conta escolhida, data e valor|5694235|
+fixed-center/02|1|implementada|Dados e ações de manutenção dispersos|Concentrar competência, previsão e saldo em painel e agrupar comandos de ajuste|93cf44e|
+fixed-center/p04|1|implementada|Correção mensal sem comparação direta e rascunho contaminando o reajuste|Separar vigência, valor atual e proposta e reiniciar os valores em cada entrada|93cf44e|
+fixed-center/p05|1|implementada|Reajuste sem identificação da primeira vigência acima da edição|Exibir mês efetivo e valor no resumo específico de reajuste|93cf44e|
+fixed-center/p07|1|implementada|Confirmação genérica sem destaque do alcance da remoção|Exibir nome, mês e valor em aberto antes da confirmação|93cf44e|
