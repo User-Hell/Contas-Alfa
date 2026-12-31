@@ -99,7 +99,7 @@ jobs:
               return 1
             fi
           }
-          for scene in invoice reserve recurring; do
+          for scene in invoice reserve recurring goals settlement duplicate; do
             adb shell pm clear "$pkg" | grep -F Success
             adb shell wm size 320x720
             adb shell settings put system font_scale 1.3

@@ -98,6 +98,89 @@ class MovementJourneyTest {
         check(invoice().remainingCents == before.remainingCents)
     }
 
+    @Test fun settlement() {
+        enter("cards")
+        fun bill() = runBlocking {
+            val data = app.cardRepository.state.first()
+            data.invoice(data.cards.first { it.id == "primary" }, VisualScene.december)
+        }
+        val before = bill()
+        tap("Gerenciar fatura")
+        tap("Pagamentos e estornos")
+        choose("primary")
+        choose("total")
+        find(form and hasText(formatMoney(0))).performScrollTo().assertIsDisplayed()
+        action("Registrar pagamento").performClick()
+        find(form and hasText("Pagamento registrado")).assertIsDisplayed()
+        find(form and hasText(formatMoney(before.remainingCents))).assertIsDisplayed()
+        capture("settled")
+        check(bill().paid && bill().remainingCents == 0L)
+        action("Desfazer").performClick()
+        action("Registrar pagamento")
+        check(bill().remainingCents == before.remainingCents)
+    }
+
+    @Test fun duplicate() {
+        enter("cards")
+        tap("Gerenciar fatura")
+        tap("Pagamentos e estornos")
+        choose("primary")
+        choose("other")
+        amount("25,90")
+        action("Continuar").assertIsEnabled().performClick()
+        action("Registrar pagamento").performClick()
+        find(form and hasText("Pagamento registrado")).assertIsDisplayed()
+        val paid = runBlocking { app.database.planningDao().recordedPayments().toSet() }
+        action("Cadastrar outro").performClick()
+        choose("primary")
+        find(form and hasText("Já existe um pagamento hoje", substring = true)).performScrollTo().assertIsDisplayed()
+        action("Continuar").assertIsNotEnabled()
+        capture("duplicate")
+        tap("Histórico e ajustes de pagamento")
+        find(hasText("Pagamento · Cartão Principal")).assertIsDisplayed()
+        val field = hasSetTextAction() and hasText("Valor efetivo")
+        find(field).performScrollTo().performTextReplacement("12,00")
+        tap("Editar movimento de 16/12/2026")
+        find(hasText("Movimento de 16/12/2026")).performScrollTo().assertIsDisplayed()
+        capture("edit-payment")
+        find(hasText("Voltar") and hasClickAction()).performClick()
+        find(field).assertTextContains("12,00")
+        check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
+    }
+
+    @Test fun goals() {
+        enter("financial-goals")
+        fun balance() = runBlocking { app.reserveLedger.state.first().single { it.account.id == "g1" } }
+        val before = balance()
+        find(hasTestTag("goal-withdraw")).performScrollTo().assertIsDisplayed()
+        capture("goal-summary")
+        find(hasTestTag("goal-withdraw")).performClick()
+        val pick = hasTestTag("goal-picker-g1") and hasText(formatMoney(before.savedCents))
+        find(pick).performScrollTo().assertIsDisplayed()
+        capture("goal-picker")
+        find(pick).performClick()
+        choose("withdraw")
+        find(hasTestTag("registration-choice-g1") and hasText("Guardado · ${formatMoney(before.savedCents)}")).assertIsDisplayed()
+        capture("goal-choice")
+        choose("g1")
+        amount("99999,00")
+        action("Continuar").assertIsNotEnabled()
+        find(form and hasText("Você pode retirar até", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("goal-excess")
+        amount("12,00")
+        action("Continuar").assertIsEnabled().performClick()
+        find(form and hasText(formatMoney(before.savedCents - 1200))).performScrollTo().assertIsDisplayed()
+        capture("goal-review")
+        action("Registrar movimento").performClick()
+        find(form and hasText("Retirada registrada")).assertIsDisplayed()
+        find(form and hasText(before.account.name)).assertIsDisplayed()
+        capture("goal-receipt")
+        check(balance().savedCents == before.savedCents - 1200)
+        action("Desfazer").performClick()
+        action("Registrar movimento")
+        check(balance() == before)
+    }
+
     @Test fun reserve() {
         enter("emergency-reserve")
         fun reserve() = runBlocking { app.reserveLedger.state.first().single { it.account.id == VisualScene.id } }
@@ -131,6 +214,8 @@ class MovementJourneyTest {
         enter("fixed-center")
         fun records() = runBlocking { app.database.planningDao().allFixed().toSet() }
         val before = records()
+        find(hasText("Internet Fibra 600Mb") and hasClickAction()).performScrollTo()
+        capture("agenda")
         tap("Internet Fibra 600Mb")
         tap("Gerenciar Internet Fibra 600Mb")
         fun back() = find(hasText("Voltar") and hasClickAction()).assertIsDisplayed().performClick()
