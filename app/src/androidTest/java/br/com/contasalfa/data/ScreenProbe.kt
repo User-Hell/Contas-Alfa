@@ -7,7 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 /** Report only on the disposable synthetic installation. Cropped nodes may
  * belong to a scroll viewport, so measurements require human interpretation. */
-internal fun Instrumentation.inspectCarbon(route: String) {
+internal fun Instrumentation.inspectScreen(route: String) {
     check(targetContext.packageName == "br.com.contasalfa.cadastros.test")
     val root = uiAutomation.rootInActiveWindow ?: return
     val scale = targetContext.resources.displayMetrics.density
@@ -37,6 +37,6 @@ internal fun Instrumentation.inspectCarbon(route: String) {
     }
     visit(root)
     sendStatus(2, Bundle().apply {
-        putString("CARBON", "$route actions=$focusable scroll=$scrollable unnamed=$unnamed headings=$labels small=$small")
+        putString("PROBE", "$route actions=$focusable scroll=$scrollable unnamed=$unnamed headings=$labels small=$small")
     })
 }

@@ -1,13 +1,14 @@
 home|Editor Bento|Editor de módulos
 transactions|Novo lançamento|Imprevisto|Editar lançamento|Filtros do extrato
 calendar|Fluxo diário|Hábitos|Projeções do calendário
-cards|Novo cartão|Editar cartão|Gerenciar fatura|Pagar fatura|Pagamento antecipado|Parcelamentos|Antecipação de parcelas|Linha do tempo|Histórico de faturas
+cards|Novo cartão|Editar cartão|Gerenciar fatura|Pagar fatura|Pagamento antecipado|Parcelamentos|Antecipação de parcelas|Linha do tempo|Histórico de faturas|Compra no cartão
 lists|Ficha do produto|Novo produto|Editar produto|Gerenciar coleções|Revisão do carrinho|Simular compra|Condição de pagamento
 financial-goals|Nova meta|Editar meta|Distribuir dinheiro|Movimentar meta|Histórico de metas
-emergency-reserve|Cadastro e edição da reserva|Objetivo de proteção|Custos essenciais|Plano de recomposição|Movimentações da reserva|Movimentar reserva
+emergency-reserve|Criar reserva|Objetivo de proteção|Custos essenciais|Plano de recomposição|Movimentações da reserva|Movimentar reserva
 planning|Assistente de percentuais
 planning-limits|Novo limite|Editar limite|Sugestões de categorias
-fixed-center|Cadastro de recorrência e assinatura|Editar recorrência|Observação e aparência|Realização e estorno
+fixed-center|Nova conta fixa|Editar recorrência|Observação e aparência|Realização e estorno|Receita recorrente
 general-simulator|Novo cenário|Detalhe do cenário|Nova hipótese|Editar hipótese|Compra simulada|Antecipação simulada|Fonte de renda simulada
 settings|Menu Ferramentas|Aparência|Preferências gerais|Central do Kyu|Layout da Home|Notificações
 tool-projection|Premissas de projeção
+fixed-subscriptions|Nova assinatura

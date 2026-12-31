@@ -23,7 +23,7 @@
 |planning-limits|Limites|0/15|0/15|1|
 |planning-records|Registros do plano|0/15|0/15|1|
 |planning|Planejar|0/15|0/15|1|
-|registration-category|Cadastro de categoria|0/15|0/15|1|
+|registration-category|Nova categoria · Nome|0/15|0/15|1|
 |settings|Ajustes|0/15|0/15|1|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
 |storage-settings|Armazenamento|0/15|0/15|1|
@@ -35,51 +35,53 @@
 |transactions|Extrato|0/15|0/15|1|
 |home/01|Editor Bento|0/15|0/15|1|
 |home/02|Editor de módulos|0/15|0/15|1|
-|transactions/01|Novo lançamento|0/15|0/15|1|
-|transactions/02|Imprevisto|0/15|0/15|1|
+|transactions/01|Novo lançamento · Tipo|0/15|0/15|1|
+|transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|0/15|0/15|1|
 |transactions/04|Filtros do extrato|0/15|0/15|1|
 |calendar/01|Fluxo diário|0/15|0/15|1|
 |calendar/02|Hábitos|0/15|0/15|1|
 |calendar/03|Projeções do calendário|0/15|0/15|1|
-|cards/01|Novo cartão|0/15|0/15|1|
+|cards/01|Novo cartão · Nome|0/15|0/15|1|
 |cards/02|Editar cartão|0/15|0/15|1|
 |cards/03|Gerenciar fatura|0/15|0/15|1|
-|cards/04|Pagar fatura|0/15|0/15|1|
+|cards/04|Pagar fatura · Cartão|0/15|0/15|1|
 |cards/05|Pagamento antecipado|0/15|0/15|1|
 |cards/06|Parcelamentos|0/15|0/15|1|
 |cards/07|Antecipação de parcelas|0/15|0/15|1|
 |cards/08|Linha do tempo|0/15|0/15|1|
 |cards/09|Histórico de faturas|0/15|0/15|1|
+|cards/10|Compra no cartão · Nome|0/15|0/15|1|
 |lists/01|Ficha do produto|0/15|0/15|1|
-|lists/02|Novo produto|0/15|0/15|1|
+|lists/02|Novo item · Nome|0/15|0/15|1|
 |lists/03|Editar produto|0/15|0/15|1|
 |lists/04|Gerenciar coleções|0/15|0/15|1|
 |lists/05|Revisão do carrinho|0/15|0/15|1|
 |lists/06|Simular compra|0/15|0/15|1|
 |lists/07|Condição de pagamento|0/15|0/15|1|
-|financial-goals/01|Nova meta|0/15|0/15|1|
+|financial-goals/01|Nova meta · Nome|0/15|0/15|1|
 |financial-goals/02|Editar meta|0/15|0/15|1|
 |financial-goals/03|Distribuir dinheiro|0/15|0/15|1|
-|financial-goals/04|Movimentar meta|0/15|0/15|1|
+|financial-goals/04|Movimentar meta · Ação|0/15|0/15|1|
 |financial-goals/05|Histórico de metas|0/15|0/15|1|
-|emergency-reserve/01|Cadastro e edição da reserva|0/15|0/15|1|
+|emergency-reserve/01|Criar reserva|0/15|0/15|1|
 |emergency-reserve/02|Objetivo de proteção|0/15|0/15|1|
 |emergency-reserve/03|Custos essenciais|0/15|0/15|1|
 |emergency-reserve/04|Plano de recomposição|0/15|0/15|1|
 |emergency-reserve/05|Movimentações da reserva|0/15|0/15|1|
-|emergency-reserve/06|Movimentar reserva|0/15|0/15|1|
-|planning/01|Assistente de percentuais|0/15|0/15|1|
-|planning-limits/01|Novo limite|0/15|0/15|1|
+|emergency-reserve/06|Movimentar reserva · Ação|0/15|0/15|1|
+|planning/01|Ajustar plano · Entradas previstas|0/15|0/15|1|
+|planning-limits/01|Novo limite · Categoria|0/15|0/15|1|
 |planning-limits/02|Editar limite|0/15|0/15|1|
 |planning-limits/03|Sugestões de categorias|0/15|0/15|1|
-|fixed-center/01|Cadastro de recorrência e assinatura|0/15|0/15|1|
+|fixed-center/01|Nova conta fixa · Nome|0/15|0/15|1|
 |fixed-center/02|Editar recorrência|0/15|0/15|1|
 |fixed-center/03|Observação e aparência|0/15|0/15|1|
 |fixed-center/04|Realização e estorno|0/15|0/15|1|
-|general-simulator/01|Novo cenário|0/15|0/15|1|
+|fixed-center/05|Receita recorrente · Nome|0/15|0/15|1|
+|general-simulator/01|Novo cenário · Nome|0/15|0/15|1|
 |general-simulator/02|Detalhe do cenário|0/15|0/15|1|
-|general-simulator/03|Nova hipótese|0/15|0/15|1|
+|general-simulator/03|Nova hipótese · Nome|0/15|0/15|1|
 |general-simulator/04|Editar hipótese|0/15|0/15|1|
 |general-simulator/05|Compra simulada|0/15|0/15|1|
 |general-simulator/06|Antecipação simulada|0/15|0/15|1|
@@ -91,3 +93,177 @@
 |settings/05|Layout da Home|0/15|0/15|1|
 |settings/06|Notificações|0/15|0/15|1|
 |tool-projection/01|Premissas de projeção|0/15|0/15|1|
+|fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
+|transactions/01/e02|Novo lançamento · Valor|0/15|0/15|1|
+|transactions/01/e03|Novo lançamento · Categoria|0/15|0/15|1|
+|transactions/01/e04|Novo lançamento · Data|0/15|0/15|1|
+|transactions/01/e05|Novo lançamento · Outra data|0/15|0/15|1|
+|transactions/01/e06|Novo lançamento · Pagamento|0/15|0/15|1|
+|transactions/01/e07|Novo lançamento · Cartão|0/15|0/15|1|
+|transactions/01/e08|Novo lançamento · Parcelas|0/15|0/15|1|
+|transactions/01/e09|Novo lançamento · Nº de parcelas|0/15|0/15|1|
+|transactions/01/e10|Novo lançamento · Nome|0/15|0/15|1|
+|transactions/01/e11|Novo lançamento · Revisão|0/15|0/15|1|
+|transactions/01/e12|Novo lançamento · Confirmação de sucesso|0/15|0/15|1|
+|transactions/02/e02|Imprevisto · Valor|0/15|0/15|1|
+|transactions/02/e03|Imprevisto · Origem|0/15|0/15|1|
+|transactions/02/e04|Imprevisto · Revisão|0/15|0/15|1|
+|transactions/02/e05|Imprevisto · Confirmação de sucesso|0/15|0/15|1|
+|cards/10/e02|Compra no cartão · Valor total|0/15|0/15|1|
+|cards/10/e03|Compra no cartão · Cartão|0/15|0/15|1|
+|cards/10/e04|Compra no cartão · Parcelas|0/15|0/15|1|
+|cards/10/e05|Compra no cartão · Nº de parcelas|0/15|0/15|1|
+|cards/10/e06|Compra no cartão · Revisão|0/15|0/15|1|
+|cards/10/e07|Compra no cartão · Confirmação de sucesso|0/15|0/15|1|
+|cards/01/e02|Novo cartão · Limite total|0/15|0/15|1|
+|cards/01/e03|Novo cartão · Cor|0/15|0/15|1|
+|cards/01/e04|Novo cartão · Fechamento|0/15|0/15|1|
+|cards/01/e05|Novo cartão · Vencimento|0/15|0/15|1|
+|cards/01/e06|Novo cartão · Revisão|0/15|0/15|1|
+|cards/01/e07|Novo cartão · Confirmação de sucesso|0/15|0/15|1|
+|cards/04/e02|Pagar fatura · Quanto|0/15|0/15|1|
+|cards/04/e03|Pagar fatura · Valor|0/15|0/15|1|
+|cards/04/e04|Pagar fatura · Revisão|0/15|0/15|1|
+|cards/04/e05|Pagar fatura · Confirmação de sucesso|0/15|0/15|1|
+|lists/02/e02|Novo item · Valor|0/15|0/15|1|
+|lists/02/e03|Novo item · Coleção|0/15|0/15|1|
+|lists/02/e04|Novo item · Prioridade|0/15|0/15|1|
+|lists/02/e05|Novo item · Tipo|0/15|0/15|1|
+|lists/02/e06|Novo item · Status|0/15|0/15|1|
+|lists/02/e07|Novo item · Categoria|0/15|0/15|1|
+|lists/02/e08|Novo item · Loja|0/15|0/15|1|
+|lists/02/e09|Novo item · Link|0/15|0/15|1|
+|lists/02/e10|Novo item · Notas|0/15|0/15|1|
+|lists/02/e11|Novo item · Foto|0/15|0/15|1|
+|lists/02/e12|Novo item · Revisão|0/15|0/15|1|
+|lists/02/e13|Novo item · Confirmação de sucesso|0/15|0/15|1|
+|financial-goals/01/e02|Nova meta · Valor|0/15|0/15|1|
+|financial-goals/01/e03|Nova meta · Prazo|0/15|0/15|1|
+|financial-goals/01/e04|Nova meta · Revisão|0/15|0/15|1|
+|financial-goals/01/e05|Nova meta · Confirmação de sucesso|0/15|0/15|1|
+|financial-goals/04/e02|Movimentar meta · Meta|0/15|0/15|1|
+|financial-goals/04/e03|Movimentar meta · Valor|0/15|0/15|1|
+|financial-goals/04/e04|Movimentar meta · Revisão|0/15|0/15|1|
+|financial-goals/04/e05|Movimentar meta · Confirmação de sucesso|0/15|0/15|1|
+|emergency-reserve/06/e02|Movimentar reserva · Valor|0/15|0/15|1|
+|emergency-reserve/06/e03|Movimentar reserva · Origem|0/15|0/15|1|
+|emergency-reserve/06/e04|Movimentar reserva · Revisão|0/15|0/15|1|
+|emergency-reserve/06/e05|Movimentar reserva · Confirmação de sucesso|0/15|0/15|1|
+|planning/01/e02|Ajustar plano · Contas fixas|0/15|0/15|1|
+|planning/01/e03|Ajustar plano · Cartões e parcelas|0/15|0/15|1|
+|planning/01/e04|Ajustar plano · Limites de gastos|0/15|0/15|1|
+|planning/01/e05|Ajustar plano · Dinheiro a guardar|0/15|0/15|1|
+|planning/01/e06|Ajustar plano · Revisão|0/15|0/15|1|
+|planning/01/e07|Ajustar plano · Confirmação de sucesso|0/15|0/15|1|
+|planning-limits/01/e02|Novo limite · Valor|0/15|0/15|1|
+|planning-limits/01/e03|Novo limite · Período|0/15|0/15|1|
+|planning-limits/01/e04|Novo limite · Revisão|0/15|0/15|1|
+|planning-limits/01/e05|Novo limite · Confirmação de sucesso|0/15|0/15|1|
+|fixed-center/01/e02|Nova conta fixa · Valor|0/15|0/15|1|
+|fixed-center/01/e03|Nova conta fixa · Vencimento|0/15|0/15|1|
+|fixed-center/01/e04|Nova conta fixa · Lembrete|0/15|0/15|1|
+|fixed-center/01/e05|Nova conta fixa · Revisão|0/15|0/15|1|
+|fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|0/15|0/15|1|
+|fixed-center/05/e02|Receita recorrente · Valor|0/15|0/15|1|
+|fixed-center/05/e03|Receita recorrente · Dia|0/15|0/15|1|
+|fixed-center/05/e04|Receita recorrente · Frequência|0/15|0/15|1|
+|fixed-center/05/e05|Receita recorrente · Revisão|0/15|0/15|1|
+|fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|0/15|0/15|1|
+|fixed-subscriptions/01/e02|Nova assinatura · Valor|0/15|0/15|1|
+|fixed-subscriptions/01/e03|Nova assinatura · Cobrança|0/15|0/15|1|
+|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|0/15|0/15|1|
+|fixed-subscriptions/01/e05|Nova assinatura · Pagamento|0/15|0/15|1|
+|fixed-subscriptions/01/e06|Nova assinatura · Revisão|0/15|0/15|1|
+|fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|0/15|0/15|1|
+|general-simulator/01/e02|Novo cenário · Horizonte|0/15|0/15|1|
+|general-simulator/01/e03|Novo cenário · Revisão|0/15|0/15|1|
+|general-simulator/01/e04|Novo cenário · Confirmação de sucesso|0/15|0/15|1|
+|general-simulator/03/e02|Nova hipótese · Tipo|0/15|0/15|1|
+|general-simulator/03/e03|Nova hipótese · Valor|0/15|0/15|1|
+|general-simulator/03/e04|Nova hipótese · Quando|0/15|0/15|1|
+|general-simulator/03/e05|Nova hipótese · Revisão|0/15|0/15|1|
+|general-simulator/03/e06|Nova hipótese · Confirmação de sucesso|0/15|0/15|1|
+|registration-category/e02|Nova categoria · Ícone|0/15|0/15|1|
+|registration-category/e03|Nova categoria · Cor|0/15|0/15|1|
+|registration-category/e04|Nova categoria · Revisão|0/15|0/15|1|
+|registration-category/e05|Nova categoria · Confirmação de sucesso|0/15|0/15|1|
+|home/p01|Seletor de layout|0/15|0/15|1|
+|home/p02|Configurar apresentação de limite|0/15|0/15|1|
+|home/p03|Disponibilidade para gastar|0/15|0/15|1|
+|acquisition-history/p01|Filtros de aquisição|0/15|0/15|1|
+|calendar/p01|Filtros|0/15|0/15|1|
+|calendar/p02|Referência de abertura|0/15|0/15|1|
+|cards/p01|Confirmar valor|0/15|0/15|1|
+|cards/p02|Corrigir valor|0/15|0/15|1|
+|cards/p03|Cancelar parcelamento|0/15|0/15|1|
+|cards/p04|Encerrar parcelamento|0/15|0/15|1|
+|cards/p05|Fatura histórica|0/15|0/15|1|
+|cards/p06|Lançamentos da fatura|0/15|0/15|1|
+|cards/p07|Pagamentos e estornos|0/15|0/15|1|
+|transactions/p01|Opções do lançamento|0/15|0/15|1|
+|transactions/p02|Excluir lançamento|0/15|0/15|1|
+|transactions/p03|Selecionar cartão na edição|0/15|0/15|1|
+|transactions/p04|Selecionar quantidade na edição|0/15|0/15|1|
+|transactions/p05|Selecionar categoria na edição|0/15|0/15|1|
+|lists/p01|Filtros e ordenação|0/15|0/15|1|
+|lists/p02|Nova coleção no cadastro|0/15|0/15|1|
+|lists/p03|Criar coleção|0/15|0/15|1|
+|lists/p04|Editar coleção|0/15|0/15|1|
+|lists/p05|Excluir coleção|0/15|0/15|1|
+|lists/p06|Remover foto|0/15|0/15|1|
+|lists/p07|Compartilhamento indisponível|0/15|0/15|1|
+|lists/p08|Estornar aquisição|0/15|0/15|1|
+|lists/p09|Excluir item|0/15|0/15|1|
+|lists/p10|Detalhes opcionais na edição|0/15|0/15|1|
+|lists/p11|Confirmação combinada|0/15|0/15|1|
+|lists/p12|Trocar para à vista|0/15|0/15|1|
+|lists/p13|Data da compra|0/15|0/15|1|
+|lists/p14|Opções avançadas|0/15|0/15|1|
+|lists/p15|Confirmar compra real|0/15|0/15|1|
+|lists/p16|Excluir simulação|0/15|0/15|1|
+|financial-goals/p01|Escolher meta|0/15|0/15|1|
+|financial-goals/p02|Arquivar meta|0/15|0/15|1|
+|financial-goals/p03|Planejamento da meta|0/15|0/15|1|
+|goal-details/p01|Menu da meta|0/15|0/15|1|
+|goal-details/p02|Excluir foto|0/15|0/15|1|
+|goal-details/p03|Simulador da meta|0/15|0/15|1|
+|emergency-reserve/p01|Editar reserva|0/15|0/15|1|
+|emergency-reserve/p02|Aporte habitual|0/15|0/15|1|
+|emergency-reserve/p03|Encerrar recomposição|0/15|0/15|1|
+|emergency-reserve/p04|Detalhe de movimentação|0/15|0/15|1|
+|emergency-reserve/p05|Ajuda de objetivo|0/15|0/15|1|
+|emergency-reserve/p06|Ajuda de recomposição|0/15|0/15|1|
+|emergency-reserve/p07|Menu da reserva|0/15|0/15|1|
+|fixed-center/p01|Filtros|0/15|0/15|1|
+|fixed-center/p02|Editar receita|0/15|0/15|1|
+|fixed-center/p03|Editar assinatura|0/15|0/15|1|
+|fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
+|planning/p01|Voltar aos registros|0/15|0/15|1|
+|planning/p02|Configuração semanal|0/15|0/15|1|
+|planning/p03|Remover limite semanal|0/15|0/15|1|
+|planning-limits/p01|Reaproveitar limites|0/15|0/15|1|
+|planning-limits/p02|Remover limite|0/15|0/15|1|
+|planning-limits/p03|Revisar sugestão|0/15|0/15|1|
+|monthly-diagnostics/p01|Sensibilidade|0/15|0/15|1|
+|general-simulator/p01|Renomear cenário|0/15|0/15|1|
+|general-simulator/p02|Excluir cenário|0/15|0/15|1|
+|general-simulator/p03|Remover hipótese|0/15|0/15|1|
+|general-simulator/p04|Editar compra simulada|0/15|0/15|1|
+|general-simulator/p05|Editar antecipação|0/15|0/15|1|
+|general-simulator/p06|Editar fonte|0/15|0/15|1|
+|settings/p01|Agenda da Home|0/15|0/15|1|
+|settings/p02|Estilo dos ícones|0/15|0/15|1|
+|settings/p03|Mês financeiro|0/15|0/15|1|
+|settings/p04|Relógio de notificações|0/15|0/15|1|
+|tool-due/p01|Antecedência|0/15|0/15|1|
+|tool-projection/p01|Margens do corredor|0/15|0/15|1|
+|backup-settings/p01|Histórico de backup|0/15|0/15|1|
+|backup-settings/p02|Retenção automática|0/15|0/15|1|
+|backup-settings/p03|Restaurar backup|0/15|0/15|1|
+|storage-settings/p01|Limpar cache|0/15|0/15|1|
+|storage-settings/p02|Restaurar preferências|0/15|0/15|1|
+|storage-settings/p03|Apagar finanças e cenários|0/15|0/15|1|
+|storage-settings/p04|Confirmar apagar finanças|0/15|0/15|1|
+|storage-settings/p05|Redefinir dados locais|0/15|0/15|1|
+|storage-settings/p06|Confirmar redefinição local|0/15|0/15|1|
+|storage-settings/p07|Diagnóstico local|0/15|0/15|1|

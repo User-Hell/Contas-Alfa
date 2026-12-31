@@ -33,7 +33,6 @@ class StructureTest {
             InstrumentationRegistry.getArguments().getString("structure")=="disposable")
         val app=activity.application as ContasAlfaApplication
         runBlocking {
-            app.preferencesRepository.applyAppearance(false,false,DefaultAccent,CarbonAccent)
             app.preferencesRepository.setHomeLayout(HomeLayout.BENTO)
             VisualScene.populate(app)
         }
@@ -67,7 +66,7 @@ class StructureTest {
             activity.setContent {
                 val controller=androidx.navigation.compose.rememberNavController()
                 androidx.compose.runtime.SideEffect {nav=controller}
-                ContasAlfaTheme(dark=true,seed=CarbonAccent){ContasAlfaApp(nav=controller)}
+                StartupTheme{ContasAlfaApp(nav=controller)}
             }
         }
         ui.waitForIdle()

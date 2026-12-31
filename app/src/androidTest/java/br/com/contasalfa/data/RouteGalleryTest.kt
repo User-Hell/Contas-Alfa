@@ -33,7 +33,7 @@ class RouteGalleryTest {
             activity.setContent {
                 val controller=androidx.navigation.compose.rememberNavController()
                 androidx.compose.runtime.SideEffect { nav=controller;ready.countDown() }
-                ContasAlfaTheme(dark=true, seed=CarbonAccent) {
+                StartupTheme {
                     ContasAlfaApp(nav=controller)
                 }
             }
@@ -66,7 +66,7 @@ class RouteGalleryTest {
                 check(image.compress(android.graphics.Bitmap.CompressFormat.JPEG,94,it))
             }
             image.recycle()
-            instrumentation.inspectCarbon(path)
+            instrumentation.inspectScreen(path)
             check(actual==route){"$path abriu $actual"}
         }
     }

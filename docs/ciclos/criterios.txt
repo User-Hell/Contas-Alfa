@@ -1,6 +1,6 @@
 Hierarquia visual, título e tarefa principal
 Composição, densidade e alinhamento dos grupos
-Legibilidade Carbon e ênfase dos dados relevantes
+Legibilidade no tema de inicialização e ênfase dos dados relevantes
 Largura 320 dp e escala de fonte 130%
 Largura 390 dp e escala de fonte padrão
 Botões, ícones e alvos de toque

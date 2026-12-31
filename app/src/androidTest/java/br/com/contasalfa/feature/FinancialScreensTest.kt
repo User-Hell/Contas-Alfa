@@ -76,9 +76,6 @@ class FinancialScreensTest {
         val scene = br.com.contasalfa.data.VisualScene
         val expenseName = scene.entries.first().description
         val ids = runBlocking {
-            if (compose.activity.packageName == "br.com.contasalfa.cadastros.test") {
-                app.preferencesRepository.applyAppearance(false, false, br.com.contasalfa.app.DefaultAccent, br.com.contasalfa.app.CarbonAccent)
-            }
             scene.entries.reversed().map { app.financeRepository.saveTransaction(it, null, 1) }
         }
         fun capture(name: String) {
@@ -126,7 +123,7 @@ class FinancialScreensTest {
         val projection = br.com.contasalfa.finance.ShoppingProjection(periods, today)
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         FinanceScreen(title = "Projeções") { FinancialProjectionCard(projection) }
                     }
@@ -153,7 +150,7 @@ class FinancialScreensTest {
         val screen = mutableStateOf(0)
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         when (screen.value) {
                             0 -> SettingsScreen(false, {}, false, {}, null,
@@ -190,7 +187,7 @@ class FinancialScreensTest {
         var applied: Triple<Boolean, Int, Int>? = null
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     SettingsScreen(false, {}, false, {}, null, followsSystem = true,
                         applyAppearance = { system, _, day, night, _ -> applied = Triple(system, day, night) })
                 }
@@ -215,7 +212,7 @@ class FinancialScreensTest {
         val ended = br.com.contasalfa.data.FixedSubscription("b", "Arquivo antigo", 12, 24000, month, null, null)
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     SubscriptionsScreen(listOf(active, annual, ended), month, false, null,
                         onBack = {}, onAdd = {}, onManage = {}, onEnd = {}, onResume = {}, onHistory = {})
                 }
@@ -252,7 +249,7 @@ class FinancialScreensTest {
         val repository = (compose.activity.application as ContasAlfaApplication).cardRepository
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         CardsScreen(
                             repository = repository,
@@ -306,7 +303,7 @@ class FinancialScreensTest {
             }
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         PlanningScreen(
                             summary = MonthlySummary(month, spentCents = 60_500L, incomeCents = 120_000L,
@@ -368,7 +365,7 @@ class FinancialScreensTest {
             }
             compose.runOnUiThread {
                 compose.activity.setContent {
-                    ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                    br.com.contasalfa.data.StartupTheme {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                             val budget = calculateMonthlyBudget(MonthlySummary(month, 0L, 0L, null), month.atDay(1))
                             FinanceScreen(title = if (showReserve.value) "Reserva de emergência" else "Metas") {
@@ -407,7 +404,7 @@ class FinancialScreensTest {
         val card = br.com.contasalfa.data.BankCard("wallet-card", "Cartão da carteira", 0xff2b3350L, 23, 5, 100_000L)
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     Box(Modifier.verticalScroll(rememberScrollState())) {
                         TransactionEditorScreen(
                             transaction = null,
@@ -440,7 +437,7 @@ class FinancialScreensTest {
         )
         compose.runOnUiThread {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     Scaffold(bottomBar = { AppBottomBar(AppTab.EXTRACT, NavigationOptions()) {} }) { inset ->
                         TransactionsScreen(entries, {}, month = YearMonth.from(date),
                             modifier = Modifier.padding(inset), onMonthChange = {}, onTools = {},
@@ -666,7 +663,7 @@ class BudgetDialRenderingTest {
         val summary = mutableStateOf(base)
         compose.runOnIdle {
             compose.activity.setContent {
-                ContasAlfaTheme(dark = true, seed = br.com.contasalfa.app.CarbonAccent) {
+                br.com.contasalfa.data.StartupTheme {
                     // Keep the backdrop fixed. The real panel's decorative gradient
                     // follows its height as the comment and obligation count change.
                     Box(Modifier.fillMaxWidth().background(Color.Black)) {

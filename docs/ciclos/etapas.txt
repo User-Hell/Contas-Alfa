@@ -1,0 +1,17 @@
+transactions/01|Novo lançamento|Tipo|Valor|Categoria|Data|Outra data|Pagamento|Cartão|Parcelas|Nº de parcelas|Nome
+transactions/02|Imprevisto|Motivo|Valor|Origem
+cards/10|Compra no cartão|Nome|Valor total|Cartão|Parcelas|Nº de parcelas
+cards/01|Novo cartão|Nome|Limite total|Cor|Fechamento|Vencimento
+cards/04|Pagar fatura|Cartão|Quanto|Valor
+lists/02|Novo item|Nome|Valor|Coleção|Prioridade|Tipo|Status|Categoria|Loja|Link|Notas|Foto
+financial-goals/01|Nova meta|Nome|Valor|Prazo
+financial-goals/04|Movimentar meta|Ação|Meta|Valor
+emergency-reserve/06|Movimentar reserva|Ação|Valor|Origem
+planning/01|Ajustar plano|Entradas previstas|Contas fixas|Cartões e parcelas|Limites de gastos|Dinheiro a guardar
+planning-limits/01|Novo limite|Categoria|Valor|Período
+fixed-center/01|Nova conta fixa|Nome|Valor|Vencimento|Lembrete
+fixed-center/05|Receita recorrente|Nome|Valor|Dia|Frequência
+fixed-subscriptions/01|Nova assinatura|Nome|Valor|Cobrança|Vencimento|Pagamento
+general-simulator/01|Novo cenário|Nome|Horizonte
+general-simulator/03|Nova hipótese|Nome|Tipo|Valor|Quando
+registration-category|Nova categoria|Nome|Ícone|Cor

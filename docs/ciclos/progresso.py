@@ -10,6 +10,16 @@ for route,*names in rows('fluxos.txt'):
     assert route in routes
     for i,name in enumerate(names,1):
         screens[f'{route}/{i:02}'] = name
+for key,form,*steps in rows("etapas.txt"):
+    assert key in screens and steps
+    for i,step in enumerate(steps + ['Revisão', 'Confirmação de sucesso'],1):
+        # O destino de entrada já é a primeira etapa.
+        screens[key if i == 1 else f'{key}/e{i:02}'] = f'{form} · {step}'
+for route,*names in rows("paineis.txt"):
+    assert route in routes
+    for i,name in enumerate(names,1):
+        assert f'{route}/p{i:02}' not in screens
+        screens[f'{route}/p{i:02}'] = name
 assert len(rows('criterios.txt')) == 15
 targets = dict.fromkeys(screens, 15)
 for screen,num,issue in rows('extensoes.txt'):
