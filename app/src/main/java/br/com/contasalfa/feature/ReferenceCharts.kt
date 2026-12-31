@@ -213,10 +213,7 @@ internal fun LedgerSeries(values: List<Long>, label: String) {
 internal fun LedgerMeasure(label: String, cents: Long, peak: Double) {
     val colors = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            Text(br.com.contasalfa.finance.formatMoney(cents), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        }
+        AmountLine(label, br.com.contasalfa.finance.formatMoney(cents))
         androidx.compose.material3.LinearProgressIndicator(
             progress = { (kotlin.math.abs(cents.toDouble()) / peak).toFloat().coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(8.dp),

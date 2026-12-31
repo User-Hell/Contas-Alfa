@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -222,8 +223,7 @@ internal fun InsightsScreen(
                 val dates = (listOf(6, 13, 20) + days.lastIndex).filter { it in days.indices }.distinct()
                 val peak = dates.maxOf { kotlin.math.abs(series[it].toDouble()) }.coerceAtLeast(1.0)
                 FinanceCard(compact = true) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Evolução e comparação", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    PanelTitle("Evolução e comparação", br.com.contasalfa.app.ArcanumLineIcons.Trend) {
                         androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
                     }
                     LedgerSeries(series, "Resultado acumulado")
@@ -237,7 +237,9 @@ internal fun InsightsScreen(
                     InsightHeading("Entradas e saídas por intervalo")
                     val intervals = dates.flatMapIndexed { index, i ->
                         val slice = days.subList(if (index == 0) 0 else dates[index - 1] + 1, i + 1)
-                        val label = "Até ${days[i].date.dayOfMonth}"
+                        val formatter = java.time.format.DateTimeFormatter.ofPattern("d MMM", brazil)
+                        val label = slice.first().date.format(formatter).removeSuffix(".") + " – " +
+                            slice.last().date.format(formatter).removeSuffix(".")
                         listOf("$label · Entradas" to slice.sumOf { it.incomeCents },
                             "$label · Saídas" to -slice.sumOf { it.expenseCents })
                     }
@@ -264,12 +266,12 @@ internal fun InsightsScreen(
                     change < 0L -> "${formatMoney(-change)} a menos neste mês"
                     else -> "Mesmo total de saídas"
                 }
-                Text(description, style = MaterialTheme.typography.bodyLarge)
+                ReadingNote(description)
             } else {
                 Text("Os dados do mês anterior aparecem aqui quando disponíveis.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.material3.FilledTonalButton(onClick = onOpenHistory) { Text("Abrir histórico") }
+            ArcanumActionRow("Abrir histórico", onOpenHistory)
         }
 
         val earlier = insights.previousMonth
@@ -519,7 +521,7 @@ internal fun InsightsScreen(
                         else androidx.compose.ui.graphics.lerp(colors.surface, colors.error, .08f)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Despesas realizadas", color = colors.error, style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(budget.cashExpenseCents), style = MaterialTheme.typography.headlineMedium)
+                        Text(formatMoney(budget.cashExpenseCents), style = MaterialTheme.typography.titleLarge)
                         Text("${insights.recordedExpenses} movimentações no mês", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -527,10 +529,9 @@ internal fun InsightsScreen(
         }
         @Composable fun CompositionChart() {
             FinanceCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    InsightHeading(if (isOverview) "Composição das despesas" else "Onde você gasta")
-                    if (isOverview) androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
-                }
+                if (isOverview) PanelTitle("Composição das despesas", br.com.contasalfa.app.ArcanumLineIcons.Chart) {
+                    androidx.compose.material3.FilledTonalButton(onClick = { section = 1 }) { Text("Gastos") }
+                } else FormLabel("Onde você gasta", br.com.contasalfa.app.ArcanumLineIcons.Chart)
                 if (insights.categories.isEmpty()) {
                     Text("Nenhuma saída lançada neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -556,27 +557,12 @@ internal fun InsightsScreen(
                             if (!accumulated) {
                                 val focus = selected ?: ranked.first()
 
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     SpendingDonut(chartCategories, total, focus, palette, select, percentage = true)
-                                    Column(Modifier.weight(1f)) {
-                                        ranked.forEach { category ->
-                                            val index = chartCategories.indexOf(category)
-                                            val highlighted = category == focus
-                                            Row(Modifier.fillMaxWidth()
-                                                .border(1.dp, if (highlighted) colors.primary else Color.Transparent,
-                                                    androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                                                .clickable { select(category.category) }.padding(horizontal = 6.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Box(Modifier.size(7.dp).background(palette[index % palette.size],
-                                                    androidx.compose.foundation.shape.CircleShape))
-                                                Text(category.category.ifBlank { "Sem categoria" }, Modifier.weight(1f),
-                                                    style = MaterialTheme.typography.labelSmall)
-                                                Text(formatMoney(category.cents), style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        }
-                                    }
+                                }
+                                ranked.forEach { category ->
+                                    ExpenseLegend(category, palette[chartCategories.indexOf(category) % palette.size],
+                                        category == focus, select)
                                 }
                                 ContextAction(onClick = { accumulated = true }) { Text("Participação acumulada") }
                             } else {
@@ -585,7 +571,7 @@ internal fun InsightsScreen(
                             val curve = visible.runningFold(0L) { sum, entry -> sum + entry.cents }.drop(1)
                             val focus = selected ?: ranked.first()
                             Text("Total de despesas", style = MaterialTheme.typography.labelMedium)
-                            Text(formatMoney(total), style = MaterialTheme.typography.headlineLarge)
+                            Text(formatMoney(total), style = MaterialTheme.typography.titleLarge)
                             Text(if (ranked.size > 10) "Participação acumulada · 10 maiores" else "Participação acumulada",
                                 style = MaterialTheme.typography.labelMedium)
                             ExpenseCurve(curve, total, visible.indexOf(focus)) { select(visible[it].category) }
@@ -597,7 +583,8 @@ internal fun InsightsScreen(
                                 Row(Modifier.fillMaxWidth()
                                     .background(if (active) colors.primary.copy(alpha = .10f) else Color.Transparent,
                                         androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                                    .clickable { select(category.category) }
+                                    .semantics { this.selected = active }
+                                    .clickable { select(category.category) }.heightIn(min = 48.dp)
                                     .padding(horizontal = 8.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text("${index + 1}. $name", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -607,17 +594,9 @@ internal fun InsightsScreen(
                             androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             }
                         } else {
-                            MetricGroup { slot ->
-                                Box(slot, contentAlignment = Alignment.Center) { donut() }
-                                Column(slot, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    chartCategories.forEachIndexed { index, category ->
-                                        Row(Modifier.clickable { select(category.category) }, verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(9.dp).background(palette[index % palette.size], androidx.compose.foundation.shape.CircleShape))
-                                            Text(category.category, Modifier.weight(1f).padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall)
-                                            Text(formatMoney(category.cents), style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                }
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
+                            chartCategories.forEachIndexed { index, category ->
+                                ExpenseLegend(category, palette[index % palette.size], category == selected, select)
                             }
                         }
                         if (!isOverview && selected != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
@@ -668,7 +647,7 @@ internal fun InsightsScreen(
                                         androidx.compose.material3.FilledTonalButton(onClick = { section = 2 }) { Text("Evolução") }
                                     }
                                     Text("Saldo realizado", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.headlineLarge,
+                                    Text(formatMoney(budget.realBalanceCents), style = MaterialTheme.typography.titleLarge,
                                         color = if (budget.realBalanceCents < 0) colors.error else colors.onSurface)
                                     val daily = remember(summary.financialMonthStartDay, month, transactions) {
                                         val period = br.com.contasalfa.finance.FinancialMonth(month, summary.financialMonthStartDay)
@@ -704,27 +683,14 @@ internal fun InsightsScreen(
                                         val consumed = limits.sumOf { it.second }
                                         val ratio = consumed.toDouble() / ceiling
                                         val colors = MaterialTheme.colorScheme
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.width(124.dp).height(76.dp), contentAlignment = Alignment.BottomCenter) {
-                                                Canvas(Modifier.fillMaxSize()) {
-                                                    val line = Stroke(10.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                                                    val diameter = size.width - line.width
-                                                    val start = Offset(line.width / 2, line.width / 2)
-                                                    val area = androidx.compose.ui.geometry.Size(diameter, diameter)
-                                                    drawArc(colors.outlineVariant, 180f, 180f, false, start, area, style = line)
-                                                    drawArc(if (ratio > 1) colors.error else colors.primary, 180f,
-                                                        ratio.coerceIn(0.0, 1.0).toFloat() * 180f, false, start, area, style = line)
-                                                }
-                                                Text("${kotlin.math.round(ratio * 100).toLong()}%", style = MaterialTheme.typography.titleMedium)
-                                            }
-                                            Column(Modifier.weight(1f)) {
-                                                Text("Consumido", style = MaterialTheme.typography.labelSmall)
-                                                Text(formatMoney(consumed))
-                                                Text("Limite", style = MaterialTheme.typography.labelSmall)
-                                                Text(formatMoney(ceiling))
-                                            }
-                                        }
+                                        OverviewLine("Consumido", "", formatMoney(consumed))
+                                        androidx.compose.material3.LinearProgressIndicator(
+                                            progress = { ratio.coerceIn(0.0, 1.0).toFloat() },
+                                            modifier = Modifier.fillMaxWidth().height(8.dp),
+                                            color = if (ratio > 1) colors.error else colors.primary)
+                                        Text("${kotlin.math.round(ratio * 100).toLong()}%", style = MaterialTheme.typography.labelLarge,
+                                            color = if (ratio > 1) colors.error else colors.onSurfaceVariant)
+                                        OverviewLine("Limite", "", formatMoney(ceiling))
                                     }
                                     ReferenceBudgetAxes(limitUsage)
                                     ArcanumActionRow("Planejamento × Realidade") { section = 4 }
@@ -1189,6 +1155,25 @@ private fun CategoryChanges(current: List<CategorySpending>, prior: List<Categor
                     drawLine(colors.onSurfaceVariant, Offset(center.x, 0f), Offset(center.x, size.height), 1.5.dp.toPx())
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseLegend(category: CategorySpending, tint: Color, active: Boolean, select: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = { select(category.category) }, modifier = Modifier.fillMaxWidth().semantics { selected = active },
+        color = if (active) colors.primary.copy(alpha = .09f) else colors.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null) {
+        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(10.dp).background(tint, androidx.compose.foundation.shape.CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text(category.category.ifBlank { "Sem categoria" }, style = MaterialTheme.typography.bodyMedium)
+                Text(formatMoney(category.cents), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            }
+            if (active) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(18.dp), tint = colors.primary)
         }
     }
 }
