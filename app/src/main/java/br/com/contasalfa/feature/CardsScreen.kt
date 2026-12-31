@@ -551,10 +551,14 @@ internal fun CardsScreen(
         val label = if (locking) "Fechar e travar" else "Reabrir fatura"
         val back = { if (!busy) { error = null; invoicePanel = InvoicePanel.MANAGE } }
         ArcanumSheet(onDismissRequest = back, title = { Text(label) }, text = {
-            OverviewLine(invoice.card.name, monthLabel(invoice.month), formatMoney(invoice.total))
-            Text(if (locking) "Novas compras passam para a próxima fatura livre. Compras retroativas e parcelas que atingirem esta fatura exigirão reabertura."
+            MovementPanel(invoice.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card,
+                listOf("Fatura" to monthLabel(invoice.month), "Já pago" to formatMoney(invoice.paidCents)),
+                "Em aberto" to formatMoney(invoice.remainingCents))
+            FormLabel(if (locking) "Após o fechamento" else "Após reabrir", br.com.contasalfa.app.ArcanumLineIcons.Swap)
+            ReadingNote(if (locking) "Novas compras passam para a próxima fatura livre."
                 else "As compras já encaminhadas ficam nas faturas de destino.")
-            Text("Os pagamentos e o saldo permanecem iguais.", style = MaterialTheme.typography.bodySmall)
+            if (locking) ReadingNote("Compras retroativas e parcelas que atingirem esta fatura exigirão reabertura.", warning = true)
+            ReadingNote("Os pagamentos e o saldo permanecem iguais.")
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }, confirmButton = {
             SheetButton(enabled = !busy, onClick = {
@@ -1039,19 +1043,18 @@ private fun InstallmentList(
         data.purchases.firstOrNull { it.id == id && it.stoppedAs == null }?.let { purchase ->
             val cutoff = if (pendingStatus == "Cancelado") month else month.plusMonths(1)
             val preview = br.com.contasalfa.finance.previewInstallmentStop(data, purchase, cutoff)
-            AlertDialog(
+            ArcanumSheet(
                 onDismissRequest = { pendingId = null },
                 title = { Text(if (pendingStatus == "Cancelado") "Cancelar parcelas?" else "Encerrar parcelamento?") },
                 text = {
-                    Column {
-                        Text(purchase.name)
-                        OverviewLine("Retirado do parcelamento", "${preview.removedCount} parcelas", formatMoney(preview.removedCents))
-                        if (preview.protectedCount > 0) Text("${preview.protectedCount} parcelas em faturas com pagamento permanecem.")
-                        if (preview.removedCount == 0) Text("Nenhuma parcela pode ser retirada neste recorte.")
-                    }
+                    MovementPanel(purchase.name, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                        listOf("A partir de" to monthLabel(cutoff), "Parcelas retiradas" to preview.removedCount.toString()),
+                        "Retirado do parcelamento" to formatMoney(preview.removedCents))
+                    if (preview.protectedCount > 0) ReadingNote("Parcelas mantidas em faturas com pagamento · ${preview.protectedCount}")
+                    if (preview.removedCount == 0) ReadingNote("Nenhuma parcela pode ser retirada neste recorte.", warning = true)
                 },
                 confirmButton = {
-                    ContextAction(enabled = preview.removedCount > 0, onClick = {
+                    SheetButton(enabled = preview.removedCount > 0, onClick = {
                         pendingId = null
                         stop(purchase, pendingStatus)
                     }) { Text("Confirmar alteração") }
@@ -1255,15 +1258,17 @@ private fun EarlyInvoicePayment(
         else -> null
     }
     ArcanumSheet(onDismissRequest = close, title = { Text("Registrar pagamento antecipado") }, text = {
-        Text("${invoice.card.name} · ${monthLabel(invoice.month)}", style = MaterialTheme.typography.titleMedium)
-        OverviewLine("Em aberto", "Vence ${invoice.due.format(transactionDateFormat)}", formatMoney(invoice.remainingCents))
-        ReadingNote("Registre um pagamento já feito ao banco. O app não transfere dinheiro nem antecipa parcelas.")
+        MovementPanel(invoice.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card,
+            listOf("Fatura" to monthLabel(invoice.month), "Vencimento" to invoice.due.format(transactionDateFormat),
+                "Em aberto" to formatMoney(invoice.remainingCents)),
+            if (warning == null && amount != null) "Saldo após o pagamento" to formatMoney(invoice.remainingCents - amount)
+            else "Já pago" to formatMoney(invoice.paidCents))
+        FormLabel("Pagamento já feito ao banco", br.com.contasalfa.app.ArcanumLineIcons.Check)
         SheetMoneyField(amountText, { amountText = it }, "Valor pago", !busy)
         AlfaField(dateText, { dateText = it.take(10) }, { Text("Data do pagamento · DD/MM/AAAA") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-        if (warning != null) Text(warning, color = MaterialTheme.colorScheme.error)
-        else if (amount != null) OverviewLine("Saldo após o pagamento", "", formatMoney(invoice.remainingCents - amount))
-        Text("O pagamento mantém a configuração de fechamento da fatura.", style = MaterialTheme.typography.bodySmall)
+        if (warning != null) ReadingNote(warning, warning = true)
+        ReadingNote("O app não transfere dinheiro, antecipa parcelas ou altera o fechamento da fatura.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && warning == null, onClick = {
@@ -1283,13 +1288,12 @@ private fun ConfirmInvoiceValue(
     }
     val amount = parseMoney(text)
     ArcanumSheet(onDismissRequest = close, title = { Text("Confirmar valor") }, text = {
-        Text("${invoice.card.name} · ${monthLabel(invoice.month)}", style = MaterialTheme.typography.titleMedium)
-        OverviewLine("Compras lançadas", "", formatMoney(invoice.detailed))
+        MovementPanel(invoice.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card,
+            listOf("Fatura" to monthLabel(invoice.month), "Compras lançadas" to formatMoney(invoice.detailed)),
+            "Total da fatura" to (amount?.let { formatMoney(maxOf(invoice.detailed, it)) } ?: "A definir"))
         SheetMoneyField(text, { text = it }, "Valor informado pelo banco", enabled = !busy)
-        if (amount != null) {
-            OverviewLine("Total da fatura", "", formatMoney(maxOf(invoice.detailed, amount)))
-            if (amount < invoice.detailed) Text("O total inclui, no mínimo, as compras já lançadas.")
-        }
+        if (amount != null && amount < invoice.detailed) ReadingNote("O total inclui, no mínimo, as compras já lançadas.")
+        if (amount == null && text.isNotBlank()) ReadingNote("Informe um valor maior que zero.", warning = true)
         ReadingNote("Confirmar o valor mantém a fatura aberta para novas compras e não registra pagamento.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
@@ -1310,13 +1314,20 @@ private fun CorrectInvoice(invoice: CardInvoice, busy: Boolean, error: String?, 
     var minimumText by rememberSaveable { mutableStateOf(minimum?.let(::moneyInput).orEmpty()) }
     val min = parseMoney(minimumText)
     ArcanumSheet(onDismissRequest = close, title = { Text("Corrigir valor da fatura") }, text = {
-        SheetMoneyField(expected, { expected = it }, "Valor esperado")
-        SheetMoneyField(actual, { actual = it }, "Valor real")
-        SheetMoneyField(minimumText, { minimumText = it }, "Mínimo da fatura (opcional)")
-        var details by rememberSaveable { mutableStateOf(false) }
-        androidx.compose.material3.FilledTonalButton(onClick = { details = !details }) { Text("Mais detalhes") }
-        if (details) LeadDaysField(lead, { lead = it }, "Dias de antecedência · opcional")
+        MovementPanel(invoice.card.name, br.com.contasalfa.app.ArcanumLineIcons.Card,
+            listOf("Fatura" to monthLabel(invoice.month), "Compras lançadas" to formatMoney(invoice.detailed)),
+            "Total atual" to formatMoney(invoice.total))
+        FormLabel("Valores do banco", br.com.contasalfa.app.ArcanumLineIcons.Edit)
+        SheetMoneyField(expected, { expected = it }, "Valor esperado", !busy)
+        SheetMoneyField(actual, { actual = it }, "Valor real", !busy)
         ReadingNote("O valor real tem prioridade. O total inclui, no mínimo, as compras já lançadas.")
+        FormLabel("Pagamento e aviso", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+        SheetMoneyField(minimumText, { minimumText = it }, "Mínimo da fatura (opcional)", !busy)
+        if ((expected.isNotBlank() && e == null) || (actual.isNotBlank() && a == null) ||
+            (minimumText.isNotBlank() && min == null)) ReadingNote("Informe valores positivos ou deixe os campos em branco.", warning = true)
+        LeadDaysField(lead, { lead = it }, "Dias de antecedência · opcional")
+        if (lead.isNotBlank() && lead.toIntOrNull()?.let { it in 0..30 } != true)
+            ReadingNote("Escolha de 0 a 30 dias de antecedência.", warning = true)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && (expected.isBlank() || e != null) && (actual.isBlank() || a != null) &&

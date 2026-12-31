@@ -131,12 +131,18 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     val goals = accounts.filter { it.account.id != EMERGENCY_RESERVE_ID }
     archiveGoalId?.let { id ->
         goals.firstOrNull { it.account.id == id }?.let { goal ->
-            androidx.compose.material3.AlertDialog(
+            ArcanumSheet(
                 onDismissRequest = { if (!busy) archiveGoalId = null },
                 title = { Text("Arquivar meta?") },
-                text = { Text("${goal.account.name} continuará no histórico de metas.") },
+                text = {
+                    MovementPanel(goal.account.name, br.com.contasalfa.app.ArcanumLineIcons.Target,
+                        listOf("Objetivo" to formatMoney(goal.account.targetCents)),
+                        "Ainda guardado" to formatMoney(goal.savedCents))
+                    if (goal.savedCents != 0L) ReadingNote("Zere o saldo da meta antes de arquivar.", warning = true)
+                    ReadingNote("A meta continuará no histórico de metas.")
+                },
                 confirmButton = {
-                    ContextAction(enabled = !busy && goal.savedCents == 0L, onClick = {
+                    SheetButton(enabled = !busy && goal.savedCents == 0L, onClick = {
                         write({ archiveGoalId = null }) {
                             repository.changeGoalStatus(id, GoalStatus.valueOf(goal.account.status), GoalStatus.ARCHIVED)
                         }
