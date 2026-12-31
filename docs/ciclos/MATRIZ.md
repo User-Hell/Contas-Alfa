@@ -3,7 +3,7 @@
 |acquisition-history|Compras anteriores|0/15|0/15|1|
 |backup-settings|Backup|0/15|0/15|1|
 |calendar|Calendário|1/15|1/15|2|
-|cards|Cartões|2/15|1/15|2|
+|cards|Cartões|2/15|2/15|3|
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
 |emergency-reserve|Reserva|1/15|1/15|2|
@@ -15,7 +15,7 @@
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|0/15|0/15|1|
 |home|Início|1/15|1/15|2|
-|kyu-expression|Expressão do Kyu|1/15|0/15|1|
+|kyu-expression|Expressão do Kyu|1/15|1/15|2|
 |lists|Compras|0/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
 |monthly-overview|Visão mensal|0/15|0/15|1|
@@ -29,7 +29,7 @@
 |storage-settings|Armazenamento|0/15|0/15|1|
 |tool-due|Vencimentos|1/15|0/15|1|
 |tool-frequent|Frequentes|1/15|0/15|1|
-|tool-plan|Alertas do plano|1/15|0/15|1|
+|tool-plan|Alertas do plano|1/15|1/15|2|
 |tool-projection|Projeção|0/15|0/15|1|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|1/15|1/15|2|
@@ -42,7 +42,7 @@
 |calendar/01|Fluxo diário|0/15|0/15|1|
 |calendar/02|Hábitos|0/15|0/15|1|
 |calendar/03|Projeções do calendário|0/15|0/15|1|
-|cards/01|Novo cartão · Nome|1/15|0/15|1|
+|cards/01|Novo cartão · Nome|1/15|1/15|2|
 |cards/02|Editar cartão|1/15|0/15|1|
 |cards/03|Gerenciar fatura|0/15|0/15|1|
 |cards/04|Pagar fatura · Cartão|1/15|0/15|1|
@@ -59,7 +59,7 @@
 |lists/05|Revisão do carrinho|0/15|0/15|1|
 |lists/06|Simular compra|0/15|0/15|1|
 |lists/07|Condição de pagamento|0/15|0/15|1|
-|financial-goals/01|Nova meta · Nome|1/15|0/15|1|
+|financial-goals/01|Nova meta · Nome|1/15|1/15|2|
 |financial-goals/02|Editar meta|0/15|0/15|1|
 |financial-goals/03|Distribuir dinheiro|0/15|0/15|1|
 |financial-goals/04|Movimentar meta · Ação|0/15|0/15|1|
@@ -74,7 +74,7 @@
 |planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
 |planning-limits/02|Editar limite|0/15|0/15|1|
 |planning-limits/03|Sugestões de categorias|0/15|0/15|1|
-|fixed-center/01|Nova conta fixa · Nome|1/15|0/15|1|
+|fixed-center/01|Nova conta fixa · Nome|1/15|1/15|2|
 |fixed-center/02|Editar recorrência|0/15|0/15|1|
 |fixed-center/03|Observação e aparência|1/15|0/15|1|
 |fixed-center/04|Realização e estorno|1/15|0/15|1|
@@ -96,11 +96,11 @@
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
 |transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
 |transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
-|transactions/01/e04|Novo lançamento · Data|1/15|0/15|1|
+|transactions/01/e04|Novo lançamento · Data|1/15|1/15|2|
 |transactions/01/e05|Novo lançamento · Outra data|1/15|1/15|2|
 |transactions/01/e06|Novo lançamento · Pagamento|0/15|0/15|1|
 |transactions/01/e07|Novo lançamento · Cartão|0/15|0/15|1|
-|transactions/01/e08|Novo lançamento · Parcelas|1/15|0/15|1|
+|transactions/01/e08|Novo lançamento · Parcelas|1/15|1/15|2|
 |transactions/01/e09|Novo lançamento · Nº de parcelas|2/15|2/15|3|
 |transactions/01/e10|Novo lançamento · Nome|1/15|1/15|2|
 |transactions/01/e11|Novo lançamento · Revisão|1/15|1/15|2|
@@ -126,8 +126,8 @@
 |cards/04/e04|Pagar fatura · Revisão|0/15|0/15|1|
 |cards/04/e05|Pagar fatura · Confirmação de sucesso|0/15|0/15|1|
 |lists/02/e02|Novo item · Valor|1/15|1/15|2|
-|lists/02/e03|Novo item · Coleção|1/15|0/15|1|
-|lists/02/e04|Novo item · Prioridade|1/15|0/15|1|
+|lists/02/e03|Novo item · Coleção|1/15|1/15|2|
+|lists/02/e04|Novo item · Prioridade|1/15|1/15|2|
 |lists/02/e05|Novo item · Tipo|1/15|0/15|1|
 |lists/02/e06|Novo item · Status|1/15|0/15|1|
 |lists/02/e07|Novo item · Categoria|1/15|1/15|2|
