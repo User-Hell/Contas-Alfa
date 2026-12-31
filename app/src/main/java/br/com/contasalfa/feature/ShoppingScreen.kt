@@ -640,7 +640,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                         } else RegistrationAction("Nova coleção", Modifier.fillMaxWidth(), !busy) { creating = true }
                     }),
                 RegistrationStep("Prioridade", "Qual é a prioridade?", RegistrationInput.Choice,
-                    options = ListPriority.entries.map { RegistrationChoice(it.name, it.label) }),
+                    options = ListPriority.entries.map { RegistrationChoice(it.name, it.label, level = it.ordinal + 1) }),
                 RegistrationStep("Tipo", "Em qual lista fica?", RegistrationInput.Choice,
                     options = ListKind.entries.map { RegistrationChoice(it.name, it.label,
                         if (it == ListKind.SHOPPING) br.com.contasalfa.app.ArcanumLineIcons.Cart
@@ -664,10 +664,43 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                         uri?.let { set(it.toString()) }
                     }
-                    RegistrationAction(if (selected.isBlank()) "Escolher foto" else "Trocar foto",
-                        Modifier.fillMaxWidth().padding(top = 16.dp), !busy) { picker.launch("image/*") }
-                    if (selected.isNotBlank()) {
-                        RegistrationAction("Remover foto", Modifier.fillMaxWidth().padding(top = 8.dp), !busy) { set("") }
+                    key(selected) {
+                        val colors = MaterialTheme.colorScheme
+                        var failed by remember { mutableStateOf(false) }
+                        val encoded by produceState<String?>(null) {
+                            if (selected.isNotBlank()) {
+                                try {
+                                    value = encodeProductPhoto(context.contentResolver, Uri.parse(selected))
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (_: Exception) {
+                                    failed = true
+                                }
+                            }
+                        }
+                        val bitmap = rememberProductBitmap(encoded)
+                        Surface(Modifier.fillMaxWidth().padding(top = 14.dp), color = colors.surface,
+                            shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (bitmap != null) {
+                                    Image(bitmap, "Prévia da foto", Modifier.fillMaxWidth().height(144.dp),
+                                        contentScale = ContentScale.Fit)
+                                } else if (selected.isBlank()) {
+                                    Text("A foto aparecerá na lista e na ficha do produto.",
+                                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                } else if (failed) {
+                                    Text("Não foi possível abrir a imagem. Troque ou remova a foto.",
+                                        color = colors.error, style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                }
+                                RegistrationAction(if (selected.isBlank()) "Escolher foto" else "Trocar foto",
+                                    Modifier.fillMaxWidth(), !busy) { picker.launch("image/*") }
+                                if (selected.isNotBlank()) {
+                                    ContextAction({ set("") }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Remover foto") }
+                                }
+                            }
+                        }
                     }
                 }),
             ),

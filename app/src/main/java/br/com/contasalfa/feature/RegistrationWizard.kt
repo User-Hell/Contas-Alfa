@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 internal enum class RegistrationInput { Text, Choice, Money, Day, Quantity }
 
-internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null)
+internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null, val level: Int? = null)
 
 internal data class RegistrationStep(
     val label: String,
@@ -482,7 +482,17 @@ private fun RegistrationChoices(
                 border = BorderStroke(1.5.dp, if (marked) accent else Color.Transparent)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (option.icon != null || option.tint != null) {
+                    if (option.level != null) {
+                        Row(Modifier.size(36.dp).background(accent.copy(alpha = .10f), RoundedCornerShape(10.dp)),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.Bottom) {
+                            repeat(3) { bar ->
+                                Box(Modifier.padding(bottom = 9.dp).width(5.dp).height((8 + bar * 5).dp)
+                                    .background(if (bar < option.level) accent else accent.copy(alpha = .20f),
+                                        RoundedCornerShape(2.dp)))
+                            }
+                        }
+                    } else if (option.icon != null || option.tint != null) {
                         Box(Modifier.size(40.dp).background(tint.copy(alpha = if (option.icon == null) 1f else .16f), RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center) {
                             option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
