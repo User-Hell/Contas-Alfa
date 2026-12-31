@@ -91,6 +91,16 @@ jobs:
           }
           gallery compact 320x720 1.3 || fail=1
           gallery standard 390x844 1.0 || fail=1
+          adb shell pm clear "$pkg" | grep -F Success
+          adb shell wm size 320x720
+          adb shell settings put system font_scale 1.3
+          sleep 2
+          adb shell am instrument -w -r -e structure disposable -e class br.com.contasalfa.data.AdvancedDraftTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee draft.txt
+          if ! grep -F 'OK (1 test)' draft.txt; then
+            line=$(grep -Eo 'AdvancedDraftTest.kt:[0-9]+' draft.txt | sort -u | paste -sd, || true)
+            echo "::error title=Rascunhos::Falha em ${line:-instrumentação}"
+            fail=1
+          fi
           adb shell wm size 390x844
           adb shell settings put system font_scale 1.0
           adb shell pm clear "$pkg"

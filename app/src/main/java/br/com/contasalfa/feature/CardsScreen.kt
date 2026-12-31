@@ -1103,7 +1103,7 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
         )
         FormLabel("Ciclo da fatura", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
         MetricGroup { slot ->
-            AlfaField(closing, { closing = it.filter(Char::isDigit).take(2) }, { Text("Fechamento") }, modifier = slot,
+            AlfaField(closing, { closing = it.filter(Char::isDigit).take(2) }, { Text("Fechamento") }, modifier = slot.testTag("card-closing-day"),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
             AlfaField(due, { due = it.filter(Char::isDigit).take(2) }, { Text("Vencimento") }, modifier = slot,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
