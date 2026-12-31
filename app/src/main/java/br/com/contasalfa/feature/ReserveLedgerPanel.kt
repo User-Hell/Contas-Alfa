@@ -1046,18 +1046,20 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
     val validTemporary = temporary.isBlank() || temporaryCents != null
     val recovering = emergency && current?.account?.referenceCents != null
     ArcanumSheet(onDismissRequest = close, title = { Text(if (emergency) "Reserva de emergência" else "Meta") }, text = {
-        AlfaField(name, { name = it }, { Text("Nome") }, enabled = !busy, singleLine = true)
+        AlfaField(name, { name = it }, { Text("Nome") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         SheetMoneyField(target, { target = it }, "Objetivo", !busy)
         SheetMoneyField(monthly, { monthly = it }, "Aporte mensal planejado", !busy)
         if (emergency && current?.account?.essentialCosts == null) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
         if (recovering) SheetMoneyField(temporary, { temporary = it }, "Aporte temporário de recomposição", !busy)
         if (!emergency) {
-            AlfaField(deadline, { deadline = it }, { Text("Prazo desejado · AAAA-MM (opcional)") }, enabled = !busy, singleLine = true)
+            AlfaField(deadline, { deadline = it }, { Text("Prazo desejado · AAAA-MM (opcional)") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
             if (!validDeadline) Text("Informe um mês válido no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
+            FormLabel("Prioridade", br.com.contasalfa.app.ArcanumLineIcons.Target)
             AlfaSegments(listOf("Baixa", "Média", "Alta"), GoalPriority.valueOf(priority).ordinal) {
                 priority = GoalPriority.entries[it].name
             }
             if (current != null) {
+                FormLabel("Status", br.com.contasalfa.app.ArcanumLineIcons.Check)
                 AlfaSegments(listOf("Ativa", "Pausada", "Concluída", "Arquivada"), GoalStatus.valueOf(status).ordinal) {
                     status = GoalStatus.entries[it].name
                 }

@@ -1085,12 +1085,14 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
                 })
             },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AlfaField(closing, { closing = it.filter(Char::isDigit).take(2) }, { Text("Fechamento") }, modifier = Modifier.weight(1f),
+        FormLabel("Ciclo da fatura", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+        MetricGroup { slot ->
+            AlfaField(closing, { closing = it.filter(Char::isDigit).take(2) }, { Text("Fechamento") }, modifier = slot,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-            AlfaField(due, { due = it.filter(Char::isDigit).take(2) }, { Text("Vencimento") }, modifier = Modifier.weight(1f),
+            AlfaField(due, { due = it.filter(Char::isDigit).take(2) }, { Text("Vencimento") }, modifier = slot,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
         }
+        FormLabel("Cor do cartão", br.com.contasalfa.app.ArcanumLineIcons.Card)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             cardColors.forEach { (name, choice) ->
@@ -1102,20 +1104,24 @@ private fun CardForm(card: BankCard?, busy: Boolean, error: String?, close: () -
                 }, modifier = Modifier.semantics { contentDescription = name })
             }
         }
-        listOf("Matiz", "Saturação", "Brilho").forEachIndexed { index, label ->
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Slider(
-                value = hsv[index],
-                onValueChange = { value ->
-                    val updated = hsv.copyOf()
-                    updated[index] = value
-                    hsv = updated
-                    color = android.graphics.Color.HSVToColor(updated).toLong() and 0xffffffffL
-                },
-                modifier = Modifier.semantics { contentDescription = "$label do cartão" },
-                enabled = !busy,
-                valueRange = if (index == 0) 0f..359f else 0f..1f,
-            )
+        var tune by rememberSaveable { mutableStateOf(false) }
+        DetailSwitch(tune, !busy, "Ajustar cor") { tune = !tune }
+        if (tune) {
+            listOf("Matiz", "Saturação", "Brilho").forEachIndexed { index, label ->
+                Text(label, style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = hsv[index],
+                    onValueChange = { value ->
+                        val updated = hsv.copyOf()
+                        updated[index] = value
+                        hsv = updated
+                        color = android.graphics.Color.HSVToColor(updated).toLong() and 0xffffffffL
+                    },
+                    modifier = Modifier.semantics { contentDescription = "$label do cartão" },
+                    enabled = !busy,
+                    valueRange = if (index == 0) 0f..359f else 0f..1f,
+                )
+            }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {

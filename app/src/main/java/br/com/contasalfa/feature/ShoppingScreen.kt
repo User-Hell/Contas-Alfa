@@ -900,13 +900,13 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         AlfaField(name, { name = it }, label = { Text("Nome") }, singleLine = true,
             enabled = !busy, modifier = Modifier.fillMaxWidth())
         SheetMoneyField(priceText, { priceText = it }, "Preço · opcional", !busy)
-        Text("Prioridade", style = MaterialTheme.typography.labelLarge)
+        FormLabel("Prioridade", br.com.contasalfa.app.ArcanumLineIcons.Target)
         AlfaSegments(ListPriority.entries.map { it.label }, priority.ordinal, !busy) { priority = ListPriority.entries[it] }
         if (item != null) {
-            Text("Status", style = MaterialTheme.typography.labelLarge)
+            FormLabel("Status", br.com.contasalfa.app.ArcanumLineIcons.Check)
             AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, !busy) { status = ListStatus.entries[it] }
         }
-        androidx.compose.material3.FilledTonalButton(onClick = { details = !details }) { Text(if (details) "Ocultar detalhes" else "Mais detalhes") }
+        DetailSwitch(details, !busy) { details = !details }
         if (details) {
             AlfaField(category, { category = it }, label = { Text("Categoria") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())

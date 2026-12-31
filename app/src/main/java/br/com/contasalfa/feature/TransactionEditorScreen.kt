@@ -202,19 +202,18 @@ internal fun TransactionEditorScreen(
                             label = { Text("Último valor · ${formatMoney(suggested.amountCents)}") }, modifier = Modifier.heightIn(min = 48.dp))
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                MetricGroup { slot ->
                     if (type == TransactionType.EXPENSE) AlfaField(category, { category = it }, label = { Text("Categoria") },
-                        modifier = Modifier.weight(1f), singleLine = true, enabled = !saving)
+                        modifier = slot, singleLine = true, enabled = !saving)
                     OutlinedButton(onClick = { keyboard?.hide(); pickingDate = true },
-                        enabled = !saving && !scanning, modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                        enabled = !saving && !scanning, modifier = slot.heightIn(min = 54.dp),
                         shape = MaterialTheme.shapes.medium) {
                         Icon(Icons.Outlined.DateRange, null, Modifier.size(24.dp))
                         Text(if (purchase == today) "Hoje" else date, Modifier.padding(start = 6.dp))
                     }
                 }
                 if (type == TransactionType.EXPENSE) {
-                    Text("Forma de pagamento", style = MaterialTheme.typography.labelLarge)
+                    FormLabel("Forma de pagamento", br.com.contasalfa.app.ArcanumLineIcons.Card)
                     AlfaSegments(listOf("À vista", "Crédito"), if (credit) 1 else 0, !saving) {
                         credit = it == 1
                     }
@@ -251,13 +250,12 @@ internal fun TransactionEditorScreen(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricGroup { slot ->
                 if (!details) AssistChip(onClick = { keyboard?.hide(); pickingDate = true }, enabled = !saving && !scanning,
-                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(24.dp)) },
+                    modifier = slot.heightIn(min = 48.dp),
+                    leadingIcon = { Icon(Icons.Outlined.DateRange, null, Modifier.size(20.dp)) },
                     label = { Text(if (purchase == today) "Hoje" else date) })
-                ContextAction(onClick = { details = !details }, enabled = !saving) {
-                    Text(if (details) "Ocultar detalhes" else "Detalhes")
-                }
+                Box(slot) { DetailSwitch(details, !saving, "Detalhes") { details = !details } }
             }
             if (id == null && type == TransactionType.EXPENSE) {
                 OutlinedButton(

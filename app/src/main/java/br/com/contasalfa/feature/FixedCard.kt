@@ -200,18 +200,18 @@ internal fun FixedDialog(onClose: () -> Unit, initialIncome: Boolean = false, in
                 Checkbox(subscription, { subscription = it })
                 Text("Assinatura")
             }
-            ContextAction(onClick = { expanded = !expanded }) { Text(if (expanded) "Ocultar detalhes" else "Mais detalhes") }
+            DetailSwitch(expanded, true) { expanded = !expanded }
             if (expanded) {
-                Text("Tipo", style = MaterialTheme.typography.labelLarge)
+                FormLabel("Tipo", br.com.contasalfa.app.ArcanumLineIcons.List)
                 AlfaSegments(listOf("Recorrente", "Parcelado"), if (installment) 1 else 0) { installment = it == 1 }
                 if (installment) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FixedNumberField(first, { first = it }, "Parcela atual", Modifier.weight(1f))
-                        FixedNumberField(total, { total = it }, "Total de parcelas", Modifier.weight(1f))
+                    MetricGroup { slot ->
+                        FixedNumberField(first, { first = it }, "Parcela atual", slot)
+                        FixedNumberField(total, { total = it }, "Total de parcelas", slot)
                     }
                 }
                 if (!installment) {
-                    Text("Periodicidade", style = MaterialTheme.typography.labelLarge)
+                    FormLabel("Periodicidade", br.com.contasalfa.app.ArcanumLineIcons.Repeat)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Mensal", "Bimestral", "Trimestral", "Semestral", "Anual", "Semanal", "Quinzenal")
                             .forEachIndexed { index, label ->

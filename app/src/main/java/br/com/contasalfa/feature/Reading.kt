@@ -115,3 +115,33 @@ internal fun MetricGroup(
         }
     }
 }
+
+/** Transaction and product editors share one disclosure affordance. */
+@Composable
+internal fun DetailSwitch(
+    expanded: Boolean,
+    enabled: Boolean,
+    closed: String = "Mais detalhes",
+    toggle: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = toggle, enabled = enabled, shape = RoundedCornerShape(14.dp),
+        color = colors.surfaceContainerHigh, contentColor = colors.onSurface) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(ArcanumLineIcons.Sliders, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+            Text(if (expanded) "Ocultar detalhes" else closed, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Icon(if (expanded) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus, null, Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+internal fun FormLabel(label: String, icon: ImageVector) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(17.dp), tint = colors.primary)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+    }
+}
