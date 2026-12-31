@@ -624,7 +624,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     options = collections.map { group ->
                         val count = membersByCollection[group.id].orEmpty().size
                         RegistrationChoice(group.id, group.name, br.com.contasalfa.app.ArcanumLineIcons.Cart,
-                            tint = group.tint?.let { Color(it) }, symbol = group.icon?.takeIf { it.isNotBlank() },
+                            tint = group.tint?.let { androidx.compose.ui.graphics.Color(it) }, symbol = group.icon?.takeIf { it.isNotBlank() },
                             detail = when (count) {
                                 0 -> "Coleção vazia"
                                 1 -> "1 item"
@@ -724,7 +724,6 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                 }
                             }
                         }
-                    }
                 }),
             ),
             close = { editorId = null; createdProductId = null },
