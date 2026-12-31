@@ -1,6 +1,10 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,8 +50,13 @@ internal fun CardAdvanceEditor(
         } else {
             if (candidates.isEmpty()) ArcanumEmptyMessage("Sem parcelas futuras neste recorte.")
             candidates.forEach { part ->
-                ContextAction(enabled = !busy, onClick = { index = part.index; target = earliest.toString() }) {
-                    Text("${if (index == part.index) "Selecionada · " else ""}Parcela ${part.index} · ${monthLabel(part.month)} · ${formatMoney(part.cents)}")
+                val active = index == part.index
+                ContextAction(enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { selected = active },
+                    onClick = { index = part.index; target = earliest.toString() }) {
+                    AmountLine("Parcela ${part.index}", formatMoney(part.cents),
+                        if (active) "Selecionada · ${monthLabel(part.month)}" else monthLabel(part.month),
+                        strong = active)
+
                 }
             }
             if (index > 0) {

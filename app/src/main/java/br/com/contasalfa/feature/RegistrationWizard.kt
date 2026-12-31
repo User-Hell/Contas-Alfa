@@ -27,6 +27,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import br.com.contasalfa.app.readableRoleColor
+import br.com.contasalfa.app.readableOn
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalFocusManager
@@ -70,13 +76,13 @@ internal data class RegistrationStep(
     fun answered(value: String) = when (input) {
         RegistrationInput.Money -> (value.toLongOrNull() ?: 0L) > 0
         RegistrationInput.Day, RegistrationInput.Quantity -> value.toIntOrNull()?.let { it in range } == true
-        RegistrationInput.Choice -> options.any { it.value == value }
+        RegistrationInput.Choice -> options.any { it.value == value } || (allowCustomText && value.isNotBlank())
         RegistrationInput.Text -> validate(value)
     }
 
     fun display(value: String): String = displayValue?.invoke(value) ?: when (input) {
         RegistrationInput.Money -> value.toLongOrNull()?.let(::formatMoney).orEmpty()
-        RegistrationInput.Choice -> options.firstOrNull { it.value == value }?.label.orEmpty()
+        RegistrationInput.Choice -> options.firstOrNull { it.value == value }?.label ?: if (allowCustomText) value.trim() else ""
         else -> value.trim().let { if (it.isEmpty()) it else it + suffix }
     }
 }
@@ -119,7 +125,7 @@ internal fun RegistrationWizard(
     var saved by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val accent = if (!br.com.contasalfa.app.LocalAlfaDark.current || LocalShoppingPalette.current && !carbonShopping()) androidx.compose.material3.MaterialTheme.colorScheme.primary else tint(values)
+    val accent = readableRoleColor(tint(values), WizardBackground)
     val focus = LocalFocusManager.current
     fun resolved(index: Int) = steps[index].let { candidate ->
         candidate.contextualOptions?.let { candidate.copy(options = it(values)) } ?: candidate
@@ -159,11 +165,22 @@ internal fun RegistrationWizard(
                     Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=WizardText)
                     if(!saved) Text("$position de ${visible.size}", Modifier.background(WizardField,MaterialTheme.shapes.small).padding(horizontal=12.dp,vertical=7.dp),color=WizardMuted,style=MaterialTheme.typography.labelMedium)
                 }
-                LinearProgressIndicator(
-                    progress = { ((visible.indexOf(current) + 1).takeIf { it > 0 } ?: visible.size).toFloat() / visible.size },
-                    modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = accent, trackColor = WizardField, gapSize = 0.dp, drawStopIndicator = {},
-                )
+                if (!saved) {
+                    val position = visible.indexOf(current).takeIf { it >= 0 } ?: visible.size
+                    Row(Modifier.padding(horizontal = 22.dp).fillMaxWidth().semantics {
+                        progressBarRangeInfo = ProgressBarRangeInfo(position.toFloat(), 0f..visible.size.toFloat())
+                    }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        visible.forEachIndexed { index, _ ->
+                            val fill = when {
+                                index == position -> accent
+                                index < position -> accent.copy(alpha = .55f)
+                                else -> WizardField
+                            }
+                            Box(Modifier.weight(if (position == index) 1.6f else 1f).height(5.dp)
+                                .background(fill, RoundedCornerShape(4.dp)))
+                        }
+                    }
+                }
                 key(current, saved) {
                     Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())
                         .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 10.dp)) {
@@ -176,12 +193,21 @@ internal fun RegistrationWizard(
                                     if (animated) scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
                                     else scale.snapTo(1f)
                                 }
-                                Box(Modifier.align(Alignment.CenterHorizontally).size(96.dp).scale(scale.value)
+                                Box(Modifier.align(Alignment.CenterHorizontally).size(66.dp).scale(scale.value)
                                     .background(accent, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                                    Icon(ArcanumLineIcons.Check, null, Modifier.size(48.dp), tint = WizardBackground)
+                                    Icon(ArcanumLineIcons.Check, null, Modifier.size(32.dp), tint = readableOn(accent))
                                 }
-                                Text("Salvo!", Modifier.align(Alignment.CenterHorizontally).padding(top = 22.dp),
-                                    fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Salvo!", Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
+                                val receipt = visible.filter { steps[it].label == "Nome" || steps[it].input == RegistrationInput.Money }
+                                    .map { resolved(it).display(values[it]) }.filter { it.isNotBlank() }
+                                if (receipt.isNotEmpty()) {
+                                    Column(Modifier.fillMaxWidth().padding(top = 12.dp).background(WizardSurface, RoundedCornerShape(16.dp))
+                                        .padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        receipt.forEach { Text(it, style = MaterialTheme.typography.titleSmall, color = WizardText, textAlign = TextAlign.Center) }
+                                    }
+                                }
                             }
                             step == null -> {
                                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -226,9 +252,23 @@ internal fun RegistrationWizard(
                             }
                             else -> {
                                 val index = current
-                                Text(step.question, Modifier.semantics { heading() },
-                                    style = MaterialTheme.typography.titleLarge, color = WizardText)
-                                step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, fontSize = 13.sp) }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    val symbol = when (step.input) {
+                                        RegistrationInput.Money -> ArcanumLineIcons.Cash
+                                        RegistrationInput.Quantity -> ArcanumLineIcons.Sliders
+                                        RegistrationInput.Day -> ArcanumLineIcons.Calendar
+                                        RegistrationInput.Choice -> ArcanumLineIcons.List
+                                        RegistrationInput.Text -> ArcanumLineIcons.Edit
+                                    }
+                                    Box(Modifier.size(36.dp).background(accent.copy(alpha = .10f), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center) {
+                                        Icon(symbol, null, Modifier.size(20.dp), tint = accent)
+                                    }
+                                    Text(step.question, Modifier.weight(1f).semantics { heading() },
+                                        style = MaterialTheme.typography.titleMedium, color = WizardText)
+                                }
+                                step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, style = MaterialTheme.typography.bodySmall) }
                                 if (step.swatches) preview(index, values)
                                 when (step.input) {
                                     RegistrationInput.Text -> if (step.customContent != null) {
@@ -296,7 +336,11 @@ internal fun RegistrationWizard(
                                 }
                             }
                         }
-                        error?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error) }
+                        error?.let {
+                            Box(Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                                ReadingNote(it, warning = true)
+                            }
+                        }
                     }
                 }
                 HorizontalDivider(color = WizardField)
@@ -319,8 +363,8 @@ internal fun RegistrationWizard(
                         enabled = !busy && (saved || step == null || step.optional || step.answered(values[current])),
                         modifier = Modifier.fillMaxWidth().heightIn(min=50.dp),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = WizardBackground,
-                            disabledContainerColor = accent.copy(alpha = .3f), disabledContentColor = WizardBackground),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent),
+                            disabledContainerColor = WizardField, disabledContentColor = WizardMuted),
                     ) {
                         Text(when {
                             saved -> "Cadastrar outro"
@@ -332,11 +376,11 @@ internal fun RegistrationWizard(
                     if (saved) {
                         androidx.compose.material3.OutlinedButton(
                             enabled = !busy, onClick = close,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 46.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
                         ) { Text("Concluir", color = WizardText) }
                         if (undo != null) androidx.compose.material3.OutlinedButton(
                             enabled = !busy, onClick = { undo { saved = false } },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 46.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
                         ) { Text("Desfazer", color = WizardMuted) }
                     }
                 }
@@ -400,7 +444,7 @@ private fun RegistrationChoices(
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 options.forEach { option ->
                     val active=option.value==current
-                    val ink=if(br.com.contasalfa.app.LocalAlfaDark.current) option.tint?:accent else accent
+                    val ink = readableRoleColor(option.tint ?: accent, WizardSurface)
                     Surface(onClick={select(option.value)},modifier=Modifier.weight(1f).testTag("registration-choice-${option.value}").semantics{selected=active},
                         color=if(active)ink.copy(alpha=.12f) else WizardSurface,shape=RoundedCornerShape(16.dp),
                         border=BorderStroke(1.dp,if(active)ink else MaterialTheme.colorScheme.outlineVariant)){
@@ -432,7 +476,7 @@ private fun RegistrationChoices(
                     val mark = RoundedCornerShape(50)
                     Surface(Modifier.size(24.dp), color = if (marked) accent else Color.Transparent, shape = mark,
                         border = BorderStroke(2.dp, if (marked) accent else MaterialTheme.colorScheme.outline)) {
-                        if (marked) Icon(ArcanumLineIcons.Check, null, Modifier.padding(3.dp), tint = WizardBackground)
+                        if (marked) Icon(ArcanumLineIcons.Check, null, Modifier.padding(3.dp), tint = readableOn(accent))
                     }
                 }
             }
@@ -449,7 +493,7 @@ private fun RegistrationChoices(
 private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Color, change: (String) -> Unit) {
     when (step.input) {
         RegistrationInput.Money -> {
-            var input by rememberSaveable(step) {
+            var input by rememberSaveable(step.label, step.input) {
                 mutableStateOf(value.toLongOrNull()?.let(::moneyInput).orEmpty())
             }
             Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
@@ -474,7 +518,7 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                                 modifier = Modifier.weight(1f).aspectRatio(1f).semantics { selected = active },
                                 color = if (active) accent else WizardSurface, shape = RoundedCornerShape(50)) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(day.toString(), color = if (active) WizardBackground else WizardText)
+                                    Text(day.toString(), color = if (active) readableOn(accent) else WizardText)
                                 }
                             }
                         }

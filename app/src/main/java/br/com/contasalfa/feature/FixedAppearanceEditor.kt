@@ -21,6 +21,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -38,7 +43,7 @@ internal fun FixedAppearanceFields(
     enabled: Boolean = true,
 ) {
     var hue by rememberSaveable { mutableFloatStateOf(210f) }
-    Text("Aparência", style = MaterialTheme.typography.labelLarge)
+    FormLabel("Aparência", br.com.contasalfa.app.ArcanumLineIcons.Mark)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         LimitIcon.entries.forEach { choice ->
             FilterChip(symbol == choice, { onSymbol(choice.takeUnless { it == symbol }) },
@@ -49,14 +54,17 @@ internal fun FixedAppearanceFields(
         "Rosa" to 0xcc608e, "Laranja" to 0xc67936, "Cinza" to 0x7b818c)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         swatches.forEach { (label, color) ->
-            FilterChip(rgb == color, { onColor(color.takeUnless { it == rgb }) }, { Text(label) }, enabled = enabled)
+            FilterChip(rgb == color, { onColor(color.takeUnless { it == rgb }) }, { Text(label) }, enabled = enabled,
+                leadingIcon = {
+                    Box(Modifier.size(16.dp).background(Color(color or 0xff000000.toInt()), androidx.compose.foundation.shape.CircleShape))
+                })
         }
     }
-    Text("Matiz personalizada")
+    FormLabel("Matiz personalizada", br.com.contasalfa.app.ArcanumLineIcons.Sliders)
     Slider(hue, { selected ->
         hue = selected
         onColor(android.graphics.Color.HSVToColor(floatArrayOf(selected, .62f, .82f)) and 0xffffff)
-    }, valueRange = 0f..359f, enabled = enabled)
+    }, modifier = Modifier.semantics { contentDescription = "Matiz personalizada" }, valueRange = 0f..359f, enabled = enabled)
     if (rgb != null) ContextAction(enabled = enabled, onClick = { onColor(null) }) { Text("Restaurar cor padrão") }
     Surface(color = rgb?.let { lerp(MaterialTheme.colorScheme.surface, Color(0xff000000.toInt() or it), .14f) }
         ?: MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
@@ -80,7 +88,7 @@ internal fun FixedAppearanceEditor(
     var rgb by rememberSaveable(item.seriesId) { mutableStateOf(item.colorRgb) }
     val symbol = LimitIcon.entries.firstOrNull { it.name == iconName }
     ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Observação e aparência") }, text = {
-        Text("Estas preferências se aplicam à recorrência. Os movimentos conservam suas próprias observações.")
+        ReadingNote("Estas preferências se aplicam à recorrência. Os movimentos conservam suas próprias observações.")
         AlfaField(note, { note = it.take(500) }, label = { Text("Observação · opcional") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy)
         FixedAppearanceFields(item.name, symbol, rgb, { iconName = it?.name }, { rgb = it }, enabled = !busy)

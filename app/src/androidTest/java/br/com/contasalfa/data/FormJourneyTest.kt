@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.MainActivity
-import br.com.contasalfa.app.HomeLayout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule

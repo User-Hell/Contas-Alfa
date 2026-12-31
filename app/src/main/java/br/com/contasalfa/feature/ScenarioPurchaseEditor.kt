@@ -83,7 +83,7 @@ internal fun ScenarioPurchaseEditor(
     }
 
     SectionCard {
-        Text(if (old == null) "Simular aquisição" else "Editar aquisição", style = MaterialTheme.typography.titleMedium)
+        FormLabel(if (old == null) "Simular aquisição" else "Editar aquisição", br.com.contasalfa.app.ArcanumLineIcons.Cart)
         PurchaseHypothesisField("Descrição", description, !busy) { description = it }
         PurchaseHypothesisField("Data da aquisição (AAAA-MM-DD)", date, !busy) { date = it }
         PurchaseHypothesisField("Custo da compra", price, !busy) { price = it }
@@ -125,14 +125,16 @@ internal fun ScenarioPurchaseEditor(
                         impact.lowestMargin?.let(::formatMoney) ?: "Base incompleta")
                 }
             }
-        } else Text("Informe uma data da referência e valores que completem o custo.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ContextAction(enabled = !busy && candidate != null, onClick = {
+        } else ReadingNote("Informe uma data da referência e valores que completem o custo.")
+        androidx.compose.foundation.layout.Column(
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            SheetButton(enabled = !busy && candidate != null, onClick = {
                 val purchase = checkNotNull(candidate).first
                 onSave(ScenarioChange(baseline.reference.competence(purchase.date), description.trim().ifBlank { "Aquisição" },
                     0, enabled = old?.enabled ?: true, purchase = purchase))
             }) { Text("Salvar aquisição simulada") }
-            ContextAction(enabled = !busy, onClick = onClose) { Text("Cancelar") }
+            ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onClose) { Text("Cancelar") }
         }
     }
 }

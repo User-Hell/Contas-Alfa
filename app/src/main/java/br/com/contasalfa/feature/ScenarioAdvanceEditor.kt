@@ -1,5 +1,7 @@
 package br.com.contasalfa.feature
 
+import androidx.compose.ui.unit.dp
+
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilterChip
@@ -37,7 +39,7 @@ internal fun ScenarioAdvanceEditor(
         (partId == null || bill.parts.any { it.id == partId })) ScenarioAdvance(bill, date, partId)
         .takeIf { it.applies(reference) && taken.none(it::conflictsWith) } else null
     SectionCard {
-        Text("Antecipação simulada de fatura", style = MaterialTheme.typography.titleMedium)
+        FormLabel("Antecipação simulada de fatura", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
         if (eligible.isEmpty()) ArcanumEmptyMessage("Sem faturas elegíveis na referência salva.")
         eligible.forEach { item ->
             FilterChip(item.id == selected, { selected = item.id; partId = null },
@@ -56,7 +58,7 @@ internal fun ScenarioAdvanceEditor(
             }
             OutlinedTextField(dateText, { dateText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text("Pagar em (AAAA-MM-DD)") })
-            if (move == null) Text("Escolha um valor ainda não antecipado e uma data anterior ao vencimento em competência com margem conhecida.")
+            if (move == null) ReadingNote("Escolha um valor ainda não antecipado e uma data anterior ao vencimento em competência com margem conhecida.")
             else if (reference.competence(move.date) == reference.competence(bill.due)) {
                 ReadingNote("A data muda dentro da mesma competência. A margem mensal permanece igual.")
             } else {
@@ -64,14 +66,16 @@ internal fun ScenarioAdvanceEditor(
                 OverviewLine("Liberado no vencimento", monthLabel(reference.competence(bill.due)), formatMoney(move.cents))
             }
         }
-        Row {
-            ContextAction(enabled = !busy && move != null, onClick = {
+        androidx.compose.foundation.layout.Column(
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            SheetButton(enabled = !busy && move != null, onClick = {
                 move?.let { advance ->
                     onSave(ScenarioChange(reference.competence(advance.date), "Antecipação · ${advance.sourceTitle}", 0,
                         enabled = old?.enabled ?: true, advance = advance))
                 }
             }) { Text("Salvar antecipação") }
-            ContextAction(enabled = !busy, onClick = onClose) { Text("Cancelar") }
+            ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onClose) { Text("Cancelar") }
         }
     }
 }

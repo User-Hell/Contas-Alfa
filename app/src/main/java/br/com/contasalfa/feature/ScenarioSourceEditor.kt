@@ -58,7 +58,7 @@ internal fun ScenarioSourceEditor(
     val adjustment = if (selected != null && cents != null && validEnd && !overlaps)
         runCatching { ScenarioOfficialChange(selected, cents, following) }.getOrNull() else null
     SectionCard {
-        Text("Ajustar fonte oficial")
+        FormLabel("Ajustar fonte oficial", br.com.contasalfa.app.ArcanumLineIcons.Cash)
         ReadingNote("Ajuste uma fonte da referência congelada. Os valores oficiais permanecem no orçamento original.")
         Box {
             ContextAction(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
@@ -80,9 +80,9 @@ internal fun ScenarioSourceEditor(
         }
         if (choices.isEmpty()) ArcanumEmptyMessage("Nenhuma previsão disponível nesta referência.")
         selected?.let {
-            Text("Valor na referência · ${formatMoney(it.cents)}")
-            if (it.minimumCents > 0) Text("Mínimo nesta ocorrência · ${formatMoney(it.minimumCents)}")
-            if (it.maximumCents < MAX_AMOUNT_CENTS) Text("Teto na referência · ${formatMoney(it.maximumCents)}")
+            AmountLine("Valor na referência", formatMoney(it.cents), strong = true)
+            if (it.minimumCents > 0) AmountLine("Mínimo nesta ocorrência", formatMoney(it.minimumCents))
+            if (it.maximumCents < MAX_AMOUNT_CENTS) AmountLine("Teto na referência", formatMoney(it.maximumCents))
             if (it.type == ScenarioSourceType.RESERVE_DRAW) {
                 Text("Esta retirada hipotética usa apenas o saldo da Reserva capturado na referência.")
             }
@@ -97,19 +97,21 @@ internal fun ScenarioSourceEditor(
             OutlinedTextField(end, { end = it.take(7) }, Modifier.fillMaxWidth(),
                 label = { Text("Até (AAAA-MM) · opcional") }, singleLine = true, enabled = !busy, isError = !validEnd)
             Text("${following.size + 1} ocorrência(s) da referência. Vazio inclui todas as ocorrências elegíveis futuras.")
-            if (overlaps) Text("Já há hipótese ativa sobre uma ocorrência nessa vigência.")
+            if (overlaps) ReadingNote("Já há hipótese ativa sobre uma ocorrência nessa vigência.", warning = true)
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
             label = { Text(if (selected?.type?.isAdditionalFunding == true) "Valor hipotético" else "Novo valor em aberto") },
             singleLine = true, enabled = !busy)
-        Row {
-            ContextAction(enabled = !busy && adjustment != null, onClick = {
+        androidx.compose.foundation.layout.Column(
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            SheetButton(enabled = !busy && adjustment != null, onClick = {
                 val valid = checkNotNull(adjustment)
                 val source = valid.source
                 save(ScenarioChange(source.month, source.title, 0, lastMonth = if (hasDuration) last else source.month,
                     enabled = previous?.enabled ?: true, officialChange = valid))
             }) { Text("Salvar hipótese") }
-            ContextAction(enabled = !busy, onClick = close) { Text("Cancelar") }
+            ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = close) { Text("Cancelar") }
         }
     }
 }
