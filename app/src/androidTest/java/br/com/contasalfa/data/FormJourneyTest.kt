@@ -151,7 +151,9 @@ class FormJourneyTest {
             .performScrollTo().assertIsDisplayed().performClick()
         tap("Pular")
         scene("item04", "Qual é a prioridade?")
-        node(hasContentDescription("Voltar")).performClick()
+        node(hasContentDescription("Voltar") and hasAnyAncestor(hasTestTag("registration-form")))
+            .assertIsDisplayed().performClick()
+        node(hasText("Em qual coleção fica?")).assertIsDisplayed()
         val group = VisualScene.keys[2]
         select(group)
         node(hasTestTag("registration-choice-$group")).assertIsSelected().assert(hasText("Casa"))
