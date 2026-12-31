@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 
 internal enum class RegistrationInput { Text, Choice, Money, Day, Quantity }
 
-internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null, val level: Int? = null)
+internal data class RegistrationChoice(val value: String, val label: String, val icon: ImageVector? = null, val tint: Color? = null, val level: Int? = null, val detail: String? = null)
 
 internal data class RegistrationStep(
     val label: String,
@@ -72,6 +72,8 @@ internal data class RegistrationStep(
     val displayValue: ((String) -> String)? = null,
     val autoAdvance: Boolean = true,
     val choiceAction: (@Composable ((String) -> Unit) -> Unit)? = null,
+    val shortChoices: Boolean = false,
+    val invalidMessage: String? = null,
     val placeholder: String? = null,
     val textLines: Int = 1,
     val keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
@@ -307,7 +309,13 @@ internal fun RegistrationWizard(
                                                 }
                                             },
                                         )
-                                        if (multi || values[index].length >= step.length * 4 / 5) {
+                                        if (step.invalidMessage != null && values[index].isNotBlank() &&
+                                            (!focused || values[index].length >= step.length) && !step.answered(values[index])) {
+                                            Text(step.invalidMessage, Modifier.padding(top = 6.dp).semantics {
+                                                liveRegion = LiveRegionMode.Polite
+                                            }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        if (multi || (step.length > 12 && values[index].length >= step.length * 4 / 5)) {
                                             Text("${values[index].length} / ${step.length}",
                                                 Modifier.fillMaxWidth().padding(top = 6.dp),
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
@@ -315,7 +323,7 @@ internal fun RegistrationWizard(
                                                 color = if (values[index].length == step.length) accent else WizardMuted)
                                         }
                                     }
-                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, select = { value ->
+                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, step.shortChoices, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
                                         if (!step.swatches && step.autoAdvance) pending = scope.launch { delay(choiceDelayMillis); next(index) }
@@ -407,10 +415,35 @@ internal fun RegistrationWizard(
 
 @Composable
 private fun RegistrationChoices(
-    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, swatches: Boolean, select: (String) -> Unit, clear: () -> Unit,
+    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, swatches: Boolean, shortChoices: Boolean, select: (String) -> Unit, clear: () -> Unit,
 ) {
     Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (swatches) {
+        if (shortChoices) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = ((maxWidth + 8.dp) / (if (compactTextSpace()) 108.dp else 88.dp)).toInt().coerceIn(1, 3)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.chunked(columns).forEach { group ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            group.forEach { option ->
+                                val active = current == option.value
+                                Surface(onClick = { select(option.value) },
+                                    modifier = Modifier.weight(1f).testTag("registration-choice-${option.value}")
+                                        .semantics { selected = active },
+                                    color = if (active) accent else WizardSurface,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, if (active) accent else WizardField)) {
+                                    Box(Modifier.heightIn(min = 54.dp).padding(8.dp), contentAlignment = Alignment.Center) {
+                                        Text(option.label, style = MaterialTheme.typography.titleSmall,
+                                            color = if (active) readableOn(accent) else WizardText)
+                                    }
+                                }
+                            }
+                            repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        } else if (swatches) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val span = ((maxWidth + 8.dp) / 60.dp).toInt().coerceAtLeast(1)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -498,7 +531,10 @@ private fun RegistrationChoices(
                             option.icon?.let { br.com.contasalfa.app.ArcanumGlassIcon(it, 32.dp, accent = tint) }
                         }
                     }
-                    Text(option.label, Modifier.weight(1f), color = WizardText, fontSize = 14.sp)
+                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(option.label, color = WizardText, style = MaterialTheme.typography.titleSmall)
+                        option.detail?.let { Text(it, color = WizardMuted, style = MaterialTheme.typography.bodySmall) }
+                    }
                     val mark = RoundedCornerShape(50)
                     Surface(Modifier.size(24.dp), color = if (marked) accent else Color.Transparent, shape = mark,
                         border = BorderStroke(2.dp, if (marked) accent else MaterialTheme.colorScheme.outline)) {
@@ -567,11 +603,12 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                             }
                         }
                     }
-                    Surface(onClick = { change((quantity?.plus(delta) ?: step.range.first).coerceIn(step.range).toString()) },
+                    val enabled = if (quantity == null) delta > 0 else quantity + delta in step.range
+                    Surface(enabled = enabled, onClick = { change((quantity?.plus(delta) ?: step.range.first).coerceIn(step.range).toString()) },
                         shape = RoundedCornerShape(16.dp), color = WizardField, modifier = Modifier.size(50.dp)) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(if (delta < 0) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus,
-                                if (delta < 0) "Diminuir" else "Aumentar", Modifier.size(24.dp), tint = WizardText)
+                                if (delta < 0) "Diminuir" else "Aumentar", Modifier.size(24.dp), tint = if (enabled) WizardText else WizardMuted.copy(alpha = .48f))
                         }
                     }
                 }

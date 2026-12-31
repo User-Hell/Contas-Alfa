@@ -30,6 +30,7 @@ internal fun TransactionRegistration(
     val limits by remember(model, referenceMonth) { model.categoryLimits(referenceMonth) }.collectAsStateWithLifecycle(emptyList())
     val ledger by remember(model, referenceMonth) { model.monthLedger(referenceMonth) }.collectAsStateWithLifecycle(null)
     val today = br.com.contasalfa.DemoEnvironment.today()
+    val dayLabel = java.time.format.DateTimeFormatter.ofPattern("EEE, dd/MM", java.util.Locale.forLanguageTag("pt-BR"))
     val rules by model.registrationRules.collectAsStateWithLifecycle(br.com.contasalfa.data.RegistrationRules())
     val weekTransactions by remember(model, today) { model.registrationWeek(today) }.collectAsStateWithLifecycle(emptyList())
     var transactionId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -47,11 +48,11 @@ internal fun TransactionRegistration(
         return
     }
     val steps = if (isDedicated) listOf(
-        RegistrationStep("Nome", "Qual é a compra?"),
+        RegistrationStep("Nome", "Qual é a compra?", placeholder = "Ex.: passagem de ônibus"),
         RegistrationStep("Valor total", "Qual foi o valor total?", RegistrationInput.Money),
         RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
             options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) }),
-        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions),
+        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions),
         RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[3] == "other" }),
     ) else listOf(
@@ -69,8 +70,11 @@ internal fun TransactionRegistration(
                     style?.color?.let { androidx.compose.ui.graphics.Color(it or 0xff000000.toInt()) })
             }),
         RegistrationStep("Data", "Quando foi?", RegistrationInput.Choice,
-            options = listOf(RegistrationChoice("today", "Hoje"), RegistrationChoice("yesterday", "Ontem"), RegistrationChoice("other", "Outra data"))),
-        RegistrationStep("Outra data", "Qual foi a data?", hint = "DD/MM/AAAA", length = 10,
+            options = listOf(RegistrationChoice("today", "Hoje", detail = today.format(dayLabel)),
+                RegistrationChoice("yesterday", "Ontem", detail = today.minusDays(1).format(dayLabel)),
+                RegistrationChoice("other", "Outra data", ArcanumLineIcons.Calendar))),
+        RegistrationStep("Outra data", "Qual foi a data?", placeholder = "DD/MM/AAAA", length = 10,
+            invalidMessage = "Confira o dia, o mês e o ano. Use DD/MM/AAAA.",
             validate = { parseRegistrationDate(it) != null }, visible = { it[3] == "other" }),
         RegistrationStep("Pagamento", "Como você pagou?", RegistrationInput.Choice,
             options = listOf(RegistrationChoice("pix", "Pix", ArcanumLineIcons.Swap), RegistrationChoice(credit, "Cartão", ArcanumLineIcons.Card)),
@@ -79,11 +83,11 @@ internal fun TransactionRegistration(
             hint = if (cards.isEmpty()) "Cadastre um cartão para usar esta forma de pagamento." else null,
             options = cards.map { RegistrationChoice(it.id, it.name, ArcanumLineIcons.Card) },
             visible = { it[0] == expense && it[5] == credit }),
-        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, options = parcelOptions,
+        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions,
             visible = { it[0] == expense && it[5] == credit }),
         RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[0] == expense && it[5] == credit && it[7] == "other" }),
-        RegistrationStep("Nome", "Quer dar um nome?", optional = true, hint = "Opcional"),
+        RegistrationStep("Nome", "Quer dar um nome?", optional = true, hint = "Opcional", placeholder = "Como identificar no extrato?"),
     )
     fun date(values: List<String>) = if (isDedicated) today else when (values[3]) {
         "today" -> today
