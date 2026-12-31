@@ -24,7 +24,7 @@ class FormJourneyTest {
     private fun select(value: String) = node(hasTestTag("registration-choice-$value"))
         .performScrollTo().assertIsDisplayed().performClick()
     private fun input(value: String) {
-        node(hasSetTextAction()).performTextReplacement(value)
+        node(hasSetTextAction() and hasAnyAncestor(hasTestTag("registration-form"))).performTextReplacement(value)
         ui.waitForIdle()
     }
     private fun scene(key: String, title: String) {
@@ -105,6 +105,7 @@ class FormJourneyTest {
         scene("item01", "O que você quer comprar?")
         node(hasText("Continuar")).assertIsNotEnabled()
         input("Luminária articulada")
+        node(hasText("Continuar")).assertIsEnabled()
         tap("Continuar")
         scene("item02", "Quanto custa?")
         input("125,90")

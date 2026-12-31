@@ -152,7 +152,7 @@ internal fun RegistrationWizard(
         }
     }
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Surface(Modifier.fillMaxSize(), color = WizardBackground, contentColor = WizardText) {
+        Surface(Modifier.fillMaxSize().testTag("registration-form"), color = WizardBackground, contentColor = WizardText) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                 LocalDemoExit.current?.let { DemoBanner(it, statusInset = false) }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),

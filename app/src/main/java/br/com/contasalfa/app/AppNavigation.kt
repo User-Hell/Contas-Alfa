@@ -143,9 +143,14 @@ internal fun AppBottomBar(active: AppTab, options: NavigationOptions, preview: B
                         Icon(tab.icon, null, Modifier.size(20.dp),
                             tint = if (selected) readableOn(activeFill) else tint)
                     }
-                    if (options.labels) Text(if(narrow && tab==AppTab.SHOPPING)"Lista" else tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
+                    if (options.labels) Text(if (narrow) when (tab) {
+                        AppTab.SHOPPING -> "Lista"
+                        AppTab.PLANNING -> "Plano"
+                        AppTab.ANALYSIS -> "Dados"
+                        else -> tab.label
+                    } else tab.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = tint,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        fontSize = 11.sp, letterSpacing = 0.sp, maxLines = if (narrow) 2 else 1,
+                        fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontWeight = FontWeight(if (selected) 600 else 500))
                 }
