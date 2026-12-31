@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.readableRoleColor
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,6 +72,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: MonthlyBudget, month: YearMonth, financialMonthStart: Int, emergencyOnly: Boolean = false,
     essentialSources: List<br.com.contasalfa.finance.EssentialFixedSource> = emptyList(),
@@ -270,8 +272,10 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Restante" to summary.remaining, "Líquido no mês" to net).forEachIndexed { index, pair ->
-                    MetricGroup { slot ->
-                        Text(pair.first, modifier = slot, color = palette.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(pair.first, modifier = Modifier.padding(end = 8.dp), color = palette.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium)
                         Text(formatMoney(pair.second), style = MaterialTheme.typography.titleSmall,
                             color = if (index == 1 && pair.second > 0) income else palette.onSurface)
                     }
@@ -283,26 +287,23 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 activeGoals.forEachIndexed { goalIndex, goal ->
                     val progress = limitUsageRatio(goal.savedCents, goal.account.targetCents).coerceIn(0f, 1f)
                     val colors = MaterialTheme.colorScheme
-                    Column(Modifier.width(92.dp).selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
-                        selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
-                    }), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(20.dp))
-                            .background(colors.surfaceVariant)
-                            .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, RoundedCornerShape(20.dp)) else Modifier),
-                            contentAlignment = Alignment.Center) {
-                            val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
-                                androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
-                            if (progress > 0f) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(progress)
-                                .background(Brush.verticalGradient(listOf(fill.copy(alpha = .95f), fill.copy(alpha = .45f))))) {
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(fill))
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ReferenceItemGlyph(goal.account.name, Modifier.size(24.dp), fill)
-                                Text("${kotlin.math.round(progress * 100).toInt()}%", color = colors.onSurface,
-                                    style = MaterialTheme.typography.titleMedium)
-                            }
+                    val fill = roleColor(ColorRole.GOAL, listOf(androidx.compose.ui.graphics.Color(0xFFAABEFF),
+                        androidx.compose.ui.graphics.Color(0xFF79C9AD), androidx.compose.ui.graphics.Color(0xFFE7B0D5))[goalIndex % 3])
+                    val shape = RoundedCornerShape(16.dp)
+                    Column(Modifier.width(148.dp).clip(shape).background(colors.surfaceContainerHigh)
+                        .then(if (goal == selectedGoal) Modifier.border(2.dp, colors.primary, shape) else Modifier)
+                        .selectable(selected = goal == selectedGoal, role = Role.RadioButton, onClick = {
+                            selectedGoalId = goal.account.id.takeUnless { it == selectedGoalId }
+                        }).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ReferenceItemGlyph(goal.account.name, Modifier.size(24.dp), readableRoleColor(fill, colors.surfaceContainerHigh))
+                            Text("${kotlin.math.round(progress * 100).toInt()}%", Modifier.weight(1f),
+                                color = colors.onSurface, style = MaterialTheme.typography.titleSmall)
                         }
-                        Text(goal.account.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+                        LinearProgressIndicator(progress = { progress }, color = readableRoleColor(fill, colors.surfaceContainerHigh),
+                            trackColor = colors.outlineVariant, modifier = Modifier.fillMaxWidth().height(6.dp))
+                        Text(goal.account.name, minLines = 2, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

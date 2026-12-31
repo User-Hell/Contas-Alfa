@@ -104,8 +104,8 @@ internal fun ObligationPaymentSheet(
                 focus.clearFocus()
             }
             SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
-            AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
-                modifier = Modifier.fillMaxWidth(), enabled = !busy && !editingPayment, singleLine = true)
+            if (!editingPayment) AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
             if (paymentDate.isNotEmpty() && (date == null || date > today)) {
                 ReadingNote(if (date == null) "Confira a data no formato DD/MM/AAAA." else "Use hoje ou uma data anterior.", warning = true)
             }
