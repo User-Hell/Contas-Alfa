@@ -51,6 +51,10 @@ internal fun ObligationPaymentSheet(
     val suggested = if (remainingCents > 0 && !variableAmount) moneyInput(remainingCents) else ""
     var amountText by rememberSaveable { mutableStateOf(suggested) }
     var paymentNote by rememberSaveable { mutableStateOf("") }
+    var previousAmount by rememberSaveable { mutableStateOf("") }
+    var previousDate by rememberSaveable { mutableStateOf("") }
+    var previousNote by rememberSaveable { mutableStateOf("") }
+    var previousSettlement by rememberSaveable { mutableStateOf(true) }
     var plannedText by rememberSaveable { mutableStateOf(moneyInput(plannedCents)) }
     val today = br.com.contasalfa.DemoEnvironment.today()
     var paymentDate by rememberSaveable { mutableStateOf(today.format(transactionDateFormat)) }
@@ -89,7 +93,11 @@ internal fun ObligationPaymentSheet(
             ruleNote?.let { ReadingNote(it) }
         }
         if (!cancelOccurrence && !editing && (!settled || editingPayment)) {
-            if (editingPayment) FormLabel("Movimento de $paymentDate", br.com.contasalfa.app.ArcanumLineIcons.Edit)
+            if (editingPayment) payments.firstOrNull { it.date == date }?.let { original ->
+                MovementPanel("Movimento de $paymentDate", br.com.contasalfa.app.ArcanumLineIcons.Edit,
+                    listOf("Registrado" to formatMoney(original.cents)),
+                    "Novo valor" to (amount?.let(::formatMoney) ?: "A definir"))
+            }
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
             AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1, enabled = !busy) {
                 closeObligation = it == 0
@@ -147,20 +155,38 @@ internal fun ObligationPaymentSheet(
                     OverviewLine("Previsto em aberto até dezembro", "", formatMoney(future))
                 }
             }
+            if (payments.isNotEmpty()) FormLabel("Movimentos registrados", calendar)
             payments.sortedByDescending { it.date }.forEach { payment ->
                 val label = payment.date.format(transactionDateFormat)
-                OverviewLine(label, if (payment.settled) "Quitação" else "Parcial", formatMoney(payment.cents))
-                payment.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                ContextAction(onClick = {
-                    paymentNote = payment.note.orEmpty()
-                    editingPayment = true
-                    paymentDate = label
-                    amountText = moneyInput(payment.cents)
-                    closeObligation = payment.settled
-                }, enabled = !busy) { Text("Editar movimento de $label") }
-                onReverse?.let { reverse ->
-                    ContextAction(onClick = { reverse(payment.date) }, enabled = !busy) {
-                        Text("Estornar movimento de $label")
+                val palette = MaterialTheme.colorScheme
+                androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth(),
+                    color = palette.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.onSurfaceVariant)
+                        Text(formatMoney(payment.cents), style = MaterialTheme.typography.titleMedium)
+                        Text(if (payment.settled) "Quitação" else "Parcial",
+                            style = MaterialTheme.typography.labelMedium, color = palette.primary)
+                        payment.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant) }
+                        androidx.compose.material3.HorizontalDivider(color = palette.outlineVariant)
+                        ArcanumActionRow("Editar movimento de $label", {
+                            previousAmount = amountText
+                            previousNote = paymentNote
+                            previousDate = paymentDate
+                            previousSettlement = closeObligation
+                            paymentNote = payment.note.orEmpty()
+                            editingPayment = true
+                            paymentDate = label
+                            amountText = moneyInput(payment.cents)
+                            closeObligation = payment.settled
+                        }, enabled = !busy)
+                        onReverse?.let { reverse ->
+                            ContextAction(onClick = { reverse(payment.date) }, enabled = !busy,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = palette.errorContainer, contentColor = palette.onErrorContainer)) {
+                                Text("Estornar movimento de $label", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }
@@ -195,10 +221,10 @@ internal fun ObligationPaymentSheet(
             editing -> editing = false
             editingPayment -> {
                 editingPayment = false
-                paymentDate = today.format(transactionDateFormat)
-                amountText = suggested
-                paymentNote = ""
-                closeObligation = true
+                paymentDate = previousDate
+                amountText = previousAmount
+                paymentNote = previousNote
+                closeObligation = previousSettlement
             }
             else -> onClose()
         } }, enabled = !busy) { Text("Voltar") }
