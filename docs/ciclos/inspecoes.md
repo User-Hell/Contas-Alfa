@@ -27,3 +27,13 @@ Retomada — conferir bills e payment-kind de b0e3f51, validar quitação e tent
 52982972632 • 6ad6a12 • Sucesso. Inspeção de goal-summary, goal-picker, goal-choice, goal-excess, goal-review, goal-receipt, agenda, duplicate, edit-payment e settled em 320×720 a 1,3. Quitação de 780 confirmada com valor e desfazer no repositório. A edição do movimento de 25,90 devolveu o rascunho de 12 após Voltar sem alterar pagamentos. O ensaio de edição foi no cartão, não na recorrência. A data fixa duplicada no campo inativo e a legibilidade das metas motivaram 209d4e5. O teste de repetição não validou troca de cartão.
 
 Inventário ampliado para separar as confirmações de trava e reabertura, antes ausentes. Próxima conferência em invoiceDecisions, incluindo early, bank, adjust, lock e reopen. Inspecionar também goal-summary e edit-payment após 209d4e5. Em seguida exercitar troca de cartão no histórico, edição da recorrência em fixed-center/p06, cancelamento e encerramento de parcelas, arquivo da meta e pendências de Compras sem preço e Frequentes vazio.
+
+### 53039601970 • Dados e compras
+
+Em 320 dp e fonte 1,3, as duas sequências de redefinição identificam o alcance no primeiro passo e distinguem o comando destrutivo no segundo. Conferi também cache, preferências e diagnóstico. O teste cancelou as sequências e comparou os lançamentos, sem executar exclusão. A captura de compras exibe duas marcas de seleção e o resumo aplicado no estado vazio. As composições de backup e armazenamento mostram os agrupamentos previstos. Retenção, histórico preenchido e importação ainda precisam de evidência própria.
+
+### 53040280212 • Preferências, lembretes, formulários e orçamento
+
+Os recortes compactos confirmam a recuperação da busca, o período mensal, o horário separado e as linhas de vencimentos. O teclado deixa o cancelamento acessível no aviso padrão. No individual, o atalho de sete dias para 18/12 indica 11/12. No cadastro de compras, o nome substitui o preço ausente e o recibo apresenta destino e valor. Em Frequentes vi somente o conjunto preenchido. Na composição de Limites conferi a categoria excedida e a visão geral. Em Projeção vi a série de três meses positiva, sem testar lacunas ou valores negativos. A captura da Home não chega aos vencimentos. O seletor de ícones e o da agenda revelaram fundos visualmente idênticos, corrigidos após esta execução.
+
+Próximo bloco: verificar os três editores de ordem e a seleção em Ajustes, depois abrir os fluxos de copiar/remover limites e editar premissas com dados sintéticos, incluindo cancelamento e retorno.

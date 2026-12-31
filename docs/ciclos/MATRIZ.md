@@ -1,7 +1,7 @@
 |ID|Unidade|Implementadas|Verificadas|Próxima aberta|
 |---|---|---:|---:|---:|
-|acquisition-history|Compras anteriores|1/15|0/15|1|
-|backup-settings|Backup|1/15|0/15|1|
+|acquisition-history|Compras anteriores|1/15|1/15|2|
+|backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
 |chart-preview|Gráficos|0/15|0/15|1|
@@ -20,22 +20,22 @@
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
 |monthly-overview|Visão mensal|0/15|0/15|1|
 |navigation-settings|Navegação|1/15|0/15|1|
-|planning-limits|Limites|1/15|0/15|1|
+|planning-limits|Limites|1/15|1/15|2|
 |planning-records|Registros do plano|0/15|0/15|1|
 |planning|Planejar|0/15|0/15|1|
 |registration-category|Nova categoria · Nome|1/15|0/15|1|
-|settings|Ajustes|1/15|0/15|1|
+|settings|Ajustes|1/15|1/15|2|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
-|storage-settings|Armazenamento|1/15|0/15|1|
-|tool-due|Vencimentos|1/15|0/15|1|
-|tool-frequent|Frequentes|1/15|0/15|1|
+|storage-settings|Armazenamento|1/15|1/15|2|
+|tool-due|Vencimentos|1/15|1/15|2|
+|tool-frequent|Frequentes|1/15|1/15|2|
 |tool-plan|Alertas do plano|1/15|1/15|2|
-|tool-projection|Projeção|1/15|0/15|1|
+|tool-projection|Projeção|1/15|1/15|2|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|2/15|2/15|3|
 |home/01|Editor Bento|1/15|0/15|1|
 |home/02|Editor de módulos|1/15|0/15|1|
-|transactions/01|Novo lançamento · Tipo|2/15|1/15|2|
+|transactions/01|Novo lançamento · Tipo|2/15|2/15|3|
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|1/15|0/15|1|
 |transactions/04|Filtros do extrato|1/15|1/15|2|
@@ -91,7 +91,7 @@
 |settings/03|Preferências gerais|0/15|0/15|1|
 |settings/04|Central do Kyu|1/15|0/15|1|
 |settings/05|Layout da Home|1/15|0/15|1|
-|settings/06|Notificações|1/15|0/15|1|
+|settings/06|Notificações|1/15|1/15|2|
 |tool-projection/01|Premissas de projeção|1/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
 |transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
@@ -135,8 +135,8 @@
 |lists/02/e09|Novo item · Link|1/15|1/15|2|
 |lists/02/e10|Novo item · Notas|1/15|1/15|2|
 |lists/02/e11|Novo item · Foto|2/15|2/15|3|
-|lists/02/e12|Novo item · Revisão|2/15|1/15|2|
-|lists/02/e13|Novo item · Confirmação de sucesso|1/15|0/15|1|
+|lists/02/e12|Novo item · Revisão|2/15|2/15|3|
+|lists/02/e13|Novo item · Confirmação de sucesso|1/15|1/15|2|
 |financial-goals/01/e02|Nova meta · Valor|0/15|0/15|1|
 |financial-goals/01/e03|Nova meta · Prazo|0/15|0/15|1|
 |financial-goals/01/e04|Nova meta · Revisão|0/15|0/15|1|
@@ -190,7 +190,7 @@
 |home/p01|Seletor de layout|0/15|0/15|1|
 |home/p02|Configurar apresentação de limite|0/15|0/15|1|
 |home/p03|Disponibilidade para gastar|0/15|0/15|1|
-|acquisition-history/p01|Filtros de aquisição|1/15|0/15|1|
+|acquisition-history/p01|Filtros de aquisição|1/15|1/15|2|
 |calendar/p01|Filtros|0/15|0/15|1|
 |calendar/p02|Referência de abertura|0/15|0/15|1|
 |cards/p01|Confirmar valor|1/15|1/15|2|
@@ -259,23 +259,23 @@
 |general-simulator/p04|Editar compra simulada|0/15|0/15|1|
 |general-simulator/p05|Editar antecipação|0/15|0/15|1|
 |general-simulator/p06|Editar fonte|0/15|0/15|1|
-|settings/p01|Agenda da Home|1/15|0/15|1|
-|settings/p02|Estilo dos ícones|1/15|0/15|1|
-|settings/p03|Mês financeiro|1/15|0/15|1|
+|settings/p01|Agenda da Home|2/15|1/15|2|
+|settings/p02|Estilo dos ícones|2/15|1/15|2|
+|settings/p03|Mês financeiro|1/15|1/15|2|
 |settings/p04|Relógio de notificações|0/15|0/15|1|
-|tool-due/p01|Antecedência|1/15|0/15|1|
-|tool-due/p02|Antecedência individual|1/15|0/15|1|
+|tool-due/p01|Antecedência|1/15|1/15|2|
+|tool-due/p02|Antecedência individual|1/15|1/15|2|
 |tool-projection/p01|Margens do corredor|1/15|0/15|1|
 |backup-settings/p01|Histórico de backup|1/15|0/15|1|
 |backup-settings/p02|Retenção automática|1/15|0/15|1|
 |backup-settings/p03|Restaurar backup|1/15|0/15|1|
-|storage-settings/p01|Limpar cache|1/15|0/15|1|
-|storage-settings/p02|Restaurar preferências|1/15|0/15|1|
-|storage-settings/p03|Apagar finanças e cenários|1/15|0/15|1|
-|storage-settings/p04|Confirmar apagar finanças|1/15|0/15|1|
-|storage-settings/p05|Redefinir dados locais|1/15|0/15|1|
-|storage-settings/p06|Confirmar redefinição local|1/15|0/15|1|
-|storage-settings/p07|Diagnóstico local|1/15|0/15|1|
+|storage-settings/p01|Limpar cache|1/15|1/15|2|
+|storage-settings/p02|Restaurar preferências|1/15|1/15|2|
+|storage-settings/p03|Apagar finanças e cenários|1/15|1/15|2|
+|storage-settings/p04|Confirmar apagar finanças|1/15|1/15|2|
+|storage-settings/p05|Redefinir dados locais|1/15|1/15|2|
+|storage-settings/p06|Confirmar redefinição local|1/15|1/15|2|
+|storage-settings/p07|Diagnóstico local|1/15|1/15|2|
 |kyu-expression/p01|Adicionar fala|0/15|0/15|1|
 |kyu-expression/p02|Editar fala|1/15|0/15|1|
 |kyu-expression/p03|Trocar de expressão|0/15|0/15|1|
