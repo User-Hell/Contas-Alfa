@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -71,6 +72,9 @@ internal data class RegistrationStep(
     val displayValue: ((String) -> String)? = null,
     val autoAdvance: Boolean = true,
     val choiceAction: (@Composable ((String) -> Unit) -> Unit)? = null,
+    val placeholder: String? = null,
+    val textLines: Int = 1,
+    val keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
     val customContent: (@Composable (String, (String) -> Unit) -> Unit)? = null,
 ) {
     fun answered(value: String) = when (input) {
@@ -274,8 +278,13 @@ internal fun RegistrationWizard(
                                     RegistrationInput.Text -> if (step.customContent != null) {
                                         step.customContent.invoke(values[index]) { set(index, it) }
                                     } else {
-                                        BasicTextField(values[index], { set(index, it.take(step.length)) }, singleLine = true,
-                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                        var focused by remember(index) { mutableStateOf(false) }
+                                        val multi = step.textLines > 1
+                                        BasicTextField(values[index], { set(index, it.take(step.length)) },
+                                            singleLine = !multi, maxLines = step.textLines,
+                                            enabled = !busy,
+                                            keyboardOptions = KeyboardOptions(keyboardType = step.keyboard,
+                                                imeAction = if (multi) ImeAction.Default else ImeAction.Done),
                                             keyboardActions = KeyboardActions(onDone = {
                                                 if (!busy && (step.optional || step.answered(values[index]))) {
                                                     focus.clearFocus()
@@ -284,20 +293,27 @@ internal fun RegistrationWizard(
                                             }),
                                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = WizardText),
                                             cursorBrush = SolidColor(accent),
-                                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).semantics { contentDescription = step.label },
+                                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = step.label },
                                             decorationBox = { input ->
                                                 Surface(shape = RoundedCornerShape(18.dp), color = WizardSurface,
-                                                    border = BorderStroke(1.dp, WizardField)) {
-                                                    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                                    border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) accent else WizardField)) {
+                                                    Box(Modifier.fillMaxWidth().heightIn(min = if (multi) 116.dp else 56.dp)
                                                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                                                        contentAlignment = Alignment.CenterStart) {
-                                                        if (values[index].isBlank()) Text("Digite aqui", color = WizardMuted,
+                                                        contentAlignment = if (multi) Alignment.TopStart else Alignment.CenterStart) {
+                                                        if (values[index].isEmpty()) Text(step.placeholder ?: "Digite aqui", color = WizardMuted,
                                                             style = MaterialTheme.typography.bodyLarge)
                                                         input()
                                                     }
                                                 }
                                             },
                                         )
+                                        if (multi || values[index].length >= step.length * 4 / 5) {
+                                            Text("${values[index].length} / ${step.length}",
+                                                Modifier.fillMaxWidth().padding(top = 6.dp),
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (values[index].length == step.length) accent else WizardMuted)
+                                        }
                                     }
                                     RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, select = { value ->
                                         pending?.cancel()

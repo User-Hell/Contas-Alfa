@@ -613,8 +613,9 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             tint = { itemTint },
             choiceDelayMillis = 1_200L,
             steps = listOf(
-                RegistrationStep("Nome", "O que você quer comprar?"),
-                RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money, optional = true),
+                RegistrationStep("Nome", "O que você quer comprar?", placeholder = "Ex.: luminária de mesa"),
+                RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money, optional = true,
+                    hint = "Ainda sem preço? Pule e informe o valor quando souber."),
                 RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
                     hint = "Escolha uma coleção existente ou crie uma aqui.",
                     optional = true, autoAdvance = false,
@@ -625,9 +626,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                         if (creating) {
                             OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(),
                                 label = { Text("Nome da coleção") }, singleLine = true, enabled = !busy)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RegistrationAction("Cancelar", Modifier.weight(1f), !busy) { creating = false }
-                                RegistrationAction("Criar e selecionar", Modifier.weight(1f), !busy && name.isNotBlank()) {
+                            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                RegistrationAction("Criar e selecionar", Modifier.fillMaxWidth(), !busy && name.isNotBlank()) {
                                     val id = java.util.UUID.randomUUID().toString()
                                     update({
                                         select(id)
@@ -635,20 +635,29 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                         name = ""
                                     }) { repository.saveCollection(id, name) }
                                 }
+                                ContextAction({ creating = false }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Cancelar") }
                             }
                         } else RegistrationAction("Nova coleção", Modifier.fillMaxWidth(), !busy) { creating = true }
                     }),
                 RegistrationStep("Prioridade", "Qual é a prioridade?", RegistrationInput.Choice,
                     options = ListPriority.entries.map { RegistrationChoice(it.name, it.label) }),
                 RegistrationStep("Tipo", "Em qual lista fica?", RegistrationInput.Choice,
-                    options = ListKind.entries.map { RegistrationChoice(it.name, it.label) }),
+                    options = ListKind.entries.map { RegistrationChoice(it.name, it.label,
+                        if (it == ListKind.SHOPPING) br.com.contasalfa.app.ArcanumLineIcons.Cart
+                        else br.com.contasalfa.app.ArcanumLineIcons.Target) }),
                 RegistrationStep("Status", "Em que etapa está?", RegistrationInput.Choice,
                     hint = "Com preço informado, Comprado abre a revisão da aquisição.",
-                    options = ListStatus.entries.map { RegistrationChoice(it.name, it.label) }),
-                RegistrationStep("Categoria", "Qual é a categoria?", optional = true),
-                RegistrationStep("Loja", "Em qual loja ou plataforma?", optional = true),
-                RegistrationStep("Link", "Qual é o link do produto?", optional = true, length = 2048),
-                RegistrationStep("Notas", "Quer acrescentar alguma nota?", optional = true, length = 500),
+                    options = ListStatus.entries.map { RegistrationChoice(it.name, it.label, when (it) {
+                        ListStatus.OPEN -> br.com.contasalfa.app.ArcanumLineIcons.List
+                        ListStatus.CART -> br.com.contasalfa.app.ArcanumLineIcons.Cart
+                        ListStatus.BOUGHT -> br.com.contasalfa.app.ArcanumLineIcons.Check
+                    }) }),
+                RegistrationStep("Categoria", "Qual é a categoria?", placeholder = "Ex.: iluminação", optional = true),
+                RegistrationStep("Loja", "Em qual loja ou plataforma?", placeholder = "Nome da loja ou do site", optional = true),
+                RegistrationStep("Link", "Qual é o link do produto?", placeholder = "https://",
+                    keyboard = androidx.compose.ui.text.input.KeyboardType.Uri, optional = true, length = 2048),
+                RegistrationStep("Notas", "Quer acrescentar alguma nota?", textLines = 5,
+                    placeholder = "Medidas, modelo ou detalhes para lembrar", optional = true, length = 500),
                 RegistrationStep("Foto", "Quer adicionar uma foto?", optional = true,
                     displayValue = { if (it.isBlank()) "" else "Foto selecionada" },
                     customContent = { selected, set ->
