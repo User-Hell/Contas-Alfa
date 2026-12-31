@@ -226,3 +226,6 @@ tool-projection|1|implementada|Três barras ocupavam apenas metade do painel e r
 tool-projection/01|1|implementada|Premissas só revelavam efeito após aplicar|Comparar margem original e simulada durante a edição usando a função de domínio existente|a7a14aa|
 tool-projection/p01|1|implementada|Hipóteses de economia e imprevisto sem sentido visual ou motivo para bloqueio|Separar cenários, teclado decimal, moeda e erro de entrada em cada margem|a7a14aa|
 lists/02/e13|1|implementada|Recibo do item não dizia em qual lista ou etapa foi salvo|Exibir destino, etapa e preço ou ausência de preço junto do nome|a7a14aa|
+home/01|1|implementada|Meia largura e controles soltos no editor e estilos de limite sem distinção gráfica|Agrupar setas, diferenciar remoção e ilustrar anéis, barras, segmentos e compacto tanto nas opções quanto na prévia|f822db5|
+home/02|1|implementada|Comandos em trilho horizontal ocultavam densidade e visibilidade|Identificar posição de cada módulo, organizar setas e visibilidade na mesma linha e expor espaçamento abaixo|f822db5|
+navigation-settings|1|implementada|Setas de texto mudavam de posição e só a chave alterava os nomes|Identificar destinos por ícone e manter controle de ordem estável e linha de nomes acionável|f822db5|

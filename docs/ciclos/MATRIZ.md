@@ -19,7 +19,7 @@
 |lists|Compras|0/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
 |monthly-overview|Visão mensal|0/15|0/15|1|
-|navigation-settings|Navegação|0/15|0/15|1|
+|navigation-settings|Navegação|1/15|0/15|1|
 |planning-limits|Limites|1/15|0/15|1|
 |planning-records|Registros do plano|0/15|0/15|1|
 |planning|Planejar|0/15|0/15|1|
@@ -33,8 +33,8 @@
 |tool-projection|Projeção|1/15|0/15|1|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|2/15|2/15|3|
-|home/01|Editor Bento|0/15|0/15|1|
-|home/02|Editor de módulos|0/15|0/15|1|
+|home/01|Editor Bento|1/15|0/15|1|
+|home/02|Editor de módulos|1/15|0/15|1|
 |transactions/01|Novo lançamento · Tipo|2/15|1/15|2|
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|1/15|0/15|1|
