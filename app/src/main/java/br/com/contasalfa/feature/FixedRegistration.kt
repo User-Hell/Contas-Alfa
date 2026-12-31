@@ -32,11 +32,16 @@ internal fun FixedRegistration(
     val day = RegistrationStep(if (income) "Dia" else "Vencimento",
         if (income) "Recebe em que dia?" else "Vence em que dia?", RegistrationInput.Day, range = 1..31)
     val steps = mutableListOf(
-        RegistrationStep("Nome", when { income -> "Qual receita?"; subscription -> "Qual assinatura?"; else -> "Qual conta?" }),
+        RegistrationStep("Nome", when { income -> "Qual receita?"; subscription -> "Qual assinatura?"; else -> "Qual conta?" },
+            placeholder = when {
+                income -> "Ex.: salário"
+                subscription -> "Ex.: serviço de música"
+                else -> "Ex.: conta de luz"
+            }),
         RegistrationStep("Valor", if (income) "Quanto você recebe?" else "Qual é o valor?", RegistrationInput.Money),
     )
     if (subscription) steps += RegistrationStep("Cobrança", "Como ela é cobrada?", RegistrationInput.Choice,
-        options = listOf(RegistrationChoice("monthly", "Mensal"), RegistrationChoice("annual", "Anual")))
+        options = listOf(RegistrationChoice("monthly", "Mensal", icons.Calendar), RegistrationChoice("annual", "Anual", icons.Calendar)))
     steps += day
     steps += when {
         income -> RegistrationStep("Frequência", "Com que frequência?", RegistrationInput.Choice,

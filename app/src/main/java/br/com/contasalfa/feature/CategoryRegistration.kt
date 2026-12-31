@@ -17,7 +17,8 @@ internal fun CategoryRegistration(model: FinanceViewModel, close: () -> Unit) {
     RegistrationWizard(
         title = "Nova categoria",
         steps = listOf(
-            RegistrationStep("Nome", "Como se chama a categoria?", validate = { !isUncategorized(it.trim()) }),
+            RegistrationStep("Nome", "Como se chama a categoria?", placeholder = "Ex.: transporte",
+                invalidMessage = "Escolha um nome diferente de Sem categoria.", validate = { !isUncategorized(it.trim()) }),
             RegistrationStep("Ícone", "Escolha um ícone", RegistrationInput.Choice, iconGrid = true,
                 options = LimitIcon.entries.map { RegistrationChoice(it.name, it.label, ArcanumLineIcons.category(it)) }),
             RegistrationStep("Cor", "Escolha uma cor", RegistrationInput.Choice, swatches = true,

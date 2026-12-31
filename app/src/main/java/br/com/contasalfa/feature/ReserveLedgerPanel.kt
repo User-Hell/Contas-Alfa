@@ -728,7 +728,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 RegistrationWizard(
                     title = "Nova meta",
                     steps = listOf(
-                        RegistrationStep("Nome", "Como se chama a meta?"),
+                        RegistrationStep("Nome", "Como se chama a meta?", placeholder = "Ex.: viagem de férias"),
                         RegistrationStep("Valor", "Quanto quer juntar?", RegistrationInput.Money),
                         RegistrationStep("Prazo", "Em quanto tempo?", RegistrationInput.Choice,
                             options = listOf(RegistrationChoice("6", "6 meses"), RegistrationChoice("12", "1 ano"),

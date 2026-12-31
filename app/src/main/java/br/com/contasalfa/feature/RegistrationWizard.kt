@@ -563,7 +563,13 @@ private fun RegistrationNumber(step: RegistrationStep, value: String, accent: Co
                     input = entered
                     change(br.com.contasalfa.finance.parseMoney(entered.trimEnd(','))
                         ?.takeIf { it <= 999_999_999L }?.toString().orEmpty())
-                }, "Valor")
+                }, step.label)
+                if (input.isNotBlank() && value.isBlank()) {
+                    val overLimit = (br.com.contasalfa.finance.parseMoney(input.trimEnd(',')) ?: 0L) > 999_999_999L
+                    Text(if (overLimit) "O máximo é ${formatMoney(999_999_999L)}." else "Informe um valor maior que zero.",
+                        Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
         RegistrationInput.Day -> BoxWithConstraints(

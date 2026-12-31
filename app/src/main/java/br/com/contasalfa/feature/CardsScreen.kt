@@ -325,7 +325,7 @@ internal fun CardsScreen(
                 RegistrationWizard(
                     title = "Novo cartão",
                     steps = listOf(
-                        RegistrationStep("Nome", "Qual o nome do cartão?"),
+                        RegistrationStep("Nome", "Qual o nome do cartão?", placeholder = "Ex.: cartão de viagens"),
                         RegistrationStep("Limite total", "Qual o limite total?", RegistrationInput.Money),
                         RegistrationStep("Cor", "Escolha uma cor", RegistrationInput.Choice, swatches = true,
                             options = registrationCardColors.map { (name, color) -> RegistrationChoice(color.toString(), name, tint = Color(color.toInt())) }),
@@ -351,9 +351,10 @@ internal fun CardsScreen(
                     preview = { step, values ->
                         if (step == 2) {
                             val color = Color((values[2].toLongOrNull() ?: registrationCardColors.first().second).toInt())
-                            Surface(Modifier.padding(top = 26.dp).fillMaxWidth().height(150.dp),
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = color, contentColor = Color(0xFF1B1630)) {
-                                WalletCardFace(values[0], values[1].toLongOrNull(), color, Color(0xFF1B1630))
+                            val ink = br.com.contasalfa.app.readableOn(color)
+                            Surface(Modifier.padding(top = 14.dp).fillMaxWidth().height(if (compactTextSpace()) 188.dp else 150.dp),
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = color, contentColor = ink) {
+                                WalletCardFace(values[0], values[1].toLongOrNull(), color, ink)
                             }
                         }
                     },

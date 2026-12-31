@@ -122,7 +122,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 RegistrationWizard(
                     title = "Novo cenário",
                     steps = listOf(
-                        RegistrationStep("Nome", "Como se chama o cenário?"),
+                        RegistrationStep("Nome", "Como se chama o cenário?", placeholder = "Ex.: mudança de cidade"),
                         RegistrationStep("Horizonte", "Quanto tempo quer simular?", RegistrationInput.Choice,
                             options = listOf(6, 12, 24).map { RegistrationChoice(it.toString(), "$it meses") }),
                     ),
@@ -382,7 +382,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 RegistrationWizard(
                     title = "Nova hipótese",
                     steps = listOf(
-                        RegistrationStep("Nome", "Qual a hipótese?"),
+                        RegistrationStep("Nome", "Qual a hipótese?", placeholder = "Ex.: aluguel mais baixo"),
                         RegistrationStep("Tipo", "Que tipo é?", RegistrationInput.Choice,
                             options = listOf(RegistrationChoice("purchase", "Compra"), RegistrationChoice("unexpected", "Imprevisto"),
                                 RegistrationChoice("income", "Receita"))),
