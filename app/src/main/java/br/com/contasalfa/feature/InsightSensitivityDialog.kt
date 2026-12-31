@@ -1,10 +1,10 @@
 package br.com.contasalfa.feature
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.HorizontalDivider
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,47 +29,56 @@ internal fun InsightSensitivityDialog(
     var deficit by rememberSaveable { mutableStateOf(sensitivity.minimumDeficitCents.decimalInput()) }
     var deficitMonths by rememberSaveable { mutableStateOf(sensitivity.deficitMonths.toString()) }
     var marginDrop by rememberSaveable { mutableStateOf(sensitivity.minimumMarginDropBasisPoints.toLong().decimalInput()) }
-    val value = runCatching {
-        val amount = requireNotNull(parseSettlementMoney(minimum))
-        val basis = relative.trim().replace(',', '.').toBigDecimal().movePointRight(2).intValueExact()
-        InsightSensitivity(amount, basis, requireNotNull(months.toIntOrNull()),
-            requireNotNull(parseSettlementMoney(deficit)), requireNotNull(deficitMonths.toIntOrNull()),
-            marginDrop.trim().replace(',', '.').toBigDecimal().movePointRight(2).intValueExact())
+    fun basisPoints(raw: String) = runCatching {
+        raw.trim().replace(',', '.').toBigDecimal().movePointRight(2).intValueExact()
     }.getOrNull()
-    AlertDialog(
+    val amount = parseSettlementMoney(minimum)
+    val basis = basisPoints(relative)?.takeIf { it in 0..100_000 }
+    val count = months.toIntOrNull()?.takeIf { it in 3..6 }
+    val loss = parseSettlementMoney(deficit)
+    val duration = deficitMonths.toIntOrNull()?.takeIf { it in 2..5 }
+    val drop = basisPoints(marginDrop)?.takeIf { it in 0..10_000 }
+    val value = if (amount != null && basis != null && count != null && loss != null && duration != null && drop != null)
+        InsightSensitivity(amount, basis, count, loss, duration, drop) else null
+    ArcanumSheet(
         onDismissRequest = onDismiss,
         title = { Text("Sensibilidade dos diagnósticos") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Crescimento das saídas")
-                Text("Cada comparação precisa atingir os dois mínimos. Com percentual positivo, a base precisa ser maior que zero.")
-                OutlinedTextField(minimum, { minimum = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Aumento mínimo (R$)") })
-                OutlinedTextField(relative, { relative = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Aumento mínimo (%)") })
-                OutlinedTextField(months, { months = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Competências consecutivas (3 a 6)") })
-                Text("Déficit recorrente e recuperação")
-                OutlinedTextField(deficit, { deficit = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Déficit mínimo (R$)") })
-                OutlinedTextField(deficitMonths, { deficitMonths = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Competências em déficit (2 a 5)") })
-                Text("Queda da margem realizada")
-                OutlinedTextField(marginDrop, { marginDrop = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Queda mínima por competência (p.p.)") })
-                ContextAction(onClick = {
-                    deficit = "0"
-                    deficitMonths = "2"
-                    marginDrop = "0"
-                    minimum = "0"
-                    relative = "0"
-                    months = "3"
-                }) { Text("Restaurar valores iniciais") }
+            FormLabel("Crescimento das saídas", ArcanumLineIcons.Trend)
+            ReadingNote("Cada comparação precisa atingir os dois mínimos. Com percentual positivo, a base precisa ser maior que zero.")
+            DiagnosticInput("Aumento mínimo (R$)", minimum, amount != null, "Informe um valor em reais, a partir de zero.") { minimum = it }
+            DiagnosticInput("Aumento mínimo (%)", relative, basis != null, "Use de 0 a 1.000% e até duas casas decimais.") { relative = it }
+            FormLabel("Competências consecutivas (3 a 6)", ArcanumLineIcons.Calendar)
+            AlfaSegments(listOf("3", "4", "5", "6"), (count ?: 2) - 3) { months = (it + 3).toString() }
+            HorizontalDivider()
+            FormLabel("Déficit recorrente e recuperação", ArcanumLineIcons.Gauge)
+            DiagnosticInput("Déficit mínimo (R$)", deficit, loss != null, "Informe um valor em reais, a partir de zero.") { deficit = it }
+            FormLabel("Competências em déficit (2 a 5)", ArcanumLineIcons.Calendar)
+            AlfaSegments(listOf("2", "3", "4", "5"), (duration ?: 1) - 2) { deficitMonths = (it + 2).toString() }
+            HorizontalDivider()
+            FormLabel("Queda da margem realizada", ArcanumLineIcons.Chart)
+            DiagnosticInput("Queda mínima por competência (p.p.)", marginDrop, drop != null,
+                "Use de 0 a 100 pontos percentuais e até duas casas decimais.") { marginDrop = it }
+            ArcanumActionRow("Restaurar valores iniciais") {
+                val defaults = InsightSensitivity()
+                deficit = defaults.minimumDeficitCents.decimalInput()
+                deficitMonths = defaults.deficitMonths.toString()
+                marginDrop = defaults.minimumMarginDropBasisPoints.toLong().decimalInput()
+                minimum = defaults.minimumGrowthCents.decimalInput()
+                relative = defaults.minimumGrowthBasisPoints.toLong().decimalInput()
+                months = defaults.growthMonths.toString()
             }
         },
-        confirmButton = { ContextAction(enabled = value != null, onClick = { value?.let(onSave) }) { Text("Salvar") } },
+        confirmButton = { SheetButton(enabled = value != null, onClick = { value?.let(onSave) }) { Text("Salvar") } },
         dismissButton = { ContextAction(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 
 private fun Long.decimalInput() = BigDecimal.valueOf(this, 2).toPlainString().replace('.', ',')
+
+@Composable
+private fun DiagnosticInput(label: String, raw: String, valid: Boolean, error: String, update: (String) -> Unit) {
+    OutlinedTextField(raw, update, Modifier.fillMaxWidth(), singleLine = true, isError = !valid,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(label) })
+    if (!valid) ReadingNote(error, warning = true)
+}

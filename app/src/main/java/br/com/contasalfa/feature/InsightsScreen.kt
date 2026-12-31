@@ -319,15 +319,26 @@ internal fun InsightsScreen(
             val focused = if (expandedSignal == "closed") null else signals.firstOrNull { it.first == expandedSignal }?.first ?: signals.firstOrNull()?.first
             FinanceCard(compact=true) {
                 SectionLabel("Diagnóstico financeiro",allSignals.size)
-                DiagnosticBreakdown(allSignals.map { it.third })
+
                 AlfaSegments(listOf("Pendentes", "Revisados", "Todos"), status) {
                     status = it
                     expandedSignal = null
                 }
-                DiagnosticFilterTabs(diagnosticFilter) { diagnosticFilter=it;expandedSignal=null }
+                val matching = allSignals.filter { (key, _, _) -> status == 2 || (key in reviewed) == (status == 1) }
+                DiagnosticBreakdown(matching.map { it.third }, diagnosticFilter) {
+                    diagnosticFilter = it
+                    expandedSignal = null
+                }
             }
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                if (signals.isEmpty()) ArcanumEmptyMessage("Nenhum diagnóstico neste recorte.")
+                if (signals.isEmpty()) {
+                    ArcanumEmptyMessage("Nenhum diagnóstico neste recorte.")
+                    if (allSignals.isNotEmpty()) ArcanumActionRow("Ver todos os diagnósticos") {
+                        status = 2
+                        diagnosticFilter = 0
+                        expandedSignal = null
+                    }
+                }
                 signals.forEach { (key, name, band) ->
                     val active = focused == key
                     val ink = listOf(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)[(band - 1).coerceIn(0, 2)]
@@ -352,16 +363,17 @@ internal fun InsightsScreen(
                 if (diagnosticFilter == 0 || diagnosticFilter == filter) {
                     if (focused == "income") {
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        val share = limitUsageRatio(income.largest.cents, income.receivedCents) * 100
+                        Text(String.format(brazil, "%.1f%% das entradas na maior origem", share),
+                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.tertiary)
                         InsightBar(income.largest.cents, income.receivedCents, MaterialTheme.colorScheme.tertiary)
                         InsightAmount(income.largest.title, income.largest.cents)
                         InsightAmount("Receitas recebidas", income.receivedCents)
-                        val share = limitUsageRatio(income.largest.cents, income.receivedCents) * 100
-                        Text(String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f%% das entradas na maior origem", share))
                         InsightAmount("Receitas lançadas fora de recorrências", income.unscheduledCents)
                         if (income.paidShortfallWithoutLargestCents > 0L) {
-                            InsightAmount("Saídas descobertas sem a maior origem", income.paidShortfallWithoutLargestCents)
+                            AmountLine("Saídas descobertas sem a maior origem", formatMoney(income.paidShortfallWithoutLargestCents), ink = MaterialTheme.colorScheme.error)
                         }
-                        Text("A participação usa apenas as receitas recebidas na competência.")
+                        ReadingNote("A participação usa apenas as receitas recebidas na competência.")
                         androidx.compose.material3.FilledTonalButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MaterialTheme.shapes.extraSmall,onClick = { onOpenTransactions(null) }) { Text("Ver lançamentos do mês") }
                     }
                     }
@@ -482,10 +494,9 @@ internal fun InsightsScreen(
                 }
             }
             }
-            androidx.compose.material3.OutlinedButton(onClick = { configuringSensitivity = true }) { Text("Sensibilidade") }
-
-            androidx.compose.material3.OutlinedButton(onClick = { showEvidenceHistory = !showEvidenceHistory }) {
-                Text(if (showEvidenceHistory) "Ocultar histórico de diagnósticos" else "Histórico de diagnósticos")
+            ArcanumActionRow("Sensibilidade") { configuringSensitivity = true }
+            ArcanumActionRow(if (showEvidenceHistory) "Ocultar histórico de diagnósticos" else "Histórico de diagnósticos") {
+                showEvidenceHistory = !showEvidenceHistory
             }
             if (showEvidenceHistory) {
                 Text("Ocorrências registradas nas competências encerradas. Os valores de consultas anteriores permanecem disponíveis.",
@@ -1058,54 +1069,36 @@ private fun protectionDiagnosticFilter(change: Int?): Int = when {
 }
 
 @Composable
-private fun DiagnosticBreakdown(groups: List<Int>) {
-    val labels = listOf("Urgente", "Acompanhar", "Estável")
-    val colors = listOf(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)
-    if(compactTextSpace()) {
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            labels.forEachIndexed { i,label ->
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                    Box(Modifier.size(8.dp).background(colors[i],MaterialTheme.shapes.small))
-                    Text(label,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
-                    Text(groups.count { it==i+1 }.toString(),color=colors[i],style=MaterialTheme.typography.titleSmall)
-                }
-            }
-        }
-        return
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        labels.forEachIndexed { i, label ->
-            Column(Modifier.weight(if(i==1)1.35f else 1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().height(4.dp).background(colors[i]))
-                Text(groups.count { it == i + 1 }.toString(), style = MaterialTheme.typography.titleLarge)
-                Text(label, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiagnosticFilterTabs(selected: Int, onSelect: (Int) -> Unit) {
+private fun DiagnosticBreakdown(groups: List<Int>, selectedBand: Int, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        listOf("Todos", "Atenção", "Oportunidades", "Positivos").chunked(2).forEachIndexed { group, pair ->
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        pair.forEachIndexed { slot,label ->
-            val index=group*2+slot
-            val active = index == selected
-            Surface(modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { onSelect(index) },
-                shape = MaterialTheme.shapes.extraSmall,
-                color = if (active) colors.primaryContainer else colors.surfaceContainer) {
-                Box(Modifier.padding(horizontal = 3.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
-                        color = if (active) colors.onPrimaryContainer else colors.onSurface)
+    val labels = listOf("Todos os níveis", "Urgente", "Acompanhar", "Estável")
+    val inks = listOf(colors.onSurfaceVariant, colors.error, colors.tertiary, colors.primary)
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        labels.indices.chunked(if (compactTextSpace()) 1 else 2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pair.forEach { index ->
+                    val active = index == selectedBand
+                    val ink = inks[index]
+                    Surface(
+                        modifier = Modifier.weight(1f).selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                            onSelect(index)
+                        },
+                        shape = MaterialTheme.shapes.medium,
+                        border = if (active) androidx.compose.foundation.BorderStroke(1.dp, ink) else null,
+                        color = if (active) ink.copy(alpha = .10f) else colors.surface,
+                    ) {
+                        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            if (active) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(16.dp), tint = ink)
+                            else Box(Modifier.size(8.dp).background(ink, MaterialTheme.shapes.small))
+                            Text(labels[index], Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+                            Text((if (index == 0) groups.size else groups.count { it == index }).toString(),
+                                style = MaterialTheme.typography.titleSmall, color = ink)
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
     }
 }
 
