@@ -256,3 +256,23 @@ tool-frequent|1|verificada|Ausência de sugestões indistinta de erro|Desenhar e
 tool-due|1|verificada|Lembretes sucessivos pareciam um só e só a chave era acionável|Dividir obrigações e tornar a linha inteira acionável|a4a5436|53040280212 due compromissos separados e abertura pela linha de detalhes
 settings/p01|2|implementada|Na imagem agenda-choice as duas opções tinham o mesmo fundo e dependiam da marca lateral|Destacar toda a escolha com o par primário e contornar apenas a alternativa|2cc869b|
 settings/p02|2|implementada|Em icon-choice a opção atual se perdia entre nove amostras da mesma cor|Isolar a linha ativa em alto contraste sem tingir todas as amostras e manter a marca|2cc869b|
+planning/p03|1|implementada|Remoção semanal identificava só o nome|Mostrar ciclo, valor utilizado e limite com confirmação destrutiva separada|0c00645|
+planning-limits/02|1|implementada|Edição com rolagens concorrentes e percentual espremido no anel|Uma rolagem, competência legível, campo monetário destacado, progresso linear e regras tocáveis por linha|0c00645|
+planning-limits/03|1|implementada|Botão lateral comprimindo nomes de sugestões|Transformar a sugestão em superfície única com nome, valor, ícone e revisão acionável em toda a linha|0c00645|
+planning-limits/p03|1|implementada|Ao personalizar perdia-se o valor de referência|Fixar a sugestão original junto ao editor e separar prévia financeira do seletor de ícones|0c00645|
+planning-limits/01/e02|1|implementada|Escolha de valor sem gasto anterior do período|Comparar gasto na semana e no mês para a categoria em edição|0c00645|
+planning-limits/01/e03|1|implementada|Apenas Semanal aparecia sem explicar ausência das demais opções|Identificar categoria com limite mensal e distinguir duração e recorrência nos seletores|0c00645|
+planning-limits/01/e04|1|implementada|Revisão destacava valor isolado sem consumo e sem distinguir excesso|Agrupar categoria, ciclo e consumo e sinalizar excesso, inclusive retorno com valor apagado|0c00645+e10b85f|
+planning-limits/01/e05|1|implementada|Recibo genérico sem categoria nem período|Identificar categoria, tipo e limite registrado junto da opção de desfazer|0c00645|
+tool-projection|2|implementada|Legenda do corredor dependia de texto colorido e quantias competiam com contagens|Vincular marcadores à série e hierarquizar valor, déficit e lacunas com divisores e nota de cenário|0c00645|
+planning|1|implementada|Indicador percentual comprimido e barras separadas dos alvos de toque|Compor margem e utilização por linhas com CTA próprio e tornar a distribuição de cada rubrica acionável por inteiro|7849330|
+planning-records|1|implementada|Reserva desabilitava o salvamento sem indicar qual entrada corrigir|Apontar erros nos dois campos e visualizar proporção da meta em tempo de edição|7849330|
+edit-monthly-plan|1|implementada|Meta exata após a ação salvar e compromissos ilegíveis em meia largura|Agrupar meta e controle antes de salvar, empilhar compromissos no modo estreito e mover competência para resumo|7849330|
+planning/01|1|implementada|Receita prevista sem indicação da origem da base|Identificar competência, previsão atual e origem manual ou dos registros com retorno contextual|7849330|
+planning/01/e02|1|implementada|Percentual de fixos sem conversão monetária|Comparar fixos atuais e propostos em reais e margem resultante na etapa|7849330|
+planning/01/e03|1|implementada|Cartões e parcelas sem referência de compromisso atual|Mostrar valor das obrigações frente à hipótese de cartões calculada sobre a renda editada|7849330|
+planning/01/e04|1|implementada|Ausência de limite parecia percentual zero definido|Distinguir base ausente de quantia configurada e confrontar com projeção do percentual|7849330|
+planning/01/e05|1|implementada|Aporte desejado não mostrava margem disponível no ajuste|Apresentar economia atual e simulada com efeito sobre a margem do plano|7849330|
+planning/01/e06|1|implementada|Revisão destacava apenas renda|Consolidar percentual distribuído e indicar excesso ou restante antes de salvar|7849330|
+planning/01/e07|1|implementada|Comprovante sem divisão monetária por destino|Detalhar valores das quatro rubricas e renda prevista no mês salvo|7849330|
+planning/p01|1|implementada|Retorno aos registros sem mostrar efeito|Comparar margens manual e restaurada na competência antes da confirmação|7849330|

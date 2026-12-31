@@ -37,3 +37,7 @@ Em 320 dp e fonte 1,3, as duas sequências de redefinição identificam o alcanc
 Os recortes compactos confirmam a recuperação da busca, o período mensal, o horário separado e as linhas de vencimentos. O teclado deixa o cancelamento acessível no aviso padrão. No individual, o atalho de sete dias para 18/12 indica 11/12. No cadastro de compras, o nome substitui o preço ausente e o recibo apresenta destino e valor. Em Frequentes vi somente o conjunto preenchido. Na composição de Limites conferi a categoria excedida e a visão geral. Em Projeção vi a série de três meses positiva, sem testar lacunas ou valores negativos. A captura da Home não chega aos vencimentos. O seletor de ícones e o da agenda revelaram fundos visualmente idênticos, corrigidos após esta execução.
 
 Próximo bloco: verificar os três editores de ordem e a seleção em Ajustes, depois abrir os fluxos de copiar/remover limites e editar premissas com dados sintéticos, incluindo cancelamento e retorno.
+
+### Lote de planejamento
+
+0c00645 também refina quatro unidades com uma primeira rodada pendente. Em planning-limits/p01 a cópia identifica origem e destino e permite limpar ou refazer toda a seleção. Em planning-limits/p02 ambas as entradas utilizam a mesma confirmação com aviso de encerramento recorrente. Em tool-projection/01 a linha inteira aciona a hipótese. Em tool-projection/p01 a edição antecipa o cenário do mês antes de aplicar. Os aperfeiçoamentos integram as rodadas abertas, sem contar uma segunda rodada sobre a mesma evidência.

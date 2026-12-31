@@ -5,7 +5,7 @@
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
 |chart-preview|Gráficos|0/15|0/15|1|
-|edit-monthly-plan|Ajustar plano|0/15|0/15|1|
+|edit-monthly-plan|Ajustar plano|1/15|0/15|1|
 |emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|2/15|2/15|3|
 |fixed-center|Fixos|2/15|2/15|3|
@@ -21,8 +21,8 @@
 |monthly-overview|Visão mensal|0/15|0/15|1|
 |navigation-settings|Navegação|1/15|0/15|1|
 |planning-limits|Limites|1/15|1/15|2|
-|planning-records|Registros do plano|0/15|0/15|1|
-|planning|Planejar|0/15|0/15|1|
+|planning-records|Registros do plano|1/15|0/15|1|
+|planning|Planejar|1/15|0/15|1|
 |registration-category|Nova categoria · Nome|1/15|0/15|1|
 |settings|Ajustes|1/15|1/15|2|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
@@ -30,7 +30,7 @@
 |tool-due|Vencimentos|1/15|1/15|2|
 |tool-frequent|Frequentes|1/15|1/15|2|
 |tool-plan|Alertas do plano|1/15|1/15|2|
-|tool-projection|Projeção|1/15|1/15|2|
+|tool-projection|Projeção|2/15|1/15|2|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|2/15|2/15|3|
 |home/01|Editor Bento|1/15|0/15|1|
@@ -70,10 +70,10 @@
 |emergency-reserve/04|Plano de recomposição|0/15|0/15|1|
 |emergency-reserve/05|Movimentações da reserva|0/15|0/15|1|
 |emergency-reserve/06|Movimentar reserva · Ação|1/15|1/15|2|
-|planning/01|Ajustar plano · Entradas previstas|0/15|0/15|1|
+|planning/01|Ajustar plano · Entradas previstas|1/15|0/15|1|
 |planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
-|planning-limits/02|Editar limite|0/15|0/15|1|
-|planning-limits/03|Sugestões de categorias|0/15|0/15|1|
+|planning-limits/02|Editar limite|1/15|0/15|1|
+|planning-limits/03|Sugestões de categorias|1/15|0/15|1|
 |fixed-center/01|Nova conta fixa · Nome|1/15|1/15|2|
 |fixed-center/02|Editar recorrência|1/15|1/15|2|
 |fixed-center/03|Observação e aparência|1/15|0/15|1|
@@ -149,16 +149,16 @@
 |emergency-reserve/06/e03|Movimentar reserva · Origem|1/15|1/15|2|
 |emergency-reserve/06/e04|Movimentar reserva · Revisão|1/15|1/15|2|
 |emergency-reserve/06/e05|Movimentar reserva · Confirmação de sucesso|1/15|1/15|2|
-|planning/01/e02|Ajustar plano · Contas fixas|0/15|0/15|1|
-|planning/01/e03|Ajustar plano · Cartões e parcelas|0/15|0/15|1|
-|planning/01/e04|Ajustar plano · Limites de gastos|0/15|0/15|1|
-|planning/01/e05|Ajustar plano · Dinheiro a guardar|0/15|0/15|1|
-|planning/01/e06|Ajustar plano · Revisão|0/15|0/15|1|
-|planning/01/e07|Ajustar plano · Confirmação de sucesso|0/15|0/15|1|
-|planning-limits/01/e02|Novo limite · Valor|0/15|0/15|1|
-|planning-limits/01/e03|Novo limite · Período|0/15|0/15|1|
-|planning-limits/01/e04|Novo limite · Revisão|0/15|0/15|1|
-|planning-limits/01/e05|Novo limite · Confirmação de sucesso|0/15|0/15|1|
+|planning/01/e02|Ajustar plano · Contas fixas|1/15|0/15|1|
+|planning/01/e03|Ajustar plano · Cartões e parcelas|1/15|0/15|1|
+|planning/01/e04|Ajustar plano · Limites de gastos|1/15|0/15|1|
+|planning/01/e05|Ajustar plano · Dinheiro a guardar|1/15|0/15|1|
+|planning/01/e06|Ajustar plano · Revisão|1/15|0/15|1|
+|planning/01/e07|Ajustar plano · Confirmação de sucesso|1/15|0/15|1|
+|planning-limits/01/e02|Novo limite · Valor|1/15|0/15|1|
+|planning-limits/01/e03|Novo limite · Período|1/15|0/15|1|
+|planning-limits/01/e04|Novo limite · Revisão|1/15|0/15|1|
+|planning-limits/01/e05|Novo limite · Confirmação de sucesso|1/15|0/15|1|
 |fixed-center/01/e02|Nova conta fixa · Valor|0/15|0/15|1|
 |fixed-center/01/e03|Nova conta fixa · Vencimento|0/15|0/15|1|
 |fixed-center/01/e04|Nova conta fixa · Lembrete|0/15|0/15|1|
@@ -246,12 +246,12 @@
 |fixed-center/p06|Editar movimento|1/15|0/15|1|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
-|planning/p01|Voltar aos registros|0/15|0/15|1|
+|planning/p01|Voltar aos registros|1/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|
-|planning/p03|Remover limite semanal|0/15|0/15|1|
+|planning/p03|Remover limite semanal|1/15|0/15|1|
 |planning-limits/p01|Reaproveitar limites|1/15|0/15|1|
 |planning-limits/p02|Remover limite|1/15|0/15|1|
-|planning-limits/p03|Revisar sugestão|0/15|0/15|1|
+|planning-limits/p03|Revisar sugestão|1/15|0/15|1|
 |monthly-diagnostics/p01|Sensibilidade|0/15|0/15|1|
 |general-simulator/p01|Renomear cenário|0/15|0/15|1|
 |general-simulator/p02|Excluir cenário|0/15|0/15|1|
