@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.graphics.Brush
@@ -35,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.app.ColorRole
@@ -272,7 +274,9 @@ internal fun SettingsScreen(
     val muted = colors.onSurfaceVariant
     val foreground = colors.onSurface
     val border = colors.outlineVariant
-    val search = query.trim()
+    fun searchable(text: String) = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        .filterNot { it.category == CharCategory.NON_SPACING_MARK }
+    val search = searchable(query.trim())
     FinanceScreen(title = null, modifier = Modifier.background(background)) {
         val panels = rememberScreenModules(*groups.map { it.first }.toTypedArray())
         panels.Header("Central de Ajustes", section = "Preferências") {
@@ -282,6 +286,11 @@ internal fun SettingsScreen(
             shape = RoundedCornerShape(14.dp),
             placeholder = { Text("Buscar em ajustes…") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = if (query.isEmpty()) null else ({
+                androidx.compose.material3.IconButton(onClick = { query = "" }) {
+                    Icon(Icons.Default.Close, contentDescription = "Limpar busca")
+                }
+            }),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = surface,
                 unfocusedContainerColor = surface,
@@ -293,7 +302,7 @@ internal fun SettingsScreen(
         order.forEach { group ->
             val (name, items) = groups[group]
             val visible = items.filter {
-                search.isEmpty() || "$name ${it.title} ${it.detail}".contains(search, ignoreCase = true)
+                search.isEmpty() || searchable("$name ${it.title} ${it.detail}").contains(search, ignoreCase = true)
             }
             if (visible.isNotEmpty()) {
                 hasMatches = true
@@ -315,7 +324,12 @@ internal fun SettingsScreen(
             if (onOpenData == null) dataSettings()
             Text("Arcanum • Armazenamento local", Modifier.align(Alignment.CenterHorizontally),
                 color = muted, fontSize = 12.sp)
-        } else if (!hasMatches) Text("Nenhum ajuste encontrado", color = muted)
+        } else if (!hasMatches) FinanceCard {
+            Text("Nenhum ajuste encontrado", style = MaterialTheme.typography.titleSmall)
+            Text("Experimente um termo mais curto ou procure pelo nome da seção.",
+                style = MaterialTheme.typography.bodySmall, color = muted)
+            ContextAction({ query = "" }) { Text("Ver todos os ajustes") }
+        }
         error?.let { Text(it, color = colors.error) }
     }
     if (sheet != null) {
@@ -347,13 +361,23 @@ internal fun SettingsScreen(
                         }
                     }
                 }
-                else -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center) {
-                    ContextAction(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
-                        enabled = financialMonthStart > 1) { Text("−") }
-                    Text("Início no dia $financialMonthStart",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                    ContextAction(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
-                        enabled = financialMonthStart < 31) { Text("+") }
+                else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Primeiro dia do mês financeiro", style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Surface(color = colors.surfaceContainerHigh, shape = RoundedCornerShape(18.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ContextAction(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
+                                modifier = Modifier.width(48.dp).semantics { contentDescription = "Dia anterior" },
+                                enabled = financialMonthStart > 1, contentPadding = PaddingValues(0.dp)) { Text("−") }
+                            Text("Dia $financialMonthStart", Modifier.weight(1f).semantics {
+                                liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+                            }, style = MaterialTheme.typography.titleMedium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            ContextAction(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
+                                modifier = Modifier.width(48.dp).semantics { contentDescription = "Próximo dia" },
+                                enabled = financialMonthStart < 31, contentPadding = PaddingValues(0.dp)) { Text("+") }
+                        }
+                    }
                 }
             }
         })
