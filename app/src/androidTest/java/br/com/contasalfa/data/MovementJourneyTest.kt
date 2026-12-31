@@ -189,6 +189,39 @@ class MovementJourneyTest {
         check(runBlocking { app.database.planningDao().recordedPayments().toSet() } == paid)
     }
 
+    @Test fun analysisModules() {
+        enter("monthly-overview")
+        find(hasText("Organizar esta tela") or hasContentDescription("Organizar esta tela"))
+            .performScrollTo().assertIsDisplayed().performClick()
+        val up = hasContentDescription("Subir Situação financeira")
+        find(up).performScrollTo().assertIsNotEnabled()
+        find(hasContentDescription("Descer Situação financeira")).performScrollTo().assertIsDisplayed().performClick()
+        find(up).performScrollTo().assertIsEnabled()
+        capture("modules-order")
+        find(up).performClick()
+        find(up).assertIsNotEnabled()
+        ui.onAllNodes(hasText("Espaçamento · Padrão") and hasClickAction()).onFirst()
+            .performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Compacto") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Espaçamento · Compacto")).performScrollTo().assertIsDisplayed()
+        capture("modules-density")
+        tap("Restaurar esta tela")
+        find(hasText("Fechar") and hasClickAction()).assertIsDisplayed().performClick()
+        tap("Planejamento × Realidade")
+        tap("Fixos")
+        find(hasText("Real")).performScrollTo().assertIsDisplayed()
+        capture("plan-compare")
+        tap("Resumo")
+        find(hasText("Obrigações")).performScrollTo().assertIsDisplayed()
+        find(hasContentDescription("Voltar")).performScrollTo().performClick()
+        tap("Evolução")
+        find(hasText("Entradas e saídas por intervalo")).performScrollTo().assertIsDisplayed()
+        capture("evolution")
+        tap("Gastos")
+        find(hasText("Onde você gasta")).performScrollTo().assertIsDisplayed()
+        capture("categories")
+    }
+
     @Test fun planAllocation() {
         enter("planning")
         fun plans() = runBlocking { app.preferencesRepository.registrationRules.first().plans }
