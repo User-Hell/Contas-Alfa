@@ -344,7 +344,9 @@ internal fun SettingsScreen(
                     listOf("Mensal" to "Ver os dias na grade do mês", "Compromissos" to "Consultar os eventos em lista")
                         .forEachIndexed { index, (label, detail) ->
                             val active = agendaList == (index == 1)
-                            Surface(color = if (active) colors.primaryContainer else colors.surfaceContainerHigh,
+                            Surface(color = if (active) colors.primary else colors.surface,
+                                contentColor = if (active) colors.onPrimary else colors.onSurface,
+                                border = if (active) null else BorderStroke(1.dp, colors.outlineVariant),
                                 shape = RoundedCornerShape(16.dp)) {
                                 Row(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) {
                                     onAgendaList(index == 1)
@@ -363,18 +365,25 @@ internal fun SettingsScreen(
                 "icons" -> {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ArcanumIconStyle.entries.forEach { option ->
-                            Row(
-                                Modifier.fillMaxWidth().background(if (iconStyle == option) colors.primaryContainer
-                                    else colors.surfaceContainerHigh, RoundedCornerShape(14.dp)).selectable(iconStyle == option, role = Role.RadioButton) { onIconStyleChange(option) }
-                                    .padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            val chosen = iconStyle == option
+                            Surface(
+                                color = if (chosen) colors.primary else colors.surface,
+                                contentColor = if (chosen) colors.onPrimary else colors.onSurface,
+                                shape = RoundedCornerShape(14.dp),
+                                border = if (chosen) null else BorderStroke(1.dp, colors.outlineVariant),
                             ) {
-                                CompositionLocalProvider(LocalArcanumIconStyle provides option) {
-                                    ArcanumGlassIcon(ArcanumLineIcons.Settings, 42.dp)
+                                Row(
+                                    Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton) { onIconStyleChange(option) }
+                                        .padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    CompositionLocalProvider(LocalArcanumIconStyle provides option) {
+                                        ArcanumGlassIcon(ArcanumLineIcons.Settings, 42.dp)
+                                    }
+                                    Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                    if (chosen) Icon(Icons.Default.Check, contentDescription = "Selecionado")
                                 }
-                                Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                if (iconStyle == option) Icon(Icons.Default.Check, contentDescription = "Selecionado")
                             }
                         }
                     }
