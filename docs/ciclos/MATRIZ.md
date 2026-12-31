@@ -2,19 +2,19 @@
 |---|---|---:|---:|---:|
 |acquisition-history|Compras anteriores|0/15|0/15|1|
 |backup-settings|Backup|0/15|0/15|1|
-|calendar|Calendário|1/15|0/15|1|
-|cards|Cartões|1/15|0/15|1|
+|calendar|Calendário|1/15|1/15|2|
+|cards|Cartões|1/15|1/15|2|
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|0/15|0/15|1|
-|emergency-reserve|Reserva|1/15|0/15|1|
+|emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|0/15|0/15|1|
 |fixed-center|Fixos|1/15|0/15|1|
 |fixed-realization-history|Histórico de recorrências|0/15|0/15|1|
-|fixed-subscriptions|Assinaturas|1/15|0/15|1|
+|fixed-subscriptions|Assinaturas|1/15|1/15|2|
 |general-simulator|Simulador|0/15|0/15|1|
-|goal-details|Detalhe de meta|1/15|0/15|1|
+|goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|0/15|0/15|1|
-|home|Início|1/15|0/15|1|
+|home|Início|1/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|0/15|1|
 |lists|Compras|0/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
@@ -32,7 +32,7 @@
 |tool-plan|Alertas do plano|1/15|0/15|1|
 |tool-projection|Projeção|0/15|0/15|1|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
-|transactions|Extrato|1/15|0/15|1|
+|transactions|Extrato|1/15|1/15|2|
 |home/01|Editor Bento|0/15|0/15|1|
 |home/02|Editor de módulos|0/15|0/15|1|
 |transactions/01|Novo lançamento · Tipo|0/15|0/15|1|
@@ -101,9 +101,9 @@
 |transactions/01/e06|Novo lançamento · Pagamento|0/15|0/15|1|
 |transactions/01/e07|Novo lançamento · Cartão|0/15|0/15|1|
 |transactions/01/e08|Novo lançamento · Parcelas|0/15|0/15|1|
-|transactions/01/e09|Novo lançamento · Nº de parcelas|1/15|0/15|1|
+|transactions/01/e09|Novo lançamento · Nº de parcelas|1/15|1/15|2|
 |transactions/01/e10|Novo lançamento · Nome|0/15|0/15|1|
-|transactions/01/e11|Novo lançamento · Revisão|1/15|0/15|1|
+|transactions/01/e11|Novo lançamento · Revisão|1/15|1/15|2|
 |transactions/01/e12|Novo lançamento · Confirmação de sucesso|0/15|0/15|1|
 |transactions/02/e02|Imprevisto · Valor|0/15|0/15|1|
 |transactions/02/e03|Imprevisto · Origem|0/15|0/15|1|
