@@ -5,3 +5,7 @@
 - A execução 52916017366 validou o checkpoint 4bcede2 antes das mudanças sistêmicas. Não serve como prova das alterações seguintes.
 52918475128 • e99c1bc • As duas larguras concluíram gasto, edição para Pix, persistência e desfazer. Falha posterior em item02 nas duas larguras. O seletor de texto aceitava a busca atrás do diálogo. Correção 3fbd2fc limita a seleção ao formulário. Planejar e Análises quebravam a última letra a 320 dp e escala 1,3. Rótulos reduzidos e nomes de acessibilidade integrais aguardam nova execução.
 52919912969 aprovado em 04e5560. Foram exigidas as duas jornadas FormJourneyTest em 320 e 390 dp. O endpoint de logs retornou 403 e o conector encerrou o transporte. Nenhuma inspeção visual atribuída a essa execução.
+
+52921472706 • 6e16f2c • CI concluído com sucesso. Asserções individuais de interface e persistência nas duas larguras descritas em evidencias.txt. Job 163842365292 sem inspeção manual das imagens, pois o conector fechou o transporte e a API de registros recusou acesso ao arquivo. A prévia de foto com mídia e falha de leitura requer exercício específico.
+
+Próximo bloco — incluir no ensaio a abertura da seleção de imagem com mídia sintética e erro, o retorno à coleção e a revisão das seleções de prioridade, destino e status. Registrar resultados de layout por unidade no resumo do CI sem depender do download dos logs. Conferir em sequência cartão, recorrência e movimentação de reserva pelo ponto de entrada real. Nenhuma etapa deve trocar o tema ou distribuir arquivos.

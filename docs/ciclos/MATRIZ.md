@@ -53,7 +53,7 @@
 |cards/09|Histórico de faturas|0/15|0/15|1|
 |cards/10|Compra no cartão · Nome|1/15|0/15|1|
 |lists/01|Ficha do produto|0/15|0/15|1|
-|lists/02|Novo item · Nome|1/15|0/15|1|
+|lists/02|Novo item · Nome|1/15|1/15|2|
 |lists/03|Editar produto|1/15|0/15|1|
 |lists/04|Gerenciar coleções|0/15|0/15|1|
 |lists/05|Revisão do carrinho|0/15|0/15|1|
@@ -94,15 +94,15 @@
 |settings/06|Notificações|1/15|0/15|1|
 |tool-projection/01|Premissas de projeção|0/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
-|transactions/01/e02|Novo lançamento · Valor|1/15|0/15|1|
+|transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
 |transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
 |transactions/01/e04|Novo lançamento · Data|1/15|0/15|1|
-|transactions/01/e05|Novo lançamento · Outra data|1/15|0/15|1|
+|transactions/01/e05|Novo lançamento · Outra data|1/15|1/15|2|
 |transactions/01/e06|Novo lançamento · Pagamento|0/15|0/15|1|
 |transactions/01/e07|Novo lançamento · Cartão|0/15|0/15|1|
 |transactions/01/e08|Novo lançamento · Parcelas|1/15|0/15|1|
-|transactions/01/e09|Novo lançamento · Nº de parcelas|2/15|1/15|2|
-|transactions/01/e10|Novo lançamento · Nome|1/15|0/15|1|
+|transactions/01/e09|Novo lançamento · Nº de parcelas|2/15|2/15|3|
+|transactions/01/e10|Novo lançamento · Nome|1/15|1/15|2|
 |transactions/01/e11|Novo lançamento · Revisão|1/15|1/15|2|
 |transactions/01/e12|Novo lançamento · Confirmação de sucesso|0/15|0/15|1|
 |transactions/02/e02|Imprevisto · Valor|0/15|0/15|1|
@@ -125,15 +125,15 @@
 |cards/04/e03|Pagar fatura · Valor|0/15|0/15|1|
 |cards/04/e04|Pagar fatura · Revisão|0/15|0/15|1|
 |cards/04/e05|Pagar fatura · Confirmação de sucesso|0/15|0/15|1|
-|lists/02/e02|Novo item · Valor|1/15|0/15|1|
+|lists/02/e02|Novo item · Valor|1/15|1/15|2|
 |lists/02/e03|Novo item · Coleção|0/15|0/15|1|
 |lists/02/e04|Novo item · Prioridade|1/15|0/15|1|
 |lists/02/e05|Novo item · Tipo|1/15|0/15|1|
 |lists/02/e06|Novo item · Status|1/15|0/15|1|
-|lists/02/e07|Novo item · Categoria|1/15|0/15|1|
-|lists/02/e08|Novo item · Loja|1/15|0/15|1|
-|lists/02/e09|Novo item · Link|1/15|0/15|1|
-|lists/02/e10|Novo item · Notas|1/15|0/15|1|
+|lists/02/e07|Novo item · Categoria|1/15|1/15|2|
+|lists/02/e08|Novo item · Loja|1/15|1/15|2|
+|lists/02/e09|Novo item · Link|1/15|1/15|2|
+|lists/02/e10|Novo item · Notas|1/15|1/15|2|
 |lists/02/e11|Novo item · Foto|1/15|0/15|1|
 |lists/02/e12|Novo item · Revisão|1/15|1/15|2|
 |lists/02/e13|Novo item · Confirmação de sucesso|0/15|0/15|1|
@@ -208,7 +208,7 @@
 |transactions/p04|Selecionar quantidade na edição|0/15|0/15|1|
 |transactions/p05|Data do lançamento|0/15|0/15|1|
 |lists/p01|Filtros e ordenação|0/15|0/15|1|
-|lists/p02|Nova coleção no cadastro|1/15|0/15|1|
+|lists/p02|Nova coleção no cadastro|1/15|1/15|2|
 |lists/p03|Criar coleção|0/15|0/15|1|
 |lists/p04|Editar coleção|0/15|0/15|1|
 |lists/p05|Excluir coleção|0/15|0/15|1|
