@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.compose.ui.focus.focusRequester
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -610,6 +609,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     if (editorId == 0L) {
         val itemTint = shoppingColor(0xFFE9D5FF, MaterialTheme.colorScheme.primary)
         var photoLoading by remember { mutableStateOf(false) }
+        var creating by rememberSaveable { mutableStateOf(false) }
+        var collectionName by rememberSaveable { mutableStateOf("") }
         RegistrationWizard(
             title = "Novo item da lista",
             tint = { itemTint },
@@ -618,9 +619,10 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 RegistrationStep("Nome", "O que você quer comprar?", placeholder = "Ex.: luminária de mesa"),
                 RegistrationStep("Valor", "Quanto custa?", RegistrationInput.Money, optional = true,
                     hint = "Ainda sem preço? Pule e informe o valor quando souber."),
-                RegistrationStep("Coleção", "Em qual coleção fica?", RegistrationInput.Choice,
-                    hint = "Escolha uma coleção existente ou crie uma aqui.",
-                    optional = true, autoAdvance = false,
+                RegistrationStep("Coleção", if (creating) "Nova coleção" else "Em qual coleção fica?", RegistrationInput.Choice,
+                    hint = if (creating) null else "Escolha uma coleção existente ou crie uma aqui.",
+                    optional = true, autoAdvance = false, editingChoice = creating,
+                    cancelChoice = { collectionName = ""; creating = false },
                     options = collections.map { group ->
                         val count = membersByCollection[group.id].orEmpty().size
                         RegistrationChoice(group.id, group.name, br.com.contasalfa.app.ArcanumLineIcons.Cart,
@@ -632,23 +634,25 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                             })
                     },
                     choiceAction = { select ->
-                        var creating by rememberSaveable { mutableStateOf(false) }
-                        var name by rememberSaveable { mutableStateOf("") }
                         if (creating) {
-                            val request = remember { androidx.compose.ui.focus.FocusRequester() }
-                            LaunchedEffect(Unit) { request.requestFocus() }
-                            OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth().focusRequester(request),
+                            OutlinedTextField(collectionName, { collectionName = it.take(80) },
+                                Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(14.dp),
                                 label = { Text("Nome da coleção") }, singleLine = true, enabled = !busy)
-                            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                RegistrationAction("Criar e selecionar", Modifier.fillMaxWidth(), !busy && name.isNotBlank()) {
+                            Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
                                     val id = java.util.UUID.randomUUID().toString()
+                                    val submitted = collectionName.trim()
                                     update({
                                         select(id)
                                         creating = false
-                                        name = ""
-                                    }) { repository.saveCollection(id, name) }
+                                        collectionName = ""
+                                    }) { repository.saveCollection(id, submitted) }
+                                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    enabled = !busy && collectionName.isNotBlank(), shape = RoundedCornerShape(14.dp)) {
+                                    Text("Criar e selecionar")
                                 }
-                                ContextAction({ name = ""; creating = false }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Cancelar") }
+                                ContextAction({ collectionName = ""; creating = false }, Modifier.fillMaxWidth(),
+                                    enabled = !busy) { Text("Cancelar") }
                             }
                         } else RegistrationAction("Nova coleção", Modifier.fillMaxWidth(), !busy) { creating = true }
                     }),

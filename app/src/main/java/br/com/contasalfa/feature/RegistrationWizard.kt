@@ -71,6 +71,8 @@ internal data class RegistrationStep(
     val allowCustomText: Boolean = false,
     val displayValue: ((String) -> String)? = null,
     val autoAdvance: Boolean = true,
+    val editingChoice: Boolean = false,
+    val cancelChoice: () -> Unit = {},
     val choiceAction: (@Composable ((String) -> Unit) -> Unit)? = null,
     val canAdvance: Boolean = true,
     val shortChoices: Boolean = false,
@@ -151,6 +153,10 @@ internal fun RegistrationWizard(
     fun back() {
         if (busy) return
         pending?.cancel()
+        if (step?.editingChoice == true) {
+            step.cancelChoice()
+            return
+        }
         val previous = visible.lastOrNull { it < current }
         when {
             saved -> close()
@@ -189,7 +195,7 @@ internal fun RegistrationWizard(
                         }
                     }
                 }
-                key(current, saved) {
+                key(current, saved, step?.editingChoice) {
                     Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())
                         .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 10.dp)) {
                         when {
@@ -325,7 +331,7 @@ internal fun RegistrationWizard(
                                                 color = if (values[index].length == step.length) accent else WizardMuted)
                                         }
                                     }
-                                    RegistrationInput.Choice -> RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, step.shortChoices, select = { value ->
+                                    RegistrationInput.Choice -> if (!step.editingChoice) RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, step.shortChoices, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
                                         if (!step.swatches && step.autoAdvance) pending = scope.launch { delay(choiceDelayMillis); next(index) }
@@ -369,8 +375,8 @@ internal fun RegistrationWizard(
                         }
                     }
                 }
-                HorizontalDivider(color = WizardField)
-                Column(Modifier.padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 22.dp)) {
+                if (step?.editingChoice != true) HorizontalDivider(color = WizardField)
+                if (step?.editingChoice != true) Column(Modifier.padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 22.dp)) {
                     val missing = visible.firstOrNull { !steps[it].optional && !resolved(it).answered(values[it]) }
                     Button(
                         onClick = {
