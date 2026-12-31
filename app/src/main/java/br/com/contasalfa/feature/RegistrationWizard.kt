@@ -502,7 +502,7 @@ private fun RegistrationChoices(
                     repeat(span - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-        } else if(options.size==2 && options.all { it.icon!=null }) {
+        } else if(options.size == 2 && options.all { it.icon != null && it.detail == null }) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 options.forEach { option ->
                     val active=option.value==current

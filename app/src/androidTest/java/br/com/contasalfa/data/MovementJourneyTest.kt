@@ -70,9 +70,13 @@ class MovementJourneyTest {
         capture("manage")
         tap("Pagamentos e estornos")
         find(form and hasText("Qual fatura você vai pagar?")).assertIsDisplayed()
+        find(hasTestTag("registration-choice-primary") and
+            hasText("Em aberto · ${formatMoney(before.remainingCents)}")).assertIsDisplayed()
         capture("bills")
         choose("primary")
         find(form and hasText("Quanto vai pagar?")).assertIsDisplayed()
+        find(hasTestTag("registration-choice-other") and
+            hasText("Digitar e conferir o saldo restante")).assertIsDisplayed()
         capture("payment-kind")
         choose("other")
         amount("9999,00")

@@ -446,9 +446,15 @@ internal fun CardsScreen(
                             contextualOptions = { values ->
                                 val selected = issued.firstOrNull { it.card.id == values[0] }
                                 buildList {
-                                    add(RegistrationChoice("total", selected?.let { "Total · ${formatMoney(it.remainingCents)}" } ?: "Total"))
-                                    selected?.let(::minimumFor)?.let { add(RegistrationChoice("minimum", "Mínimo · ${formatMoney(it)}")) }
-                                    add(RegistrationChoice("other", "Outro valor"))
+                                    add(RegistrationChoice("total", selected?.let { "Total · ${formatMoney(it.remainingCents)}" } ?: "Total",
+                                        br.com.contasalfa.app.ArcanumLineIcons.Check, detail = "Quitar o saldo em aberto"))
+                                    selected?.let(::minimumFor)?.let {
+                                        add(RegistrationChoice("minimum", "Mínimo · ${formatMoney(it)}",
+                                            br.com.contasalfa.app.ArcanumLineIcons.Card,
+                                            detail = "Restará · ${formatMoney(selected.remainingCents - it)}"))
+                                    }
+                                    add(RegistrationChoice("other", "Outro valor",
+                                        br.com.contasalfa.app.ArcanumLineIcons.Edit, detail = "Digitar e conferir o saldo restante"))
                                 }
                             }),
                         RegistrationStep("Valor", "Qual valor?", RegistrationInput.Money, visible = { it[1] == "other" }),
