@@ -18,14 +18,14 @@
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
 |lists|Compras|0/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
-|monthly-overview|Visão mensal|0/15|0/15|1|
+|monthly-overview|Visão mensal|1/15|0/15|1|
 |navigation-settings|Navegação|1/15|0/15|1|
 |planning-limits|Limites|1/15|1/15|2|
 |planning-records|Registros do plano|1/15|0/15|1|
 |planning|Planejar|1/15|0/15|1|
 |registration-category|Nova categoria · Nome|1/15|0/15|1|
 |settings|Ajustes|1/15|1/15|2|
-|spending-analysis|Análise de gastos|0/15|0/15|1|
+|spending-analysis|Análise de gastos|1/15|0/15|1|
 |storage-settings|Armazenamento|1/15|1/15|2|
 |tool-due|Vencimentos|1/15|1/15|2|
 |tool-frequent|Frequentes|1/15|1/15|2|
@@ -33,7 +33,7 @@
 |tool-projection|Projeção|2/15|1/15|2|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|2/15|2/15|3|
-|home/01|Editor Bento|1/15|0/15|1|
+|home/01|Editor Bento|2/15|1/15|2|
 |home/02|Editor de módulos|1/15|0/15|1|
 |transactions/01|Novo lançamento · Tipo|2/15|2/15|3|
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
@@ -94,6 +94,8 @@
 |settings/06|Notificações|1/15|1/15|2|
 |tool-projection/01|Premissas de projeção|1/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
+|monthly-overview/01|Evolução financeira|1/15|0/15|1|
+|monthly-overview/02|Plano × Realidade|1/15|0/15|1|
 |transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
 |transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
 |transactions/01/e04|Novo lançamento · Data|1/15|1/15|2|
@@ -259,8 +261,8 @@
 |general-simulator/p04|Editar compra simulada|0/15|0/15|1|
 |general-simulator/p05|Editar antecipação|0/15|0/15|1|
 |general-simulator/p06|Editar fonte|0/15|0/15|1|
-|settings/p01|Agenda da Home|2/15|1/15|2|
-|settings/p02|Estilo dos ícones|2/15|1/15|2|
+|settings/p01|Agenda da Home|2/15|2/15|3|
+|settings/p02|Estilo dos ícones|2/15|2/15|3|
 |settings/p03|Mês financeiro|1/15|1/15|2|
 |settings/p04|Relógio de notificações|0/15|0/15|1|
 |tool-due/p01|Antecedência|1/15|1/15|2|

@@ -41,3 +41,11 @@ Próximo bloco: verificar os três editores de ordem e a seleção em Ajustes, d
 ### Lote de planejamento
 
 0c00645 também refina quatro unidades com uma primeira rodada pendente. Em planning-limits/p01 a cópia identifica origem e destino e permite limpar ou refazer toda a seleção. Em planning-limits/p02 ambas as entradas utilizam a mesma confirmação com aviso de encerramento recorrente. Em tool-projection/01 a linha inteira aciona a hipótese. Em tool-projection/p01 a edição antecipa o cenário do mês antes de aplicar. Os aperfeiçoamentos integram as rodadas abertas, sem contar uma segunda rodada sobre a mesma evidência.
+
+### 53042094271 • Editores
+
+Em estrutura-editor e estrutura-previa, normal e estreito, conferi os controles de ordem e remoção de Bento e a rolagem até a prévia e o rodapé. O fundo da densidade não indicava a opção com clareza, e os exemplos de fatura e vencimentos eram idênticos. A segunda rodada trata essas duas diferenças. Nos recortes movement-agenda-choice e movement-icon-choice a escolha ativa ganhou fundo verde, ícone e marca legíveis. Este resultado não valida o editor genérico nem a ordem da barra.
+
+### Inventário de Análises
+
+InsightsScreen alterna para Evolução financeira e Plano × Realidade com título, retorno, rolagem e tarefas próprias. As duas unidades internas da Visão mensal estavam ausentes. Os filtros e estados de expansão permanecem nas respectivas unidades.

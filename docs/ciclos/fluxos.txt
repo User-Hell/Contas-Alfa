@@ -12,3 +12,4 @@ general-simulator|Novo cenário|Detalhe do cenário|Nova hipótese|Editar hipót
 settings|Menu Ferramentas|Aparência|Preferências gerais|Central do Kyu|Layout da Home|Notificações
 tool-projection|Premissas de projeção
 fixed-subscriptions|Nova assinatura
+monthly-overview|Evolução financeira|Plano × Realidade
