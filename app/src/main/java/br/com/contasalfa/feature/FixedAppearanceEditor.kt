@@ -42,14 +42,26 @@ internal fun FixedAppearanceFields(
     onColor: (Int?) -> Unit,
     enabled: Boolean = true,
 ) {
-    var hue by rememberSaveable { mutableFloatStateOf(210f) }
-    FormLabel("Aparência", br.com.contasalfa.app.ArcanumLineIcons.Mark)
+    var hue by rememberSaveable(rgb) {
+        val hsv = FloatArray(3)
+        if (rgb != null) android.graphics.Color.colorToHSV(rgb or 0xff000000.toInt(), hsv)
+        mutableFloatStateOf(if (rgb != null && hsv[1] > 0f) hsv[0] else 210f)
+    }
+    Surface(modifier = Modifier.fillMaxWidth(), color = rgb?.let { lerp(MaterialTheme.colorScheme.surface, Color(0xff000000.toInt() or it), .14f) }
+        ?: MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            symbol?.let { LimitGlyph(it); Spacer(Modifier.width(8.dp)) }
+            Text(name.ifBlank { "Prévia da recorrência" }, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+    FormLabel("Ícone", br.com.contasalfa.app.ArcanumLineIcons.Mark)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         LimitIcon.entries.forEach { choice ->
             FilterChip(symbol == choice, { onSymbol(choice.takeUnless { it == symbol }) },
                 { Text(choice.label) }, enabled = enabled, leadingIcon = { LimitGlyph(choice) })
         }
     }
+    FormLabel("Cor", br.com.contasalfa.app.ArcanumLineIcons.Sliders)
     val swatches = listOf("Azul" to 0x507bd6, "Roxo" to 0x805ad5, "Verde" to 0x29936e,
         "Rosa" to 0xcc608e, "Laranja" to 0xc67936, "Cinza" to 0x7b818c)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,13 +78,7 @@ internal fun FixedAppearanceFields(
         onColor(android.graphics.Color.HSVToColor(floatArrayOf(selected, .62f, .82f)) and 0xffffff)
     }, modifier = Modifier.semantics { contentDescription = "Matiz personalizada" }, valueRange = 0f..359f, enabled = enabled)
     if (rgb != null) ContextAction(enabled = enabled, onClick = { onColor(null) }) { Text("Restaurar cor padrão") }
-    Surface(color = rgb?.let { lerp(MaterialTheme.colorScheme.surface, Color(0xff000000.toInt() or it), .14f) }
-        ?: MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            symbol?.let { LimitGlyph(it); Spacer(Modifier.width(8.dp)) }
-            Text(name.ifBlank { "Prévia da recorrência" })
-        }
-    }
+
 }
 
 @Composable
@@ -91,6 +97,8 @@ internal fun FixedAppearanceEditor(
         ReadingNote("Estas preferências se aplicam à recorrência. Os movimentos conservam suas próprias observações.")
         AlfaField(note, { note = it.take(500) }, label = { Text("Observação · opcional") },
             modifier = Modifier.fillMaxWidth(), enabled = !busy)
+        Text("${note.length} / 500", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         FixedAppearanceFields(item.name, symbol, rgb, { iconName = it?.name }, { rgb = it }, enabled = !busy)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {

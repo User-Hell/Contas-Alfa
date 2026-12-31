@@ -1,6 +1,7 @@
 package br.com.contasalfa.feature
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,22 +62,34 @@ internal fun ObligationPaymentSheet(
     val effectiveMonth = if (futureChange) runCatching { YearMonth.parse(firstAffected.trim()) }
         .getOrNull()?.takeIf { it > revisionAfter } else null
     ArcanumSheet(onDismissRequest = { if (!busy) onClose() }, title = { Text(name) }, text = {
-        FormLabel(monthLabel(competence), br.com.contasalfa.app.ArcanumLineIcons.Calendar)
-        OverviewLine(if (variableAmount) "Estimativa original" else "Previsto originalmente", "", formatMoney(plannedCents))
-        ruleNote?.let { ReadingNote(it) }
-        OverviewLine("Já registrado", "", formatMoney(paidCents))
-        OverviewLine("Em aberto", "", formatMoney(remainingCents), total = true)
+        val calendar = br.com.contasalfa.app.ArcanumLineIcons.Calendar
         if (cancelOccurrence) {
+            MovementPanel("Remover desta competência", calendar,
+                listOf("Competência" to monthLabel(competence), "Recorrência" to name),
+                "Valor em aberto" to formatMoney(remainingCents))
             ReadingNote("Remover a obrigação desta competência?", warning = true)
         } else if (editing) {
+            MovementPanel(if (futureChange) "Reajuste programado" else "Ajuste deste mês", calendar,
+                listOf("Valor atual" to formatMoney(plannedCents),
+                    "Vigência" to if (futureChange) effectiveMonth?.let { monthLabel(it) } ?: "Confira o mês"
+                        else monthLabel(competence)),
+                "Novo valor" to (adjustedPlan?.let(::formatMoney) ?: "A definir"))
             SheetMoneyField(plannedText, { plannedText = it }, "Novo valor da obrigação", !busy)
+            if (plannedText.isNotEmpty() && adjustedPlan == null) ReadingNote("Informe um valor maior que zero.", warning = true)
             if (futureChange) {
                 AlfaField(firstAffected, { firstAffected = it.take(7) }, { Text("Primeira competência · AAAA-MM") },
                     modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
                 ReadingNote(if (effectiveMonth == null) "Informe uma competência posterior a ${monthLabel(revisionAfter)}."
                     else "O reajuste preserva os valores já realizados.", warning = effectiveMonth == null)
             }
-        } else if (!settled || editingPayment) {
+        } else {
+            MovementPanel(monthLabel(competence), calendar,
+                listOf((if (variableAmount) "Estimativa original" else "Previsto originalmente") to formatMoney(plannedCents),
+                    "Já registrado" to formatMoney(paidCents)), "Em aberto" to formatMoney(remainingCents))
+            ruleNote?.let { ReadingNote(it) }
+        }
+        if (!cancelOccurrence && !editing && (!settled || editingPayment)) {
+            if (editingPayment) FormLabel("Movimento de $paymentDate", br.com.contasalfa.app.ArcanumLineIcons.Edit)
             val focus = androidx.compose.ui.platform.LocalFocusManager.current
             AlfaSegments(listOf("Quitação", "Parcial"), if (closeObligation) 0 else 1, enabled = !busy) {
                 closeObligation = it == 0
@@ -103,21 +116,27 @@ internal fun ObligationPaymentSheet(
             if (!editingPayment && payments.any { it.date == date }) {
                 ReadingNote("Já existe um movimento nesse dia. Salvar atualiza o registro existente.")
             }
-            Text(if (closeObligation) "Encerra a obrigação e registra o valor efetivo."
-                else "Registra o valor e mantém o restante em aberto.", style = MaterialTheme.typography.bodySmall)
+            ReadingNote(if (closeObligation) "Encerra a obrigação e registra o valor efetivo."
+                else "Registra o valor e mantém o restante em aberto.")
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (!editing && !editingPayment && !cancelOccurrence) onEditAmount?.let {
-            ContextAction(onClick = { futureChange = false; editing = true }, enabled = !busy) { Text("Editar valor deste mês") }
-        }
-        if (!editing && !editingPayment && !cancelOccurrence && onReviseAmount != null) {
-            ContextAction(onClick = { futureChange = true; editing = true }, enabled = !busy) {
-                Text("Programar reajuste")
-            }
+        if (!editing && !editingPayment && !cancelOccurrence && (onEditAmount != null || onReviseAmount != null)) {
+            FormLabel("Ajustar recorrência", br.com.contasalfa.app.ArcanumLineIcons.Sliders)
+            if (onEditAmount != null) ArcanumActionRow("Editar valor deste mês", {
+                plannedText = moneyInput(plannedCents)
+                futureChange = false
+                editing = true
+            }, enabled = !busy)
+            if (onReviseAmount != null) ArcanumActionRow("Programar reajuste", {
+                plannedText = moneyInput(plannedCents)
+                firstAffected = revisionAfter.plusMonths(1).toString()
+                futureChange = true
+                editing = true
+            }, enabled = !busy)
         }
         if (!editing && !editingPayment && !cancelOccurrence) {
             onEditEntry?.let { ContextAction(onClick = it, enabled = !busy) { Text("Editar lançamento") } }
-            onEditAppearance?.let { ContextAction(onClick = it, enabled = !busy) { Text("Observação e aparência") } }
+            onEditAppearance?.let { ArcanumActionRow("Observação e aparência", it, enabled = !busy) }
             rateHistory?.let { history ->
                 FormLabel("Histórico de valores", br.com.contasalfa.app.ArcanumLineIcons.Trend)
                 history.rates.asReversed().forEach { (month, cents) ->
@@ -146,7 +165,10 @@ internal fun ObligationPaymentSheet(
                 }
             }
             if (paidCents == 0L) onCancelOccurrence?.let {
-                ContextAction(onClick = { cancelOccurrence = true }, enabled = !busy) { Text("Remover deste mês") }
+                ContextAction(onClick = { cancelOccurrence = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Remover deste mês") }
             }
         }
     }, confirmButton = {
