@@ -2,6 +2,9 @@ package br.com.contasalfa.feature
 
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -80,7 +83,7 @@ internal fun FinancialProjectionCard(projection: ShoppingProjection, horizonPage
                 PanelTitle("Resultado livre projetado (${periods.size}m)",br.com.contasalfa.app.ArcanumLineIcons.Trend)
                 if (margins.isNotEmpty() && margins.size == periods.size) {
                     val sum = margins.sum()
-                    Text(formatMoney(sum),color=if(sum<0L)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.headlineMedium)
+                    Text(formatMoney(sum),color=if(sum<0L)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleLarge)
                     Text("Média ${formatMoney(sum / margins.size)}/mês · Não equivale a saldo disponível",
                         style = MaterialTheme.typography.bodySmall)
                 } else Text("Sem base para todo o período.")
@@ -590,13 +593,19 @@ private fun ProjectionCorridor(
             names.forEachIndexed { i, name ->
                 val values = lines[i]
                 val amount = values.getOrNull(activeIndex)?.let(::formatMoney) ?: "Sem base"
-                Text("$name · $amount", color = inks[i], style = MaterialTheme.typography.titleSmall)
-                Text("${values.count { it != null && it < 0L }} em déficit · ${values.count { it == null }} sem base",
-                    style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.padding(top = 6.dp).size(10.dp).background(inks[i], androidx.compose.foundation.shape.CircleShape))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(name, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                        Text(amount, style = MaterialTheme.typography.titleMedium)
+                        Text("${values.count { it != null && it < 0L }} em déficit · ${values.count { it == null }} sem base",
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+                HorizontalDivider()
             }
-            Text("Economia mensal de até ${formatMoney(projectionMarginInput(saving) ?: 0L)} no cotidiano. " +
-                "Imprevistos de ${formatMoney(projectionMarginInput(reserve) ?: 0L)} por mês.",
-                style = MaterialTheme.typography.bodySmall)
+            ReadingNote("Economia mensal de até ${formatMoney(projectionMarginInput(saving) ?: 0L)} no cotidiano. " +
+                "Imprevistos de ${formatMoney(projectionMarginInput(reserve) ?: 0L)} por mês.")
             ContextAction(onClick = {
                 draftSaving = saving
                 draftReserve = reserve
@@ -608,12 +617,22 @@ private fun ProjectionCorridor(
         onDismissRequest = { editing = false },
         title = { Text("Margens do corredor") },
         text = {
+            val economy = projectionMarginInput(draftSaving)
+            val risk = projectionMarginInput(draftReserve)
+            if (economy != null && risk != null) active?.let { month ->
+                month.scenarioMargins(economy, risk)?.let { trial ->
+                    MovementPanel(monthLabel(month.month), br.com.contasalfa.app.ArcanumLineIcons.Trend,
+                        listOf("Econômico" to (trial.economical?.let(::formatMoney) ?: "Sem base"), "Prudente" to formatMoney(trial.prudent)),
+                        "Planejado" to formatMoney(trial.planned))
+                }
+            }
             FormLabel("Cenário favorável", br.com.contasalfa.app.ArcanumLineIcons.Trend)
             ProjectionInput(draftSaving, "Economia no cotidiano") { draftSaving = it }
             FormLabel("Cenário adverso", br.com.contasalfa.app.ArcanumLineIcons.Shield)
             ProjectionInput(draftReserve, "Imprevistos mensais") { draftReserve = it }
             ReadingNote("Estas margens valem apenas para a comparação. A economia respeita o valor planejado para o cotidiano.")
         },
+        dismissButton = { ContextAction(onClick = { editing = false }) { Text("Cancelar") } },
         confirmButton = {
             SheetButton(enabled = projectionMarginInput(draftSaving) != null && projectionMarginInput(draftReserve) != null,
                 onClick = { saving = draftSaving; reserve = draftReserve; editing = false }) { Text("Aplicar margens") }
@@ -627,7 +646,8 @@ private fun ProjectionInput(value: String, label: String, change: (String) -> Un
     OutlinedTextField(value, change, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
         prefix = { Text("R$") }, singleLine = true, isError = invalid,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
-    if (invalid) ReadingNote("Informe zero ou um valor positivo.", warning = true)
+    if (value.isBlank()) ReadingNote("Digite um valor ou use zero.", warning = true)
+    else if (invalid) ReadingNote("Informe zero ou um valor positivo.", warning = true)
 }
 
 private fun projectionMarginInput(input: String): Long? =
@@ -665,24 +685,32 @@ private fun ProjectionAssumptionsSheet(
             fields.forEach { kind ->
                 val index = kind.ordinal
                 val amount = original.assumptionAmount(kind)
-                ProjectionPanel(labels[index]) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(sources[index], style = MaterialTheme.typography.bodySmall)
-                            Text(amount?.let(::formatMoney) ?: "Base indisponível",
-                                style = MaterialTheme.typography.titleSmall)
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .semantics { contentDescription = "Ajustar ${labels[index]}" }
+                            .toggleable(enabled[index], role = Role.Switch) { value ->
+                                enabled = ArrayList(enabled).apply { set(index, value) }
+                            }, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(labels[index], style = MaterialTheme.typography.titleSmall)
+                                Text(sources[index], style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(amount?.let(::formatMoney) ?: "Base indisponível",
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                            Switch(enabled[index], null)
                         }
-                        Switch(enabled[index], { value ->
-                            enabled = ArrayList(enabled).apply { set(index, value) }
-                        }, Modifier.semantics { contentDescription = "Ajustar ${labels[index]}" })
-                    }
-                    if (enabled[index]) ProjectionInput(inputs[index], "Valor hipotético") { value ->
-                        inputs = ArrayList(inputs).apply { set(index, value) }
+                        if (enabled[index]) ProjectionInput(inputs[index], "Valor hipotético") { value ->
+                            inputs = ArrayList(inputs).apply { set(index, value) }
+                        }
                     }
                 }
             }
-            Text("Aplicar altera só esta competência na projeção. Os registros reais e a agenda de parcelas permanecem intactos.")
+            ReadingNote("Aplicar altera só esta competência na projeção. Os registros reais e a agenda de parcelas permanecem intactos.")
         },
+        dismissButton = { ContextAction(onClick = onDismiss) { Text("Cancelar") } },
         confirmButton = {
             SheetButton(enabled = fields.all { !enabled[it.ordinal] || projectionMarginInput(inputs[it.ordinal]) != null },
                 onClick = { onApply(inputs.mapIndexed { index, value -> value.takeIf { enabled[index] }.orEmpty() }) }) {

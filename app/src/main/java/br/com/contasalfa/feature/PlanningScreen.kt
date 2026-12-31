@@ -1,7 +1,6 @@
 package br.com.contasalfa.feature
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.AlertDialog
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -345,12 +344,19 @@ internal fun PlanningScreen(
                 val week by limitRegistration.week.collectAsStateWithLifecycle(emptyList())
                 var removeWeeklyKey by rememberSaveable { mutableStateOf<String?>(null) }
                 val removeWeekly = removeWeeklyKey?.let { rules.weeklyLimits[it] }
-                if (removeWeekly != null) AlertDialog(
+                if (removeWeekly != null) ArcanumSheet(
                     onDismissRequest = { if (!saving) removeWeeklyKey = null },
                     title = { Text("Remover limite semanal?") },
-                    text = { Text(removeWeekly.name) },
+                    text = {
+                        MovementPanel(removeWeekly.name, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                            listOf("Período" to "Segunda a domingo",
+                                "Utilizado" to formatMoney(categorySpending(week, removeWeekly.name).cents)),
+                            "Limite semanal" to formatMoney(removeWeekly.cents))
+                        ReadingNote("Apenas o limite semanal será removido. Os lançamentos permanecem.", warning = true)
+                        error?.let { Text(it, color = colors.error) }
+                    },
                     confirmButton = {
-                        ContextAction(enabled = !saving, onClick = {
+                        SheetButton(enabled = !saving, destructive = true, onClick = {
                             limitRegistration.weekly(removeWeekly.name, removeWeekly.cents, null) { removeWeeklyKey = null }
                         }) { Text("Remover") }
                     },
@@ -574,23 +580,11 @@ internal fun PlanningScreen(
     }
     removingLimit?.let { name ->
         limits.firstOrNull { it.name == name }?.let { limit ->
-            ArcanumSheet(onDismissRequest = { if (!saving) removingLimit = null }, title = { Text("Remover limite?") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MovementPanel(limit.name, br.com.contasalfa.app.ArcanumLineIcons.Gauge,
-                            listOf("Competência" to monthLabel(month)), "Limite atual" to formatMoney(limit.cents))
-                        ReadingNote("Os lançamentos da categoria serão preservados.", warning = true)
-                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    }
-                },
-                confirmButton = {
-                    SheetButton(enabled = !saving, destructive = true, onClick = {
-                        onSaveLimit(CategoryLimitChange(limit.name, limit.name, null, limit.symbol, limit.recurring)) {
-                            removingLimit = null
-                        }
-                    }) { Text("Remover") }
-                },
-                dismissButton = { ContextAction(enabled = !saving, onClick = { removingLimit = null }) { Text("Cancelar") } })
+            LimitRemoval(limit, saving, error, { removingLimit = null }) {
+                onSaveLimit(CategoryLimitChange(limit.name, limit.name, null, limit.symbol, limit.recurring)) {
+                    removingLimit = null
+                }
+            }
         }
     }
     configureLimit?.let { name ->
@@ -665,19 +659,23 @@ private fun CopyLimitsDialog(
         title = { Text("Reaproveitar limites") },
         text = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (candidates.isEmpty()) "Todos os limites de ${monthLabel(source).lowercase()} já foram configurados."
-                    else "Escolha quais categorias de ${monthLabel(source).lowercase()} quer adicionar ao mês em exibição.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                MovementPanel("Categorias disponíveis", br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                    listOf("Origem" to monthLabel(source), "Destino" to monthLabel(source.plusMonths(1))),
+                    "Selecionadas" to "${selectedNames.size} de ${candidates.size}")
+                if (candidates.isEmpty()) ArcanumEmptyMessage("Todos os limites de ${monthLabel(source).lowercase()} já foram configurados.")
+                else ContextAction(enabled = !saving, onClick = {
+                    selected = if (selectedNames.size == candidates.size) arrayListOf() else ArrayList(candidates.map { it.name })
+                }) { Text(if (selectedNames.size == candidates.size) "Limpar seleção" else "Selecionar todas") }
                 candidates.forEach { limit ->
                     val checked = limit.name in selectedNames
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(if (checked) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)
                             .toggleable(checked, enabled = !saving, role = Role.Checkbox) { enabled ->
                                 selected = ArrayList(if (enabled) selected + limit.name else selected - limit.name)
                             }
-                            .padding(vertical = 4.dp),
+                            .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {

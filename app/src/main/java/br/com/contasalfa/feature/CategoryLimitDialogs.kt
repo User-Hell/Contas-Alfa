@@ -1,5 +1,6 @@
 package br.com.contasalfa.feature
 
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +12,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import br.com.contasalfa.finance.limitUsageRatio
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,19 +86,21 @@ internal fun LimitSuggestions(
         onDismissRequest = onClose,
         title = { Text("Sugestões de categorias") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (available.isEmpty()) Text("Você já revisou as sugestões.")
-                else ReadingNote("Toque numa categoria para rever o nome, o ícone e o valor antes de usar.")
-                available.forEach { item ->
-                    ListItem(
-                        headlineContent = { Text(item.name) },
-                        supportingContent = { Text(formatMoney(item.cents)) },
-                        leadingContent = { LimitGlyph(item.icon) },
-                        trailingContent = {
-                            ContextAction(onClick = { editing = item.name }, enabled = !busy) { Text("Revisar") }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                    )
+            if (available.isEmpty()) ArcanumEmptyMessage("Você já revisou as sugestões.")
+            else SectionLabel("Para revisar", available.size)
+            available.forEach { item ->
+                Surface(onClick = { editing = item.name }, enabled = !busy, shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        LimitGlyph(item.icon)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.name, style = MaterialTheme.typography.titleSmall)
+                            Text(formatMoney(item.cents), style = MaterialTheme.typography.bodyMedium)
+                            Text("Revisar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Icon(br.com.contasalfa.app.ArcanumLineIcons.Edit, null)
+                    }
                 }
             }
         },
@@ -143,6 +148,13 @@ internal fun LimitEditor(
         var registeredWeekly by rememberSaveable { mutableStateOf(false) }
         var previousWeekly by rememberSaveable { mutableStateOf<Long?>(null) }
         val offered = (choices + listOfNotNull(savedName)).distinctBy { it.lowercase() }
+        val weeklyOption = RegistrationChoice("weekly", "Semanal", ArcanumLineIcons.Calendar,
+            detail = "De segunda a domingo")
+        fun periodTitle(key: String) = when (key) {
+            "weekly" -> "Semanal"
+            "monthly" -> "Mensal · recorrente"
+            else -> "Mensal · só neste mês"
+        }
         RegistrationWizard(
             title = "Novo limite",
             steps = listOf(
@@ -151,24 +163,42 @@ internal fun LimitEditor(
                         br.com.contasalfa.app.ArcanumLineIcons.category(defaultLimitIcon(name))) }),
                 RegistrationStep("Valor", "Qual o limite?", RegistrationInput.Money),
                 RegistrationStep("Período", "Por quanto tempo vale?", RegistrationInput.Choice,
-                    hint = "A semana começa na segunda e termina no domingo.",
                     contextualOptions = { answers ->
-                        if (answers[0].lowercase() in used && registeredWeekly) listOf(RegistrationChoice("weekly", "Semanal"))
-                        else if (answers[0].lowercase() in used && savedName != answers[0]) listOf(RegistrationChoice("weekly", "Semanal"))
-                        else listOf(RegistrationChoice("one", "Mensal · só neste mês"),
-                            RegistrationChoice("monthly", "Mensal · recorrente"), RegistrationChoice("weekly", "Semanal"))
+                        if (answers[0].lowercase() in used && (registeredWeekly || savedName != answers[0])) listOf(weeklyOption)
+                        else listOf(RegistrationChoice("one", "Mensal · só neste mês", ArcanumLineIcons.Gauge,
+                            detail = "Sem repetição"),
+                            RegistrationChoice("monthly", "Mensal · recorrente", ArcanumLineIcons.Repeat,
+                                detail = "Também nos meses seguintes"), weeklyOption)
                     }),
             ),
             initial = listOf(suggestedName, suggestedCents?.toString().orEmpty(), ""),
             busy = busy, error = error, close = onClose,
             onAlternativeDraft = { entered = ArrayList(it) },
             alternative = "Categoria e opções avançadas" to { advanced = true },
-            impact = { values ->
-                values[1].toLongOrNull()?.let { cents ->
-                    val remaining = cents - categorySpending(if (values[2] == "weekly") week else transactions, values[0]).cents
-                    if (remaining >= 0) "Restam ${formatMoney(remaining)} do limite"
-                    else "Gastos atuais excedem o limite em ${formatMoney(-remaining)}"
+            preview = { step, values ->
+                if (step == 1) {
+                    MovementPanel(values[0], ArcanumLineIcons.category(defaultLimitIcon(values[0])),
+                        listOf("Gasto na semana" to formatMoney(categorySpending(week, values[0]).cents)),
+                        "Gasto no mês" to formatMoney(categorySpending(transactions, values[0]).cents))
                 }
+                if (step == 2 && values[0].lowercase() in used) {
+                    ReadingNote("Já existe um limite mensal para esta categoria. O semanal é independente.")
+                }
+            },
+            reviewPanel = { values ->
+                val weekly = values[2] == "weekly"
+                val spent = categorySpending(if (weekly) week else transactions, values[0]).cents
+                val cents = values[1].toLong()
+                val remaining = cents - spent
+                MovementPanel(values[0], ArcanumLineIcons.category(defaultLimitIcon(values[0])),
+                    listOf("Período" to periodTitle(values[2]), "Utilizado" to formatMoney(spent)),
+                    "Novo limite" to formatMoney(cents))
+                ReadingNote(if (remaining >= 0) "Restam ${formatMoney(remaining)} do limite"
+                    else "Gastos atuais excedem o limite em ${formatMoney(-remaining)}", warning = remaining < 0)
+            },
+            receiptPanel = { values ->
+                MovementPanel(values[0], ArcanumLineIcons.category(defaultLimitIcon(values[0])),
+                    listOf("Período" to periodTitle(values[2])), "Limite registrado" to formatMoney(values[1].toLong()))
             },
             save = { values, done ->
                 val change = CategoryLimitChange(null, values[0], values[1].toLong(),
@@ -216,7 +246,7 @@ internal fun LimitEditor(
         onDismissRequest = { if (!busy) onClose() },
         title = { Text(if (current == null) "Novo limite" else "Editar limite") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AlfaField(name, { name = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy && current?.recurring != true)
@@ -229,7 +259,10 @@ internal fun LimitEditor(
                     }
                 }
                 val colors = MaterialTheme.colorScheme
-                Text("Limite mensal", style = MaterialTheme.typography.labelLarge)
+                current?.month?.let { Text(monthLabel(java.time.YearMonth.parse(it)), style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant) }
+                suggestedCents?.let { ReadingNote("Sugestão inicial de " + formatMoney(it) + ". Ajuste antes de usar.") }
+                FormLabel("Limite mensal", br.com.contasalfa.app.ArcanumLineIcons.Gauge)
                 BasicTextField(
                     value = amount,
                     onValueChange = { raw ->
@@ -237,25 +270,27 @@ internal fun LimitEditor(
                         if (normalized.matches(Regex("""\d{0,9}(,\d{0,2})?"""))) amount = normalized
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                        .background(colors.surfaceContainerHigh, MaterialTheme.shapes.medium)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
                         .semantics { contentDescription = "Limite mensal" },
                     enabled = !busy,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = MaterialTheme.typography.headlineMedium.copy(
+                    textStyle = MaterialTheme.typography.titleLarge.copy(
                         textAlign = TextAlign.Center, color = colors.onSurface),
                     cursorBrush = SolidColor(colors.primary),
                     decorationBox = { field ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("R$", style = MaterialTheme.typography.titleMedium)
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                if (amount.isBlank()) Text("0,00", style = MaterialTheme.typography.headlineMedium,
+                                if (amount.isBlank()) Text("0,00", style = MaterialTheme.typography.titleLarge,
                                     color = colors.onSurfaceVariant)
                                 field()
                             }
                         }
                     },
                 )
-                current?.month?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+
                 val excess = allocation != null && spending > allocation.effectiveCents
                 Surface(shape = MaterialTheme.shapes.large,
                     color = if (excess) colors.errorContainer else colors.surfaceContainer) {
@@ -263,41 +298,28 @@ internal fun LimitEditor(
                         if (!isUncategorized(name.trim()) && allocation != null) {
                             val ratio = limitUsageRatio(spending, allocation.effectiveCents)
                             val remaining = allocation.effectiveCents - spending
-                            Row(verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(progress = { ratio.coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxSize(),
-                                        color = if (excess) colors.error else colors.primary)
-                                    Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
-                                }
-                                Column {
-                                    Text(name.trim(), style = MaterialTheme.typography.titleSmall)
-                                    Text(if (excess) "Excedido: ${formatMoney(-remaining)}"
-                                        else "Restante: ${formatMoney(remaining)}")
-                                    Text("Limite: ${formatMoney(allocation.effectiveCents)}",
-                                        style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                        Text("Ícone", style = MaterialTheme.typography.labelLarge)
-                        Row(Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LimitIcon.entries.forEach { option ->
-                                FilterChip(selected = option == icon, onClick = { iconName = option.name },
-                                    label = { Text(option.label) }, leadingIcon = { LimitGlyph(option) }, enabled = !busy)
-                            }
+                            Text(name.trim(), style = MaterialTheme.typography.titleSmall)
+                            LinearProgressIndicator(progress = { ratio.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(),
+                                color = if (excess) colors.error else colors.primary)
+                            Text("${(ratio * 100).toInt()}% utilizado", style = MaterialTheme.typography.labelMedium)
+                            Text(if (excess) "Excedido: ${formatMoney(-remaining)}"
+                                else "Restante: ${formatMoney(remaining)}", style = MaterialTheme.typography.titleSmall)
+                            Text("Limite: ${formatMoney(allocation.effectiveCents)}", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Neste mês e nos próximos", Modifier.weight(1f))
-                    Switch(recurring, { recurring = it }, enabled = !busy && current?.recurring != true)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Ícone", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LimitIcon.entries.forEach { option ->
+                            FilterChip(selected = option == icon, onClick = { iconName = option.name },
+                                label = { Text(option.label) }, leadingIcon = { LimitGlyph(option) }, enabled = !busy)
+                        }
+                    }
                 }
-                if (recurring) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Acumular sobra do limite", Modifier.weight(1f))
-                    Switch(carry, { carry = it }, enabled = !busy)
-                }
+                LimitOption("Neste mês e nos próximos", recurring, !busy && current?.recurring != true) { recurring = it }
+                if (recurring) LimitOption("Acumular sobra do limite", carry, !busy) { carry = it }
                 if (current != null && current.cents > current.baseCents) {
                     Text("Base ${formatMoney(current.baseCents)} · acumulado ${formatMoney(current.cents - current.baseCents)}")
                 }
@@ -331,23 +353,35 @@ internal fun LimitEditor(
         dismissButton = { ContextAction(onClick = onClose, enabled = !busy) { Text("Cancelar") } },
     )
     if (confirmingRemoval && current != null) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirmingRemoval = false },
-            title = { Text("Remover limite?") },
-            text = {
-                Text(if (current.recurring) "A regra será encerrada neste mês. Os meses anteriores serão preservados."
-                    else "O limite deste mês será removido. Seus lançamentos serão preservados.")
-            },
-            confirmButton = {
-                ContextAction(enabled = !busy, onClick = {
-                    confirmingRemoval = false
-                    onSave(CategoryLimitChange(current.name, current.name, null, icon, current.recurring), onClose)
-                }) { Text("Remover") }
-            },
-            dismissButton = {
-                ContextAction(onClick = { confirmingRemoval = false }) { Text("Cancelar") }
-            },
-        )
+        LimitRemoval(current, busy, error, { confirmingRemoval = false }) {
+            confirmingRemoval = false
+            onSave(CategoryLimitChange(current.name, current.name, null, icon, current.recurring), onClose)
+        }
     }
 
+}
+
+@Composable
+private fun LimitOption(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, change).heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked, null, enabled = enabled)
+    }
+}
+
+@Composable
+internal fun LimitRemoval(limit: CategoryLimit, busy: Boolean, error: String?, close: () -> Unit, remove: () -> Unit) {
+    ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Remover limite?") },
+        text = {
+            MovementPanel(limit.name, br.com.contasalfa.app.ArcanumLineIcons.Gauge,
+                listOf("Competência" to monthLabel(java.time.YearMonth.parse(limit.month)),
+                    "Frequência" to if (limit.recurring) "Recorrente" else "Só neste mês"),
+                "Limite atual" to formatMoney(limit.cents))
+            ReadingNote(if (limit.recurring) "A regra será encerrada neste mês. Os meses anteriores e os lançamentos serão preservados."
+                else "O limite deste mês será removido. Seus lançamentos serão preservados.", warning = true)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        },
+        confirmButton = { SheetButton(enabled = !busy, destructive = true, onClick = remove) { Text("Remover") } },
+        dismissButton = { ContextAction(enabled = !busy, onClick = close) { Text("Cancelar") } })
 }
