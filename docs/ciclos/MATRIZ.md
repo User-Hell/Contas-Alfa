@@ -14,13 +14,13 @@
 |general-simulator|Simulador|0/15|0/15|1|
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
-|home|Início|1/15|1/15|2|
+|home|Início|2/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
 |lists|Compras|0/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|0/15|0/15|1|
 |monthly-overview|Visão mensal|0/15|0/15|1|
 |navigation-settings|Navegação|0/15|0/15|1|
-|planning-limits|Limites|0/15|0/15|1|
+|planning-limits|Limites|1/15|0/15|1|
 |planning-records|Registros do plano|0/15|0/15|1|
 |planning|Planejar|0/15|0/15|1|
 |registration-category|Nova categoria · Nome|1/15|0/15|1|
@@ -30,12 +30,12 @@
 |tool-due|Vencimentos|1/15|0/15|1|
 |tool-frequent|Frequentes|1/15|0/15|1|
 |tool-plan|Alertas do plano|1/15|1/15|2|
-|tool-projection|Projeção|0/15|0/15|1|
+|tool-projection|Projeção|1/15|0/15|1|
 |transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
 |transactions|Extrato|2/15|2/15|3|
 |home/01|Editor Bento|0/15|0/15|1|
 |home/02|Editor de módulos|0/15|0/15|1|
-|transactions/01|Novo lançamento · Tipo|1/15|1/15|2|
+|transactions/01|Novo lançamento · Tipo|2/15|1/15|2|
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|1/15|0/15|1|
 |transactions/04|Filtros do extrato|1/15|1/15|2|
@@ -86,13 +86,13 @@
 |general-simulator/05|Compra simulada|1/15|0/15|1|
 |general-simulator/06|Antecipação simulada|1/15|0/15|1|
 |general-simulator/07|Fonte de renda simulada|1/15|0/15|1|
-|settings/01|Menu Ferramentas|0/15|0/15|1|
+|settings/01|Menu Ferramentas|1/15|0/15|1|
 |settings/02|Aparência|0/15|0/15|1|
 |settings/03|Preferências gerais|0/15|0/15|1|
 |settings/04|Central do Kyu|1/15|0/15|1|
 |settings/05|Layout da Home|1/15|0/15|1|
 |settings/06|Notificações|1/15|0/15|1|
-|tool-projection/01|Premissas de projeção|0/15|0/15|1|
+|tool-projection/01|Premissas de projeção|1/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
 |transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
 |transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
@@ -136,7 +136,7 @@
 |lists/02/e10|Novo item · Notas|1/15|1/15|2|
 |lists/02/e11|Novo item · Foto|2/15|2/15|3|
 |lists/02/e12|Novo item · Revisão|2/15|1/15|2|
-|lists/02/e13|Novo item · Confirmação de sucesso|0/15|0/15|1|
+|lists/02/e13|Novo item · Confirmação de sucesso|1/15|0/15|1|
 |financial-goals/01/e02|Nova meta · Valor|0/15|0/15|1|
 |financial-goals/01/e03|Nova meta · Prazo|0/15|0/15|1|
 |financial-goals/01/e04|Nova meta · Revisão|0/15|0/15|1|
@@ -249,8 +249,8 @@
 |planning/p01|Voltar aos registros|0/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|
 |planning/p03|Remover limite semanal|0/15|0/15|1|
-|planning-limits/p01|Reaproveitar limites|0/15|0/15|1|
-|planning-limits/p02|Remover limite|0/15|0/15|1|
+|planning-limits/p01|Reaproveitar limites|1/15|0/15|1|
+|planning-limits/p02|Remover limite|1/15|0/15|1|
 |planning-limits/p03|Revisar sugestão|0/15|0/15|1|
 |monthly-diagnostics/p01|Sensibilidade|0/15|0/15|1|
 |general-simulator/p01|Renomear cenário|0/15|0/15|1|
@@ -259,13 +259,13 @@
 |general-simulator/p04|Editar compra simulada|0/15|0/15|1|
 |general-simulator/p05|Editar antecipação|0/15|0/15|1|
 |general-simulator/p06|Editar fonte|0/15|0/15|1|
-|settings/p01|Agenda da Home|0/15|0/15|1|
-|settings/p02|Estilo dos ícones|0/15|0/15|1|
+|settings/p01|Agenda da Home|1/15|0/15|1|
+|settings/p02|Estilo dos ícones|1/15|0/15|1|
 |settings/p03|Mês financeiro|1/15|0/15|1|
 |settings/p04|Relógio de notificações|0/15|0/15|1|
-|tool-due/p01|Antecedência|0/15|0/15|1|
-|tool-due/p02|Antecedência individual|0/15|0/15|1|
-|tool-projection/p01|Margens do corredor|0/15|0/15|1|
+|tool-due/p01|Antecedência|1/15|0/15|1|
+|tool-due/p02|Antecedência individual|1/15|0/15|1|
+|tool-projection/p01|Margens do corredor|1/15|0/15|1|
 |backup-settings/p01|Histórico de backup|1/15|0/15|1|
 |backup-settings/p02|Retenção automática|1/15|0/15|1|
 |backup-settings/p03|Restaurar backup|1/15|0/15|1|

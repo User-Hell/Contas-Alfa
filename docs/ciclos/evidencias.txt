@@ -212,3 +212,17 @@ cards/p10|1|verificada|Confirmação de trava sem separar impacto financeiro e r
 cards/p02|1|verificada|Campos sem identificação do cartão e antecedência inválida ocultável|Identificar fatura e total e separar dados do banco e aviso com erros visíveis|5460fac|52985159399 adjust mostra competência, total atual de 780, compras e campos de previsão e valor do banco. Aviso abaixo da dobra sem inspeção.
 cards/p01|1|verificada|O total recalculado ficava separado das compras|Comparar valor mínimo das compras e total atualizado no painel da competência|5460fac|52985159399 bank compara 540 de compras e 780 totais com lembrete sobre confirmação sem pagar.
 cards/05|1|verificada|Projeção distante do vencimento e do saldo de origem|Integrar saldo projetado ao quadro do cartão e explicar restrições no contexto|5460fac|52985159399 early, teclado aberto, 20 pagos projetam 760. Excesso desabilitou registro e Voltar saiu sem pagamento.
+home|2|implementada|O nome do vencimento e o valor concorriam no espaço estreito|Empilhar vencimento, valor e prazo no modo compacto e dar linha própria a Ver todos|bfcca3d|
+settings/01|1|implementada|Porcentagem livre comprimia o saldo no menu e os atalhos cortavam nomes|Separar saldo e indicador proporcional mantendo o texto dos atalhos em altura flexível|bfcca3d|
+settings/p01|1|implementada|Duas opções de agenda sem explicar o formato|Oferecer linhas selecionáveis com ícone e explicação de grade e lista|bfcca3d|
+settings/p02|1|implementada|Escolha de estilo dependia de uma pequena marca na linha|Agrupar amostra e nome e identificar a opção ativa com superfície e marca|bfcca3d|
+tool-due/p01|1|implementada|Campo de dias sem interpretação e bloqueio silencioso fora de faixa|Oferecer atalhos, explicar zero e erro e permitir cancelar explicitamente|bfcca3d|
+tool-due/p02|1|implementada|Lembrete individual não ligava antecedência e vencimento|Indicar escopo, vencimento, início da janela e valor padrão recuperável|bfcca3d|
+transactions/01|2|implementada|Ícones rosa e verde quase invisíveis no fundo claro de expense01|Ajustar a luminosidade de cada símbolo conforme a superfície colorida da opção|bfcca3d|
+planning-limits|1|implementada|A coluna vertical apertava limite, utilização e comandos e o anel não acomodava excesso|Distribuir orçamento em trilho horizontal interativo, ações pareadas e linhas de categoria com percentual externo|a7a14aa|
+planning-limits/p01|1|implementada|Duas rolagens e valor competindo com a categoria na cópia|Manter uma rolagem e alinhar quantia sob o nome com seleção da linha inteira|a7a14aa|
+planning-limits/p02|1|implementada|Confirmação sem quantia ou competência do limite|Identificar mês e limite e separar aviso e confirmação destrutiva|a7a14aa|
+tool-projection|1|implementada|Três barras ocupavam apenas metade do painel e reservavam eixo negativo vazio|Distribuir primeiro horizonte pela largura e mostrar os lados do eixo presentes na série, distinguindo lacunas|a7a14aa|
+tool-projection/01|1|implementada|Premissas só revelavam efeito após aplicar|Comparar margem original e simulada durante a edição usando a função de domínio existente|a7a14aa|
+tool-projection/p01|1|implementada|Hipóteses de economia e imprevisto sem sentido visual ou motivo para bloqueio|Separar cenários, teclado decimal, moeda e erro de entrada em cada margem|a7a14aa|
+lists/02/e13|1|implementada|Recibo do item não dizia em qual lista ou etapa foi salvo|Exibir destino, etapa e preço ou ausência de preço junto do nome|a7a14aa|
