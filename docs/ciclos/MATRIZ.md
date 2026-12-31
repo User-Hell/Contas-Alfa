@@ -24,7 +24,7 @@
 |planning-records|Registros do plano|0/15|0/15|1|
 |planning|Planejar|0/15|0/15|1|
 |registration-category|Nova categoria · Nome|0/15|0/15|1|
-|settings|Ajustes|0/15|0/15|1|
+|settings|Ajustes|1/15|0/15|1|
 |spending-analysis|Análise de gastos|0/15|0/15|1|
 |storage-settings|Armazenamento|0/15|0/15|1|
 |tool-due|Vencimentos|1/15|0/15|1|
@@ -89,8 +89,8 @@
 |settings/01|Menu Ferramentas|0/15|0/15|1|
 |settings/02|Aparência|0/15|0/15|1|
 |settings/03|Preferências gerais|0/15|0/15|1|
-|settings/04|Central do Kyu|0/15|0/15|1|
-|settings/05|Layout da Home|0/15|0/15|1|
+|settings/04|Central do Kyu|1/15|0/15|1|
+|settings/05|Layout da Home|1/15|0/15|1|
 |settings/06|Notificações|1/15|0/15|1|
 |tool-projection/01|Premissas de projeção|0/15|0/15|1|
 |fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
@@ -259,7 +259,7 @@
 |general-simulator/p06|Editar fonte|0/15|0/15|1|
 |settings/p01|Agenda da Home|0/15|0/15|1|
 |settings/p02|Estilo dos ícones|0/15|0/15|1|
-|settings/p03|Mês financeiro|0/15|0/15|1|
+|settings/p03|Mês financeiro|1/15|0/15|1|
 |settings/p04|Relógio de notificações|0/15|0/15|1|
 |tool-due/p01|Antecedência|0/15|0/15|1|
 |tool-due/p02|Antecedência individual|0/15|0/15|1|

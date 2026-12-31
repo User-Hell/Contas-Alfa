@@ -25,3 +25,7 @@ tool-plan|1|implementada|Explicação isolada abaixo do status|Reunir frequênci
 tool-frequent|1|implementada|Ausência de sugestões indistinta de erro|Desenhar estado inicial com orientação de uso e título para o conjunto preenchido|a4a5436|
 settings/06|1|implementada|A hora disputava espaço com o texto e os comandos exigiam precisão|Separar hora e descrição em tela estreita e habilitar toque em toda a linha de notificação|a4a5436|
 fixed-center/04|1|implementada|O registro com data futura ficava bloqueado sem explicação|Sinalizar formato inválido ou data futura junto ao campo e enfatizar valor em aberto|a4a5436|
+settings/04|1|implementada|Só o interruptor respondia ao toque no bloco do Kyu|Transformar linha com legenda em uma única chave acessível|06e9bdb|
+settings/05|1|implementada|Códigos de especificação e descrições dificultavam escolher o layout|Mostrar a distribuição de cada Home em uma miniatura|06e9bdb|
+settings|1|implementada|A pesquisa perdia resultados sem acentos e não tinha recuperação direta|Normalizar termos, incluir limpeza e retorno pelo estado vazio|0e5ec2f|
+settings/p03|1|implementada|Frase espremida entre sinais sem descrição|Separar legenda, valor anunciado e controles simétricos com limites|0e5ec2f|
