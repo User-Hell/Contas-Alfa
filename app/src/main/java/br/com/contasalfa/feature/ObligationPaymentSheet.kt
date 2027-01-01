@@ -88,15 +88,17 @@ internal fun ObligationPaymentSheet(
             FormLabel(if (futureChange) "Reajuste programado" else "Ajuste deste mês", calendar)
             SheetMoneyField(plannedText, { plannedText = it }, label, !busy)
             val difference = adjustedPlan?.minus(plannedCents)
-            MovementPanel(if (futureChange) "A partir de" else "Somente nesta competência",
+            MovementPanel(if (futureChange) "Vigência do reajuste" else "Somente nesta competência",
                 br.com.contasalfa.app.ArcanumLineIcons.Swap,
-                listOfNotNull("Vigência" to if (futureChange) effectiveMonth?.let { monthLabel(it) } ?: "Confira o mês"
+                listOf("Vigência" to if (futureChange) effectiveMonth?.let { monthLabel(it) } ?: "Confira o mês"
                     else monthLabel(competence),
-                    "Valor atual" to formatMoney(plannedCents),
-                    difference?.takeIf { it != 0L }?.let {
-                        (if (it > 0) "Aumento" else "Redução") to formatMoney(kotlin.math.abs(it))
-                    }),
-                "Novo valor" to (adjustedPlan?.let(::formatMoney) ?: "A definir"))
+                    "Valor atual" to formatMoney(plannedCents)),
+                when {
+                    difference == null -> "Variação" to "A definir"
+                    difference == 0L -> "Variação" to "Sem alteração"
+                    difference > 0 -> "Aumento" to formatMoney(difference)
+                    else -> "Redução" to formatMoney(-difference)
+                })
             if (plannedText.isNotEmpty() && adjustedPlan == null) ReadingNote("Informe um valor maior que zero.", warning = true)
             if (futureChange) {
                 AlfaField(firstAffected, { firstAffected = it.take(7) }, { Text("Primeira competência · AAAA-MM") },
@@ -229,7 +231,12 @@ internal fun ObligationPaymentSheet(
                     else onEditAmount?.invoke(amount)
                 }
             },
-        ) { Text("Salvar valor") }
+        ) {
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Text("Salvar valor", style = MaterialTheme.typography.labelMedium)
+                adjustedPlan?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleSmall) }
+            }
+        }
         else if (!settled || editingPayment) SheetButton(
             enabled = !busy && amount != null && date != null && date <= today,
             onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date, paymentNote.takeIf { allowPaymentNote }) },
