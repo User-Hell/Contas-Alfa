@@ -991,7 +991,13 @@ class MovementJourneyTest {
     @Test fun walletSchedule() {
         enter("cards")
         fun purchases() = runBlocking { app.cardRepository.state.first().purchases.toSet() }
+        fun sixth() = runBlocking {
+            val snapshot = app.cardRepository.state.first()
+            snapshot.parts(snapshot.purchases.single { it.id == "p1" }).single { it.index == 6 }
+        }
         val before = purchases()
+        val original = sixth()
+        check(original.cents == 24000L && original.month == VisualScene.december.plusMonths(3))
         tap("Parcelamentos")
         find(hasText("Até este mês")).performScrollTo().assertIsDisplayed()
         capture("wallet-commitments")
@@ -1015,12 +1021,20 @@ class MovementJourneyTest {
         capture("wallet-discount")
         find(hasText("Confirmar antecipação") and hasClickAction()).assertIsEnabled().performClick()
         ui.waitUntil(8000) { purchases().single { it.id == "p1" }.advances().any { it.index == 6 && it.discountCents == 1000L } }
+        val moved = sixth()
+        check(moved.cents == 23000L && moved.month == VisualScene.december.plusMonths(1))
+        find(hasText("Parcelas antecipadas")).performScrollTo().assertIsDisplayed()
+        capture("wallet-reentry")
         tap("Antecipar ou estornar parcelas")
         find(hasText("Estornar parcela 6", substring = true) and hasClickAction()).performScrollTo().performClick()
         find(hasText("Parcela original")).performScrollTo().assertIsDisplayed()
         capture("wallet-reverse")
         find(hasText("Confirmar estorno") and hasClickAction()).assertIsEnabled().performClick()
         ui.waitUntil(8000) { purchases() == before }
+        check(sixth() == original)
+        find(hasText("Antecipar ou estornar parcelas") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        ui.onNode(hasText("Parcelas antecipadas")).assertDoesNotExist()
+        capture("wallet-return")
     }
 
     @Test fun walletMonths() {

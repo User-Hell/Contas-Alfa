@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.contasalfa.app.AlfaTokens
 import br.com.contasalfa.app.incomeAccent
 import br.com.contasalfa.data.*
+import br.com.contasalfa.finance.advances
 import br.com.contasalfa.finance.MonthlySummary
 import br.com.contasalfa.finance.calculateMonthlyBudget
 import br.com.contasalfa.finance.formatMoney
@@ -1000,26 +1001,30 @@ private fun InstallmentList(
         key(purchase.id) {
             val overview = data.installmentOverview(purchase, month)
             val status = purchase.stoppedAs ?: if (isActive(purchase)) "Ativo" else "Finalizado"
-            val current = overview.current
+            val parts = remember(data, purchase) { data.parts(purchase) }
+            val thisMonth = parts.filter { it.month == month }
+            // A primeira antecipação retira o SwipeToDismissBox. O estado pertence à compra.
+            var expanded by rememberSaveable(purchase.id) { mutableStateOf(false) }
+            val advances = remember(purchase) { purchase.advances() }
             var showingSchedule by rememberSaveable(purchase.id) { mutableStateOf(false) }
-            val futureParts = remember(data, purchase, month) { data.parts(purchase).filter { it.month > month } }
+            val futureParts = parts.filter { it.month > month }
             val row: @Composable () -> Unit = {
                 CardSection {
-                    var expanded by rememberSaveable(purchase.id) { mutableStateOf(false) }
                     Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("installment-${purchase.id}").clickable { expanded = !expanded }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val shortMonth = java.time.format.DateTimeFormatter.ofPattern("MMM/yy", java.util.Locale.forLanguageTag("pt-BR"))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(purchase.name, style = MaterialTheme.typography.titleSmall)
-                                Text("${overview.elapsed}/${purchase.count} parcelas · ${purchase.start.format(shortMonth)} – ${purchase.end.format(shortMonth)}",
-                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                (current?.cents ?: overview.remainingUniformAmount)?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleSmall) }
-                                Text(if (expanded) "Recolher ▴" else "Parcelas ▾", color = colors.primary, fontSize = 11.sp)
-                            }
+                        Text(purchase.name, style = MaterialTheme.typography.titleSmall)
+                        val period = overview.end?.let { "${purchase.start.format(shortMonth)} – ${it.format(shortMonth)}" }
+                        Text(listOfNotNull("${overview.elapsed}/${purchase.count} parcelas", period).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val amount = thisMonth.takeIf { it.isNotEmpty() }?.sumOf { it.cents }
+                            Text(amount?.let { formatMoney(it) } ?: "Sem parcela no mês",
+                                modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(if (expanded) "Recolher ▴" else "Parcelas ▾",
+                                color = colors.primary, style = MaterialTheme.typography.labelMedium)
                         }
-                        val elapsedParts = data.parts(purchase).filter { it.month <= month }.map { it.index }.toSet()
+                        val elapsedParts = parts.filter { it.month <= month }.map { it.index }.toSet()
                         Canvas(Modifier.fillMaxWidth().height(6.dp).clip(AlfaTokens.Pill)) {
                             val cell = size.width / purchase.count
                             repeat(purchase.count) { i ->
@@ -1031,7 +1036,9 @@ private fun InstallmentList(
                     }
                     if (!expanded) return@CardSection
                     StatusMark(status, if (status == "Ativo") colors.primary else colors.onSurfaceVariant)
-                    current?.let { AmountLine("Parcela do mês", formatMoney(it.cents)) }
+                    if (thisMonth.size > 1) thisMonth.forEach { part ->
+                        AmountLine("Parcela ${part.index}", formatMoney(part.cents), monthLabel(part.month))
+                    }
                     val value = overview.remainingUniformAmount
                     val remainderLabel = if (value != null) "${overview.remainingCount} × ${formatMoney(value)}"
                         else "${overview.remainingCount} restantes"
@@ -1051,11 +1058,15 @@ private fun InstallmentList(
                         }
                     }
                     if (purchase.stopMonth == null) {
+                        if (advances.isNotEmpty()) {
+                            AmountLine("Parcelas antecipadas", advances.size.toString(),
+                                "Desconto · ${formatMoney(advances.sumOf { it.discountCents })}")
+                        }
                         FilledTonalButton(onClick = { onAdvance(purchase) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Antecipar ou estornar parcelas") }
                     }
                     if (status == "Ativo" && purchase.advancedParts == null) {
-                        ContextAction(onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
-                        ContextAction(onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
+                        ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { review(purchase, "Finalizado") }) { Text("Encerrar após este mês") }
+                        ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { review(purchase, "Cancelado") }) { Text("Cancelar parcelas") }
                     }
                 }
             }
@@ -1100,9 +1111,9 @@ private fun InstallmentList(
                     SheetButton(enabled = preview.removedCount > 0, destructive = true, onClick = {
                         pendingId = null
                         stop(purchase, pendingStatus)
-                    }) { Text("Confirmar alteração") }
+                    }) { Text(if (pendingStatus == "Cancelado") "Confirmar cancelamento" else "Confirmar encerramento") }
                 },
-                dismissButton = { ContextAction(onClick = { pendingId = null }) { Text("Voltar") } },
+                dismissButton = { OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = { pendingId = null }) { Text("Voltar") } },
             )
         }
     }

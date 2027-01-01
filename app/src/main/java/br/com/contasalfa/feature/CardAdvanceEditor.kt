@@ -22,7 +22,8 @@ internal fun CardAdvanceEditor(
 ) {
     val advances = remember(purchase) { purchase.advances() }
     val earliest = maxOf(purchase.start, cardFirstInvoice(today, card.closeDay))
-    val candidates = data.parts(purchase).filter { part ->
+    val parts = remember(data, purchase) { data.parts(purchase) }
+    val candidates = parts.filter { part ->
         part.index > 1 && part.month > earliest && advances.none { it.index == part.index }
     }
     var index by rememberSaveable { mutableIntStateOf(0) }
@@ -40,8 +41,12 @@ internal fun CardAdvanceEditor(
     ArcanumSheet(onDismissRequest = close, title = { Text("Antecipação de parcelas") }, text = {
         ReadingNote("A parcela muda de fatura. O pagamento continua no gerenciador da fatura.")
         advances.forEach { saved ->
-            ContextAction(enabled = !busy, onClick = { undoIndex = saved.index; index = 0 }) {
-                Text("Estornar parcela ${saved.index} · ${monthLabel(saved.destination)}")
+            val active = undoIndex == saved.index
+            val part = parts.firstOrNull { it.index == saved.index }
+            ContextAction(enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { selected = active },
+                onClick = { undoIndex = saved.index; index = 0; discount = "" }) {
+                AmountLine("Estornar parcela ${saved.index}", part?.let { formatMoney(it.cents) }.orEmpty(),
+                    monthLabel(saved.destination), strong = active)
             }
         }
         if (undo != null) {
@@ -58,7 +63,13 @@ internal fun CardAdvanceEditor(
             candidates.forEach { part ->
                 val active = index == part.index
                 ContextAction(enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { selected = active },
-                    onClick = { index = part.index; target = earliest.toString() }) {
+                    onClick = {
+                        if (!active) {
+                            discount = ""
+                            index = part.index
+                            target = earliest.toString()
+                        }
+                    }) {
                     AmountLine("Parcela ${part.index}", formatMoney(part.cents),
                         if (active) "Selecionada · ${monthLabel(part.month)}" else monthLabel(part.month),
                         strong = active)
@@ -82,7 +93,7 @@ internal fun CardAdvanceEditor(
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
-        if (undo != null) SheetButton(enabled = !busy && undoAllowed?.isSuccess == true,
+        if (undo != null) SheetButton(destructive = true, enabled = !busy && undoAllowed?.isSuccess == true,
             onClick = { onUndo(undo.index) }) { Text("Confirmar estorno") }
         else SheetButton(enabled = !busy && preview?.isSuccess == true,
             onClick = { move?.let(onAdvance) }) { Text("Confirmar antecipação") }
