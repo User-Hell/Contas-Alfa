@@ -8,9 +8,9 @@
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|3/15|3/15|4|
-|fixed-center|Fixos|4/15|4/15|5|
+|fixed-center|Fixos|5/15|5/15|6|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
-|fixed-subscriptions|Assinaturas|3/15|2/15|3|
+|fixed-subscriptions|Assinaturas|3/15|3/15|4|
 |general-simulator|Simulador|1/15|1/15|2|
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
@@ -31,12 +31,12 @@
 |tool-frequent|Frequentes|1/15|1/15|2|
 |tool-plan|Alertas do plano|1/15|1/15|2|
 |tool-projection|Projeção|2/15|1/15|2|
-|transaction-detail-list|Movimentações detalhadas|0/15|0/15|1|
+|transaction-detail-list|Movimentações detalhadas|1/15|1/15|2|
 |transactions|Extrato|2/15|2/15|3|
 |home/01|Editor Bento|2/15|2/15|3|
 |home/02|Editor de módulos|1/15|1/15|2|
 |transactions/01|Novo lançamento · Tipo|2/15|2/15|3|
-|transactions/02|Imprevisto · Motivo|0/15|0/15|1|
+|transactions/02|Imprevisto · Motivo|1/15|1/15|2|
 |transactions/03|Editar lançamento|1/15|0/15|1|
 |transactions/04|Filtros do extrato|1/15|1/15|2|
 |calendar/01|Fluxo diário|1/15|1/15|2|
@@ -87,8 +87,8 @@
 |general-simulator/06|Antecipação simulada|2/15|2/15|3|
 |general-simulator/07|Fonte de renda simulada|2/15|2/15|3|
 |settings/01|Menu Ferramentas|1/15|0/15|1|
-|settings/02|Aparência|0/15|0/15|1|
-|settings/03|Preferências gerais|0/15|0/15|1|
+|settings/02|Aparência|1/15|1/15|2|
+|settings/03|Preferências gerais|1/15|1/15|2|
 |settings/04|Central do Kyu|1/15|0/15|1|
 |settings/05|Layout da Home|1/15|0/15|1|
 |settings/06|Notificações|1/15|1/15|2|
@@ -210,7 +210,7 @@
 |transactions/p02|Excluir lançamento|1/15|1/15|2|
 |transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
 |transactions/p04|Selecionar quantidade na edição|1/15|0/15|1|
-|transactions/p05|Data do lançamento|0/15|0/15|1|
+|transactions/p05|Data do lançamento|2/15|2/15|3|
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
 |lists/p03|Criar coleção|1/15|1/15|2|
@@ -230,9 +230,9 @@
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
 |financial-goals/p03|Planejamento da meta|2/15|2/15|3|
-|goal-details/p01|Menu da meta|1/15|0/15|1|
-|goal-details/p02|Excluir foto|1/15|0/15|1|
-|goal-details/p03|Simulador da meta|1/15|0/15|1|
+|goal-details/p01|Menu da meta|1/15|1/15|2|
+|goal-details/p02|Excluir foto|1/15|1/15|2|
+|goal-details/p03|Simulador da meta|2/15|2/15|3|
 |emergency-reserve/p01|Editar reserva|2/15|2/15|3|
 |emergency-reserve/p02|Aporte habitual|2/15|2/15|3|
 |emergency-reserve/p03|Encerrar recomposição|3/15|3/15|4|
@@ -241,15 +241,15 @@
 |emergency-reserve/p06|Ajuda de recomposição|1/15|1/15|2|
 |emergency-reserve/p07|Menu da reserva|1/15|1/15|2|
 |fixed-center/p01|Filtros|1/15|1/15|2|
-|fixed-center/p02|Editar receita|1/15|0/15|1|
-|fixed-center/p03|Editar assinatura|1/15|0/15|1|
-|fixed-center/p04|Editar valor do mês|2/15|1/15|2|
-|fixed-center/p05|Programar reajuste|2/15|1/15|2|
+|fixed-center/p02|Editar receita|2/15|2/15|3|
+|fixed-center/p03|Editar assinatura|2/15|2/15|3|
+|fixed-center/p04|Editar valor do mês|3/15|3/15|4|
+|fixed-center/p05|Programar reajuste|3/15|3/15|4|
 |fixed-center/p06|Editar movimento|1/15|0/15|1|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
-|planning/p02|Configuração semanal|1/15|0/15|1|
+|planning/p02|Configuração semanal|1/15|1/15|2|
 |planning/p03|Remover limite semanal|1/15|1/15|2|
 |planning-limits/p01|Reaproveitar limites|1/15|1/15|2|
 |planning-limits/p02|Remover limite|1/15|1/15|2|
@@ -264,7 +264,7 @@
 |settings/p01|Agenda da Home|2/15|2/15|3|
 |settings/p02|Estilo dos ícones|2/15|2/15|3|
 |settings/p03|Mês financeiro|1/15|1/15|2|
-|settings/p04|Relógio de notificações|0/15|0/15|1|
+|settings/p04|Relógio de notificações|1/15|1/15|2|
 |tool-due/p01|Antecedência|1/15|1/15|2|
 |tool-due/p02|Antecedência individual|1/15|1/15|2|
 |tool-projection/p01|Margens do corredor|1/15|1/15|2|
@@ -278,8 +278,8 @@
 |storage-settings/p05|Redefinir dados locais|1/15|1/15|2|
 |storage-settings/p06|Confirmar redefinição local|1/15|1/15|2|
 |storage-settings/p07|Diagnóstico local|1/15|1/15|2|
-|kyu-expression/p01|Adicionar fala|0/15|0/15|1|
+|kyu-expression/p01|Adicionar fala|1/15|1/15|2|
 |kyu-expression/p02|Editar fala|1/15|0/15|1|
-|kyu-expression/p03|Trocar de expressão|0/15|0/15|1|
-|kyu-expression/p04|Enquadrar imagem|0/15|0/15|1|
-|kyu-expression/p05|Confirmar remoção de mídia|0/15|0/15|1|
+|kyu-expression/p03|Trocar de expressão|1/15|1/15|2|
+|kyu-expression/p04|Enquadrar imagem|1/15|1/15|2|
+|kyu-expression/p05|Confirmar remoção de mídia|1/15|1/15|2|
