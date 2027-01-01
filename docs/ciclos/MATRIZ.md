@@ -1,6 +1,6 @@
 |ID|Unidade|Implementadas|Verificadas|Próxima aberta|
 |---|---|---:|---:|---:|
-|acquisition-history|Compras anteriores|1/15|1/15|2|
+|acquisition-history|Compras anteriores|2/15|1/15|2|
 |backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
@@ -16,7 +16,7 @@
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
-|lists|Compras|1/15|1/15|2|
+|lists|Compras|2/15|1/15|2|
 |monthly-diagnostics|Diagnóstico|1/15|1/15|2|
 |monthly-overview|Visão mensal|1/15|0/15|1|
 |navigation-settings|Navegação|1/15|1/15|2|
@@ -56,9 +56,9 @@
 |lists/02|Novo item · Nome|1/15|1/15|2|
 |lists/03|Editar produto|1/15|0/15|1|
 |lists/04|Gerenciar coleções|1/15|1/15|2|
-|lists/05|Revisão do carrinho|0/15|0/15|1|
-|lists/06|Simular compra|0/15|0/15|1|
-|lists/07|Condição de pagamento|0/15|0/15|1|
+|lists/05|Revisão do carrinho|1/15|0/15|1|
+|lists/06|Simular compra|1/15|0/15|1|
+|lists/07|Condição de pagamento|1/15|0/15|1|
 |financial-goals/01|Nova meta · Nome|1/15|1/15|2|
 |financial-goals/02|Editar meta|0/15|0/15|1|
 |financial-goals/03|Distribuir dinheiro|0/15|0/15|1|
@@ -192,7 +192,7 @@
 |home/p01|Seletor de layout|1/15|0/15|1|
 |home/p02|Configurar apresentação de limite|1/15|1/15|2|
 |home/p03|Disponibilidade para gastar|1/15|0/15|1|
-|acquisition-history/p01|Filtros de aquisição|1/15|1/15|2|
+|acquisition-history/p01|Filtros de aquisição|2/15|1/15|2|
 |calendar/p01|Filtros|0/15|0/15|1|
 |calendar/p02|Referência de abertura|0/15|0/15|1|
 |cards/p01|Confirmar valor|1/15|1/15|2|
@@ -221,12 +221,12 @@
 |lists/p08|Estornar aquisição|1/15|0/15|1|
 |lists/p09|Excluir item|1/15|0/15|1|
 |lists/p10|Detalhes opcionais na edição|1/15|1/15|2|
-|lists/p11|Confirmação combinada|0/15|0/15|1|
-|lists/p12|Trocar para à vista|0/15|0/15|1|
-|lists/p13|Data da compra|0/15|0/15|1|
-|lists/p14|Opções avançadas|0/15|0/15|1|
-|lists/p15|Confirmar compra real|0/15|0/15|1|
-|lists/p16|Excluir simulação|0/15|0/15|1|
+|lists/p11|Confirmação combinada|1/15|0/15|1|
+|lists/p12|Trocar para à vista|1/15|0/15|1|
+|lists/p13|Data da compra|1/15|0/15|1|
+|lists/p14|Opções avançadas|1/15|0/15|1|
+|lists/p15|Confirmar compra real|1/15|0/15|1|
+|lists/p16|Excluir simulação|1/15|0/15|1|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
 |financial-goals/p03|Planejamento da meta|0/15|0/15|1|
