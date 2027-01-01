@@ -100,12 +100,11 @@ internal fun FixedRegistration(
             val rows = buildList {
                 if (index == 0) add("Competência" to monthLabel(access.month))
                 if (index == 1) add("Tipo" to type)
-                if (index == dayIndex && subscription) add("Ciclo" to cadence(values))
-                if (index == dayIndex && values[index].isNotBlank())
-                    add("Neste mês" to date(values[index].toInt()).format(dateFormat))
                 if (index > dayIndex) add("Dia escolhido" to values[dayIndex])
             }
-            if (index != dayIndex || values[index].isNotBlank()) {
+            if (index == dayIndex && values[index].isNotBlank()) {
+                AmountLine(if (subscription) cadence(values) else "Neste mês", date(values[index].toInt()).format(dateFormat), strong = true)
+            } else if (index != dayIndex) {
                 MovementPanel(if (index == 0) type else values[0], icon, rows,
                     when {
                         index == 0 -> "Registro" to "Previsão"

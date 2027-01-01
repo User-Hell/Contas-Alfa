@@ -159,7 +159,7 @@ internal object VisualScene {
                 ))
     }
 
-    suspend fun populate(app: ContasAlfaApplication) {
+    suspend fun populate(app: ContasAlfaApplication, includeReserve: Boolean = true) {
         check(!br.com.contasalfa.DemoEnvironment.active)
         check(app.packageName == "br.com.contasalfa.cadastros.test")
         val current = java.time.YearMonth.from(today)
@@ -214,7 +214,7 @@ internal object VisualScene {
         }
         seedShopping(app.shoppingRepository)
         seedGoals(db)
-        seedReserve(db)
+        if (includeReserve) seedReserve(db)
         seedAcquisitions(db, app.shoppingRepository)
     }
 

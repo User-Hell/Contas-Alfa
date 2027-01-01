@@ -64,6 +64,7 @@ internal fun FixedCenter(
     var classic by rememberSaveable { mutableStateOf(false) }
     var kind by rememberSaveable { mutableStateOf(FixedKind.ALL) }
     var status by rememberSaveable { mutableStateOf(FixedStatus.ALL) }
+    var creatingIncome by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var expandedId by rememberSaveable(month.toString()) { mutableStateOf<String?>(null) }
     val expenses = items.filter { !it.income && it.displayCompetence == month }
@@ -74,6 +75,25 @@ internal fun FixedCenter(
         (kind == FixedKind.ALL || item.income == (kind == FixedKind.INCOME)) &&
             (status == FixedStatus.ALL || item.settled == (status == FixedStatus.SETTLED))
     }.sortedWith(compareBy<FixedCommitment> { it.due == null }.thenBy { it.due }.thenBy { it.name })
+    @Composable fun createActions() {
+        FormLabel("Nova recorrência", br.com.contasalfa.app.ArcanumLineIcons.Plus)
+        MetricGroup { slot ->
+            listOf(false, true).forEach { incoming ->
+                val colors = MaterialTheme.colorScheme
+                val accent = if (incoming) incomeAccent() else colors.primary
+                Surface(onClick = { creatingIncome = incoming; adding = true }, enabled = !busy,
+                    modifier = slot.heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium,
+                    color = accent.copy(alpha = .12f)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.Icon(if (incoming) br.com.contasalfa.app.ArcanumLineIcons.Plus
+                            else br.com.contasalfa.app.ArcanumLineIcons.Minus, null, tint = accent)
+                        Text(if (incoming) "Nova receita" else "Nova conta fixa", style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+    }
     FinanceScreen(title = null, referencePalette = ReferencePalette.SWISS) {
         val modules = rememberScreenModules("Total comprometido", "Atalhos", "Recorrências do mês")
         modules.Header("Fixos e recorrências", section = "Compromissos") {
@@ -84,10 +104,11 @@ internal fun FixedCenter(
         }
         if (items.isEmpty() && subscriptions.isEmpty()) {
             ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Calendar, "Sem contas fixas",
-                "Cadastre aluguel, internet e outras contas que se repetem.",
-                primaryLabel = "Nova conta fixa", onPrimary = { adding = true })
+                "Cadastre contas e receitas que se repetem.")
+            createActions()
             return@FinanceScreen
         }
+        if (1 !in modules.visible) createActions()
         val colors = MaterialTheme.colorScheme
         val positive = incomeAccent()
         val outstanding = colors.error
@@ -117,9 +138,7 @@ internal fun FixedCenter(
                         1 -> {
                             val active = subscriptions.activeSubscriptions(month)
                             val count = if (active.size == 1) "1 serviço ativo" else "${active.size} serviços ativos"
-                            androidx.compose.material3.Button(
-                                onClick = { adding = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text("Nova recorrência") }
+                            createActions()
                             MetricGroup { slot ->
                                 ContextAction(onClick = onSubscriptions, modifier = slot) { Text("Assinaturas") }
                                 ContextAction(onClick = onLimits, modifier = slot) { Text("Limites do mês") }
@@ -199,7 +218,7 @@ internal fun FixedCenter(
         }
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
     }
-    if (adding) FixedRegistration(fixedRegistration, income = kind == FixedKind.INCOME, busy = busy, error = error, close = { adding = false }) {
+    if (adding) FixedRegistration(fixedRegistration, income = creatingIncome, busy = busy, error = error, close = { adding = false }) {
         adding = false
         onAdd(it)
     }

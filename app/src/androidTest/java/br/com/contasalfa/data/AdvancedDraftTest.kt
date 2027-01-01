@@ -63,7 +63,7 @@ class AdvancedDraftTest {
             check(before == inventory()) { "Rascunho alterou dados em $route" }
         }
         tryDraft("cards", hasText("+ Novo cartão"), "Cartão de viagem")
-        tryDraft("fixed-center", hasText("Nova recorrência"), "Clube de leitura")
+        tryDraft("fixed-center", hasText("Nova conta fixa"), "Clube de leitura")
         tryDraft("financial-goals", hasContentDescription("Nova meta"), "Oficina de cerâmica")
     }
 }

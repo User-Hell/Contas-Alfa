@@ -1078,9 +1078,9 @@ private fun GoalOverviewCard(
                 Text(goalPaceLabel(schedule.pace), style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                androidx.compose.material3.FilledTonalButton(onClick = onDetails) { Text("Ver detalhes") }
-                FilledTonalButton(onClick = onDeposit, enabled = canMove) { Text("Guardar") }
+            MetricGroup { slot ->
+                OutlinedButton(onClick = onDetails, modifier = slot.heightIn(min = 48.dp).testTag("goal-details-${account.id}")) { Text("Ver detalhes") }
+                FilledTonalButton(onClick = onDeposit, modifier = slot.heightIn(min = 48.dp), enabled = canMove) { Text("Guardar") }
             }
         }
     }
@@ -1175,6 +1175,13 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
         if (monthlyCents == null) ReadingNote("Revise o aporte mensal.", warning = true)
         else if (monthlyCents == 0L) ReadingNote("Sem aporte mensal planejado.")
         if (emergency && current?.account?.essentialCosts == null) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
+        if (emergency && current == null && essentialCents != null && targetCents != null && targetCents > 0L) {
+            reserveCoverageMonths(targetCents, essentialCents)?.let { months ->
+                AmountLine("Proteção desejada", months.setScale(1, java.math.RoundingMode.HALF_UP)
+                    .toPlainString().replace('.', ',') + " meses", strong = true)
+            }
+            ReadingNote("O objetivo não constitui depósito. A reserva começa sem saldo.")
+        }
         if (!validEssentials) ReadingNote("Informe um custo positivo ou deixe vazio.", warning = true)
         if (recovering) SheetMoneyField(temporary, { temporary = it }, "Aporte temporário de recomposição", !busy)
         if (recovering) {
@@ -1283,7 +1290,19 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
                     }
                     if (id !in excluded) {
                         if (manual) {
-                            SheetMoneyField(draft[id].orEmpty(), { draft = draft + (id to it) }, "Aporte", !busy)
+                            val input = draft[id].orEmpty()
+                            val value = parseMoney(input)
+                            Column(Modifier.testTag("allocation-$id")) {
+                                SheetMoneyField(input, { draft = draft + (id to it) }, "Aporte", !busy)
+                                if (value != null && value > goal.capacityCents) {
+                                    ReadingNote("Excede o objetivo em ${formatMoney(value - goal.capacityCents)}.", warning = true)
+                                    ContextAction(enabled = !busy, onClick = {
+                                        draft = draft + (id to moneyInput(goal.capacityCents))
+                                    }) { Text("Usar o limite da meta") }
+                                } else if (input.isNotBlank() && value == null) {
+                                    ReadingNote("Informe um valor positivo ou deixe vazio.", warning = true)
+                                } else if (value != null) AmountLine("Após o aporte", formatMoney(balance.savedCents + value))
+                            }
                         } else {
                             OverviewLine("Aporte sugerido", "Guardado: ${formatMoney(balance.savedCents)}",
                                 formatMoney(amounts[id] ?: 0L))

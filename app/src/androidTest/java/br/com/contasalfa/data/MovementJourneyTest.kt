@@ -24,10 +24,10 @@ class MovementJourneyTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val form = hasAnyAncestor(hasTestTag("registration-form"))
 
-    private fun enter(route: String, prepare: suspend () -> Unit = {}) {
+    private fun enter(route: String, includeReserve: Boolean = true, prepare: suspend () -> Unit = {}) {
         org.junit.Assume.assumeTrue(ui.activity.packageName == "br.com.contasalfa.cadastros.test" &&
             InstrumentationRegistry.getArguments().getString("structure") == "disposable")
-        runBlocking { VisualScene.populate(app); prepare() }
+        runBlocking { VisualScene.populate(app, includeReserve); prepare() }
         lateinit var nav: NavHostController
         ui.runOnUiThread {
             ui.activity.setContent {
@@ -988,6 +988,83 @@ class MovementJourneyTest {
         capture("history-year")
     }
 
+    @Test fun reserveCreation() {
+        enter("emergency-reserve", includeReserve = false)
+        tap("Configurar reserva")
+        fun fill(label: String, value: String) {
+            find(hasSetTextAction() and hasText(label)).performScrollTo().performTextReplacement(value)
+        }
+        fill("Objetivo", "6000")
+        fill("Aporte mensal planejado", "250")
+        fill("Custo essencial mensal", "0")
+        find(hasText("Informe um custo positivo ou deixe vazio.")).performScrollTo().assertIsDisplayed()
+        find(hasText("Salvar") and hasClickAction()).assertIsNotEnabled()
+        capture("reserve-invalid")
+        fill("Custo essencial mensal", "1000")
+        find(hasText("6,0 meses")).performScrollTo().assertIsDisplayed()
+        capture("reserve-new")
+        find(hasText("Salvar") and hasClickAction()).assertIsEnabled().performClick()
+        fun read() = runBlocking { app.reserveLedger.state.first().singleOrNull { it.account.id == VisualScene.id } }
+        ui.waitUntil(8000) { read() != null }
+        val record = checkNotNull(read())
+        check(record.savedCents == 0L && record.account.targetCents == 600000L &&
+            record.account.monthlyCents == 25000L && record.account.essentialMonthlyCents == 100000L)
+    }
+
+    @Test fun essentialBreakdown() {
+        enter("emergency-reserve")
+        fun read() = runBlocking { app.reserveLedger.state.first().single { it.account.id == VisualScene.id } }
+        val initial = read()
+        tap("Editar despesas essenciais")
+        find(hasText("Custo essencial mensal")).performScrollTo().assertIsDisplayed()
+        capture("essential-overview")
+        tap("Fixos e parcelas")
+        find(hasText("Contas fixas ativas")).performScrollTo().assertIsDisplayed()
+        capture("essential-fixed")
+        tap("Média de gastos")
+        tap("6 meses")
+        find(hasText("6 meses") and hasClickAction()).assertIsSelected()
+        capture("essential-average")
+        tap("Manual")
+        tap("Adicionar despesa")
+        val save = hasText("Salvar despesas essenciais") and hasClickAction()
+        find(save).assertIsNotEnabled()
+        find(hasText("Dê um nome à despesa.")).performScrollTo().assertIsDisplayed()
+        capture("essential-empty")
+        find(hasSetTextAction() and hasText("Despesa")).performScrollTo().performTextReplacement("Farmácia")
+        find(hasSetTextAction() and hasText("Valor mensal")).performScrollTo().performTextReplacement("100")
+        find(hasText("Custo na competência")).performScrollTo().assertIsDisplayed()
+        capture("essential-added")
+        find(save).assertIsEnabled().performClick()
+        ui.waitUntil(8000) { read().account.essentialMonthlyCents == 130000L }
+        check(read().savedCents == initial.savedCents)
+        check(decodeEssentialCosts(checkNotNull(read().account.essentialCosts)).any { it.name == "Farmácia" && it.cents == 10000L })
+    }
+
+    @Test fun goalBudget() {
+        enter("financial-goals")
+        fun read() = runBlocking { app.reserveLedger.state.first().single { it.account.id == "g1" } }
+        val before = read()
+        find(hasTestTag("goal-details-g1")).performScrollTo().assertIsDisplayed()
+        capture("goal-actions")
+        find(hasTestTag("goal-details-g1")).performClick()
+        tap("Ajustar planejamento")
+        find(hasText("Falta juntar")).performScrollTo().assertIsDisplayed()
+        capture("goal-schedule")
+        find(hasText("Aporte mensal") and hasSetTextAction()).performScrollTo().performTextReplacement("500")
+        val deadline = hasText("Prazo desejado · AAAA-MM (opcional)") and hasSetTextAction()
+        find(deadline).performScrollTo().performTextReplacement("2027-13")
+        find(hasText("Confira o prazo. Use AAAA-MM ou deixe vazio.")).performScrollTo().assertIsDisplayed()
+        find(hasText("Salvar") and hasClickAction()).assertIsNotEnabled()
+        capture("goal-invalid")
+        find(deadline).performScrollTo().performTextReplacement("2027-07")
+        find(hasText("Aumento mensal")).performScrollTo().assertIsDisplayed()
+        capture("goal-difference")
+        find(hasText("Salvar") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(8000) { read().account.monthlyCents == 50000L }
+        check(read() == before.copy(account = before.account.copy(monthlyCents = 50000L, desiredMonth = "2027-07")))
+    }
+
     @Test fun goalCreation() {
         enter("financial-goals")
         val name = "Curso de fotografia"
@@ -1032,6 +1109,18 @@ class MovementJourneyTest {
         find(option).performClick()
         find(option).assertIsOn()
         find(hasText("Confirmar distribuição") and hasClickAction()).assertIsNotEnabled()
+        val field = hasSetTextAction() and hasAnyAncestor(hasTestTag("allocation-g1"))
+        find(field).performScrollTo().performTextReplacement("2400")
+        find(hasText("Excede o objetivo", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("allocation-excess")
+        tap("Usar o limite da meta")
+        find(field).assertTextContains("2350,00")
+        find(hasText("Confirmar distribuição") and hasClickAction()).assertIsNotEnabled()
+        find(field).performScrollTo().performTextReplacement("20")
+        find(hasSetTextAction() and hasText("Valor para distribuir")).performScrollTo().performTextReplacement("20")
+        find(hasText("Após o aporte")).performScrollTo().assertIsDisplayed()
+        capture("allocation-valid")
+        find(hasText("Confirmar distribuição") and hasClickAction()).assertIsEnabled()
     }
 
     @Test fun goalHistory() {
@@ -1219,8 +1308,12 @@ class MovementJourneyTest {
             tap("Receitas")
             find(hasText("Concluir") and hasClickAction()).assertIsDisplayed().performClick()
         }
+        if (!service) {
+            find(hasText("Nova receita")).performScrollTo().assertIsDisplayed()
+            capture("$kind-actions")
+        }
         if (service) find(hasContentDescription("Adicionar")).performScrollTo().assertIsDisplayed().performClick()
-        else tap("Nova recorrência")
+        else tap(if (income) "Nova receita" else "Nova conta fixa")
         fun inspect(label: String, stage: String) {
             find(form and hasText(label)).performScrollTo().assertIsDisplayed()
             capture("$kind-$stage")
@@ -1238,7 +1331,7 @@ class MovementJourneyTest {
             choose("annual")
         }
         find(form and hasText("23") and hasClickAction()).performScrollTo().performClick()
-        inspect("Neste mês", "day")
+        inspect(if (service) "Anual" else "Neste mês", "day")
         action("Continuar").performClick()
         inspect("Dia escolhido", "options")
         choose(when { income -> "fortnightly"; service -> "Pix"; else -> "yes" })
