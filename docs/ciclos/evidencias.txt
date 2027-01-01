@@ -664,3 +664,12 @@ cards/06|4|verificada|Contagem misturada ao título impedia identificar a seçã
 fixed-subscriptions/p01|2|verificada|Aviso inteiro em vermelho disputava atenção com a ação destrutiva|Reservar o destaque de perigo ao botão e priorizar a orientação sobre cancelamento externo|50a61a1|53192453163 series-ending mostra orientação neutra, destaque destrutivo exclusivo em Encerrar e retorno sem alteração no banco.
 cards/06|5|implementada|Quantidade isolada de antecipações não identificava as parcelas|Listar parcela e competência de destino acima do desconto acumulado|50a61a1|
 cards/06|5|verificada|Quantidade isolada de antecipações não identificava as parcelas|Listar parcela e competência de destino acima do desconto acumulado|50a61a1|53192453163 wallet-reentry apresenta parcela 6 em janeiro de 2027 com desconto de 10. Reentrada e estorno passaram.
+fixed-center/p02|1|implementada|Edição da receita usava o vocabulário de dívida|Distinguir a previsão de recebimento e mostrar variação e competência antes de gravar|876330e|
+fixed-center/p03|1|implementada|Não ficava claro se a edição mudaria a mensalidade da série|Identificar cobrança de assinatura e separar impacto do mês de reajuste futuro|876330e|
+fixed-subscriptions|3|implementada|Encerramento agendado de serviço ativo parecia exigir reativação|Diferenciar agendamento e serviço encerrado com data e ação de desfazer ou reativar|876330e|
+goal-details/p01|1|implementada|Comandos de meta em menu estreito sem contexto de estado|Agrupar tarefas por meta e situação em folha rolável e orientar bloqueio de arquivo|876330e|
+goal-details/p02|1|implementada|Exclusão sem imagem ou identificação da meta|Antepor miniatura e nome à remoção e ancorar confirmação e cancelamento com guarda de gravação|876330e|
+goal-details/p03|1|implementada|Rótulo e valor disputavam uma linha com dois pequenos símbolos|Separar rótulo e valor e enquadrar controles de 48 dp identificados por parâmetro|876330e|
+planning/p02|1|implementada|Saldo semanal sem identificação do excesso|Separar consumo, teto e margem com barra e rótulo específico de excesso|876330e|
+fixed-center/p04|2|implementada|Valor editável ficava depois de toda a comparação|Posicionar entrada antes da projeção com direção da mudança e total novo|876330e|
+fixed-center/p05|2|implementada|Programação sem magnitude do reajuste|Incluir diferença no painel da vigência futura e trazer entrada antes da comparação|876330e|

@@ -10,7 +10,7 @@
 |financial-goals|Metas|3/15|3/15|4|
 |fixed-center|Fixos|4/15|4/15|5|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
-|fixed-subscriptions|Assinaturas|2/15|2/15|3|
+|fixed-subscriptions|Assinaturas|3/15|2/15|3|
 |general-simulator|Simulador|1/15|1/15|2|
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
@@ -230,9 +230,9 @@
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
 |financial-goals/p03|Planejamento da meta|2/15|2/15|3|
-|goal-details/p01|Menu da meta|0/15|0/15|1|
-|goal-details/p02|Excluir foto|0/15|0/15|1|
-|goal-details/p03|Simulador da meta|0/15|0/15|1|
+|goal-details/p01|Menu da meta|1/15|0/15|1|
+|goal-details/p02|Excluir foto|1/15|0/15|1|
+|goal-details/p03|Simulador da meta|1/15|0/15|1|
 |emergency-reserve/p01|Editar reserva|2/15|2/15|3|
 |emergency-reserve/p02|Aporte habitual|2/15|2/15|3|
 |emergency-reserve/p03|Encerrar recomposição|3/15|3/15|4|
@@ -241,15 +241,15 @@
 |emergency-reserve/p06|Ajuda de recomposição|1/15|1/15|2|
 |emergency-reserve/p07|Menu da reserva|1/15|1/15|2|
 |fixed-center/p01|Filtros|1/15|1/15|2|
-|fixed-center/p02|Editar receita|0/15|0/15|1|
-|fixed-center/p03|Editar assinatura|0/15|0/15|1|
-|fixed-center/p04|Editar valor do mês|1/15|1/15|2|
-|fixed-center/p05|Programar reajuste|1/15|1/15|2|
+|fixed-center/p02|Editar receita|1/15|0/15|1|
+|fixed-center/p03|Editar assinatura|1/15|0/15|1|
+|fixed-center/p04|Editar valor do mês|2/15|1/15|2|
+|fixed-center/p05|Programar reajuste|2/15|1/15|2|
 |fixed-center/p06|Editar movimento|1/15|0/15|1|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
-|planning/p02|Configuração semanal|0/15|0/15|1|
+|planning/p02|Configuração semanal|1/15|0/15|1|
 |planning/p03|Remover limite semanal|1/15|1/15|2|
 |planning-limits/p01|Reaproveitar limites|1/15|1/15|2|
 |planning-limits/p02|Remover limite|1/15|1/15|2|
