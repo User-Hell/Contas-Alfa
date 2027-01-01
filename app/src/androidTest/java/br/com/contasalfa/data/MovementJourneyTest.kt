@@ -988,6 +988,86 @@ class MovementJourneyTest {
         capture("history-year")
     }
 
+    @Test fun walletSchedule() {
+        enter("cards")
+        fun purchases() = runBlocking { app.cardRepository.state.first().purchases.toSet() }
+        val before = purchases()
+        tap("Parcelamentos")
+        find(hasText("Até este mês")).performScrollTo().assertIsDisplayed()
+        capture("wallet-commitments")
+        find(hasTestTag("installment-p1")).performScrollTo().assertIsDisplayed().performClick()
+        tap("Ver próximas parcelas")
+        find(hasText("Parcelas futuras")).performScrollTo().assertIsDisplayed()
+        capture("wallet-future")
+        tap("Encerrar após este mês")
+        find(hasText("Retirado do parcelamento")).performScrollTo().assertIsDisplayed()
+        capture("wallet-stop")
+        find(hasText("Voltar") and hasClickAction()).assertIsDisplayed().performClick()
+        tap("Cancelar parcelas")
+        find(hasText("Cancelar parcelas?")).assertIsDisplayed()
+        capture("wallet-cancel")
+        find(hasText("Voltar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(purchases() == before)
+        tap("Antecipar ou estornar parcelas")
+        tap("Parcela 6")
+        find(hasSetTextAction() and hasText("Desconto")).performScrollTo().performTextReplacement("10")
+        find(hasText("Nova cobrança")).performScrollTo().assertIsDisplayed()
+        capture("wallet-discount")
+        find(hasText("Confirmar antecipação") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(8000) { purchases().single { it.id == "p1" }.advances().any { it.index == 6 && it.discountCents == 1000L } }
+        tap("Antecipar ou estornar parcelas")
+        find(hasText("Estornar parcela 6", substring = true) and hasClickAction()).performScrollTo().performClick()
+        find(hasText("Parcela original")).performScrollTo().assertIsDisplayed()
+        capture("wallet-reverse")
+        find(hasText("Confirmar estorno") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(8000) { purchases() == before }
+    }
+
+    @Test fun walletMonths() {
+        enter("cards")
+        tap("Linha do tempo")
+        val first = hasTestTag("timeline-2026-12")
+        find(first).performScrollTo().assertIsDisplayed()
+        capture("wallet-timeline")
+        find(first).performClick()
+        find(hasText("Total do mês")).performScrollTo().assertIsDisplayed()
+        capture("wallet-breakdown")
+    }
+
+    @Test fun walletYear() {
+        enter("cards")
+        tap("Histórico")
+        tap("Pagas")
+        find(hasText("Total pago no ano")).performScrollTo().assertIsDisplayed()
+        capture("wallet-year")
+        tap(br.com.contasalfa.feature.monthLabel(VisualScene.december.minusMonths(1)))
+        find(hasText("Já pago")).performScrollTo().assertIsDisplayed()
+        capture("wallet-past")
+        tap("Ver fatura completa")
+        find(hasTestTag("card-current-invoice-total")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun walletAppearance() {
+        enter("cards")
+        val original = runBlocking { app.cardRepository.state.first().cards }
+        tap("Gerenciar fatura")
+        tap("Ver lançamentos")
+        find(hasText("Subtotal das compras")).performScrollTo().assertIsDisplayed()
+        capture("wallet-entries")
+        tap("Ocultar lançamentos")
+        tap("Editar cartão")
+        find(hasTestTag("card-closing-day")).performScrollTo().assertIsDisplayed()
+        capture("wallet-cycle")
+        find(hasContentDescription("Verde")).performScrollTo().performClick()
+        tap("Ajustar cor")
+        find(hasText("#359971")).performScrollTo().assertIsDisplayed()
+        capture("wallet-tint")
+        tap("Restaurar cor inicial")
+        find(hasText("#2C3E6B")).performScrollTo().assertIsDisplayed()
+        find(hasContentDescription("Fechar painel")).assertIsDisplayed().performClick()
+        check(runBlocking { app.cardRepository.state.first().cards } == original)
+    }
+
     @Test fun walletSetup() {
         enter("cards")
         fun cards() = runBlocking { app.cardRepository.state.first().cards.toSet() }

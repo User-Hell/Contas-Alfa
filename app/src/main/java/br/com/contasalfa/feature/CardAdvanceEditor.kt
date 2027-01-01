@@ -45,7 +45,13 @@ internal fun CardAdvanceEditor(
             }
         }
         if (undo != null) {
-            OverviewLine("Retorno à fatura", "", monthLabel(purchase.start.plusMonths(undo.index.toLong() - 1)))
+            val original = installmentAmounts(purchase.totalCents, purchase.count)[undo.index - 1]
+            MovementPanel(purchase.name, br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                listOf("Sai de" to monthLabel(undo.destination),
+                    "Retorno à fatura" to monthLabel(purchase.start.plusMonths(undo.index.toLong() - 1)),
+                    "Desconto desfeito" to formatMoney(undo.discountCents)),
+                "Parcela original" to formatMoney(original))
+            ContextAction(enabled = !busy, onClick = { undoIndex = 0 }) { Text("Voltar às parcelas") }
             undoAllowed?.exceptionOrNull()?.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } else {
             if (candidates.isEmpty()) ArcanumEmptyMessage("Sem parcelas futuras neste recorte.")
@@ -64,8 +70,12 @@ internal fun CardAdvanceEditor(
                 SheetMoneyField(discount, { discount = it }, "Desconto", !busy)
                 val original = preview?.getOrNull()
                 if (original != null && move != null) {
-                    OverviewLine("Nova cobrança", cardDue(move.destination, card.closeDay, card.dueDay).format(transactionDateFormat),
-                        formatMoney(original.cents - move.discountCents))
+                    MovementPanel(purchase.name, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                        listOf("Origem" to monthLabel(original.month),
+                            "Destino" to monthLabel(move.destination),
+                            "Vencimento" to cardDue(move.destination, card.closeDay, card.dueDay).format(transactionDateFormat),
+                            "Desconto aplicado" to formatMoney(move.discountCents)),
+                        "Nova cobrança" to formatMoney(original.cents - move.discountCents))
                 } else Text(preview?.exceptionOrNull()?.message?.takeUnless { it == "Failed requirement." }
                     ?: "Confira a fatura de destino e o desconto.", color = MaterialTheme.colorScheme.error)
             }
