@@ -848,8 +848,10 @@ class MovementJourneyTest {
         find(hasText("Editar") and hasClickAction()).assertIsDisplayed().performClick()
         tap("Hoje")
         find(hasText("Data selecionada")).performScrollTo().assertIsDisplayed()
+        find(hasContentDescription("19/12/2026") and hasClickAction()).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("19/12/2026")).performScrollTo().assertIsDisplayed()
         capture("focus-date")
-        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasTestTag("cancel-entry-date") and hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
         find(hasText("Hoje") and hasClickAction()).performScrollTo().assertIsDisplayed()
     }
 

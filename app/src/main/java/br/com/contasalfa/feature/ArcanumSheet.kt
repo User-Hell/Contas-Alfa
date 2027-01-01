@@ -72,7 +72,11 @@ internal fun ArcanumSheet(
                         }
                     }
                 if (title != null) HorizontalDivider()
-                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(androidx.compose.runtime.key(scrollKey) { rememberScrollState() }),
+                val scroll = rememberScrollState()
+                androidx.compose.runtime.LaunchedEffect(scrollKey) {
+                    if (scrollKey != null) scroll.scrollTo(0)
+                }
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val scope=this
                     androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {

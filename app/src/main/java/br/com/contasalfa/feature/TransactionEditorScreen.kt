@@ -7,6 +7,11 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
@@ -360,7 +365,13 @@ internal fun TransactionEditorScreen(
                 AmountLine("Data selecionada", chosen?.format(transactionDateFormat) ?: "Escolha um dia",
                     if (chosen == today) "Hoje" else chosen?.format(java.time.format.DateTimeFormatter.ofPattern(
                         "EEEE", java.util.Locale.forLanguageTag("pt-BR"))).orEmpty(), strong = true)
-                DatePicker(picker, title = null, headline = null)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 360.dp && picker.displayMode == DisplayMode.Picker) {
+                        CompactEntryCalendar(picker, chosen)
+                    } else {
+                        DatePicker(picker, title = null, headline = null)
+                    }
+                }
             },
             confirmButton = {
                 SheetButton(enabled = picker.selectedDateMillis != null, onClick = {
@@ -371,7 +382,7 @@ internal fun TransactionEditorScreen(
                     pickingDate = false
                 }) { Text("Selecionar") }
             },
-            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { pickingDate = false }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth().testTag("cancel-entry-date"), onClick = { pickingDate = false }) { Text("Cancelar") } },
         )
     }
     if (delete && onDelete != null) {
@@ -439,3 +450,55 @@ private fun readDate(value: String): LocalDate? = runCatching {
 
 internal fun moneyInput(cents: Long): String =
     BigDecimal.valueOf(cents, 2).toPlainString().replace('.', ',')
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompactEntryCalendar(picker: DatePickerState, chosen: LocalDate?) {
+    val start = Instant.ofEpochMilli(picker.displayedMonthMillis).atOffset(ZoneOffset.UTC).toLocalDate().withDayOfMonth(1)
+    fun millis(date: LocalDate) = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val offset = start.dayOfWeek.value % 7
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = start.minusMonths(1).year in picker.yearRange,
+                onClick = { picker.displayedMonthMillis = millis(start.minusMonths(1)) }) {
+                Icon(Icons.Outlined.ArrowBack, "Mês anterior")
+            }
+            Text(monthLabel(java.time.YearMonth.from(start)), Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconButton(enabled = start.plusMonths(1).year in picker.yearRange,
+                onClick = { picker.displayedMonthMillis = millis(start.plusMonths(1)) }) {
+                Icon(Icons.Outlined.ArrowForward, "Próximo mês")
+            }
+        }
+        Row {
+            "DSTQQSS".forEach { day ->
+                Text(day.toString(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = colors.onSurfaceVariant)
+            }
+        }
+        repeat((offset + start.lengthOfMonth() + 6) / 7) { week ->
+            Row(Modifier.fillMaxWidth()) {
+                repeat(7) { weekday ->
+                    val number = week * 7 + weekday - offset + 1
+                    if (number !in 1..start.lengthOfMonth()) Spacer(Modifier.weight(1f))
+                    else {
+                        val date = start.withDayOfMonth(number)
+                        val active = date == chosen
+                        Surface(onClick = { picker.selectedDateMillis = millis(date) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                                selected = active
+                                contentDescription = date.format(transactionDateFormat)
+                            }, shape = MaterialTheme.shapes.medium,
+                            color = if (active) colors.primary else colors.surface) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(number.toString(), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ArcanumActionRow("Digitar data") { picker.displayMode = DisplayMode.Input }
+    }
+}
