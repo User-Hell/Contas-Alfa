@@ -4,11 +4,11 @@
 |backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
-|chart-preview|Gráficos|0/15|0/15|1|
+|chart-preview|Gráficos|1/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
-|financial-goals|Metas|3/15|2/15|3|
-|fixed-center|Fixos|3/15|2/15|3|
+|financial-goals|Metas|3/15|3/15|4|
+|fixed-center|Fixos|3/15|3/15|4|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
 |fixed-subscriptions|Assinaturas|1/15|1/15|2|
 |general-simulator|Simulador|1/15|1/15|2|
@@ -61,10 +61,10 @@
 |lists/07|Condição de pagamento|1/15|1/15|2|
 |financial-goals/01|Nova meta · Nome|1/15|1/15|2|
 |financial-goals/02|Editar meta|1/15|1/15|2|
-|financial-goals/03|Distribuir dinheiro|2/15|1/15|2|
+|financial-goals/03|Distribuir dinheiro|2/15|2/15|3|
 |financial-goals/04|Movimentar meta · Ação|1/15|1/15|2|
 |financial-goals/05|Histórico de metas|2/15|2/15|3|
-|emergency-reserve/01|Criar reserva|1/15|0/15|1|
+|emergency-reserve/01|Criar reserva|2/15|2/15|3|
 |emergency-reserve/02|Objetivo de proteção|1/15|1/15|2|
 |emergency-reserve/03|Custos essenciais|1/15|0/15|1|
 |emergency-reserve/04|Plano de recomposição|2/15|2/15|3|
@@ -185,10 +185,10 @@
 |general-simulator/03/e04|Nova hipótese · Quando|1/15|1/15|2|
 |general-simulator/03/e05|Nova hipótese · Revisão|1/15|1/15|2|
 |general-simulator/03/e06|Nova hipótese · Confirmação de sucesso|1/15|1/15|2|
-|registration-category/e02|Nova categoria · Ícone|0/15|0/15|1|
-|registration-category/e03|Nova categoria · Cor|0/15|0/15|1|
-|registration-category/e04|Nova categoria · Revisão|0/15|0/15|1|
-|registration-category/e05|Nova categoria · Confirmação de sucesso|0/15|0/15|1|
+|registration-category/e02|Nova categoria · Ícone|1/15|0/15|1|
+|registration-category/e03|Nova categoria · Cor|1/15|0/15|1|
+|registration-category/e04|Nova categoria · Revisão|1/15|0/15|1|
+|registration-category/e05|Nova categoria · Confirmação de sucesso|1/15|0/15|1|
 |home/p01|Seletor de layout|1/15|0/15|1|
 |home/p02|Configurar apresentação de limite|1/15|1/15|2|
 |home/p03|Disponibilidade para gastar|1/15|0/15|1|
@@ -229,7 +229,7 @@
 |lists/p16|Excluir simulação|1/15|1/15|2|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
-|financial-goals/p03|Planejamento da meta|1/15|0/15|1|
+|financial-goals/p03|Planejamento da meta|2/15|2/15|3|
 |goal-details/p01|Menu da meta|0/15|0/15|1|
 |goal-details/p02|Excluir foto|0/15|0/15|1|
 |goal-details/p03|Simulador da meta|0/15|0/15|1|
