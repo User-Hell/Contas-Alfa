@@ -576,3 +576,10 @@ cards/10/e02|1|implementada|Total sem nome nem data da compra|Contextualizar o t
 cards/10/e05|1|implementada|Quantidade personalizada sem distribuição dos centavos|Agrupar parcelas de mesmo valor pelo cálculo de domínio e impedir divisão inválida|fe87593|
 registration-category/e03|2|implementada|Última cor isolada na grade estreita|Redistribuir amostras em duas linhas de três e duas cores|fe87593|
 chart-preview|2|implementada|Valor de dia no fim do mapa aparecia fora da área visível|Exibir resultado abaixo da linha selecionada e usar escala horizontal para muitas categorias|fe87593|
+cards/06|1|implementada|Saldo futuro aparecia como total e competia com indicador circular|Distinguir futuro, acumulado até o mês e soma no período, com faixa de progresso e ficha expansível|dc8ce83|
+cards/08|1|implementada|Barras sem legenda separadas do controle de cada mês|Tornar a linha mensal acionável com legenda e detalhamento por parcelas, fixos e demais faturas|dc8ce83|
+cards/09|1|implementada|Histórico anual comprimia as contagens e valores em linha estreita|Agrupar o ano e total, separar contagens, empilhar valor e situação e recuperar filtros vazios|dc8ce83|
+cards/p05|1|implementada|Ficha histórica mostrava total sem separar pagamento de pendência|Distinguir valor pago e saldo em aberto antes das parcelas|dc8ce83|
+cards/p06|1|implementada|Lançamentos soltos sem subtotal|Agrupar compras com número de parcela, subtotal e saldo não detalhado no painel da fatura|dc8ce83|
+cards/p08|1|implementada|Ajuste fino sem amostra local nem opção de retorno|Prévia hexadecimal contrastada e valores dos controles HSV com restauração da cor inicial|dc8ce83|
+cards/p09|1|implementada|Estorno sem efeito monetário e sem retorno à lista|Exibir desconto desfeito, faturas e parcela original antes de confirmar e permitir voltar|dc8ce83|

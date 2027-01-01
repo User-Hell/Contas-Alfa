@@ -47,10 +47,10 @@
 |cards/03|Gerenciar fatura|1/15|1/15|2|
 |cards/04|Pagar fatura · Cartão|2/15|2/15|3|
 |cards/05|Pagamento antecipado|1/15|1/15|2|
-|cards/06|Parcelamentos|0/15|0/15|1|
+|cards/06|Parcelamentos|1/15|0/15|1|
 |cards/07|Antecipação de parcelas|1/15|0/15|1|
-|cards/08|Linha do tempo|0/15|0/15|1|
-|cards/09|Histórico de faturas|0/15|0/15|1|
+|cards/08|Linha do tempo|1/15|0/15|1|
+|cards/09|Histórico de faturas|1/15|0/15|1|
 |cards/10|Compra no cartão · Nome|1/15|0/15|1|
 |lists/01|Ficha do produto|2/15|2/15|3|
 |lists/02|Novo item · Nome|1/15|1/15|2|
@@ -199,11 +199,11 @@
 |cards/p02|Corrigir valor|1/15|1/15|2|
 |cards/p03|Cancelar parcelamento|1/15|0/15|1|
 |cards/p04|Encerrar parcelamento|1/15|0/15|1|
-|cards/p05|Fatura histórica|0/15|0/15|1|
-|cards/p06|Lançamentos da fatura|0/15|0/15|1|
+|cards/p05|Fatura histórica|1/15|0/15|1|
+|cards/p06|Lançamentos da fatura|1/15|0/15|1|
 |cards/p07|Pagamentos e estornos|1/15|0/15|1|
-|cards/p08|Ajuste fino da cor|0/15|0/15|1|
-|cards/p09|Estorno de antecipação|0/15|0/15|1|
+|cards/p08|Ajuste fino da cor|1/15|0/15|1|
+|cards/p09|Estorno de antecipação|1/15|0/15|1|
 |cards/p10|Fechar e travar fatura|1/15|1/15|2|
 |cards/p11|Reabrir fatura|1/15|1/15|2|
 |transactions/p01|Opções do lançamento|1/15|0/15|1|
