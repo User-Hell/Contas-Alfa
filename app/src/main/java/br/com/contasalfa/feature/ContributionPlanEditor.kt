@@ -125,7 +125,7 @@ internal fun ContributionPlanEditor(
             if (recover && recoveryTarget != null) {
                 val previous = account.referenceCents ?: recoveryTarget
                 ProtectionPanel(warning = true) {
-                    Text("Falta recompor", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Text(if (fullTarget) "Falta para o objetivo completo" else "Falta recompor", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                     Text(formatMoney(ReserveReplenishment(recoveryTarget).deficitCents(balance.savedCents)), style = MaterialTheme.typography.titleLarge)
                     RecoveryTrack(balance.savedCents, recoveryTarget, account.targetCents)
                     fun autonomy(cents: Long) = cost?.takeIf { it > 0L }?.let { reserveCoverageMonths(cents, it) }
@@ -140,9 +140,12 @@ internal fun ContributionPlanEditor(
                         fullTarget, !busy, Modifier.weight(1f)) { fullTarget = true }
                 }
             } else FinanceCard(compact = true) {
-                Text(if (action == "goal") account.name else "Reserva atual", style = MaterialTheme.typography.labelMedium)
-                Text(formatMoney(balance.savedCents), style = MaterialTheme.typography.headlineMedium)
-                OverviewLine("Objetivo atual", "", formatMoney(account.targetCents))
+                FormLabel(account.name, br.com.contasalfa.app.ArcanumLineIcons.Target)
+                AmountLine("Guardado", formatMoney(balance.savedCents))
+                AmountLine("Objetivo atual", formatMoney(account.targetCents))
+                val covered = (balance.savedCents.toFloat() / account.targetCents).coerceIn(0f, 1f)
+                LinearProgressIndicator(progress = { covered }, modifier = Modifier.fillMaxWidth())
+                AmountLine("Falta juntar", formatMoney((account.targetCents - balance.savedCents).coerceAtLeast(0L)), strong = true)
             }
             FinanceCard(compact = true) {
                 if (recover) {
@@ -158,6 +161,10 @@ internal fun ContributionPlanEditor(
                 } else {
                     AmountLine("Plano atual", formatMoney(account.monthlyCents))
                     SheetMoneyField(amount, { amount = it }, "Aporte mensal", !busy)
+                    if (amount != moneyInput(account.monthlyCents)) ContextAction(
+                        onClick = { amount = moneyInput(account.monthlyCents) }, enabled = !busy) { Text("Restaurar aporte") }
+                    if (action == "habitual" && account.referenceCents != null && account.temporaryMonthlyCents != null)
+                        ReadingNote("Até encerrar a recomposição, vale o aporte temporário de ${formatMoney(account.temporaryMonthlyCents)} por mês.")
                     if (validAmount && (parsed ?: 0L) == 0L) ReadingNote("Sem aporte planejado. O saldo guardado permanece igual.")
                     else if (validAmount && parsed != null && parsed != account.monthlyCents) {
                         val delta = parsed - account.monthlyCents
@@ -201,13 +208,13 @@ internal fun ContributionPlanEditor(
         if (recover) ContextAction(onClick = { ending = true }, enabled = !busy) {
             Text("Encerrar plano de recomposição", color = MaterialTheme.colorScheme.error)
         }
-        if (ending) AlertDialog(onDismissRequest = { ending = false },
+        if (ending) ArcanumSheet(onDismissRequest = { ending = false },
             title = { Text("Encerrar recomposição?") },
             text = { MovementPanel("Após encerrar", br.com.contasalfa.app.ArcanumLineIcons.Swap,
                 listOf("Aporte habitual" to formatMoney(account.monthlyCents)),
                 "Saldo mantido" to formatMoney(balance.savedCents)) },
-            confirmButton = { ContextAction(onClick = { ending = false; configureRecovery(null, false, true) }, enabled = !busy) { Text("Encerrar") } },
-            dismissButton = { ContextAction(onClick = { ending = false }) { Text("Cancelar") } })
+            confirmButton = { SheetButton(onClick = { ending = false; configureRecovery(null, false, true) }, enabled = !busy, destructive = true) { Text("Encerrar") } },
+            dismissButton = { OutlinedButton(onClick = { ending = false }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cancelar") } })
         }
     })
 }
