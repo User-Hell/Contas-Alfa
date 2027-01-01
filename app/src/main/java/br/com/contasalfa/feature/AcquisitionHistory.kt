@@ -3,6 +3,8 @@ package br.com.contasalfa.feature
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
 import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -164,7 +166,7 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
     BackHandler(onBack = close)
     ReferenceTheme(ReferencePalette.SHOPPING) {
         val inset = br.com.contasalfa.app.AlfaTokens.ScreenPadding
-        LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        LazyColumn(Modifier.testTag("purchase-history").fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(start = inset, end = inset, bottom = inset),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ArcanumInternalHeader("Histórico de Compras", close) }
@@ -196,33 +198,44 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             }
             item {
                 val omitted = data?.incompatible ?: 0
-                if (omitted > 0) Text("$omitted registro(s) incompatível(is), preservados no backup.")
+                if (omitted > 0) ReadingNote("$omitted registro(s) incompatível(is), preservados no backup.", warning = true)
                 val slice = result
                 if (slice == null) CircularProgressIndicator()
-                else if (slice.entries.isEmpty()) ArcanumEmptyMessage("Nenhuma aquisição neste recorte.", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+                else if (slice.entries.isEmpty()) {
+                    ArcanumEmptyMessage("Nenhuma aquisição neste recorte.", ArcanumLineIcons.Cart)
+                    if (query.isNotEmpty() || months != 0 || filter != 0 || collection != null) {
+                        ArcanumActionRow("Mostrar todo o histórico") {
+                            query = ""
+                            months = 0
+                            filter = 0
+                            selectedCollection = null
+                        }
+                    }
+                }
                 else if (slice.months.isNotEmpty()) {
                     val active = slice.entries.filterNot { it.reversed }
                     val total = active.sumOf { it.total }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionLabel("Comprados",active.size)
                     FinanceCard {
-                        Text(collection?.name ?: "TOTAL ADQUIRIDO", style = MaterialTheme.typography.labelSmall)
-                        Text(formatMoney(total),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.headlineMedium)
+                        AmountLine(collection?.name ?: "Total adquirido", formatMoney(total),
+                            "Sem estornos · " + periodLabels[periods.indexOf(months)], strong = true)
+                        HorizontalDivider()
                         val thisMonth = active.filter { YearMonth.from(it.date) == br.com.contasalfa.DemoEnvironment.month() }.sumOf { it.total }
                         AmountLine("Neste mês",formatMoney(thisMonth),detail="${active.sumOf { it.productCosts.size.coerceAtLeast(1) }} produtos no recorte")
                     }
                     FinanceCard {
                         var cumulative by rememberSaveable { mutableStateOf(true) }
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val ranges = if (months == 12) listOf(3, 6, 12, 0) else listOf(3, 6, 0)
+                        DetailSwitch(showMonthlyCosts, true, "Ver evolução das aquisições", opened = "Ocultar evolução") { showMonthlyCosts = !showMonthlyCosts }
+                        if (showMonthlyCosts) {
+                            FormLabel("Evolução das aquisições", ArcanumLineIcons.Chart)
+                            val ranges = listOf(3, 6, 12, 0)
                             HistoryModes(ranges.map { if (it == 0) "Tudo" else "${it}M" }, ranges.indexOf(months), Modifier.fillMaxWidth()) {
                                 months = ranges[it]
                             }
                             HistoryModes(listOf("Acumulado", "Mensal"), if (cumulative) 0 else 1, Modifier.fillMaxWidth()) {
                                 cumulative = it == 0
                             }
-                        }
-                        if (showMonthlyCosts) {
                             PurchaseSeries(slice.months, cumulative)
                         }
                     }
@@ -235,6 +248,8 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                         }
                         FinanceCard {
                             FormLabel("Suas coleções", ArcanumLineIcons.Cart)
+                            Text("Participação no histórico completo, sem estornos", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (members.values.flatten().groupingBy { it }.eachCount().any { it.value > 1 }) {
                                 Text("Um produto pode aparecer em mais de uma coleção.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -245,8 +260,9 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                 val ink = if (carbonShopping()) group.tint?.let { androidx.compose.ui.graphics.Color(it) }
                                     ?: MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
                                 Surface(onClick = { selectedCollection = group.id.takeUnless { it == collection?.id } },
-                                    color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    color = if (collection?.id == group.id) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { selected = collection?.id == group.id }) {
+                                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row {
                                             Text(group.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                             Text("${formatMoney(cents)} · ${(fraction * 100).roundToInt()}%",
@@ -275,16 +291,15 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                 ) else MaterialTheme.colorScheme.primary)
                         }
                         OverviewLine("Ticket médio", "", formatMoney(total / active.size.coerceAtLeast(1)))
-                        ContextAction(onClick = { showMonthlyCosts = !showMonthlyCosts }) {
-                            Text(if (showMonthlyCosts) "Ocultar evolução" else "Ver evolução das aquisições")
-                        }
                     }
                     }
                 }
             }
             result?.entries.orEmpty().groupBy { YearMonth.from(it.date) }.forEach { (month, entries) ->
                 item(key = "month-$month") {
-                    OverviewLine(monthLabel(month), "", formatMoney(entries.filterNot { it.reversed }.sumOf { it.total }))
+                    val valid = entries.filterNot { it.reversed }
+                    AmountLine(monthLabel(month), formatMoney(valid.sumOf { it.total }),
+                        if (valid.size == entries.size) "" else "Estornos fora do total", strong = true)
                 }
                 items(entries, key = { it.id }) { entry ->
                     val colors = MaterialTheme.colorScheme
@@ -293,22 +308,26 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                     Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.medium) {
                         Column {
                             Surface(onClick = { expanded = entry.id.takeUnless { open } },
-                                color = colors.surfaceContainer) {
-                                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(entry.title, style = MaterialTheme.typography.titleSmall)
+                                modifier = Modifier.fillMaxWidth().semantics {
+                                    stateDescription = if (open) "Detalhes abertos" else "Detalhes fechados"
+                                }, color = colors.surfaceContainer) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         val store = entry.productCosts.mapNotNull { it.store }.distinct().singleOrNull()
-                                        Text(listOfNotNull(entry.date.format(transactionDateFormat), store, status).joinToString(" · "),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (entry.reversed) colors.error else colors.onSurfaceVariant)
+                                        Text(listOfNotNull(entry.date.format(transactionDateFormat), store).joinToString(" · "),
+                                            Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                        Icon(if (open) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus,
+                                            if (open) "Recolher compra" else "Detalhar compra", Modifier.size(18.dp), tint = colors.primary)
                                     }
-                                    Text(formatMoney(entry.total), style = MaterialTheme.typography.labelLarge)
-                                    Text(if (open) "⌃" else "›", color = colors.onSurfaceVariant)
+                                    AmountLine(entry.title, formatMoney(entry.total), strong = true)
+                                    StatusMark(status, if (entry.reversed) colors.error else if (entry.recorded) colors.primary else colors.onSurfaceVariant)
                                 }
                             }
-                            if (open) Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            if (open) Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 HorizontalDivider()
+                                FormLabel("Composição da compra", ArcanumLineIcons.Cart)
                                 entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
                             }
                         }
@@ -321,6 +340,10 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
             var draftStatus by rememberSaveable { mutableIntStateOf(filter) }
             ArcanumSheet(onDismissRequest = { filtersOpen = false }, title = { Text("Filtros de aquisições") },
                 text = {
+                    val start = br.com.contasalfa.DemoEnvironment.month().minusMonths((draftMonths - 1).coerceAtLeast(0).toLong())
+                    AmountLine("Prévia do recorte", statusLabels[draftStatus],
+                        if (draftMonths == 0) "Todo o histórico" else "Desde ${monthLabel(start)}")
+                    if (collection != null || query.isNotBlank()) ReadingNote("A busca e a coleção continuam valendo ao aplicar.")
                     FormLabel("Período", ArcanumLineIcons.Calendar)
                     AcquisitionOptions(periodLabels, periods.indexOf(draftMonths)) { draftMonths = periods[it] }
                     FormLabel("Situação", ArcanumLineIcons.Sliders)

@@ -1,6 +1,9 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -92,14 +95,19 @@ internal fun PurchaseSimulatorSheet(
                 onDismissRequest = { if (!busy) conversionId = null },
                 title = { Text("Confirmar compra real") },
                 text = {
-                    Text("${item.name} · ${formatMoney(quote.totalCents)}")
+                    MovementPanel(item.name, ArcanumLineIcons.Cart, listOf(
+                        "Condição" to conversion.draft.label,
+                        "Parcelas" to quote.installments.size.toString()
+                    ), "Total" to formatMoney(quote.totalCents))
                     if (initial != null && initial.month == YearMonth.from(today)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(paidToday, { paidToday = it }, enabled = !busy)
+                        Row(Modifier.fillMaxWidth().toggleable(paidToday, enabled = !busy, role = Role.Checkbox) { paidToday = it }
+                            .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Checkbox(paidToday, null, enabled = !busy)
                             Text("Já paguei ${formatMoney(initial.cents)} hoje")
                         }
                     } else if (initial != null) {
-                        Text("O pagamento inicial ficará em aberto em ${monthLabel(initial.month)}.")
+                        AmountLine("Pagamento em aberto", formatMoney(initial.cents), monthLabel(initial.month))
                     }
                     ReadingNote("Os pagamentos ainda em aberto entram no planejamento nas datas previstas.")
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -117,7 +125,11 @@ internal fun PurchaseSimulatorSheet(
         deletion != null -> ArcanumSheet(
             onDismissRequest = { if (!busy) deletionId = null },
             title = { Text("Excluir simulação?") },
-            text = { error?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
+            text = {
+                AmountLine(deletion.draft.label, formatMoney(deletion.draft.quote.totalCents), item.name, strong = true)
+                ReadingNote("Apenas esta condição será excluída. O produto continua na lista.", warning = true)
+                error?.let { ReadingNote(it, warning = true) }
+            },
             confirmButton = {
                 SheetButton(enabled = !busy, destructive = true, onClick = {
                     act({ deletionId = null }) { check(repository.deleteSimulation(item.id, deletion.id)) }
@@ -134,28 +146,34 @@ internal fun PurchaseSimulatorSheet(
             onDismissRequest = { if (!busy) close() },
             title = { Text("Simular compra") },
             text = {
-                Text(item.name)
+                AmountLine(item.name, item.price?.let(::formatMoney) ?: "Sem preço", "Preço de referência", strong = true)
                 if (simulations.isEmpty()) ReadingNote("Compare condições de pagamento antes de registrar uma compra.")
                 simulations.forEach { saved ->
                     val selected = saved.id in compareIds
                     FinanceCard {
-                        Text(saved.draft.label, style = MaterialTheme.typography.titleMedium)
-                        Text(formatMoney(saved.draft.quote.totalCents))
+                        val quote = saved.draft.quote
+                        val plan = if (quote.installments.isEmpty()) "À vista" else "${quote.installments.size} parcelas"
+                        AmountLine(saved.draft.label, formatMoney(quote.totalCents),
+                            "$plan · ${monthLabel(saved.draft.firstMonth)}", strong = true)
+                        if (quote.additionalCostCents != 0L)
+                            AmountLine("Diferença à vista", formatMoney(quote.additionalCostCents))
                         FilterChip(selected, {
                             compareIds = if (selected) compareIds.filterNot { it == saved.id }.toLongArray()
                             else compareIds + saved.id
                         }, { Text("Comparar") }, modifier = Modifier.heightIn(min = 48.dp))
                         if (saved.convertedOn == null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ContextAction(onClick = { error = null; editId = saved.id }) { Text("Editar") }
-                                ContextAction(onClick = { error = null; deletionId = saved.id }) { Text("Excluir") }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ContextAction(modifier = Modifier.weight(1f), enabled = !busy, onClick = { error = null; editId = saved.id }) { Text("Editar") }
+                                ContextAction(modifier = Modifier.weight(1f), enabled = !busy, onClick = { error = null; deletionId = saved.id }) {
+                                    Text("Excluir", color = MaterialTheme.colorScheme.error)
+                                }
                             }
-                            if (canConvert) ContextAction(onClick = {
+                            if (canConvert) ArcanumActionRow("Registrar compra", {
                                 error = null
                                 paidToday = false
                                 conversionId = saved.id
-                            }) { Text("Registrar compra") }
-                        } else Text("Compra registrada")
+                            }, enabled = !busy)
+                        } else StatusMark("Compra registrada")
                     }
                 }
                 simulations.filter { it.id in compareIds }.forEach { saved ->
@@ -235,19 +253,21 @@ private fun PurchaseSimulationEditor(
         onDismissRequest = back,
         title = { Text("Condição de pagamento") },
         text = {
+            FormLabel("Identificação", ArcanumLineIcons.Edit)
             SimulationField(label, { label = it }, "Nome da condição")
             SimulationField(description, { description = it }, "Descrição do lançamento")
             SimulationField(category, { category = it }, "Categoria do lançamento")
             SheetMoneyField(price, { price = it }, "Preço à vista", !busy)
-            Text("Modalidade", style = MaterialTheme.typography.labelLarge)
-            PurchaseMode.entries.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { option ->
-                        FilterChip(mode == option, { if (mode != option) { mode = option; extra = "" } },
-                            { Text(option.title) }, modifier = Modifier.heightIn(min = 48.dp), enabled = !busy)
-                    }
+            FormLabel("Modalidade", ArcanumLineIcons.Card)
+            val alternatives = rememberSaveable { ArrayList(List(PurchaseMode.entries.size) { "" }) }
+            AlfaSegments(PurchaseMode.entries.map { it.title }, mode.ordinal, enabled = !busy) { next ->
+                if (next != mode.ordinal) {
+                    alternatives[mode.ordinal] = extra
+                    mode = PurchaseMode.entries[next]
+                    extra = alternatives[next]
                 }
             }
+            FormLabel("Calendário", ArcanumLineIcons.Calendar)
             SimulationField(first, { first = it }, if (mode == PurchaseMode.CASH) "Mês do pagamento · AAAA-MM"
                 else "Primeira parcela · AAAA-MM")
             if (mode != PurchaseMode.CASH) {
@@ -263,8 +283,20 @@ private fun PurchaseSimulationEditor(
                     modifier = Modifier.fillMaxWidth())
                 else -> Unit
             }
-            if (draft == null) Text("Confira os valores e use o formato AAAA-MM para os meses.")
-            else PurchaseQuoteDetails(draft.quote, projection)
+            if (draft == null) {
+                val reason = when {
+                    label.isBlank() -> "Informe o nome da condição."
+                    description.isBlank() -> "Informe a descrição do lançamento."
+                    parseMoney(price) == null -> "Confira o preço à vista."
+                    runCatching { YearMonth.parse(first) }.isFailure -> "Use AAAA-MM no mês do primeiro pagamento."
+                    mode != PurchaseMode.CASH && entry.isNotBlank() && runCatching { YearMonth.parse(entryMonth) }.isFailure ->
+                        "Use AAAA-MM no mês da entrada."
+                    mode != PurchaseMode.CASH && mode != PurchaseMode.MANUAL_PARTS && (count.toIntOrNull() ?: 0) !in 1..60 ->
+                        "Informe de 1 a 60 parcelas."
+                    else -> "Confira os valores da entrada e da modalidade selecionada."
+                }
+                ReadingNote(reason, warning = true)
+            } else PurchaseQuoteDetails(draft.quote, projection)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         },
         confirmButton = {
@@ -283,28 +315,37 @@ private fun SimulationField(value: String, update: (String) -> Unit, name: Strin
 @Composable
 private fun PurchaseQuoteDetails(quote: PurchaseQuote, projection: ShoppingProjection?) {
     val impact = projection?.impact(quote) ?: projectPurchase(quote, emptyMap())
+    FormLabel("Resumo da condição", ArcanumLineIcons.Cart)
     OverviewLine("Valor financiado", "", formatMoney(quote.principalCents))
     quote.initialPayment?.let { OverviewLine("Pagamento inicial", monthLabel(it.month), formatMoney(it.cents)) }
-    quote.installments.forEachIndexed { index, payment ->
-        OverviewLine("Parcela ${index + 1}", monthLabel(payment.month), formatMoney(payment.cents))
-    }
     OverviewLine("Total", "", formatMoney(quote.totalCents), total = true)
     if (quote.interestCents > 0) OverviewLine("Juros calculados", "", formatMoney(quote.interestCents))
     if (quote.adjustmentCents != 0L) OverviewLine(
         if (quote.adjustmentCents < 0) "Desconto" else "Acréscimo informado", "", formatMoney(kotlin.math.abs(quote.adjustmentCents)),
     )
     OverviewLine("Diferença sobre o preço à vista", "", formatMoney(quote.additionalCostCents))
+    ReadingNote(when {
+        impact.any { it.freeMarginAfterCents?.let { margin -> margin < 0 } == true } ->
+            "A compra deixa a margem negativa em pelo menos um mês."
+        impact.any { it.freeMarginAfterCents == null } ->
+            "Falta planejamento em algum mês para dizer se essa compra cabe."
+        else -> "Essa condição cabe na margem dos meses simulados."
+    }, warning = impact.any { (it.freeMarginAfterCents ?: 0L) < 0 })
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
+    if (quote.installments.isNotEmpty()) {
+        DetailSwitch(showSchedule, true, "Parcelas (${quote.installments.size})", opened = "Ocultar parcelas") {
+            showSchedule = !showSchedule
+        }
+        if (showSchedule) quote.installments.forEachIndexed { index, payment ->
+            OverviewLine("Parcela ${index + 1}", monthLabel(payment.month), formatMoney(payment.cents))
+        }
+    }
+    FormLabel("Impacto mensal", ArcanumLineIcons.Chart)
     impact.forEach { month ->
         val before = month.freeMarginBeforeCents
         val after = month.freeMarginAfterCents
         OverviewLine(monthLabel(month.month), if (before == null || after == null) "Sem planejamento suficiente"
             else "Margem ${formatMoney(before)} → ${formatMoney(after)}", formatMoney(month.costCents))
     }
-    Text(when {
-        impact.any { it.freeMarginAfterCents?.let { margin -> margin < 0 } == true } ->
-            "Gojo · Tem mês em que essa compra deixa o plano no vermelho."
-        impact.any { it.freeMarginAfterCents == null } ->
-            "Gojo · Falta planejamento em algum mês para dizer se essa compra cabe."
-        else -> "Gojo · Essa condição cabe na margem dos meses simulados."
-    })
+
 }

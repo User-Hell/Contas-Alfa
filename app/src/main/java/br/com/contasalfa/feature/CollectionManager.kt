@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import br.com.contasalfa.app.ArcanumLineIcons
 import br.com.contasalfa.data.collectionIcons
@@ -137,7 +138,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                     }
                     Column(Modifier.weight(1f)) {
                         Text(if (editing == null) "Nova coleção" else "Editar coleção", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                        Text(name.ifBlank { "Sem nome" }, style = MaterialTheme.typography.titleSmall)
+                        Text(name.ifBlank { "Sem nome" }, Modifier.testTag("collection-preview"), style = MaterialTheme.typography.titleSmall)
                     }
                 }
                 OutlinedTextField(name, { name = it.take(80) }, modifier = Modifier.fillMaxWidth(),
@@ -226,7 +227,9 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
     collections.firstOrNull { it.id == removing }?.let { group ->
         ArcanumSheet(onDismissRequest = { removing = null }, title = { Text("Excluir ${group.name}?") },
             text = {
-                AmountLine("Produtos vinculados", links.count { it.collectionId == group.id }.toString())
+                Column(Modifier.testTag("collection-removal")) {
+                    AmountLine("Produtos vinculados", links.count { it.collectionId == group.id }.toString())
+                }
                 ReadingNote("Os produtos continuam na lista e nas outras coleções.")
             },
             confirmButton = { SheetButton(enabled = !busy, destructive = true, onClick = { delete(group); if (editing == group.id) resetEditor(); removing = null }) { Text("Excluir coleção") } },

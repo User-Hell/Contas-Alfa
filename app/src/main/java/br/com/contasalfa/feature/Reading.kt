@@ -122,6 +122,7 @@ internal fun DetailSwitch(
     expanded: Boolean,
     enabled: Boolean,
     closed: String = "Mais detalhes",
+    opened: String = "Ocultar detalhes",
     toggle: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -130,7 +131,7 @@ internal fun DetailSwitch(
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(ArcanumLineIcons.Sliders, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-            Text(if (expanded) "Ocultar detalhes" else closed, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Text(if (expanded) opened else closed, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Icon(if (expanded) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus, null, Modifier.size(18.dp))
         }
     }

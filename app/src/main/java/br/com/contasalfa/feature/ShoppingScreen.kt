@@ -1012,7 +1012,9 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
             title = { Text("Excluir este item da lista?") },
             text = {
                 item?.let { saved ->
-                    AmountLine(saved.name, saved.price?.let(::formatMoney) ?: "Sem preço", saved.status.label)
+                    Column(Modifier.testTag("saved-item-removal")) {
+                        AmountLine(saved.name, saved.price?.let(::formatMoney) ?: "Sem preço", saved.status.label)
+                    }
                     if (name.trim() != saved.name || price != saved.price)
                         ReadingNote("A exclusão usa o item salvo. Cancele para voltar à edição.", warning = true)
                 }
