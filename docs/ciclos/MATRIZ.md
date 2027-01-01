@@ -165,18 +165,18 @@
 |fixed-center/01/e03|Nova conta fixa · Vencimento|1/15|1/15|2|
 |fixed-center/01/e04|Nova conta fixa · Lembrete|1/15|1/15|2|
 |fixed-center/01/e05|Nova conta fixa · Revisão|1/15|1/15|2|
-|fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|1/15|1/15|2|
+|fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|2/15|2/15|3|
 |fixed-center/05/e02|Receita recorrente · Valor|1/15|1/15|2|
 |fixed-center/05/e03|Receita recorrente · Dia|1/15|1/15|2|
 |fixed-center/05/e04|Receita recorrente · Frequência|1/15|1/15|2|
 |fixed-center/05/e05|Receita recorrente · Revisão|1/15|1/15|2|
-|fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|1/15|1/15|2|
+|fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|2/15|2/15|3|
 |fixed-subscriptions/01/e02|Nova assinatura · Valor|1/15|1/15|2|
 |fixed-subscriptions/01/e03|Nova assinatura · Cobrança|1/15|1/15|2|
 |fixed-subscriptions/01/e04|Nova assinatura · Vencimento|1/15|1/15|2|
 |fixed-subscriptions/01/e05|Nova assinatura · Pagamento|1/15|1/15|2|
 |fixed-subscriptions/01/e06|Nova assinatura · Revisão|1/15|1/15|2|
-|fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|1/15|1/15|2|
+|fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|2/15|2/15|3|
 |general-simulator/01/e02|Novo cenário · Horizonte|1/15|1/15|2|
 |general-simulator/01/e03|Novo cenário · Revisão|1/15|1/15|2|
 |general-simulator/01/e04|Novo cenário · Confirmação de sucesso|1/15|1/15|2|
@@ -233,9 +233,9 @@
 |goal-details/p01|Menu da meta|0/15|0/15|1|
 |goal-details/p02|Excluir foto|0/15|0/15|1|
 |goal-details/p03|Simulador da meta|0/15|0/15|1|
-|emergency-reserve/p01|Editar reserva|1/15|1/15|2|
-|emergency-reserve/p02|Aporte habitual|1/15|1/15|2|
-|emergency-reserve/p03|Encerrar recomposição|2/15|2/15|3|
+|emergency-reserve/p01|Editar reserva|2/15|2/15|3|
+|emergency-reserve/p02|Aporte habitual|2/15|2/15|3|
+|emergency-reserve/p03|Encerrar recomposição|3/15|3/15|4|
 |emergency-reserve/p04|Detalhe de movimentação|1/15|1/15|2|
 |emergency-reserve/p05|Ajuda de objetivo|1/15|1/15|2|
 |emergency-reserve/p06|Ajuda de recomposição|1/15|1/15|2|

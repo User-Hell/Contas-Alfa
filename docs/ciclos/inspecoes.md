@@ -104,3 +104,11 @@ A execução 53088359133 passou em 161f334. Examinei purchase-original e purchas
 Tema inicial, 320 × 720 dp, fonte 1,3. Conferidas as 13 cenas identificadas nas evidências. A tela de prazo acomoda as quatro escolhas. A revisão ainda repete nome e valor na lista de campos editáveis abaixo do resumo. O seletor de distribuição diferencia a exclusão do limite disponível. No histórico de metas o ritmo com dados insuficientes ocupa espaço demais antes da busca. Em Reserva o topo tem um retorno e as autonomias empilham. A confirmação de encerramento mostra os dois valores, mas os botões têm peso visual semelhante.
 
 Próximo bloco: diferenciar a confirmação de encerramento, testar troca de alvo e os dois textos de ajuda, criar e editar a reserva com pausa, comparar o aporte habitual e o planejamento da meta, capturar a escolha de direção na meta. Experimentar resumo recolhível do ritmo, buscar por nome e data e conferir excesso na distribuição. O teste de cancelamento não comprova encerramento efetivo.
+
+### Reserva e históricos · 53129811375 / 164523529609
+Onze imagens em 320 dp, fonte 1,3. A consulta por nome e data mantém resumo do mês distinto da seleção. Conferidos ritmo, direção da meta, retirada, menu, ajuda, pausa, aumento habitual, objetivo completo e confirmação. Texto de Encerrar com contraste insuficiente no rosa e seletor da pausa parcialmente abaixo da área rolada na captura inicial. Em 53132497772 / 164531963172 a tinta é escura sobre rosa e a captura rola até a seleção antes de gravar.
+
+### Recorrências · 53130038948 / 164524249048
+Inspeção das 19 etapas de bill, income e service no tema inicial. Valor e nome cabem acima do teclado. O resumo de data exige rolagem no calendário. Rodapé limitava leitura da nota final nas cobranças. Em 53132497772 os três comprovantes mostram aviso inteiro e os controles ao mesmo tempo. Não houve validação de envio de notificações nem de pagamento real.
+
+Próximo bloco: criar reserva em cena sem conta, editar custos essenciais, validar ajuste de planejamento na ficha da meta, testar excesso e recuperação na distribuição manual. Nas recorrências reduzir a distância entre dia e prévia, distinguir conta de receita na ação de criação e trabalhar os atalhos de edição e exclusão. Preservar o acesso a opções avançadas.
