@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.toggleable
+import br.com.contasalfa.finance.parseSettlementMoney
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -755,23 +757,44 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             var advanced by rememberSaveable { mutableStateOf(false) }
             val close = { if (!busy) editorId = null }
             if (id != EMERGENCY_RESERVE_ID && (current == null) && !advanced) {
+                fun pace(values: List<String>, months: Long): String {
+                    val target = values[1].toLongOrNull() ?: return "Defina o valor"
+                    return formatMoney(target / months + if (target % months == 0L) 0L else 1L)
+                }
+                fun term(n: Long?) = n?.let { monthLabel(month.plusMonths(it)) } ?: "Sem prazo"
                 RegistrationWizard(
                     title = "Nova meta",
                     steps = listOf(
                         RegistrationStep("Nome", "Como se chama a meta?", placeholder = "Ex.: viagem de férias"),
                         RegistrationStep("Valor", "Quanto quer juntar?", RegistrationInput.Money),
                         RegistrationStep("Prazo", "Em quanto tempo?", RegistrationInput.Choice,
-                            options = listOf(RegistrationChoice("6", "6 meses"), RegistrationChoice("12", "1 ano"),
-                                RegistrationChoice("24", "2 anos"), RegistrationChoice("none", "Sem prazo"))),
+                            contextualOptions = { values ->
+                                listOf(6L to "6 meses", 12L to "1 ano", 24L to "2 anos").map { (n, label) ->
+                                    RegistrationChoice(n.toString(), label, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                                        detail = "${term(n)} · ${pace(values, n)}/mês")
+                                } + RegistrationChoice("none", "Sem prazo", br.com.contasalfa.app.ArcanumLineIcons.Target,
+                                    detail = "Definir o ritmo depois")
+                            }),
                     ),
                     close = close, busy = busy, error = error, tint = { RegistrationYellow },
                     onAlternativeDraft = { goalDraft = ArrayList(it) },
                     alternative = "Opções avançadas" to { advanced = true },
-                    impact = { values ->
-                        val months = values[2].toLongOrNull()
-                        val cents = values[1].toLongOrNull()
-                        if (months != null && cents != null) "Guardando ${formatMoney((cents + months - 1) / months)} por mês"
-                        else null
+                    preview = { index, values ->
+                        if (index == 1) MovementPanel(values[0], br.com.contasalfa.app.ArcanumLineIcons.Target,
+                            listOf("Saldo inicial" to formatMoney(0L)),
+                            "Objetivo" to (values[1].toLongOrNull()?.let(::formatMoney) ?: "A definir"), Modifier.padding(top = 12.dp))
+                    },
+                    reviewPanel = { values ->
+                        val n = values[2].toLongOrNull()
+                        MovementPanel(values[0], br.com.contasalfa.app.ArcanumLineIcons.Target,
+                            listOf("Prazo" to term(n), "Sugestão mensal" to (n?.let { pace(values, it) } ?: "Livre")),
+                            "Objetivo" to formatMoney(values[1].toLong()))
+                        ReadingNote("Criar a meta não movimenta seu saldo.")
+                    },
+                    receiptPanel = { values ->
+                        MovementPanel(values[0], br.com.contasalfa.app.ArcanumLineIcons.Check,
+                            listOf("Prazo" to term(values[2].toLongOrNull()), "Aporte mensal" to "Não definido"),
+                            "Objetivo" to formatMoney(values[1].toLong()))
                     },
                     save = { values, done ->
                         val newId = UUID.randomUUID().toString()
@@ -796,8 +819,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             key(id) {
                 val emergency = id == EMERGENCY_RESERVE_ID
                 val action = RegistrationStep("Ação", "O que você quer fazer?", RegistrationInput.Choice,
-                    options = listOf(RegistrationChoice("deposit", "Aportar", br.com.contasalfa.app.ArcanumLineIcons.Plus),
-                        RegistrationChoice("withdraw", "Retirar", br.com.contasalfa.app.ArcanumLineIcons.Minus)))
+                    options = listOf(RegistrationChoice("deposit", "Aportar", br.com.contasalfa.app.ArcanumLineIcons.Plus, detail = "Guardar parte do saldo livre"),
+                        RegistrationChoice("withdraw", "Retirar", br.com.contasalfa.app.ArcanumLineIcons.Minus, detail = "Devolver ao saldo livre")))
                 val value = RegistrationStep("Valor", "Quanto?", RegistrationInput.Money)
                 val selectable = goals.filter { it.account.status != GoalStatus.ARCHIVED.name }
                 val steps = if (emergency) listOf(action, value,
@@ -908,14 +931,15 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             val monthEntries = movements.filter { LocalDate.ofEpochDay(it.epochDay) in period }
             val totals = remember(monthEntries) { reserveMonthlyTotals(monthEntries.map { it.cents }) }
             var query by rememberSaveable { mutableStateOf("") }
-            if (emergencyOnly) AlfaField(query, { query = it }, { Text("Buscar movimento ou data…") }, singleLine = true)
+            val names = accounts.associate { it.account.id to it.account.name }
+            val shortDate = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
             @Composable fun totalsCard() = FinanceCard {
                 Text(monthLabel(month), style = MaterialTheme.typography.labelLarge)
                 Text(formatMoney(totals.net), style = MaterialTheme.typography.headlineMedium)
                 OverviewLine("Aportes brutos", "", formatMoney(totals.deposits))
                 OverviewLine("Retiradas", "", formatMoney(totals.withdrawals))
             }
-            if (!emergencyOnly) totalsCard()
+            totalsCard()
             if (rhythmByGoal.isNotEmpty()) Text("Ritmo em até três meses completos anteriores")
             rhythmByGoal.values.forEach { (name, pace) ->
                 val label = when (pace) {
@@ -929,25 +953,27 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             }
             if (movements.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             var kind by rememberSaveable { mutableIntStateOf(0) }
+            FormLabel("Histórico completo", br.com.contasalfa.app.ArcanumLineIcons.List)
+            AlfaField(query, { query = it }, { Text(if (emergencyOnly) "Buscar movimento ou data…" else "Buscar meta, movimento ou data") }, singleLine = true)
             AlfaSegments(listOf("Todas", "Aportes", "Retiradas"), kind) { kind = it }
             val visibleMovements = movements.filter {
                 val date = LocalDate.ofEpochDay(it.epochDay)
                 val label = if (it.cents > 0) "Aporte" else "Retirada"
                 (kind == 0 || if (kind == 1) it.cents > 0L else it.cents < 0L) &&
-                    "$label $date ${date.dayOfMonth}/${date.monthValue}/${date.year} ${monthLabel(YearMonth.from(date))} ${formatMoney(kotlin.math.abs(it.cents))}".contains(query.trim(), true)
+                    "${names[it.accountId].orEmpty()} $label ${date.format(shortDate)} $date ${date.dayOfMonth}/${date.monthValue}/${date.year} ${monthLabel(YearMonth.from(date))} ${formatMoney(kotlin.math.abs(it.cents))}".contains(query.trim(), true)
             }
             if (visibleMovements.isEmpty() && movements.isNotEmpty()) ArcanumEmptyMessage("Sem movimentos neste filtro.")
+            if (query.isNotEmpty() || kind != 0) ContextAction(onClick = { query = ""; kind = 0 }) { Text("Limpar filtros") }
             if (emergencyOnly) {
                 visibleMovements.sortedByDescending { it.epochDay }.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) }
                     .forEach { (date, entries) ->
                         val net = reserveMonthlyTotals(entries.map { it.cents }).net
                         ReserveHistoryMonth(monthLabel(date), entries, net)
                     }
-                totalsCard()
             } else visibleMovements.forEach { movement ->
-                val name = accounts.firstOrNull { it.account.id == movement.accountId }?.account?.name.orEmpty()
-                OverviewLine(name, "${LocalDate.ofEpochDay(movement.epochDay)} · ${if (movement.cents > 0) "Aporte" else "Retirada"}",
-                    formatMoney(kotlin.math.abs(movement.cents)))
+                val name = names[movement.accountId].orEmpty()
+                OverviewLine(name, "${LocalDate.ofEpochDay(movement.epochDay).format(shortDate)} · ${if (movement.cents > 0) "Aporte" else "Retirada"}",
+                    (if (movement.cents > 0) "+" else "") + formatMoney(movement.cents))
             }
         })
     }
@@ -1100,11 +1126,11 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
     val emergency = id == EMERGENCY_RESERVE_ID
     var name by rememberSaveable { mutableStateOf(current?.account?.name ?: if (emergency) "Reserva de emergência" else draft.firstOrNull().orEmpty()) }
     var target by rememberSaveable { mutableStateOf((current?.account?.targetCents ?: draft.getOrNull(1)?.toLongOrNull())?.let(::moneyInput).orEmpty()) }
-    var monthly by rememberSaveable { mutableStateOf(current?.account?.monthlyCents?.let(::moneyInput).orEmpty()) }
+    var monthly by rememberSaveable { mutableStateOf(current?.account?.monthlyCents?.takeIf { it > 0L }?.let(::moneyInput).orEmpty()) }
     var priority by rememberSaveable { mutableStateOf(current?.account?.priority ?: GoalPriority.MEDIUM.name) }
     var status by rememberSaveable { mutableStateOf(current?.account?.status ?: GoalStatus.ACTIVE.name) }
     val targetCents = parseMoney(target)
-    val monthlyCents = if (monthly.isBlank()) 0L else parseMoney(monthly)
+    val monthlyCents = if (monthly.isBlank()) 0L else parseSettlementMoney(monthly)
     var deadline by rememberSaveable {
         mutableStateOf(current?.account?.desiredMonth ?: draft.getOrNull(2)?.toLongOrNull()?.let { draftMonth.plusMonths(it).toString() }.orEmpty())
     }
@@ -1112,26 +1138,37 @@ private fun ReserveAccountEditor(id: String, current: ReserveAccountBalance?, bu
     var essentials by rememberSaveable { mutableStateOf(current?.account?.essentialMonthlyCents?.let(::moneyInput).orEmpty()) }
     var temporary by rememberSaveable { mutableStateOf(current?.account?.temporaryMonthlyCents?.let(::moneyInput).orEmpty()) }
     val essentialCents = parseMoney(essentials)
-    val temporaryCents = parseMoney(temporary)
+    val temporaryCents = parseSettlementMoney(temporary)
     val validEssentials = essentials.isBlank() || (essentialCents ?: 0L) > 0L
     val validTemporary = temporary.isBlank() || temporaryCents != null
     val recovering = emergency && current?.account?.referenceCents != null
     ArcanumSheet(onDismissRequest = close, title = { Text(if (emergency) "Reserva de emergência" else "Meta") }, text = {
         AlfaField(name, { name = it }, { Text("Nome") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+        FormLabel("Progresso", br.com.contasalfa.app.ArcanumLineIcons.Target)
         SheetMoneyField(target, { target = it }, "Objetivo", !busy)
+        if (targetCents != null && targetCents > 0L) {
+            val saved = current?.savedCents ?: 0L
+            MovementPanel("Posição da conta", br.com.contasalfa.app.ArcanumLineIcons.Target,
+                listOf("Guardado" to formatMoney(saved)), "Falta juntar" to formatMoney((targetCents - saved).coerceAtLeast(0L)))
+        } else if (target.isNotEmpty()) ReadingNote("O objetivo precisa ser maior que zero.", warning = true)
+        FormLabel("Planejamento", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
         SheetMoneyField(monthly, { monthly = it }, "Aporte mensal planejado", !busy)
+        if (monthlyCents == null) ReadingNote("Revise o aporte mensal.", warning = true)
+        else if (monthlyCents == 0L) ReadingNote("Sem aporte mensal planejado.")
         if (emergency && current?.account?.essentialCosts == null) SheetMoneyField(essentials, { essentials = it }, "Custo essencial mensal", !busy)
+        if (!validEssentials) ReadingNote("Informe um custo positivo ou deixe vazio.", warning = true)
         if (recovering) SheetMoneyField(temporary, { temporary = it }, "Aporte temporário de recomposição", !busy)
+        if (recovering) ReadingNote(if (validTemporary) "Vazio usa o habitual. Zero pausa a recomposição." else "Revise o aporte temporário.", warning = !validTemporary)
         if (!emergency) {
             AlfaField(deadline, { deadline = it }, { Text("Prazo desejado · AAAA-MM (opcional)") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
             if (!validDeadline) Text("Informe um mês válido no formato AAAA-MM.", color = MaterialTheme.colorScheme.error)
             FormLabel("Prioridade", br.com.contasalfa.app.ArcanumLineIcons.Target)
-            AlfaSegments(listOf("Baixa", "Média", "Alta"), GoalPriority.valueOf(priority).ordinal) {
+            AlfaSegments(listOf("Baixa", "Média", "Alta"), GoalPriority.valueOf(priority).ordinal, enabled = !busy) {
                 priority = GoalPriority.entries[it].name
             }
             if (current != null) {
                 FormLabel("Status", br.com.contasalfa.app.ArcanumLineIcons.Check)
-                AlfaSegments(listOf("Ativa", "Pausada", "Concluída", "Arquivada"), GoalStatus.valueOf(status).ordinal) {
+                AlfaSegments(listOf("Ativa", "Pausada", "Concluída", "Arquivada"), GoalStatus.valueOf(status).ordinal, enabled = !busy) {
                     status = GoalStatus.entries[it].name
                 }
             }
@@ -1185,7 +1222,7 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
     ArcanumSheet(onDismissRequest = close, title = { Text("Distribuir dinheiro") }, text = {
         AmountLine("Saldo livre",formatMoney(free),strong=true)
         SheetMoneyField(amount, { amount = it }, "Valor para distribuir", !busy)
-        AlfaSegments(listOf("Automático", "Manual"), if (manual) 1 else 0) {
+        AlfaSegments(listOf("Automático", "Manual"), if (manual) 1 else 0, enabled = !busy) {
             if (it == 1 && !beganManual) {
                 draft = distribution.amounts.mapValues { entry -> moneyInput(entry.value) }
                 excluded = ArrayList((excluded + targets.filter { goal -> goal.status == GoalStatus.PAUSED }.map { goal -> goal.id }).distinct())
@@ -1193,18 +1230,28 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
             }
             manual = it == 1
         }
-        if (!manual) AlfaSegments(listOf("Igualmente", "Planejamento", "Prioridade"), mode) { mode = it }
+        if (!manual) AlfaSegments(listOf("Igualmente", "Planejamento", "Prioridade"), mode, enabled = !busy) { mode = it }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             accounts.forEach { balance ->
                 val id = balance.account.id
                 val goal = targets.firstOrNull { it.id == id }
                 if (goal != null && goal.capacityCents > 0 &&
                     (goal.status == GoalStatus.ACTIVE || manual && goal.status == GoalStatus.PAUSED)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Checkbox(checked = id !in excluded, enabled = !busy, onCheckedChange = { included ->
-                            excluded = ArrayList(if (included) excluded - id else excluded + id)
-                        })
-                        Text(balance.account.name)
+                    val included = id !in excluded
+                    val scheme = MaterialTheme.colorScheme
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(if (included) scheme.primary.copy(alpha = .09f) else scheme.surfaceContainer)
+                        .toggleable(included, enabled = !busy, role = androidx.compose.ui.semantics.Role.Checkbox) { checked ->
+                            excluded = ArrayList(if (checked) excluded - id else excluded + id)
+                        }.heightIn(min = 52.dp).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Checkbox(checked = included, enabled = !busy, onCheckedChange = null)
+                        Column(Modifier.weight(1f)) {
+                            Text(balance.account.name, style = MaterialTheme.typography.titleSmall)
+                            val prefix = if (goal.status == GoalStatus.PAUSED) "Pausada · " else ""
+                            Text("${prefix}Faltam ${formatMoney(goal.capacityCents)}", style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant)
+                        }
                     }
                     if (id !in excluded) {
                         if (manual) {
@@ -1217,10 +1264,14 @@ private fun GoalDistributionEditor(accounts: List<ReserveAccountBalance>, free: 
                 }
             }
         }
-        AmountLine("Distribuído",formatMoney(distributed))
-        AmountLine("Não distribuído",formatMoney((requested-distributed).coerceAtLeast(0)))
-        AmountLine("Saldo livre após distribuição",formatMoney((free-distributed).coerceAtLeast(0)),strong=true)
-        if (invalid) Text("Revise os aportes e o saldo disponível.", color = MaterialTheme.colorScheme.error)
+        if (invalid) ReadingNote(when {
+            distributed > free -> "O total ultrapassa o saldo livre."
+            distributed > requested -> "A soma ultrapassa o valor para distribuir."
+            else -> "Confira os valores e o limite de cada meta."
+        }, warning = true)
+        else if (requested > 0L) MovementPanel("Distribuição", br.com.contasalfa.app.ArcanumLineIcons.Swap,
+            listOf("Distribuído" to formatMoney(distributed), "Não distribuído" to formatMoney(requested - distributed)),
+            "Saldo livre após distribuição" to formatMoney(free - distributed))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy && !invalid && amounts.isNotEmpty(),

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -143,7 +144,7 @@ internal fun ReserveHistoryMonth(label: String, entries: List<br.com.contasalfa.
                     if (index > 0) HorizontalDivider()
                     val deposit = movement.cents > 0
                     val ink = if (deposit) c.primary else c.error
-                    Surface(onClick = { selected = movement.operationId }, color = c.surface) {
+                    Surface(modifier = Modifier.testTag("reserve-move-${movement.operationId}"), onClick = { selected = movement.operationId }, color = c.surface) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Surface(color = ink.copy(alpha = .12f), shape = RoundedCornerShape(12.dp)) {
@@ -155,8 +156,8 @@ internal fun ReserveHistoryMonth(label: String, entries: List<br.com.contasalfa.
                                 Text(if (deposit) "Aporte" else "Retirada", style = MaterialTheme.typography.titleSmall)
                                 Text(java.time.LocalDate.ofEpochDay(movement.epochDay).format(formatter),
                                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                                Text(signed(movement.cents), color = ink, style = MaterialTheme.typography.titleSmall)
                             }
-                            Text(signed(movement.cents), color = ink, style = MaterialTheme.typography.labelLarge)
                             Text("›", color = c.onSurfaceVariant)
                         }
                     }
@@ -167,12 +168,10 @@ internal fun ReserveHistoryMonth(label: String, entries: List<br.com.contasalfa.
     entries.firstOrNull { it.operationId == selected }?.let { movement ->
         ArcanumSheet(onDismissRequest = { selected = null }, title = { Text("Detalhes da movimentação") }, text = {
             val deposit = movement.cents > 0
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (deposit) "Aporte" else "Retirada", style = MaterialTheme.typography.labelLarge)
-                Text(signed(movement.cents), style = MaterialTheme.typography.headlineLarge,
-                    color = if (deposit) c.primary else c.error)
-            }
-            FinanceCard { OverviewLine("Data", "", java.time.LocalDate.ofEpochDay(movement.epochDay).format(formatter)) }
+            MovementPanel(if (deposit) "Aporte" else "Retirada", br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                listOf("Data" to java.time.LocalDate.ofEpochDay(movement.epochDay).format(formatter)),
+                "Variação da reserva" to signed(movement.cents))
+            ReadingNote(if (deposit) "O valor passou do saldo livre para a reserva." else "O valor voltou da reserva para o saldo livre.")
         })
     }
 }

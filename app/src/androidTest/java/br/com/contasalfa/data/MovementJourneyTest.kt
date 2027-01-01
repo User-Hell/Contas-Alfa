@@ -988,6 +988,95 @@ class MovementJourneyTest {
         capture("history-year")
     }
 
+    @Test fun goalCreation() {
+        enter("financial-goals")
+        val name = "Curso de fotografia"
+        fun account() = runBlocking { app.reserveLedger.state.first().singleOrNull { it.account.name == name } }
+        find(hasContentDescription("Nova meta")).performScrollTo().assertIsDisplayed().performClick()
+        amount(name)
+        action("Continuar").performClick()
+        find(form and hasText("Quanto quer juntar?")).assertIsDisplayed()
+        amount("600,00")
+        find(form and hasText("Saldo inicial")).performScrollTo().assertIsDisplayed()
+        capture("goal-target")
+        action("Continuar").performClick()
+        find(hasTestTag("registration-choice-6") and hasText(formatMoney(10000L), substring = true)).performScrollTo().assertIsDisplayed()
+        capture("goal-terms")
+        choose("6")
+        find(form and hasText("Sugestão mensal")).performScrollTo().assertIsDisplayed()
+        capture("goal-plan")
+        action("Salvar").performClick()
+        find(form and hasText("Não definido")).performScrollTo().assertIsDisplayed()
+        capture("goal-created")
+        val created = checkNotNull(account())
+        check(created.savedCents == 0L && created.account.monthlyCents == 0L &&
+            created.account.targetCents == 60000L && created.account.desiredMonth == VisualScene.december.plusMonths(6).toString())
+        action("Concluir").performClick()
+        find(hasContentDescription("Opções de $name")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Editar") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Sem aporte mensal planejado.")).performScrollTo().assertIsDisplayed()
+        capture("goal-edit")
+        find(hasText("Salvar") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(8000) { ui.onAllNodesWithText("Sem aporte mensal planejado.").fetchSemanticsNodes().isEmpty() }
+        check(account() == created)
+    }
+
+    @Test fun goalAllocation() {
+        enter("financial-goals")
+        tap("Distribuir dinheiro")
+        tap("Manual")
+        val option = isToggleable() and hasText("Notebook Trabalho")
+        find(option).performScrollTo().assertIsOn().performClick()
+        find(option).assertIsOff()
+        capture("goal-exclude")
+        find(option).performClick()
+        find(option).assertIsOn()
+        find(hasText("Confirmar distribuição") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test fun goalHistory() {
+        enter("financial-goals")
+        find(hasContentDescription("Histórico de movimentos")).performScrollTo().assertIsDisplayed().performClick()
+        val field = hasText("Buscar meta, movimento ou data") and hasSetTextAction()
+        find(field).performScrollTo().performTextReplacement("sem correspondência")
+        find(hasText("Sem movimentos neste filtro.")).performScrollTo().assertIsDisplayed()
+        capture("goal-empty")
+        tap("Limpar filtros")
+        find(field).performScrollTo().assertTextContains("")
+        ui.onNodeWithText("Sem movimentos neste filtro.").assertDoesNotExist()
+    }
+
+    @Test fun reserveHistory() {
+        enter("emergency-reserve")
+        tap("Histórico da reserva")
+        tap("Retiradas")
+        val row = hasTestTag("reserve-move-withdrawal")
+        find(row).performScrollTo().assertIsDisplayed()
+        capture("reserve-list")
+        find(row).performClick()
+        find(hasText("Variação da reserva")).performScrollTo().assertIsDisplayed()
+        capture("reserve-entry")
+    }
+
+    @Test fun protectionPlan() {
+        enter("emergency-reserve")
+        fun account() = runBlocking { app.reserveLedger.state.first().single { it.account.id == VisualScene.id } }
+        val before = account()
+        find(hasContentDescription("Ajustar objetivo")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Falta proteger")).performScrollTo().assertIsDisplayed()
+        capture("protection-target")
+        find(hasContentDescription("Voltar à tela anterior")).assertIsDisplayed().performClick()
+        find(hasContentDescription("Ajustar recomposição")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Falta recompor")).performScrollTo().assertIsDisplayed()
+        capture("protection-plan")
+        find(hasText("Encerrar plano de recomposição") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Saldo mantido")).assertIsDisplayed()
+        capture("protection-stop")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasContentDescription("Voltar à tela anterior")).assertIsDisplayed().performClick()
+        check(account() == before)
+    }
+
     @Test fun goals() {
         enter("financial-goals")
         fun balance() = runBlocking { app.reserveLedger.state.first().single { it.account.id == "g1" } }

@@ -26,7 +26,7 @@ import java.math.RoundingMode
 
 @Composable
 internal fun ReserveDestination(
-    fullScreen: Boolean, innerTitle: String = "Movimentações", help: String? = null, onDismissRequest: () -> Unit, title: @Composable () -> Unit,
+    fullScreen: Boolean, innerTitle: String = "Movimentações da reserva", help: String? = null, onDismissRequest: () -> Unit, title: @Composable () -> Unit,
     text: @Composable ColumnScope.() -> Unit, confirmButton: (@Composable () -> Unit)? = null,
 ) {
     if (!fullScreen) {
@@ -36,7 +36,6 @@ internal fun ReserveDestination(
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = AlfaTokens.ScreenPadding)) {
-                ReferenceHeader(onDismissRequest, null) { ProvideTextStyle(MaterialTheme.typography.titleMedium, title) }
                 ReserveBar(innerTitle, onDismissRequest, help)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp), content = text)
@@ -76,7 +75,10 @@ internal fun ContributionPlanEditor(
     var fullTarget by rememberSaveable { mutableStateOf(account.referenceCents == account.targetCents) }
     var ending by rememberSaveable { mutableStateOf(false) }
     val recoveryTarget = if (fullTarget) account.targetCents else account.referenceCents
-    ReserveDestination(target || recover, innerTitle = if (target) "Objetivo de proteção" else title, help = if (target) "Escolha quantos meses de despesas essenciais deseja cobrir." else "Escolha até onde recompor a reserva e quanto guardar por mês.", onDismissRequest = close, title = { Text(if (recover) "Plano de Recomposição" else title) }, text = {
+    ReserveDestination(target || recover, innerTitle = if (recover) "Plano de Recomposição" else title,
+        help = if (target) "Meses de proteção usam o custo essencial mensal. Você também pode escolher um valor. Ajustar o objetivo não altera o saldo guardado."
+            else "A proteção anterior repõe o que foi usado. O objetivo completo estende a recomposição até a meta. Ao encerrar, volta o aporte habitual.",
+        onDismissRequest = close, title = { Text(if (recover) "Plano de Recomposição" else title) }, text = {
         if (target) {
             val goal = parsed ?: account.targetCents
             ProtectionPanel {
@@ -90,9 +92,11 @@ internal fun ContributionPlanEditor(
                 }
                 if (cost != null && cost > 0 && goal > 0) {
                     fun coverage(value: Long) = reserveCoverageMonths(value, cost)?.setScale(1, RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')
-                    OverviewLine("Autonomia atual: ${coverage(balance.savedCents)}m", "", "Desejada: ${coverage(goal)}m")
+                    AmountLine("Autonomia atual", "${coverage(balance.savedCents)} meses")
+                    AmountLine("Desejada", "${coverage(goal)} meses")
                 }
             }
+            if (validAmount) AmountLine("Falta proteger", formatMoney((goal - balance.savedCents).coerceAtLeast(0L)), strong = true)
             if (cost != null && cost in 1L..Long.MAX_VALUE / 36) {
                 var mode by rememberSaveable { mutableIntStateOf(if (account.targetCents % cost == 0L && account.targetCents / cost in 1L..36L) 0 else 1) }
                 AlfaSegments(listOf("Por meses", "Valor próprio"), mode) { if (!busy) mode = it }
@@ -121,13 +125,13 @@ internal fun ContributionPlanEditor(
             if (recover && recoveryTarget != null) {
                 val previous = account.referenceCents ?: recoveryTarget
                 ProtectionPanel(warning = true) {
-                    val amber = androidx.compose.ui.graphics.Color(0xFFE9C77D)
-                    Text("Utilizado da proteção", color = amber, style = MaterialTheme.typography.titleSmall)
-                    Text(formatMoney(ReserveReplenishment(previous).deficitCents(balance.savedCents)), style = MaterialTheme.typography.headlineMedium)
-                    RecoveryTrack(balance.savedCents, previous, account.targetCents)
+                    Text("Falta recompor", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Text(formatMoney(ReserveReplenishment(recoveryTarget).deficitCents(balance.savedCents)), style = MaterialTheme.typography.titleLarge)
+                    RecoveryTrack(balance.savedCents, recoveryTarget, account.targetCents)
                     fun autonomy(cents: Long) = cost?.takeIf { it > 0L }?.let { reserveCoverageMonths(cents, it) }
                         ?.setScale(1, RoundingMode.HALF_UP)?.toPlainString()?.replace('.', ',')?.let { "$it meses" } ?: formatMoney(cents)
-                    OverviewLine("Anterior  ${autonomy(previous)}", "", "Atual  ${autonomy(balance.savedCents)}")
+                    AmountLine("Anterior", autonomy(previous))
+                    AmountLine("Atual", autonomy(balance.savedCents))
                 }
                 Text("Objetivo da recomposição", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,21 +147,23 @@ internal fun ContributionPlanEditor(
             FinanceCard(compact = true) {
                 if (recover) {
                     ContributionAmount("Aporte mensal temporário", amount, !busy) { amount = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(30000L, 60000L, 90000L).forEach { option ->
-                            OutlinedButton({ amount = moneyInput(option) }, Modifier.weight(1f), enabled = !busy,
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = if (parsed == option)
-                                    MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-                                contentPadding = PaddingValues(4.dp)) {
-                                Text(formatMoney(option), style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
+                    val presets = listOf(30000L, 60000L, 90000L)
+                    AlfaSegments(presets.map { formatMoney(it) }, presets.indexOfFirst { it == parsed }, enabled = !busy) {
+                        amount = moneyInput(presets[it])
                     }
                     ReferenceRange((parsed ?: account.monthlyCents).coerceIn(0L, 250000L).toFloat(),
                         { amount = moneyInput((it / 5000).roundToLong() * 5000L) }, tint = MaterialTheme.colorScheme.primary,
                         enabled = !busy, valueRange = 0f..250000f)
                     OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
-                } else SheetMoneyField(amount, { amount = it }, "Aporte mensal", !busy)
+                } else {
+                    AmountLine("Plano atual", formatMoney(account.monthlyCents))
+                    SheetMoneyField(amount, { amount = it }, "Aporte mensal", !busy)
+                    if (validAmount && (parsed ?: 0L) == 0L) ReadingNote("Sem aporte planejado. O saldo guardado permanece igual.")
+                    else if (validAmount && parsed != null && parsed != account.monthlyCents) {
+                        val delta = parsed - account.monthlyCents
+                        AmountLine(if (delta > 0L) "Aumento mensal" else "Redução mensal", formatMoney(kotlin.math.abs(delta)))
+                    }
+                }
             }
         }
         if (action == "replenish") {
@@ -179,6 +185,8 @@ internal fun ContributionPlanEditor(
                 if (estimate != null) OverviewLine("Previsão pelo aporte", "", "$estimate meses")
             }
         }
+        if (!validDeadline) ReadingNote("Confira o prazo. Use AAAA-MM ou deixe vazio.", warning = true)
+        if (!validAmount || target && contribution == null) ReadingNote("Revise o valor informado.", warning = true)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -195,7 +203,9 @@ internal fun ContributionPlanEditor(
         }
         if (ending) AlertDialog(onDismissRequest = { ending = false },
             title = { Text("Encerrar recomposição?") },
-            text = { Text("O aporte volta a ${formatMoney(account.monthlyCents)} por mês. O saldo da reserva permanece igual.") },
+            text = { MovementPanel("Após encerrar", br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                listOf("Aporte habitual" to formatMoney(account.monthlyCents)),
+                "Saldo mantido" to formatMoney(balance.savedCents)) },
             confirmButton = { ContextAction(onClick = { ending = false; configureRecovery(null, false, true) }, enabled = !busy) { Text("Encerrar") } },
             dismissButton = { ContextAction(onClick = { ending = false }) { Text("Cancelar") } })
         }
