@@ -566,3 +566,13 @@ registration-category/e03|1|verificada|Amostra não mostrava o resultado aplicad
 registration-category/e04|1|verificada|Revisão isolava atributos em linhas textuais|Apresentar nome, ícone e cor juntos antes de confirmar|d5e1400|53137666457 identity-review apresenta nome e símbolo colorido antes das três linhas editáveis.
 registration-category/e05|1|verificada|Confirmação não identificava a apresentação gravada|Recibo com símbolo e cor aplicados e identificação acessível|d5e1400|53137666457 identity-receipt confirma identidade. A preferência gravada correspondeu ao nome, ícone e verde e Desfazer restaurou o mapa anterior.
 chart-preview|1|verificada|Visualizações espremidas e mapa sem sinal ou leitura pontual|Seletor adaptativo, anel com legenda vertical e mapa diário tocável com sinal, valor e seleção|d5e1400|53137666457 chartFamilies abriu os seis gráficos. chart-ring mostrou Transporte 140 e 8%. chart-heat confirmou dia 14 negativo em 140, selecionado com contorno e sinal.
+cards|3|implementada|Nova compra competia com consultas em três colunas|Destacar inclusão com ícone em largura cheia e adaptar atalhos de consulta à largura|fe87593|
+cards/01/e02|1|implementada|Valor isolado no cadastro de limite|Apresentar nome e limite de crédito em prévia atualizada durante a digitação|fe87593|
+cards/01/e04|1|implementada|Grade sem contexto do cartão ao selecionar fechamento|Mostrar identificação e dia de fechamento ao lado do controle de limpar|fe87593|
+cards/01/e05|1|implementada|Vencimento sem relação visível com corte|Exibir os dois dias do ciclo ao escolher vencimento|fe87593|
+cards/01/e06|1|implementada|Revisão sem identificação pela cor ou par de datas|Frente tonal de cartão com nome e limite, seguida de cor e ciclo|fe87593|
+cards/01/e07|1|implementada|Sucesso não documentava ciclo e limite cadastrado|Recibo na cor escolhida com limite e par de datas de fatura|fe87593|
+cards/10/e02|1|implementada|Total sem nome nem data da compra|Contextualizar o total no cartão com identificação da compra e data|fe87593|
+cards/10/e05|1|implementada|Quantidade personalizada sem distribuição dos centavos|Agrupar parcelas de mesmo valor pelo cálculo de domínio e impedir divisão inválida|fe87593|
+registration-category/e03|2|implementada|Última cor isolada na grade estreita|Redistribuir amostras em duas linhas de três e duas cores|fe87593|
+chart-preview|2|implementada|Valor de dia no fim do mapa aparecia fora da área visível|Exibir resultado abaixo da linha selecionada e usar escala horizontal para muitas categorias|fe87593|
