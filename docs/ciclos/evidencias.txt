@@ -476,3 +476,21 @@ emergency-reserve/05|2|implementada|Resultado do filtro exigia somar todos os gr
 emergency-reserve/04|2|implementada|O déficit não identificava qual nível seria reposto ao trocar o alvo|Nomear explicitamente o objetivo completo ao selecionar a segunda opção|6b70855|
 emergency-reserve/p03|2|implementada|Cancelar e encerrar tinham aparência indistinta|Confirmação em folha com ação destrutiva preenchida, cancelamento contornado e rodapé adaptativo|6b70855|
 emergency-reserve/p07|1|implementada|Menu de opções sem distinção visual|Identificar edição e consulta por lápis e lista nas respectivas linhas de ação|6b70855|
+fixed-center/01|2|implementada|Nome não mostrava mês de início|Situar a conta no mês da previsão antes de avançar|7319ecf|
+fixed-center/01/e02|1|implementada|Quantia sem contexto da obrigação|Vincular valor por vencimento ao nome e à saída prevista|7319ecf|
+fixed-center/01/e03|1|implementada|Calendário numérico sem data completa|Mostrar data do vencimento no mês e valor da conta na seleção|7319ecf|
+fixed-center/01/e04|1|implementada|Decisão de aviso afastada do vencimento|Diferenciar ausência de aviso e antecedência com ícones e dia da conta|7319ecf|
+fixed-center/01/e05|1|implementada|Revisão sem resumo de cobrança|Reunir periodicidade, dia e antecedência com valor por cobrança|7319ecf|
+fixed-center/01/e06|1|implementada|Confirmação não explicava pagamento pendente|Exibir comprovante de previsão com aviso e distinção de pagamento|7319ecf|
+fixed-center/05|1|implementada|Receita sem referência temporal ao nomear|Marcar entrada prevista e competência no início do formulário|7319ecf|
+fixed-center/05/e02|1|implementada|Valor podia parecer total mensal|Identificar fonte e quantia por recebimento|7319ecf|
+fixed-center/05/e03|1|implementada|Seleção do dia não mostrava âncora temporal|Exibir data da entrada no mês com valor por recebimento|7319ecf|
+fixed-center/05/e04|1|implementada|Quinzenal ambíguo|Explicitar intervalo real de 14 dias, com opções ilustradas e referência ao dia escolhido|7319ecf|
+fixed-center/05/e05|1|implementada|Revisão quinzenal não antecipava datas|Mostrar início e data seguinte além do valor individual|7319ecf|
+fixed-center/05/e06|1|implementada|Confirmação sem identificação de entrada futura|Comprovante de datas e aviso de que cadastro não efetiva recebimento|7319ecf|
+fixed-subscriptions/01|1|implementada|Serviço sem competência ao nomear|Identificar assinatura e mês do cadastro com painel de previsão|7319ecf|
+fixed-subscriptions/01/e02|1|implementada|Valor desconectado do serviço|Vincular nome e quantia ao vencimento da assinatura|7319ecf|
+fixed-subscriptions/01/e04|1|implementada|Ciclo anual perdia contexto ao escolher dia|Associar ciclo, data específica e valor após seleção|7319ecf|
+fixed-subscriptions/01/e05|1|implementada|Escolha Cartão não esclarecia crédito|Mostrar método de crédito ou transferência e posicionar dia e valor no seletor|7319ecf|
+fixed-subscriptions/01/e06|1|implementada|Revisão sem síntese de periodicidade|Combinar frequência, vencimento e método sob o nome do serviço|7319ecf|
+fixed-subscriptions/01/e07|1|implementada|Confirmação sem separação entre serviço e pagamento|Recibo contextualiza cobrança e explica que pagamento ainda exige registro|7319ecf|

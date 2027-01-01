@@ -74,11 +74,11 @@
 |planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
 |planning-limits/02|Editar limite|1/15|1/15|2|
 |planning-limits/03|Sugestões de categorias|1/15|1/15|2|
-|fixed-center/01|Nova conta fixa · Nome|1/15|1/15|2|
+|fixed-center/01|Nova conta fixa · Nome|2/15|1/15|2|
 |fixed-center/02|Editar recorrência|1/15|1/15|2|
 |fixed-center/03|Observação e aparência|1/15|0/15|1|
 |fixed-center/04|Realização e estorno|1/15|0/15|1|
-|fixed-center/05|Receita recorrente · Nome|0/15|0/15|1|
+|fixed-center/05|Receita recorrente · Nome|1/15|0/15|1|
 |general-simulator/01|Novo cenário · Nome|1/15|1/15|2|
 |general-simulator/02|Detalhe do cenário|1/15|1/15|2|
 |general-simulator/03|Nova hipótese · Nome|1/15|1/15|2|
@@ -93,7 +93,7 @@
 |settings/05|Layout da Home|1/15|0/15|1|
 |settings/06|Notificações|1/15|1/15|2|
 |tool-projection/01|Premissas de projeção|1/15|1/15|2|
-|fixed-subscriptions/01|Nova assinatura · Nome|0/15|0/15|1|
+|fixed-subscriptions/01|Nova assinatura · Nome|1/15|0/15|1|
 |monthly-overview/01|Evolução financeira|1/15|1/15|2|
 |monthly-overview/02|Plano × Realidade|1/15|1/15|2|
 |transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
@@ -161,22 +161,22 @@
 |planning-limits/01/e03|Novo limite · Período|1/15|1/15|2|
 |planning-limits/01/e04|Novo limite · Revisão|1/15|1/15|2|
 |planning-limits/01/e05|Novo limite · Confirmação de sucesso|1/15|1/15|2|
-|fixed-center/01/e02|Nova conta fixa · Valor|0/15|0/15|1|
-|fixed-center/01/e03|Nova conta fixa · Vencimento|0/15|0/15|1|
-|fixed-center/01/e04|Nova conta fixa · Lembrete|0/15|0/15|1|
-|fixed-center/01/e05|Nova conta fixa · Revisão|0/15|0/15|1|
-|fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|0/15|0/15|1|
-|fixed-center/05/e02|Receita recorrente · Valor|0/15|0/15|1|
-|fixed-center/05/e03|Receita recorrente · Dia|0/15|0/15|1|
-|fixed-center/05/e04|Receita recorrente · Frequência|0/15|0/15|1|
-|fixed-center/05/e05|Receita recorrente · Revisão|0/15|0/15|1|
-|fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|0/15|0/15|1|
-|fixed-subscriptions/01/e02|Nova assinatura · Valor|0/15|0/15|1|
+|fixed-center/01/e02|Nova conta fixa · Valor|1/15|0/15|1|
+|fixed-center/01/e03|Nova conta fixa · Vencimento|1/15|0/15|1|
+|fixed-center/01/e04|Nova conta fixa · Lembrete|1/15|0/15|1|
+|fixed-center/01/e05|Nova conta fixa · Revisão|1/15|0/15|1|
+|fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|1/15|0/15|1|
+|fixed-center/05/e02|Receita recorrente · Valor|1/15|0/15|1|
+|fixed-center/05/e03|Receita recorrente · Dia|1/15|0/15|1|
+|fixed-center/05/e04|Receita recorrente · Frequência|1/15|0/15|1|
+|fixed-center/05/e05|Receita recorrente · Revisão|1/15|0/15|1|
+|fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|1/15|0/15|1|
+|fixed-subscriptions/01/e02|Nova assinatura · Valor|1/15|0/15|1|
 |fixed-subscriptions/01/e03|Nova assinatura · Cobrança|1/15|0/15|1|
-|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|0/15|0/15|1|
-|fixed-subscriptions/01/e05|Nova assinatura · Pagamento|0/15|0/15|1|
-|fixed-subscriptions/01/e06|Nova assinatura · Revisão|0/15|0/15|1|
-|fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|0/15|0/15|1|
+|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|1/15|0/15|1|
+|fixed-subscriptions/01/e05|Nova assinatura · Pagamento|1/15|0/15|1|
+|fixed-subscriptions/01/e06|Nova assinatura · Revisão|1/15|0/15|1|
+|fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|1/15|0/15|1|
 |general-simulator/01/e02|Novo cenário · Horizonte|1/15|1/15|2|
 |general-simulator/01/e03|Novo cenário · Revisão|1/15|1/15|2|
 |general-simulator/01/e04|Novo cenário · Confirmação de sucesso|1/15|1/15|2|
