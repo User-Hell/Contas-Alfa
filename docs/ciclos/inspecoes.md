@@ -115,3 +115,8 @@ Próximo bloco: criar reserva em cena sem conta, editar custos essenciais, valid
 
 ### Custos, distribuição e recorrências · bac92ca
 53135098328 / 164540072303 falhou em essentialBreakdown ao retornar de médias para Manual. O seletor também correspondia a despesas manuais. As capturas confirmam a seleção anterior de Fixos e de seis meses. Na correção, o toque exige o estado de opção não selecionada. Nas três grades de vencimento apenas a legenda apareceu no limite inferior após rolar. Em e960ffa o valor passa a dividir a linha com a ação de remover. Não creditar essas etapas antes de conferir a correção. As jornadas independentes de criação da reserva, ficha da meta, distribuição e botões de criação estão indicadas separadamente no registro.
+
+### Categoria, gráficos, despesas e vencimentos · e960ffa
+CI 53137666457 / job 164548080221 aprovado. Tema inicial, 320 dp e fonte 1,3. Conferidas 16 imagens de identity, chart, essential-empty, essential-added, bill-day, income-day e service-day. Os calendários agora incluem a data inteira antes de Continuar. A seleção de transporte no anel e do dia negativo no mapa veio de interações. A última amostra de cor ficou isolada na segunda linha. O mapa mostra o valor acima da grade e exige rolar de volta para consultar dias no fim do mês. Não foi conferida a remoção de uma despesa vinculada.
+
+Próximo bloco: distribuir as cinco amostras da categoria sem linha órfã, tornar a consulta dos dias finais acessível na própria grade e melhorar a leitura de muitas categorias em colunas. Exercitar origem vinculada, atualização e remoção de custo sem alterar a fonte. Avançar nas etapas abertas de Novo cartão e Compra no cartão. Conferir seletores de apresentação e confirmação de exclusão.

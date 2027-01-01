@@ -4,7 +4,7 @@
 |backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
-|chart-preview|Gráficos|1/15|0/15|1|
+|chart-preview|Gráficos|1/15|1/15|2|
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|3/15|3/15|4|
@@ -23,7 +23,7 @@
 |planning-limits|Limites|2/15|2/15|3|
 |planning-records|Registros do plano|1/15|0/15|1|
 |planning|Planejar|1/15|1/15|2|
-|registration-category|Nova categoria · Nome|1/15|0/15|1|
+|registration-category|Nova categoria · Nome|1/15|1/15|2|
 |settings|Ajustes|1/15|1/15|2|
 |spending-analysis|Análise de gastos|2/15|2/15|3|
 |storage-settings|Armazenamento|1/15|1/15|2|
@@ -66,7 +66,7 @@
 |financial-goals/05|Histórico de metas|2/15|2/15|3|
 |emergency-reserve/01|Criar reserva|2/15|2/15|3|
 |emergency-reserve/02|Objetivo de proteção|1/15|1/15|2|
-|emergency-reserve/03|Custos essenciais|1/15|0/15|1|
+|emergency-reserve/03|Custos essenciais|1/15|1/15|2|
 |emergency-reserve/04|Plano de recomposição|2/15|2/15|3|
 |emergency-reserve/05|Movimentações da reserva|2/15|2/15|3|
 |emergency-reserve/06|Movimentar reserva · Ação|2/15|2/15|3|
@@ -162,18 +162,18 @@
 |planning-limits/01/e04|Novo limite · Revisão|1/15|1/15|2|
 |planning-limits/01/e05|Novo limite · Confirmação de sucesso|1/15|1/15|2|
 |fixed-center/01/e02|Nova conta fixa · Valor|1/15|1/15|2|
-|fixed-center/01/e03|Nova conta fixa · Vencimento|2/15|1/15|2|
+|fixed-center/01/e03|Nova conta fixa · Vencimento|2/15|2/15|3|
 |fixed-center/01/e04|Nova conta fixa · Lembrete|1/15|1/15|2|
 |fixed-center/01/e05|Nova conta fixa · Revisão|1/15|1/15|2|
 |fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|2/15|2/15|3|
 |fixed-center/05/e02|Receita recorrente · Valor|1/15|1/15|2|
-|fixed-center/05/e03|Receita recorrente · Dia|2/15|1/15|2|
+|fixed-center/05/e03|Receita recorrente · Dia|2/15|2/15|3|
 |fixed-center/05/e04|Receita recorrente · Frequência|1/15|1/15|2|
 |fixed-center/05/e05|Receita recorrente · Revisão|1/15|1/15|2|
 |fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|2/15|2/15|3|
 |fixed-subscriptions/01/e02|Nova assinatura · Valor|1/15|1/15|2|
 |fixed-subscriptions/01/e03|Nova assinatura · Cobrança|1/15|1/15|2|
-|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|2/15|1/15|2|
+|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|2/15|2/15|3|
 |fixed-subscriptions/01/e05|Nova assinatura · Pagamento|1/15|1/15|2|
 |fixed-subscriptions/01/e06|Nova assinatura · Revisão|1/15|1/15|2|
 |fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|2/15|2/15|3|
@@ -185,10 +185,10 @@
 |general-simulator/03/e04|Nova hipótese · Quando|1/15|1/15|2|
 |general-simulator/03/e05|Nova hipótese · Revisão|1/15|1/15|2|
 |general-simulator/03/e06|Nova hipótese · Confirmação de sucesso|1/15|1/15|2|
-|registration-category/e02|Nova categoria · Ícone|1/15|0/15|1|
-|registration-category/e03|Nova categoria · Cor|1/15|0/15|1|
-|registration-category/e04|Nova categoria · Revisão|1/15|0/15|1|
-|registration-category/e05|Nova categoria · Confirmação de sucesso|1/15|0/15|1|
+|registration-category/e02|Nova categoria · Ícone|1/15|1/15|2|
+|registration-category/e03|Nova categoria · Cor|1/15|1/15|2|
+|registration-category/e04|Nova categoria · Revisão|1/15|1/15|2|
+|registration-category/e05|Nova categoria · Confirmação de sucesso|1/15|1/15|2|
 |home/p01|Seletor de layout|1/15|0/15|1|
 |home/p02|Configurar apresentação de limite|1/15|1/15|2|
 |home/p03|Disponibilidade para gastar|1/15|0/15|1|
