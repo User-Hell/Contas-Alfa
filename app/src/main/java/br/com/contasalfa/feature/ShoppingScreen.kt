@@ -418,7 +418,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     when (index) {
                         0 -> {
 
-                            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, monthlyBalance, busy) { purchaseId = -1L }
+                            if (cart.isNotEmpty()) ShoppingCartOverview(cart.size, total, cart.count { it.price == null }, monthlyBalance, busy) { purchaseId = -1L }
                             val scopedCart = visible.filter { it.status == ListStatus.CART }
                             if (scopedCart.isNotEmpty() && scopedCart.size < cart.size) {
                                 OutlinedButton(enabled = !busy, onClick = {
@@ -1080,31 +1080,17 @@ internal fun rememberProductBitmap(jpeg: String?): androidx.compose.ui.graphics.
 }
 
 @Composable
-private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy: Boolean, review: () -> Unit) {
+private fun ShoppingCartOverview(count: Int, total: Long, unpriced: Int, available: Long?, busy: Boolean, review: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val remaining = available?.minus(total)
+    val remaining = if (unpriced == 0) available?.minus(total) else null
     FinanceCard(compact = true) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary), CircleShape))
-            Text("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.labelSmall)
-            if (remaining != null) Text(if (remaining >= 0) "CABE AGORA" else "ACIMA DO SALDO",
-                color = if (remaining >= 0) shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else colors.error,
-                style = MaterialTheme.typography.labelSmall)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(formatMoney(total), Modifier.weight(1f),
-                style = AlfaTokens.ResultAmount.copy(fontSize = 25.sp, lineHeight = 30.sp))
-            Button(onClick = review, enabled = !busy, shape = AlfaTokens.Card,
-                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)) { Text("Revisar", style = MaterialTheme.typography.labelSmall) }
-        }
+        FormLabel("CARRINHO · $count ${if (count == 1) "ITEM" else "ITENS"}", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+        AmountLine(if (unpriced > 0) "Subtotal conhecido" else "Total dos itens", formatMoney(total), strong = true)
+        if (unpriced > 0) ReadingNote(if (unpriced == 1) "Falta um preço. Complete na revisão."
+            else "Faltam $unpriced preços. Complete na revisão.", warning = true)
         if (available != null && remaining != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Disponível ${formatMoney(available)}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                Text("Após compra ${formatMoney(remaining)}", Modifier.weight(1f), color = if (remaining < 0L) colors.error else colors.onSurface,
-                    style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.End)
-            }
+            AmountLine("Disponível", formatMoney(available))
+            AmountLine("Após compra", formatMoney(remaining), ink = if (remaining < 0) colors.error else colors.primary)
             if (available > 0) LinearProgressIndicator(
                 progress = { (total.toDouble() / available).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(4.dp),
@@ -1112,6 +1098,7 @@ private fun ShoppingCartOverview(count: Int, total: Long, available: Long?, busy
                 trackColor = colors.surfaceContainerHigh,
             )
         }
+        SheetButton(enabled = !busy, onClick = review) { Text("Revisar") }
     }
 }
 

@@ -6,10 +6,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
+import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
@@ -204,10 +204,20 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
     val usingGoals = goalAmounts.values.any { it.isNotBlank() }
     val totalEligible = eligible.sumOf { minOf(it.savedCents, caps[it.account.id] ?: 0L) }
     val availableGoals = totalEligible.coerceAtMost(preview?.second?.cashCents ?: 0L)
-    if (confirmCash) AlertDialog(onDismissRequest = { confirmCash = false },
+    if (confirmCash) ArcanumSheet(onDismissRequest = { confirmCash = false },
         title = { Text("Trocar para à vista?") },
-        text = { Text("A divisão entre cartões será removida deste rascunho.") },
-        confirmButton = { ContextAction(enabled = !busy, onClick = {
+        text = {
+            AmountLine("Novo pagamento à vista", productQuote?.principalCents?.let(::formatMoney) ?: "Confira os valores",
+                "Sem juros de cartão", strong = true)
+            components.forEachIndexed { position, key ->
+                val card = cards.cards.firstOrNull { it.id == selectedCards[key] }
+                AmountLine(card?.name ?: "Cartão ${position + 1}",
+                    preview?.second?.cards?.getOrNull(position)?.quote?.totalCents?.let(::formatMoney) ?: "Sem cotação",
+                    "Parcelas: ${installments[key].orEmpty()}")
+            }
+            ReadingNote("A divisão entre cartões será removida deste rascunho.", warning = true)
+        },
+        confirmButton = { SheetButton(enabled = !busy, onClick = {
             components.clear()
             selectedCards.clear()
             principals.clear()
@@ -254,33 +264,49 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             FinanceCard(compact = true) {
                 Surface(onClick = { expandedItems = !expandedItems }, color = colors.surface,
                     shape = RoundedCornerShape(10.dp)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 10.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text("Itens no carrinho", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text("${items.size}  " + if (expandedItems) "⌄" else "⌃")
+                        Text("${items.size}", style = MaterialTheme.typography.labelMedium)
+                        Icon(if (expandedItems) ArcanumLineIcons.Minus else ArcanumLineIcons.Plus,
+                            if (expandedItems) "Recolher itens" else "Expandir itens", Modifier.padding(start = 8.dp).size(18.dp))
                     }
+                }
+                DetailSwitch(advancedReview, !busy, "Opções avançadas", opened = "Recolher opções avançadas") {
+                    advancedReview = !advancedReview
+                    if (advancedReview) expandedItems = true
+                }
+                if (advancedReview) {
+                    ArcanumActionRow(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos", {
+                        val select = selectedCount != items.size
+                        items.forEach { selected[it.id] = select }
+                        expandedItems = true
+                    }, enabled = !busy)
                 }
                 if (expandedItems) items.forEach { item ->
                     key(item.id) {
                         HorizontalDivider()
-                        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
-                                Checkbox(selected[item.id] == true, { selected[item.id] = it }, enabled = !busy,
-                                    colors = CheckboxDefaults.colors(checkedColor = colors.primary, checkmarkColor = colors.onPrimary))
-                            }
+                        val checked = selected[item.id] == true
+                        val editingPrice = checked && (advancedReview || item.price == null)
+                        Row(Modifier.fillMaxWidth().toggleable(checked, enabled = !busy,
+                            role = androidx.compose.ui.semantics.Role.Checkbox) { selected[item.id] = it }
+                            .heightIn(min = 68.dp).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             val photo by remember(repository, item.id) { repository.observeProductPhoto(item.id) }
                                 .collectAsStateWithLifecycle(null)
-                            ShoppingThumbnail(rememberProductBitmap(photo?.jpeg), item.name, 42.dp)
-                            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            ShoppingThumbnail(rememberProductBitmap(photo?.jpeg), item.name, 40.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(item.name, style = MaterialTheme.typography.titleSmall)
+                                if (item.platform.isNotBlank()) Text(item.platform, style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant)
+                                if (checked && !editingPrice) Text(products[item.id]?.let(::formatMoney) ?: "Revisar preço",
+                                    style = MaterialTheme.typography.labelLarge, color = colors.primary)
                             }
-                            if (selected[item.id] == true) {
-                                if (advancedReview || item.price == null) Box(Modifier.width(108.dp)) {
-                                    CheckoutField("Preço", prices[item.id].orEmpty(), !busy) { prices[item.id] = it }
-                                } else Text(products[item.id]?.let(::formatMoney) ?: "Revisar preço",
-                                    style = MaterialTheme.typography.labelLarge)
-                            }
+                            Checkbox(checked, null, enabled = !busy)
+                        }
+                        if (editingPrice) {
+                            CheckoutField("Preço", prices[item.id].orEmpty(), !busy) { prices[item.id] = it }
+                            if (products[item.id] == null) ReadingNote("Informe o preço de ${item.name}.", warning = true)
                         }
                     }
                 }
@@ -303,7 +329,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                                 }
                             }, shape = RoundedCornerShape(11.dp),
                             color = if (active) colors.primary else colors.surfaceContainerHigh) {
-                            Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                                 Text(label, style = MaterialTheme.typography.labelLarge,
                                     color = if (active) colors.onPrimary else colors.onSurfaceVariant)
                             }
@@ -330,16 +356,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                         })
                 }
             }
-            ArcanumActionRow(if (advancedReview) "Recolher opções avançadas" else "Opções avançadas") {
-                advancedReview = !advancedReview
-                if (advancedReview) expandedItems = true
-            }
             if (advancedReview) {
-                ArcanumActionRow(if (selectedCount == items.size) "Desmarcar todos" else "Selecionar todos", {
-                    val select = selectedCount != items.size
-                    items.forEach { selected[it.id] = select }
-                }, enabled = !busy)
-                Text("Edite o preço de cada produto na lista acima.", style = MaterialTheme.typography.bodySmall)
                 if (record && availableGoals in 1L until totalEligible && eligible.size > 1) {
                     Text("Divida até ${formatMoney(availableGoals)} entre as metas vinculadas.",
                         style = MaterialTheme.typography.bodySmall)
@@ -349,32 +366,28 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                         goalAmounts[goal.account.id].orEmpty(), !busy) { goalAmounts[goal.account.id] = it }
                 }
             }
-            if (!productsReady && selectedCount > 0) Text("Confira os preços em Opções avançadas.", color = MaterialTheme.colorScheme.error)
+            if (selectedCount == 0) ReadingNote("Selecione pelo menos um item para continuar.")
+            else if (!productsReady) ReadingNote("Confira os preços em Opções avançadas.", warning = true)
         } else {
-          Surface(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp),
-              shape = RoundedCornerShape(2.dp), color = colors.onSurface.copy(alpha = .18f)) {}
-          Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-              Text("Marcar como comprado?", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-              FilledTonalIconButton(onClick = ::back, enabled = !busy, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.surface, contentColor = colors.onSurfaceVariant),
-                  modifier = Modifier.size(32.dp)) { Text("×", fontSize = 20.sp) }
-          }
-          HorizontalDivider()
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text(if (selectedCount == 1) "1 item selecionado" else "$selectedCount itens selecionados",
-                  style = MaterialTheme.typography.labelMedium)
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = colors.surface,
                   border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
               Column(Modifier.padding(horizontal = 9.dp, vertical = 8.dp).selectableGroup(),
                   verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              Text("Quer lançar o gasto?", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+              FormLabel("Quer lançar o gasto?", ArcanumLineIcons.Cash)
               listOf(false to "Só marcar como comprado", true to "Marcar e lançar nas finanças").forEach { (value, label) ->
                   Row(Modifier.fillMaxWidth().selectable(record == value, enabled = !busy,
                       role = androidx.compose.ui.semantics.Role.RadioButton) { record = value }
-                      .testTag(if (value) "purchase-record" else "purchase-only").heightIn(min = 42.dp),
+                      .testTag(if (value) "purchase-record" else "purchase-only").heightIn(min = 48.dp),
                       verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                       RadioButton(selected = record == value, onClick = null, enabled = !busy, modifier = Modifier.size(16.dp),
                           colors = RadioButtonDefaults.colors(selectedColor = shoppingColor(0xFF5FD3A4, colors.primary)))
-                      Text(label, style = MaterialTheme.typography.bodyMedium)
+                      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                          Text(label, style = MaterialTheme.typography.labelLarge,
+                              color = if (record == value) colors.primary else colors.onSurface)
+                          if (record == value) Text(if (value) "Registra a compra nas finanças." else "Guarda apenas no histórico de Compras.",
+                              style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                      }
                   }
               }
               }
@@ -403,7 +416,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
           components.forEachIndexed { index, id ->
             key(id) {
                 FinanceCard {
-                    Text("Cartão ${index + 1}")
+                    FormLabel("Cartão ${index + 1}", ArcanumLineIcons.Card)
                     Column {
                         cards.cards.forEach { card ->
                             FilterChip(selectedCards[id] == card.id, { selectedCards[id] = card.id },
@@ -412,7 +425,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                         }
                     }
                     if (index != components.lastIndex) CheckoutField("Principal", principals[id].orEmpty(), !busy) { principals[id] = it }
-                    else Text("Principal restante")
+                    else AmountLine("Principal restante", preview?.second?.cards?.getOrNull(index)?.quote?.principalCents?.let(::formatMoney) ?: "A calcular")
                     CheckoutField("Parcelas", installments[id].orEmpty(), !busy) { installments[id] = it }
                     CheckoutField("Juros totais (%)", interests[id].orEmpty(), !busy) { interests[id] = it }
                     ContextAction(onClick = {
@@ -429,19 +442,14 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
           }
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Valor da compra", style = MaterialTheme.typography.labelMedium)
-                    Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerHigh, shape = RoundedCornerShape(12.dp)) {
-                        Text(productQuote?.principalCents?.let(::formatMoney) ?: "—",
-                            Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Data da compra", style = MaterialTheme.typography.labelMedium)
-                    CheckoutDateField(dateText, date, !busy) { dateText = it }
-                }
+            FormLabel("Data da compra", ArcanumLineIcons.Calendar)
+            CheckoutDateField(dateText, date, !busy) { dateText = it }
+            val days = listOf(today, today.minusDays(1))
+            AlfaSegments(listOf("Hoje", "Ontem"), date?.let { days.indexOf(it) } ?: -1, enabled = !busy) {
+                dateText = days[it].format(checkoutDisplayDate)
             }
+            if (date == null) ReadingNote("Informe uma data válida.", warning = true)
+            else if (date > today) ReadingNote("A data da compra não pode ser futura.", warning = true)
             if (components.isEmpty() || (parseMoney(cash) ?: 0L) > 0L) {
                 var open by remember { mutableStateOf(false) }
                 Text("Forma de pagamento", style = MaterialTheme.typography.labelMedium)
@@ -454,28 +462,16 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
                     }
                 }
             }
-            preview?.second?.let { payment ->
-                Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerHigh, shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row {
-                            Text("Total pago", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            Text(formatMoney(payment.totalCents), style = MaterialTheme.typography.labelLarge)
-                        }
-                        Text(if (record) "A compra será lançada nas finanças." else "A compra fica no histórico de Compras.",
-                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    }
-                }
-            }
+            AmountLine("Valor da compra", productQuote?.principalCents?.let(::formatMoney) ?: "Sem cotação",
+                "Antes dos juros")
             ArcanumActionRow(if (advancedPayment) "Recolher opções avançadas" else "Opções avançadas") {
                 advancedPayment = !advancedPayment
             }
-            if (advancedPayment) ArcanumActionRow("Adicionar cartão", ::addCard, enabled = !busy && cards.cards.isNotEmpty())
-            val dateError = when {
-                date == null -> "Informe uma data válida."
-                date > today -> "A data da compra não pode ser futura."
-                else -> null
+            if (advancedPayment) {
+                FormLabel("Divisão do pagamento", ArcanumLineIcons.Card)
+                if (cards.cards.isEmpty()) ReadingNote("Cadastre um cartão para dividir o pagamento.")
+                ArcanumActionRow("Adicionar cartão", ::addCard, enabled = !busy && cards.cards.isNotEmpty())
             }
-            dateError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (record && (advancedPayment || usingGoals)) {
                 eligible.forEach { goal ->
                     CheckoutField("Usar da meta ${goal.account.name} (saldo ${formatMoney(goal.savedCents)})",
@@ -495,7 +491,7 @@ private fun CheckoutReviewEditor(repository: ShoppingRepository, draftKey: Strin
             }
             limitError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             blockedInvoice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (preview == null) Text("Confira os produtos, valores e pagamentos.")
+            if (preview == null && date != null && date <= today) ReadingNote("Confira os produtos, valores e pagamentos.", warning = true)
             if (saveFailed) Text("Não foi possível salvar o rascunho.", color = MaterialTheme.colorScheme.error)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
           }
@@ -558,8 +554,8 @@ private fun CheckoutSummary(
         color = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
+            Text(total?.let(::formatMoney) ?: "Sem cotação", style = MaterialTheme.typography.titleLarge,
+                color = colors.primary, fontWeight = FontWeight.SemiBold)
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall)
             scopeLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -570,19 +566,13 @@ private fun CheckoutSummary(
 
 @Composable
 private fun CheckoutMoneyLine(label: String, cents: Long) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        val formatted = when (label) {
-            "Frete" -> "+ " + formatMoney(cents)
-            "Desconto" -> "− " + formatMoney(kotlin.math.abs(cents))
-            else -> formatMoney(cents)
-        }
-        Text(formatted, Modifier.widthIn(max = 140.dp).horizontalScroll(rememberScrollState()),
-            maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (cents < 0 || label == "Desconto") shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else MaterialTheme.colorScheme.onSurface)
+    val formatted = when (label) {
+        "Frete" -> "+ " + formatMoney(cents)
+        "Desconto" -> "− " + formatMoney(kotlin.math.abs(cents))
+        else -> formatMoney(cents)
     }
+    AmountLine(label, formatted, ink = if (cents < 0 || label == "Desconto")
+        shoppingColor(0xFF5FD3A4, br.com.contasalfa.app.incomeAccent()) else MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable
@@ -591,7 +581,7 @@ private fun CheckoutDateField(text: String, date: LocalDate?, enabled: Boolean, 
     OutlinedTextField(
         value = text,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("checkout-date"),
         enabled = enabled,
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
@@ -635,9 +625,9 @@ private fun JSONObject.stringState(key: String) = mutableStateMapOf<String, Stri
 private fun PaymentSelector(label: String, enabled: Boolean, open: () -> Unit) {
     Surface(onClick = open, enabled = enabled, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("⌄", fontSize = 17.sp)
+            Icon(ArcanumLineIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

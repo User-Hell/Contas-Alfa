@@ -405,6 +405,61 @@ class MovementJourneyTest {
         find(hasText("Editar item")).assertIsDisplayed()
     }
 
+    @Test fun checkoutFlow() {
+        val repo = app.shoppingRepository
+        enter("lists") {
+            val cable = repo.items.first().single { it.name == "Cabo XLR Trançado 3m" }
+            repo.save(cable.copy(status = ListStatus.CART), updateStatus = true)
+        }
+        fun snapshot() = runBlocking {
+            repo.items.first().toSet() to app.financeRepository.observeTransactions(VisualScene.december).first().toSet()
+        }
+        val before = snapshot()
+        val list = find(hasTestTag("shopping-list"))
+        list.performScrollToNode(hasText("Subtotal conhecido"))
+        find(hasText("Falta um preço.", substring = true)).assertIsDisplayed()
+        capture("cart-partial")
+        list.performScrollToNode(hasText("Revisar"))
+        find(hasText("Revisar")).performClick()
+        val next = hasText("Revisar e confirmar compra") and hasClickAction()
+        find(next).assertIsNotEnabled()
+        val cable = hasText("Cabo XLR Trançado 3m") and isToggleable()
+        find(cable).performScrollTo().assertIsOn()
+        capture("cart-item")
+        find(cable).performClick()
+        find(next).assertIsEnabled()
+        tap("Opções avançadas")
+        tap("Desmarcar todos")
+        find(next).assertIsNotEnabled()
+        tap("Selecionar todos")
+        find(cable).performScrollTo().assertIsOn().performClick()
+        find(hasText("Crédito") and isEnabled()).performScrollTo().performClick()
+        tap("À vista")
+        find(hasText("Trocar para à vista?")).assertIsDisplayed()
+        capture("cart-switch")
+        find(hasText("Cancelar") and hasClickAction()).performClick()
+        find(hasText("Crédito") and hasClickAction()).assertIsSelected()
+        tap("À vista")
+        find(hasText("Trocar para à vista") and hasClickAction()).performClick()
+        find(next).assertIsEnabled().performClick()
+        find(hasTestTag("purchase-only")).assertIsSelected()
+        capture("cart-record")
+        find(hasTestTag("purchase-record")).performScrollTo().performClick().assertIsSelected()
+        tap("Ontem")
+        find(hasTestTag("checkout-date") and hasText("15/12/2026")).performScrollTo().assertIsDisplayed()
+        capture("cart-date")
+        find(hasTestTag("checkout-date")).performTextReplacement("17/12/2026")
+        find(hasText("A data da compra não pode ser futura.")).performScrollTo().assertIsDisplayed()
+        find(hasText("Confirmar e lançar") and hasClickAction()).assertIsNotEnabled()
+        tap("Hoje")
+        tap("Opções avançadas")
+        find(hasText("Adicionar cartão")).performScrollTo().assertIsDisplayed()
+        capture("cart-advanced")
+        find(hasText("Voltar") and hasClickAction()).performClick()
+        find(hasText("Revisão do Carrinho")).assertIsDisplayed()
+        check(snapshot() == before)
+    }
+
     @Test fun paymentOptions() {
         enter("lists")
         val repo = app.shoppingRepository
