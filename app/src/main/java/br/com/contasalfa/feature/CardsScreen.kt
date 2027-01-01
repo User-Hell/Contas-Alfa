@@ -226,12 +226,18 @@ internal fun CardsScreen(
                                         }
                                     }
                                     2 -> {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            if (newPurchase != null) CardShortcut(Modifier.weight(1f), "Nova compra", Icons.Outlined.ShoppingCart) {
-                                                newPurchase(card.id)
+                                        if (newPurchase != null) {
+                                            androidx.compose.material3.Button(onClick = { newPurchase(card.id) },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                                                shape = MaterialTheme.shapes.medium) {
+                                                Icon(Icons.Outlined.ShoppingCart, null, Modifier.size(20.dp))
+                                                Spacer(Modifier.width(10.dp))
+                                                Text("Nova compra")
                                             }
-                                            CardShortcut(Modifier.weight(1f), "Parcelamentos", Icons.Outlined.List) { tab = 1 }
-                                            CardShortcut(Modifier.weight(1f), "Histórico", Icons.Outlined.DateRange) { tab = 3 }
+                                        }
+                                        MetricGroup { slot ->
+                                            CardShortcut(slot, "Parcelamentos", Icons.Outlined.List) { tab = 1 }
+                                            CardShortcut(slot, "Histórico", Icons.Outlined.DateRange) { tab = 3 }
                                         }
                                     }
                                     3 -> {
@@ -332,6 +338,25 @@ internal fun CardsScreen(
                 }
             }
             if (id.isBlank() && !advancedCardForm) {
+                @Composable fun cardSummary(values: List<String>, saved: Boolean) {
+                    val rgb = values[2].toLong()
+                    val tone = Color(rgb.toInt())
+                    val name = registrationCardColors.firstOrNull { it.second == rgb }?.first.orEmpty()
+                    Surface(Modifier.fillMaxWidth(), color = tone, contentColor = br.com.contasalfa.app.readableOn(tone),
+                        shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(br.com.contasalfa.app.ArcanumLineIcons.Card, null, Modifier.size(20.dp))
+                                Text(if (saved) "Cartão cadastrado" else "Resumo do cartão", style = MaterialTheme.typography.labelLarge)
+                            }
+                            Text(values[0].trim(), style = MaterialTheme.typography.titleMedium)
+                            Text("Limite · ${formatMoney(values[1].toLong())}", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    AmountLine("Cor escolhida", name)
+                    AmountLine("Fecha", "Dia ${values[3]}")
+                    AmountLine("Vence", "Dia ${values[4]}")
+                }
                 RegistrationWizard(
                     title = "Novo cartão",
                     steps = listOf(
@@ -339,8 +364,10 @@ internal fun CardsScreen(
                         RegistrationStep("Limite total", "Qual o limite total?", RegistrationInput.Money),
                         RegistrationStep("Cor", "Escolha uma cor", RegistrationInput.Choice, swatches = true,
                             options = registrationCardColors.map { (name, color) -> RegistrationChoice(color.toString(), name, tint = Color(color.toInt())) }),
-                        RegistrationStep("Fechamento", "Fecha em que dia?", RegistrationInput.Day, range = 1..31),
-                        RegistrationStep("Vencimento", "Vence em que dia?", RegistrationInput.Day, range = 1..31),
+                        RegistrationStep("Fechamento", "Fecha em que dia?", RegistrationInput.Day, range = 1..31,
+                            daySummary = { it[0] to "Fecha dia ${it[3]}" }),
+                        RegistrationStep("Vencimento", "Vence em que dia?", RegistrationInput.Day, range = 1..31,
+                            daySummary = { "Fecha dia ${it[3]}" to "Vence dia ${it[4]}" }),
                     ),
                     busy = busy,
                     error = error,
@@ -359,7 +386,13 @@ internal fun CardsScreen(
                     },
                     onAlternativeDraft = { cardDraft = ArrayList(it) },
                     alternative = "Opções avançadas" to { advancedCardForm = true },
+                    reviewPanel = { cardSummary(it, false) },
+                    receiptPanel = { cardSummary(it, true) },
                     preview = { step, values ->
+                        if (step == 1) MovementPanel(values[0], br.com.contasalfa.app.ArcanumLineIcons.Card,
+                            listOf("Cadastro" to "Limite de crédito"),
+                            "Limite informado" to (values[1].toLongOrNull()?.let(::formatMoney) ?: "A definir"),
+                            Modifier.padding(top = 12.dp))
                         if (step == 2) {
                             val color = Color((values[2].toLongOrNull() ?: registrationCardColors.first().second).toInt())
                             val ink = br.com.contasalfa.app.readableOn(color)

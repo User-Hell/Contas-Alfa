@@ -988,6 +988,81 @@ class MovementJourneyTest {
         capture("history-year")
     }
 
+    @Test fun walletSetup() {
+        enter("cards")
+        fun cards() = runBlocking { app.cardRepository.state.first().cards.toSet() }
+        val before = cards()
+        tap("+ Novo cartão")
+        amount("Cartão de viagens e estudos")
+        action("Continuar").performClick()
+        find(form and hasText("Qual o limite total?")).assertIsDisplayed()
+        amount("4500")
+        find(form and hasText("Limite informado")).performScrollTo().assertIsDisplayed()
+        capture("wallet-limit")
+        action("Continuar").performClick()
+        find(form and hasContentDescription("Verde")).performScrollTo().assertIsDisplayed().performClick()
+        find(form and hasText("Cartão de viagens e estudos")).performScrollTo().assertIsDisplayed()
+        capture("wallet-color")
+        action("Continuar").performClick()
+        fun day(n: String, summary: String, photo: String) {
+            find(form and hasText(n) and hasClickAction()).performScrollTo().assertIsDisplayed().performClick()
+            find(form and hasText(summary)).performScrollTo().assertIsDisplayed()
+            capture(photo)
+            action("Continuar").performClick()
+        }
+        day("27", "Fecha dia 27", "wallet-close")
+        day("5", "Vence dia 5", "wallet-due")
+        find(form and hasText("Resumo do cartão")).performScrollTo().assertIsDisplayed()
+        capture("wallet-review")
+        action("Salvar").performClick()
+        find(form and hasText("Cartão cadastrado")).performScrollTo().assertIsDisplayed()
+        capture("wallet-saved")
+        val created = (cards() - before).single()
+        check(created.name == "Cartão de viagens e estudos" && created.closeDay == 27 && created.dueDay == 5 &&
+            created.limitCents == 450000L && created.color == 0xFF9FD8C3L)
+        action("Desfazer").performClick()
+        ui.waitUntil(8000) { cards() == before }
+    }
+
+    @Test fun walletPurchase() {
+        enter("cards")
+        fun records() = runBlocking { app.cardRepository.state.first() }
+        val before = records()
+        find(hasText("Nova compra") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        capture("credit-actions")
+        tap("Nova compra")
+        find(form and hasText("Ex.: passagem de ônibus")).assertIsDisplayed()
+        capture("credit-name")
+        amount("Mochila de viagem")
+        action("Continuar").performClick()
+        find(form and hasText("Qual foi o valor total?")).assertIsDisplayed()
+        amount("100,00")
+        find(form and hasText("Total no cartão")).performScrollTo().assertIsDisplayed()
+        capture("credit-amount")
+        action("Continuar").performClick()
+        find(hasTestTag("registration-choice-primary") and hasText("Fecha dia 14 · Vence dia 21")).performScrollTo().assertIsDisplayed()
+        capture("credit-issuer")
+        choose("primary")
+        find(hasTestTag("registration-choice-3") and hasText(formatMoney(3334L), substring = true)).performScrollTo().assertIsDisplayed()
+        capture("credit-grid")
+        choose("other")
+        repeat(2) { find(form and hasContentDescription("Aumentar")).performScrollTo().assertIsDisplayed().performClick() }
+        find(form and hasText("2 parcelas")).performScrollTo().assertIsDisplayed()
+        capture("credit-parts")
+        action("Continuar").performClick()
+        find(form and hasText("1 parcela")).performScrollTo().assertIsDisplayed()
+        capture("credit-review")
+        action("Salvar").performClick()
+        find(form and hasText("Valor registrado")).performScrollTo().assertIsDisplayed()
+        capture("credit-saved")
+        val saved = records()
+        val purchase = (saved.purchases.toSet() - before.purchases.toSet()).single()
+        check(purchase.cardId == "primary" && purchase.totalCents == 10000L && purchase.count == 3)
+        check(saved.parts(purchase).map { it.cents } == listOf(3334L, 3333L, 3333L))
+        action("Desfazer").performClick()
+        ui.waitUntil(8000) { records().purchases.toSet() == before.purchases.toSet() }
+    }
+
     @Test fun chartFamilies() {
         enter("chart-preview")
         tap("Em aberto")
@@ -1014,6 +1089,11 @@ class MovementJourneyTest {
         find(day).assertIsSelected()
         find(hasText("Dia 14")).performScrollTo().assertIsDisplayed()
         capture("chart-heat")
+        val last = hasContentDescription("Dia 31,", substring = true) and hasClickAction()
+        find(last).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Dia 31")).performScrollTo().assertIsDisplayed()
+        find(last).assertIsDisplayed().assertIsSelected()
+        capture("chart-last")
     }
 
     @Test fun categoryIdentity() {

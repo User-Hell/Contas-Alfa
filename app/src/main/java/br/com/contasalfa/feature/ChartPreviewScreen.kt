@@ -99,7 +99,6 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
                     val current = dayIndex.coerceIn(amounts.indices)
                     val width = if (compactTextSpace()) 4 else 6
-                    AmountLine("Dia ${amounts[current].first}", formatMoney(amounts[current].second), strong = true)
                     ReadingNote("+ Entrada líquida   − Saída líquida   · Saldo zero")
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         amounts.indices.chunked(width).forEach { group ->
@@ -122,6 +121,14 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                                     }
                                 }
                                 repeat(width - group.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                            if (current in group) {
+                                androidx.compose.material3.Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(12.dp)) {
+                                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        AmountLine("Dia ${amounts[current].first}", formatMoney(amounts[current].second), strong = true)
+                                    }
+                                }
                             }
                         }
                     }
@@ -148,7 +155,9 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                         }
                     }
                 } else {
-                    IndicatorPreview(family, amounts, if (family == PreviewFamily.CASCADE) stage else -1)
+                    if (family != PreviewFamily.COLUMN || amounts.size <= (if (compactTextSpace()) 6 else 10)) {
+                        IndicatorPreview(family, amounts, if (family == PreviewFamily.CASCADE) stage else -1)
+                    }
                     when (family) {
                         PreviewFamily.CASCADE -> {
                             AlfaSegments(amounts.map { it.first }, stage) { stage = it }
@@ -156,14 +165,18 @@ internal fun ChartPreviewScreen(ledger: MonthlyLedger?, back: () -> Unit) {
                         }
                         PreviewFamily.LINE -> Text("Saldo acumulado por dia", style = MaterialTheme.typography.labelMedium)
                         PreviewFamily.COLUMN -> {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                            val dense = amounts.size > (if (compactTextSpace()) 6 else 10)
+                            if (!dense) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
                                 amounts.indices.forEach { i ->
                                     Text((i + 1).toString(), Modifier.weight(1f), textAlign = TextAlign.Center,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             amounts.forEachIndexed { i, (label, amount) ->
-                                OverviewLine("${i + 1}. $label", "", formatMoney(amount))
+                                AmountLine("${i + 1}. $label", formatMoney(amount))
+                                if (dense) androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { amount.toFloat() / amounts.first().second },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp))
                             }
                         }
                         else -> amounts.forEach { (label, amount) -> OverviewLine(label, "", formatMoney(amount)) }

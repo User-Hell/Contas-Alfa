@@ -467,9 +467,14 @@ private fun RegistrationChoices(
                                     color = if (active) accent else WizardSurface,
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(1.dp, if (active) accent else WizardField)) {
-                                    Box(Modifier.heightIn(min = 54.dp).padding(8.dp), contentAlignment = Alignment.Center) {
+                                    Column(Modifier.heightIn(min = 54.dp).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
                                         Text(option.label, style = MaterialTheme.typography.titleSmall,
                                             color = if (active) readableOn(accent) else WizardText)
+                                        option.detail?.let { text ->
+                                            Text(text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                                                color = if (active) readableOn(accent) else WizardMuted)
+                                        }
                                     }
                                 }
                             }
@@ -480,7 +485,8 @@ private fun RegistrationChoices(
             }
         } else if (swatches) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val span = ((maxWidth + 8.dp) / 60.dp).toInt().coerceAtLeast(1)
+                val capacity = ((maxWidth + 8.dp) / 60.dp).toInt().coerceAtLeast(1)
+                val span = if (capacity > 2 && options.size % capacity == 1) capacity - 1 else capacity
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.chunked(span).forEach { group ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

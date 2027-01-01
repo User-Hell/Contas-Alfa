@@ -12,6 +12,10 @@ import br.com.contasalfa.data.TransactionType
 import br.com.contasalfa.finance.categorySpending
 import br.com.contasalfa.finance.financialCompetence
 import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.installmentAmounts
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -39,8 +43,30 @@ internal fun TransactionRegistration(
     val expense = TransactionType.EXPENSE.name
     val income = TransactionType.INCOME.name
     val credit = "credit"
+    fun parts(total: Long, count: Int): List<Pair<String, String>> {
+        if (count !in 1..MAX_CARD_REGISTRATION_INSTALLMENTS || total < count) return emptyList()
+        val amounts = installmentAmounts(total, count)
+        return amounts.groupingBy { it }.eachCount().map { (amount, quantity) ->
+            (if (quantity == 1) "1 parcela" else "$quantity parcelas") to formatMoney(amount)
+        }
+    }
     val parcelOptions = listOf(1, 2, 3, 6, 10).map { RegistrationChoice(it.toString(), "${it}x") } +
         RegistrationChoice("other", "Outro")
+    fun pricedOptions(values: List<String>): List<RegistrationChoice> {
+        val total = values[1].toLongOrNull() ?: return parcelOptions
+        return parcelOptions.map { option ->
+            val count = option.value.toIntOrNull()
+            option.copy(detail = when {
+                count == null -> "2 a $MAX_CARD_REGISTRATION_INSTALLMENTS"
+                total < count -> "Valor insuficiente"
+                else -> {
+                    val amounts = installmentAmounts(total, count)
+                    if (amounts.first() == amounts.last()) formatMoney(amounts.first())
+                    else "${formatMoney(amounts.first())} na 1ª"
+                }
+            })
+        }
+    }
     val isDedicated = initialCardId != null
     var unexpected by rememberSaveable { mutableStateOf(false) }
     if (unexpected) {
@@ -56,7 +82,7 @@ internal fun TransactionRegistration(
         RegistrationStep("Valor total", "Qual foi o valor total?", RegistrationInput.Money),
         RegistrationStep("Cartão", "Em qual cartão?", RegistrationInput.Choice,
             options = issuers),
-        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions),
+        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions, contextualOptions = ::pricedOptions),
         RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[3] == "other" }),
     ) else listOf(
@@ -89,7 +115,7 @@ internal fun TransactionRegistration(
             hint = if (cards.isEmpty()) "Cadastre um cartão para usar esta forma de pagamento." else null,
             options = issuers,
             visible = { it[0] == expense && it[5] == credit }),
-        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions,
+        RegistrationStep("Parcelas", "Em quantas parcelas?", RegistrationInput.Choice, shortChoices = true, options = parcelOptions, contextualOptions = ::pricedOptions,
             visible = { it[0] == expense && it[5] == credit }),
         RegistrationStep("Nº de parcelas", "Quantas parcelas?", RegistrationInput.Quantity, range = 2..MAX_CARD_REGISTRATION_INSTALLMENTS, suffix = "x",
             visible = { it[0] == expense && it[5] == credit && it[7] == "other" }),
@@ -117,6 +143,7 @@ internal fun TransactionRegistration(
                 cards.firstOrNull { it.id == values[position - 1] }?.let { add("Cartão" to it.name) }
                 val count = if (values[position] == "other") values[position + 1] else values[position]
                 add("Parcelas" to "${count}x")
+                if ((count.toIntOrNull() ?: 0) > 1) addAll(parts(values[1].toLong(), count.toInt()))
             } else add("Tipo" to label)
         }
         MovementPanel(name.ifBlank { label }, if (isCard) ArcanumLineIcons.Card else ArcanumLineIcons.Cash,
@@ -131,6 +158,28 @@ internal fun TransactionRegistration(
         error = state.error ?: validationError,
         close = close,
         tint = { if (isDedicated) RegistrationBlue else if (it[0] == income) RegistrationGreen else RegistrationPink },
+        blockingReason = { index, values ->
+            val pos = if (isDedicated) 3 else 7
+            val creditPurchase = isDedicated || values[0] == expense && values[5] == credit
+            val count = (if (values[pos] == "other") values[pos + 1] else values[pos]).toIntOrNull()
+            val total = values[1].toLongOrNull()
+            if (creditPurchase && (index == null || index == pos + 1 || index == pos && values[pos] != "other") &&
+                total != null && count != null && total < count) "O valor total precisa cobrir pelo menos um centavo por parcela."
+            else null
+        },
+        preview = { index, values ->
+            val pos = if (isDedicated) 3 else 7
+            val amount = values[1].toLongOrNull()
+            if (isDedicated && index == 1) {
+                MovementPanel(values[0], ArcanumLineIcons.Cart, listOf("Compra" to today.format(transactionDateFormat)),
+                    "Total no cartão" to (amount?.let(::formatMoney) ?: "A definir"), Modifier.padding(top = 12.dp))
+            }
+            if (index == pos + 1 && amount != null) {
+                val count = values[index].toIntOrNull()
+                if (count != null && count <= amount) MovementPanel("Divisão da compra", ArcanumLineIcons.Card,
+                    parts(amount, count), "Total" to formatMoney(amount), Modifier.padding(top = 12.dp))
+            }
+        },
         reviewPanel = { entrySummary(it, false) },
         receiptPanel = { entrySummary(it, true) },
         impact = { values ->
