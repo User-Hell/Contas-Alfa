@@ -2,15 +2,15 @@
 |---|---|---:|---:|---:|
 |acquisition-history|Compras anteriores|3/15|3/15|4|
 |backup-settings|Backup|1/15|1/15|2|
-|calendar|Calendário|2/15|1/15|2|
+|calendar|Calendário|2/15|2/15|3|
 |cards|Cartões|3/15|3/15|4|
 |chart-preview|Gráficos|2/15|2/15|3|
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|3/15|3/15|4|
-|fixed-center|Fixos|3/15|3/15|4|
+|fixed-center|Fixos|4/15|4/15|5|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
-|fixed-subscriptions|Assinaturas|1/15|1/15|2|
+|fixed-subscriptions|Assinaturas|2/15|2/15|3|
 |general-simulator|Simulador|1/15|1/15|2|
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
@@ -39,16 +39,16 @@
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|1/15|0/15|1|
 |transactions/04|Filtros do extrato|1/15|1/15|2|
-|calendar/01|Fluxo diário|1/15|0/15|1|
-|calendar/02|Hábitos|1/15|0/15|1|
-|calendar/03|Projeções do calendário|1/15|0/15|1|
+|calendar/01|Fluxo diário|1/15|1/15|2|
+|calendar/02|Hábitos|1/15|1/15|2|
+|calendar/03|Projeções do calendário|1/15|1/15|2|
 |cards/01|Novo cartão · Nome|1/15|1/15|2|
 |cards/02|Editar cartão|1/15|1/15|2|
 |cards/03|Gerenciar fatura|1/15|1/15|2|
 |cards/04|Pagar fatura · Cartão|2/15|2/15|3|
 |cards/05|Pagamento antecipado|1/15|1/15|2|
-|cards/06|Parcelamentos|2/15|1/15|2|
-|cards/07|Antecipação de parcelas|3/15|2/15|3|
+|cards/06|Parcelamentos|4/15|3/15|4|
+|cards/07|Antecipação de parcelas|3/15|3/15|4|
 |cards/08|Linha do tempo|1/15|1/15|2|
 |cards/09|Histórico de faturas|1/15|1/15|2|
 |cards/10|Compra no cartão · Nome|1/15|1/15|2|
@@ -193,17 +193,17 @@
 |home/p02|Configurar apresentação de limite|1/15|1/15|2|
 |home/p03|Disponibilidade para gastar|1/15|0/15|1|
 |acquisition-history/p01|Filtros de aquisição|2/15|2/15|3|
-|calendar/p01|Filtros|1/15|0/15|1|
-|calendar/p02|Referência de abertura|1/15|0/15|1|
+|calendar/p01|Filtros|1/15|1/15|2|
+|calendar/p02|Referência de abertura|1/15|1/15|2|
 |cards/p01|Confirmar valor|1/15|1/15|2|
 |cards/p02|Corrigir valor|1/15|1/15|2|
-|cards/p03|Cancelar parcelamento|2/15|1/15|2|
-|cards/p04|Encerrar parcelamento|2/15|1/15|2|
+|cards/p03|Cancelar parcelamento|2/15|2/15|3|
+|cards/p04|Encerrar parcelamento|2/15|2/15|3|
 |cards/p05|Fatura histórica|1/15|1/15|2|
 |cards/p06|Lançamentos da fatura|1/15|1/15|2|
 |cards/p07|Pagamentos e estornos|1/15|0/15|1|
 |cards/p08|Ajuste fino da cor|1/15|1/15|2|
-|cards/p09|Estorno de antecipação|1/15|0/15|1|
+|cards/p09|Estorno de antecipação|2/15|2/15|3|
 |cards/p10|Fechar e travar fatura|1/15|1/15|2|
 |cards/p11|Reabrir fatura|1/15|1/15|2|
 |transactions/p01|Opções do lançamento|1/15|0/15|1|
@@ -240,14 +240,14 @@
 |emergency-reserve/p05|Ajuda de objetivo|1/15|1/15|2|
 |emergency-reserve/p06|Ajuda de recomposição|1/15|1/15|2|
 |emergency-reserve/p07|Menu da reserva|1/15|1/15|2|
-|fixed-center/p01|Filtros|0/15|0/15|1|
+|fixed-center/p01|Filtros|1/15|1/15|2|
 |fixed-center/p02|Editar receita|0/15|0/15|1|
 |fixed-center/p03|Editar assinatura|0/15|0/15|1|
 |fixed-center/p04|Editar valor do mês|1/15|1/15|2|
 |fixed-center/p05|Programar reajuste|1/15|1/15|2|
 |fixed-center/p06|Editar movimento|1/15|0/15|1|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
-|fixed-subscriptions/p01|Encerrar assinatura|0/15|0/15|1|
+|fixed-subscriptions/p01|Encerrar assinatura|2/15|1/15|2|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|
 |planning/p03|Remover limite semanal|1/15|1/15|2|
