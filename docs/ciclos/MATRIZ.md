@@ -1,6 +1,6 @@
 |ID|Unidade|Implementadas|Verificadas|Próxima aberta|
 |---|---|---:|---:|---:|
-|acquisition-history|Compras anteriores|2/15|2/15|3|
+|acquisition-history|Compras anteriores|3/15|2/15|3|
 |backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
@@ -52,7 +52,7 @@
 |cards/08|Linha do tempo|0/15|0/15|1|
 |cards/09|Histórico de faturas|0/15|0/15|1|
 |cards/10|Compra no cartão · Nome|1/15|0/15|1|
-|lists/01|Ficha do produto|1/15|1/15|2|
+|lists/01|Ficha do produto|2/15|1/15|2|
 |lists/02|Novo item · Nome|1/15|1/15|2|
 |lists/03|Editar produto|1/15|0/15|1|
 |lists/04|Gerenciar coleções|1/15|1/15|2|
@@ -214,10 +214,10 @@
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
 |lists/p03|Criar coleção|1/15|1/15|2|
-|lists/p04|Editar coleção|1/15|1/15|2|
+|lists/p04|Editar coleção|2/15|1/15|2|
 |lists/p05|Excluir coleção|1/15|1/15|2|
 |lists/p06|Remover foto|1/15|1/15|2|
-|lists/p07|Compartilhamento indisponível|0/15|0/15|1|
+|lists/p07|Compartilhamento indisponível|1/15|0/15|1|
 |lists/p08|Estornar aquisição|1/15|0/15|1|
 |lists/p09|Excluir item|1/15|1/15|2|
 |lists/p10|Detalhes opcionais na edição|1/15|1/15|2|
@@ -225,7 +225,7 @@
 |lists/p12|Trocar para à vista|1/15|0/15|1|
 |lists/p13|Data da compra|1/15|0/15|1|
 |lists/p14|Opções avançadas|1/15|0/15|1|
-|lists/p15|Confirmar compra real|1/15|1/15|2|
+|lists/p15|Confirmar compra real|2/15|1/15|2|
 |lists/p16|Excluir simulação|1/15|1/15|2|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
