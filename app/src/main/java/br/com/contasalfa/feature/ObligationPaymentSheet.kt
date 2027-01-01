@@ -43,6 +43,7 @@ internal fun ObligationPaymentSheet(
     onEditAppearance: (() -> Unit)? = null,
     fixedIncome: Boolean? = null,
     subscription: Boolean = false,
+    occurrenceCents: Long = plannedCents,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var futureChange by rememberSaveable { mutableStateOf(false) }
@@ -56,7 +57,7 @@ internal fun ObligationPaymentSheet(
     var previousDate by rememberSaveable { mutableStateOf("") }
     var previousNote by rememberSaveable { mutableStateOf("") }
     var previousSettlement by rememberSaveable { mutableStateOf(true) }
-    var plannedText by rememberSaveable { mutableStateOf(moneyInput(plannedCents)) }
+    var plannedText by rememberSaveable { mutableStateOf(moneyInput(occurrenceCents)) }
     val today = br.com.contasalfa.DemoEnvironment.today()
     var paymentDate by rememberSaveable { mutableStateOf(today.format(transactionDateFormat)) }
     val date = runCatching { LocalDate.parse(paymentDate, transactionDateFormat) }
@@ -87,12 +88,13 @@ internal fun ObligationPaymentSheet(
             }
             FormLabel(if (futureChange) "Reajuste programado" else "Ajuste deste mês", calendar)
             SheetMoneyField(plannedText, { plannedText = it }, label, !busy)
-            val difference = adjustedPlan?.minus(plannedCents)
+            val reference = if (futureChange) plannedCents else occurrenceCents
+            val difference = adjustedPlan?.minus(reference)
             MovementPanel(if (futureChange) "Vigência do reajuste" else "Somente nesta competência",
                 br.com.contasalfa.app.ArcanumLineIcons.Swap,
                 listOf("Vigência" to if (futureChange) effectiveMonth?.let { monthLabel(it) } ?: "Confira o mês"
                     else monthLabel(competence),
-                    "Valor atual" to formatMoney(plannedCents)),
+                    "Valor atual" to formatMoney(reference)),
                 when {
                     difference == null -> "Variação" to "A definir"
                     difference == 0L -> "Variação" to "Sem alteração"
@@ -108,8 +110,11 @@ internal fun ObligationPaymentSheet(
             }
         } else {
             MovementPanel(monthLabel(competence), calendar,
-                listOf((if (variableAmount) "Estimativa original" else "Previsto originalmente") to formatMoney(plannedCents),
-                    (if (fixedIncome == true) "Recebido" else "Já registrado") to formatMoney(paidCents)),
+                buildList {
+                    add((if (variableAmount) "Estimativa original" else "Previsto originalmente") to formatMoney(plannedCents))
+                    if (occurrenceCents != plannedCents) add("Ajustado neste mês" to formatMoney(occurrenceCents))
+                    add((if (fixedIncome == true) "Recebido" else "Já registrado") to formatMoney(paidCents))
+                },
                 (if (fixedIncome == true) "A receber" else "Em aberto") to formatMoney(remainingCents))
             ruleNote?.let { ReadingNote(it) }
         }
@@ -125,13 +130,31 @@ internal fun ObligationPaymentSheet(
                 focus.clearFocus()
             }
             SheetMoneyField(amountText, { amountText = it }, "Valor efetivo", !busy)
-            if (!editingPayment) AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento · DD/MM/AAAA") },
-                modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-            if (paymentDate.isNotEmpty() && (date == null || date > today)) {
+            if (!editingPayment) {
+                AlfaField(paymentDate, { paymentDate = it.take(10) }, { Text("Data do movimento") },
+                    modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
+                    supportingText = { Text("DD/MM/AAAA", style = MaterialTheme.typography.labelSmall) })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Ontem" to today.minusDays(1), "Hoje" to today).forEach { (title, value) ->
+                        androidx.compose.material3.FilterChip(selected = date == value,
+                            onClick = { paymentDate = value.format(transactionDateFormat); focus.clearFocus() },
+                            enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            label = { Text(title) })
+                    }
+                }
+            }
+            if (date == null || date > today) {
                 ReadingNote(if (date == null) "Confira a data no formato DD/MM/AAAA." else "Use hoje ou uma data anterior.", warning = true)
             }
             if (allowPaymentNote) AlfaField(paymentNote, { paymentNote = it.take(500) },
-                label = { Text("Observação do movimento · opcional") }, modifier = Modifier.fillMaxWidth())
+                label = { Text("Observação opcional") }, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+            if (!closeObligation && amount != null && date != null && date <= today && fixedIncome != null) {
+                val replaced = payments.firstOrNull { it.date == date }?.cents ?: 0L
+                val remaining = occurrenceCents - (paidCents - replaced)
+                if (amount >= remaining) ReadingNote("Use Quitação quando o valor cobre o saldo da obrigação.", warning = true)
+                else AmountLine(if (fixedIncome) "A receber depois" else "Em aberto depois",
+                    formatMoney(remaining - amount), "Após este movimento", strong = true)
+            }
             if (fixedIncome != null && closeObligation && amount != null && date != null) {
                 val replaced = payments.firstOrNull { it.date == date }?.cents ?: 0L
                 val difference = br.com.contasalfa.data.fixedSettlementDifference(plannedCents, paidCents, replaced, amount)
@@ -152,7 +175,7 @@ internal fun ObligationPaymentSheet(
         if (!editing && !editingPayment && !cancelOccurrence && (onEditAmount != null || onReviseAmount != null)) {
             FormLabel("Ajustar recorrência", br.com.contasalfa.app.ArcanumLineIcons.Sliders)
             if (onEditAmount != null) ArcanumActionRow("Editar valor deste mês", {
-                plannedText = moneyInput(plannedCents)
+                plannedText = moneyInput(occurrenceCents)
                 futureChange = false
                 editing = true
             }, enabled = !busy)
@@ -183,10 +206,8 @@ internal fun ObligationPaymentSheet(
                 androidx.compose.material3.Surface(modifier = Modifier.fillMaxWidth(),
                     color = palette.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.onSurfaceVariant)
-                        Text(formatMoney(payment.cents), style = MaterialTheme.typography.titleMedium)
-                        Text(if (payment.settled) "Quitação" else "Parcial",
-                            style = MaterialTheme.typography.labelMedium, color = palette.primary)
+                        StatusMark(if (payment.settled) "Quitação" else "Parcial")
+                        AmountLine(label, formatMoney(payment.cents), strong = true)
                         payment.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant) }
                         androidx.compose.material3.HorizontalDivider(color = palette.outlineVariant)
                         ArcanumActionRow("Editar movimento de $label", {
@@ -240,7 +261,13 @@ internal fun ObligationPaymentSheet(
         else if (!settled || editingPayment) SheetButton(
             enabled = !busy && amount != null && date != null && date <= today,
             onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date, paymentNote.takeIf { allowPaymentNote }) },
-        ) { Text(if (closeObligation) "Registrar quitação" else "Registrar parcial") }
+        ) {
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Text(if (closeObligation) "Registrar quitação" else "Registrar parcial",
+                    style = MaterialTheme.typography.labelMedium)
+                amount?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleSmall) }
+            }
+        }
     }, dismissButton = {
         ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { when {
             cancelOccurrence -> cancelOccurrence = false

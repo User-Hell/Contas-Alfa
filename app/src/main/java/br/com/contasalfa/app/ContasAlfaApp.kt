@@ -996,6 +996,7 @@ fun ContasAlfaApp(
             item.settled, state.saving, state.error, close,
             onPayment = { amount, settled, date, note -> model.recordFixed(month, item.id, amount, settled, date, note, close) },
             variableAmount = item.variableAmount,
+            occurrenceCents = item.cents,
             subscription = classifiedServices.any { it.id == item.seriesId },
             fixedIncome = item.income.takeIf { item.transactionId == null },
             ruleNote = item.note,

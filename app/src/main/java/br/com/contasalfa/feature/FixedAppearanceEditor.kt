@@ -77,7 +77,19 @@ internal fun FixedAppearanceFields(
         hue = selected
         onColor(android.graphics.Color.HSVToColor(floatArrayOf(selected, .62f, .82f)) and 0xffffff)
     }, modifier = Modifier.semantics { contentDescription = "Matiz personalizada" }, valueRange = 0f..359f, enabled = enabled)
-    if (rgb != null) ContextAction(enabled = enabled, onClick = { onColor(null) }) { Text("Restaurar cor padrão") }
+    if (rgb != null) {
+        val tone = Color(rgb or 0xff000000.toInt())
+        Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = tone,
+            contentColor = br.com.contasalfa.app.readableOn(tone)) {
+            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                symbol?.let { LimitGlyph(it) }
+                Text("#%06X".format(java.util.Locale.ROOT, rgb), style = MaterialTheme.typography.titleSmall)
+            }
+        }
+        ContextAction(modifier = Modifier.fillMaxWidth(), enabled = enabled,
+            onClick = { onColor(null) }) { Text("Restaurar cor padrão") }
+    }
 
 }
 
@@ -103,5 +115,5 @@ internal fun FixedAppearanceEditor(
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }, confirmButton = {
         SheetButton(enabled = !busy, onClick = { save(note, symbol, rgb) }) { Text("Salvar preferências") }
-    }, dismissButton = { ContextAction(enabled = !busy, onClick = close) { Text("Voltar") } })
+    }, dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = close) { Text("Voltar") } })
 }

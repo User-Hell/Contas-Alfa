@@ -85,6 +85,8 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             importing = true
             try {
                 importMascotMedia(draftContext, expression, uri, pendingSlot)
+                if (pendingSlot in removed) mediaDraft = media.copy(crops = media.crops - pendingSlot,
+                    fixedSlot = if (media.fixedSlot == pendingSlot) -1 else media.fixedSlot).encode()
                 removed = ArrayList(removed.filterNot { it == pendingSlot })
                 slot = pendingSlot
                 revision++
@@ -235,7 +237,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             AlfaSegments(PhraseMode.entries.map { it.label }, media.mode.ordinal) {
                 mediaDraft = media.copy(mode = PhraseMode.entries[it]).encode()
             }
-            if (media.mode == PhraseMode.FIXED) FilterChip(media.fixedSlot == -1, {
+            if (media.mode == PhraseMode.FIXED) FilterChip(media.fixedSlot !in slots, {
                 mediaDraft = media.copy(fixedSlot = -1).encode()
                 slot = -1
             }, { Text("Arte original") })
@@ -303,17 +305,27 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             },
             confirmButton = { SheetButton(destructive = true, onClick = {
                 removed = ArrayList(removed + slot)
-                mediaDraft = media.copy(crops = media.crops - slot,
-                    fixedSlot = if (media.fixedSlot == slot) -1 else media.fixedSlot).encode()
                 revision++
                 slot = -1
                 removing = false
-            }) { Text("Remover mídia") } },
+            }) { Text("Confirmar remoção") } },
             dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { removing = false }) { Text("Cancelar") } })
-        Button(enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
+        if (removed.isNotEmpty()) FinanceCard {
+            FormLabel("Remoções pendentes", ArcanumLineIcons.Mark)
+            removed.forEach { index ->
+                ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !importing, onClick = {
+                    removed = ArrayList(removed.filterNot { it == index })
+                    slot = index
+                    revision++
+                }) { Text("Recuperar mídia ${index + 1}") }
+            }
+        }
+        if (newLine.isNotBlank()) ReadingNote("Toque em Adicionar ou limpe o campo Nova fala antes de salvar.")
+        Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
             val phrases = KyuPhrases(mode, lines.map(String::trim), fixed)
-            val options = media.copy(crops = media.crops.toMap())
             val removedSlots = removed.toSet()
+            val options = media.copy(crops = media.crops - removedSlots,
+                fixedSlot = if (media.fixedSlot in removedSlots) -1 else media.fixedSlot)
             applying = true
             scope.launch {
                 try {

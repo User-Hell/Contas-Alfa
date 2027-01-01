@@ -348,7 +348,8 @@ internal fun PlanningScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         rules.weeklyLimits.values.sortedBy { it.name }.forEachIndexed { index, limit ->
                             if (index > 0) androidx.compose.material3.HorizontalDivider()
-                            val used = categorySpending(week, limit.name).cents
+                            val spending = categorySpending(week, limit.name)
+                            val used = spending.cents
                             val room = limit.cents - used
                             val tone = if (room < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             AmountLine(limit.name, formatMoney(limit.cents), "Utilizado · ${formatMoney(used)}")
@@ -356,6 +357,17 @@ internal fun PlanningScreen(
                                 modifier = Modifier.fillMaxWidth().height(6.dp), color = tone)
                             AmountLine(if (room < 0) "Acima do limite" else "Disponível na semana",
                                 formatMoney(kotlin.math.abs(room)), strong = true, ink = tone)
+                            if (spending.entries.isNotEmpty()) {
+                                var expanded by rememberSaveable(limit.name) { mutableStateOf(false) }
+                                ArcanumActionRow(if (expanded) "Ocultar gastos da semana" else "Ver gastos da semana") {
+                                    expanded = !expanded
+                                }
+                                if (expanded) spending.entries.sortedByDescending { it.dateEpochDay }.forEach { entry ->
+                                    OverviewLine(entry.description.ifBlank { limit.name },
+                                        java.time.LocalDate.ofEpochDay(entry.dateEpochDay).format(transactionDateFormat),
+                                        formatMoney(entry.amountCents))
+                                }
+                            }
                             ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !saving, onClick = { removeWeeklyKey = limitCategoryKey(limit.name) }) {
                                 Text("Remover limite semanal")
                             }

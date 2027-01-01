@@ -900,6 +900,21 @@ class MovementJourneyTest {
         capture("focus-media")
         find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
         check(file.readBytes().contentEquals(original))
+        fun stageRemoval() {
+            tap("Remover mídia")
+            find(hasText("Confirmar remoção") and hasClickAction()).assertIsDisplayed().performClick()
+            find(hasText("Recuperar mídia 1")).performScrollTo().assertIsDisplayed()
+            check(file.readBytes().contentEquals(original))
+        }
+        stageRemoval()
+        capture("flow-recover")
+        tap("Recuperar mídia 1")
+        find(hasText("Mídia 1")).performScrollTo().assertIsDisplayed()
+        stageRemoval()
+        tap("Salvar expressão")
+        ui.waitUntil(10000) {
+            !file.exists() && runBlocking { app.preferencesRepository.kyuPhrases.first()[expression]?.lines?.contains("Tudo em ordem") == true }
+        }
     }
 
     @Test fun preferences() {
@@ -1484,6 +1499,85 @@ class MovementJourneyTest {
         check(runBlocking { dao.allPayments().toSet() } == before)
     }
 
+    @Test fun weeklyOverage() {
+        enter("planning-limits/${VisualScene.december}", prepare = {
+            app.preferencesRepository.changeRegistrationRules { rules ->
+                rules.copy(weeklyLimits = mapOf(limitCategoryKey("Alimentação") to WeeklyLimit("Alimentação", 20000L)))
+            }
+        })
+        find(hasText("Acima do limite")).performScrollTo().assertIsDisplayed()
+        find(hasText(formatMoney(4690))).performScrollTo().assertIsDisplayed()
+        tap("Ver gastos da semana")
+        find(hasText("Padaria Artesanal")).performScrollTo().assertIsDisplayed()
+        find(hasText("Supermercado Estação")).performScrollTo().assertIsDisplayed()
+        capture("flow-week")
+        tap("Ocultar gastos da semana")
+        ui.onNode(hasText("Padaria Artesanal")).assertDoesNotExist()
+    }
+
+    @Test fun incomeSettlement() {
+        enter("fixed-center")
+        val dao = app.database.planningDao()
+        val id = "visual-freelance"
+        fun movements() = runBlocking { dao.recordedPayments().map { it.data }.filter { it.id == id && it.month == "2026-12" } }
+        fun current() = runBlocking { dao.allPayments().map { it.data }.singleOrNull { it.id == id && it.month == "2026-12" } }
+        fun manage() {
+            val row = hasTestTag("occurrence-visual-freelance-2026-12")
+            find(row).performScrollTo().assertIsDisplayed()
+            if (ui.onAllNodes(hasText("Gerenciar Freela UI/UX")).fetchSemanticsNodes().isEmpty()) find(row).performClick()
+            tap("Gerenciar Freela UI/UX")
+        }
+        fun footer(label: String) = find(hasText(label) and hasClickAction()).assertIsDisplayed()
+        fun replace(label: String, value: String) = find(hasSetTextAction() and hasText(label)).performScrollTo().performTextReplacement(value)
+        check(movements().isEmpty())
+        manage()
+        tap("Editar valor deste mês")
+        replace("Receita prevista", "675")
+        footer("Salvar valor").performClick()
+        ui.waitUntil(10000) { current()?.overrideCents == 67500L }
+        check(current()?.originalCents == 60000L)
+        manage()
+        find(hasText("Ajustado neste mês")).performScrollTo().assertIsDisplayed()
+        capture("flow-adjusted")
+        tap("Editar valor deste mês")
+        find(hasText("Receita prevista") and hasSetTextAction()).assertTextContains("675,00")
+        footer("Voltar").performClick()
+        replace("Data do movimento", "31/11/2026")
+        footer("Registrar quitação").assertIsNotEnabled()
+        find(hasText("Confira a data no formato DD/MM/AAAA.")).performScrollTo().assertIsDisplayed()
+        replace("Data do movimento", "17/12/2026")
+        footer("Registrar quitação").assertIsNotEnabled()
+        find(hasText("Use hoje ou uma data anterior.")).performScrollTo().assertIsDisplayed()
+        capture("flow-future")
+        tap("Hoje")
+        tap("Parcial")
+        replace("Valor efetivo", "125")
+        find(hasText("A receber depois")).performScrollTo().assertIsDisplayed()
+        capture("flow-partial")
+        footer("Registrar parcial").assertIsEnabled().performClick()
+        ui.waitUntil(10000) { movements().singleOrNull()?.cents == 12500L }
+        manage()
+        replace("Valor efetivo", "23")
+        tap("Editar movimento de 16/12/2026")
+        find(hasText("Movimento de 16/12/2026")).performScrollTo().assertIsDisplayed()
+        capture("flow-edit")
+        footer("Voltar").performClick()
+        find(hasText("Valor efetivo") and hasSetTextAction()).assertTextContains("23")
+        tap("Editar movimento de 16/12/2026")
+        replace("Valor efetivo", "150")
+        footer("Registrar parcial").performClick()
+        ui.waitUntil(10000) { movements().singleOrNull()?.cents == 15000L }
+        manage()
+        find(hasText("Estornar movimento de 16/12/2026")).performScrollTo().assertIsDisplayed()
+        capture("flow-reverse")
+        tap("Estornar movimento de 16/12/2026")
+        ui.waitUntil(10000) { movements().isEmpty() }
+        check(current()?.overrideCents == 67500L && current()?.paid == false)
+        manage()
+        find(hasText("Valor efetivo") and hasSetTextAction()).assertTextContains("675,00")
+        footer("Voltar").performClick()
+    }
+
     @Test fun goalBudget() {
         enter("financial-goals")
         fun read() = runBlocking { app.reserveLedger.state.first().single { it.account.id == "g1" } }
@@ -1841,7 +1935,17 @@ class MovementJourneyTest {
         tap("Observação e aparência")
         find(hasText("0 / 500")).assertIsDisplayed()
         capture("appearance")
+        tap("Verde")
+        find(hasText("#29936E")).performScrollTo().assertIsDisplayed()
+        capture("flow-color")
+        tap("Restaurar cor padrão")
+        ui.onNode(hasText("#29936E")).assertDoesNotExist()
         back()
         check(records() == before)
+        tap("Gerenciar Internet Fibra 600Mb")
+        tap("Observação e aparência")
+        tap("Verde")
+        find(hasText("Salvar preferências") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(10000) { records().single { it.id == "visual-wifi" }.colorRgb == 0x29936e }
     }
 }
