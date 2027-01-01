@@ -62,13 +62,13 @@
 |financial-goals/01|Nova meta · Nome|1/15|1/15|2|
 |financial-goals/02|Editar meta|1/15|1/15|2|
 |financial-goals/03|Distribuir dinheiro|1/15|1/15|2|
-|financial-goals/04|Movimentar meta · Ação|1/15|0/15|1|
-|financial-goals/05|Histórico de metas|2/15|1/15|2|
+|financial-goals/04|Movimentar meta · Ação|1/15|1/15|2|
+|financial-goals/05|Histórico de metas|2/15|2/15|3|
 |emergency-reserve/01|Criar reserva|1/15|0/15|1|
 |emergency-reserve/02|Objetivo de proteção|1/15|1/15|2|
 |emergency-reserve/03|Custos essenciais|0/15|0/15|1|
-|emergency-reserve/04|Plano de recomposição|2/15|1/15|2|
-|emergency-reserve/05|Movimentações da reserva|2/15|1/15|2|
+|emergency-reserve/04|Plano de recomposição|2/15|2/15|3|
+|emergency-reserve/05|Movimentações da reserva|2/15|2/15|3|
 |emergency-reserve/06|Movimentar reserva · Ação|2/15|2/15|3|
 |planning/01|Ajustar plano · Entradas previstas|1/15|1/15|2|
 |planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
@@ -233,13 +233,13 @@
 |goal-details/p01|Menu da meta|0/15|0/15|1|
 |goal-details/p02|Excluir foto|0/15|0/15|1|
 |goal-details/p03|Simulador da meta|0/15|0/15|1|
-|emergency-reserve/p01|Editar reserva|1/15|0/15|1|
-|emergency-reserve/p02|Aporte habitual|1/15|0/15|1|
-|emergency-reserve/p03|Encerrar recomposição|2/15|1/15|2|
+|emergency-reserve/p01|Editar reserva|1/15|1/15|2|
+|emergency-reserve/p02|Aporte habitual|1/15|1/15|2|
+|emergency-reserve/p03|Encerrar recomposição|2/15|2/15|3|
 |emergency-reserve/p04|Detalhe de movimentação|1/15|1/15|2|
-|emergency-reserve/p05|Ajuda de objetivo|1/15|0/15|1|
-|emergency-reserve/p06|Ajuda de recomposição|1/15|0/15|1|
-|emergency-reserve/p07|Menu da reserva|1/15|0/15|1|
+|emergency-reserve/p05|Ajuda de objetivo|1/15|1/15|2|
+|emergency-reserve/p06|Ajuda de recomposição|1/15|1/15|2|
+|emergency-reserve/p07|Menu da reserva|1/15|1/15|2|
 |fixed-center/p01|Filtros|0/15|0/15|1|
 |fixed-center/p02|Editar receita|0/15|0/15|1|
 |fixed-center/p03|Editar assinatura|0/15|0/15|1|
