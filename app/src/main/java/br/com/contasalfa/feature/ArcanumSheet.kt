@@ -108,7 +108,7 @@ internal fun SheetButton(
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = if (destructive) colors.error else colors.primary,
-            contentColor = if (destructive) colors.onError else colors.onPrimary,
+            contentColor = if (destructive) br.com.contasalfa.app.readableOn(colors.error) else colors.onPrimary,
             disabledContainerColor = colors.onSurface.copy(alpha = .12f),
             disabledContentColor = colors.onSurface.copy(alpha = .45f),
         ),

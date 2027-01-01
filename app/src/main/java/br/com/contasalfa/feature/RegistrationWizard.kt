@@ -205,19 +205,22 @@ internal fun RegistrationWizard(
                         .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 10.dp)) {
                         when {
                             saved -> {
-                                Spacer(Modifier.height(20.dp))
                                 val animated = ValueAnimator.areAnimatorsEnabled()
                                 val scale = remember { Animatable(if (animated) .3f else 1f) }
                                 LaunchedEffect(animated) {
                                     if (animated) scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
                                     else scale.snapTo(1f)
                                 }
-                                Box(Modifier.align(Alignment.CenterHorizontally).size(66.dp).scale(scale.value)
-                                    .background(accent, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                                    Icon(ArcanumLineIcons.Check, null, Modifier.size(32.dp), tint = readableOn(accent))
+                                Row(Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                                    Box(Modifier.size(36.dp).scale(scale.value)
+                                        .background(accent, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                                        Icon(ArcanumLineIcons.Check, null, Modifier.size(20.dp), tint = readableOn(accent))
+                                    }
+                                    Text("Salvo!", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                        style = MaterialTheme.typography.titleMedium)
                                 }
-                                Text("Salvo!", Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp)
-                                    .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge)
                                 val receipt = visible.filter { steps[it].label == "Nome" || steps[it].input == RegistrationInput.Money }
                                     .map { resolved(it).display(values[it]) }.filter { it.isNotBlank() }
                                 if (receiptPanel != null) receiptPanel(values) else if (receipt.isNotEmpty()) {

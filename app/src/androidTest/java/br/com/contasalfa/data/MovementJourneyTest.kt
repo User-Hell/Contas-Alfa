@@ -1108,6 +1108,7 @@ class MovementJourneyTest {
         tap("Usar habitual")
         tap("Pausar")
         find(hasText("Pausado")).performScrollTo().assertIsDisplayed()
+        find(hasText("Pausar") and hasClickAction()).performScrollTo().assertIsSelected().assertIsDisplayed()
         capture("reserve-pause")
         find(hasText("Salvar") and hasClickAction()).assertIsEnabled().performClick()
         ui.waitUntil(8000) { read().account.temporaryMonthlyCents == 0L }
