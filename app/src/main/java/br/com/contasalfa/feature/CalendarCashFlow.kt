@@ -1,6 +1,12 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowForward
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +40,8 @@ internal fun CalendarCashFlow(
 ) {
     val selectDay by rememberUpdatedState(onSelect)
     SectionCard {
-        Text(if (projection == null) "Fluxo financeiro diário" else "Trajetória projetada",
-            style = MaterialTheme.typography.titleMedium)
+        PanelTitle(if (projection == null) "Fluxo financeiro diário" else "Trajetória projetada",
+            br.com.contasalfa.app.ArcanumLineIcons.Trend)
         if (points.isEmpty()) {
             ReadingNote("Este período ainda não tem dias observados.")
             return@SectionCard
@@ -116,16 +122,30 @@ internal fun CalendarCashFlow(
             }
         }
         val point = points.firstOrNull { it.date == selected }
+        val previous = points.lastOrNull { it.date < selected }
+        val next = points.firstOrNull { it.date > selected }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = previous != null, onClick = { previous?.let { selectDay(it.date) } }) {
+                Icon(Icons.Outlined.ArrowBack, "Dia anterior do gráfico")
+            }
+            Text(selected.format(transactionDateFormat), Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconButton(enabled = next != null, onClick = { next?.let { selectDay(it.date) } }) {
+                Icon(Icons.Outlined.ArrowForward, "Próximo dia do gráfico")
+            }
+        }
         if (point != null && projection != null) {
             val day = projection.byDay.getValue(point.date)
-            OverviewLine("Saldo anterior", "", formatMoney(point.previousCents))
-            OverviewLine("Receitas previstas", "", formatMoney(day.income))
-            OverviewLine("Vencimentos em aberto", "", formatMoney(day.due))
-            OverviewLine("Saldo projetado", "", formatMoney(point.accumulatedCents))
+            MovementPanel("Previsão do dia", br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                listOf("Saldo anterior" to formatMoney(point.previousCents),
+                    "Receitas previstas" to formatMoney(day.income),
+                    "Vencimentos em aberto" to formatMoney(day.due)),
+                "Saldo projetado" to formatMoney(point.accumulatedCents))
         } else if (point != null) {
-            OverviewLine("Resultado anterior", "", formatMoney(point.previousCents))
-            OverviewLine("Movimentação líquida", "", formatMoney(point.netCents))
-            OverviewLine("Resultado acumulado", "", formatMoney(point.accumulatedCents))
+            MovementPanel("Realizado no dia", br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                listOf("Resultado anterior" to formatMoney(point.previousCents),
+                    "Movimentação líquida" to formatMoney(point.netCents)),
+                "Resultado acumulado" to formatMoney(point.accumulatedCents))
         } else {
             Text(if (projection == null) "Sem resultado realizado para o dia selecionado."
                 else "O dia selecionado antecede a referência da projeção.")

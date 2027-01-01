@@ -194,9 +194,17 @@ internal fun HabitPanel(
                 }
             }
         }
-        AlfaSegments(listOf("Compras", "Valor"), if (metric == HabitMetric.VALUE) 1 else 0) {
-            metricName = if (it == 0) HabitMetric.FREQUENCY.name else HabitMetric.VALUE.name
+        val metrics = listOf(HabitMetric.FREQUENCY, HabitMetric.VALUE, HabitMetric.SMALL)
+        AlfaSegments(listOf("Compras", "Valor", HabitMetric.SMALL.label), metrics.indexOf(metric)) {
+            metricName = metrics[it].name
         }
+        if (limited) OutlinedTextField(
+            threshold, { threshold = it }, label = { Text("Valor máximo por aquisição (R$)") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = threshold.isNotBlank() && thresholdCents == null,
+        )
+        if (limited && thresholdCents == null) ReadingNote("Informe o valor máximo para calcular a frequência de pequenos gastos.")
         if (all != null && all.total.entries.isNotEmpty()) {
             HabitFlow(all, metric, weekday, slot) { day, hour ->
                 if (day == weekday && hour == slot) {
@@ -210,21 +218,12 @@ internal fun HabitPanel(
         } else if (all != null) ArcanumEmptyMessage("Nenhuma compra neste recorte.")
     }
     SectionCard {
-        if (weekday >= 0 || slot >= 0) ContextAction(onClick = { weekday = -1; slot = -1 }) { Text("Limpar seleção") }
+        PanelTitle("Recorte das compras", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+        if (weekday >= 0 || slot >= 0) ContextAction(modifier = Modifier.fillMaxWidth(),
+            onClick = { weekday = -1; slot = -1 }) { Text("Limpar dia e horário") }
         CalendarFilterPicker("Dia da semana", weekday, listOf(-1 to "Todos") + weekNames.mapIndexed { i, label -> i to label }) { weekday = it }
         CalendarFilterPicker("Faixa de horário", slot, listOf(-1 to "Todas") + slotNames.mapIndexed { i, label -> i to label }) { slot = it }
         Text("Aquisições registradas em Compras, na data da aquisição.", style = MaterialTheme.typography.bodySmall)
-        onOpenDiagnostics?.let { androidx.compose.material3.FilledTonalButton(onClick = it) { Text("Explorar diagnósticos desta competência") } }
-        androidx.compose.material3.FilterChip(
-            selected = limited, onClick = { metricName = HabitMetric.SMALL.name },
-            label = { Text(HabitMetric.SMALL.label) },
-        )
-        if (limited) OutlinedTextField(
-            threshold, { threshold = it }, label = { Text("Valor máximo por aquisição (R$)") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            isError = threshold.isNotBlank() && thresholdCents == null,
-        )
         Box {
             ArcanumActionRow(category ?: "Todas as categorias") { categoriesExpanded = true }
             androidx.compose.material3.DropdownMenu(categoriesExpanded, { categoriesExpanded = false },
@@ -245,9 +244,9 @@ internal fun HabitPanel(
             CalendarFilterPicker("Loja", store, listOf<Pair<String?, String>>(null to "Todas as lojas") +
                 stores.map { it to it }, onStore)
         }
+        onOpenDiagnostics?.let { ArcanumActionRow("Explorar diagnósticos desta competência", it) }
         if (data == null) Text("Carregando aquisições…")
         if (data != null && data.second > 0) Text("${data.second} registro(s) incompatível(is) com a leitura.")
-        if (limited && thresholdCents == null) Text("Informe o valor máximo para calcular a frequência de pequenos gastos.")
         if (habits != null) {
             HabitTotals(habits.total)
             if (habits.days.isNotEmpty()) HabitWeekdayProfile(habits, metric)

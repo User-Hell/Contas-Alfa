@@ -76,7 +76,7 @@ internal fun CalendarProjections(
                     shape = MaterialTheme.shapes.small,
                 ) {
                     Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Sem. ${i + 1}", style = MaterialTheme.typography.labelSmall)
+                        Text("S${i + 1}", style = MaterialTheme.typography.labelSmall)
                         Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.BottomCenter) {
                             Box(Modifier.fillMaxWidth(.56f).height((36 * interval.income / max).dp).background(AlfaTokens.Income))
                         }
@@ -84,7 +84,7 @@ internal fun CalendarProjections(
                         Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.fillMaxWidth(.56f).height((36 * interval.due / max).dp).background(expenses))
                         }
-                        Text("${interval.start.format(shortDate)}\n${interval.end.format(shortDate)}",
+                        Text("${interval.start.dayOfMonth}\n${interval.end.dayOfMonth}",
                             textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -92,24 +92,24 @@ internal fun CalendarProjections(
         }
         CalendarLegend("Receitas previstas", AlfaTokens.Income)
         CalendarLegend("Vencimentos em aberto", expenses)
-        Text("Semana ${active + 1} · ${selected.start.format(transactionDateFormat)} a ${selected.end.format(transactionDateFormat)}",
-            style = MaterialTheme.typography.titleSmall)
-        OverviewLine("Receitas previstas", "", formatMoney(selected.income))
-        OverviewLine("Vencimentos em aberto", "", formatMoney(selected.due))
-        OverviewLine("Diferença no intervalo", "", formatMoney(selected.difference))
+        MovementPanel("Semana ${active + 1}", br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+            listOf("Intervalo" to "${selected.start.format(shortDate)} a ${selected.end.format(shortDate)}",
+                "Receitas previstas" to formatMoney(selected.income),
+                "Vencimentos em aberto" to formatMoney(selected.due)),
+            "Diferença no intervalo" to formatMoney(selected.difference))
         when {
-            selected.events.isEmpty() -> Text("Nenhum compromisso em aberto ou receita prevista no intervalo.")
-            selected.income == 0L -> Text("Há vencimentos sem receitas previstas no intervalo. A diferença não expressa o saldo disponível.")
+            selected.events.isEmpty() -> ReadingNote("Nenhum compromisso em aberto ou receita prevista no intervalo.")
+            selected.income == 0L -> ReadingNote("Há vencimentos sem receitas previstas no intervalo. A diferença não expressa o saldo disponível.")
         }
         selected.events.mapNotNull { it.date }.distinct().forEach { date ->
-            androidx.compose.material3.FilledTonalButton(onClick = { onOpenAgenda(date) }) { Text("Ver ${date.format(transactionDateFormat)} na agenda") }
+            ArcanumActionRow("Ver ${date.format(transactionDateFormat)} na agenda") { onOpenAgenda(date) }
         }
     }
     SectionCard {
-        Text("Dia ${day.date.format(transactionDateFormat)}", style = MaterialTheme.typography.titleMedium)
+        PanelTitle("Dia ${day.date.format(transactionDateFormat)}", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
         val events = day.events.filter { it.hasScheduledAmount() }
         if (events.isEmpty()) {
-            Text("Nenhuma receita prevista ou vencimento em aberto neste dia.")
+            ReadingNote("Nenhuma receita prevista ou vencimento em aberto neste dia.")
         } else {
             val totals = CalendarConcentration(day.date, day.date, events)
             OverviewLine("Receitas previstas no dia", "", formatMoney(totals.income))

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import br.com.contasalfa.finance.CalendarAgendaStatus
 import br.com.contasalfa.finance.CALENDAR_LEGACY_CARD
@@ -123,14 +122,14 @@ internal fun CalendarScreen(
                     style = MaterialTheme.typography.titleMedium)
             } else ReferenceHeader(back, tools) { MonthPill(month, true, onMonthChange) }
         }
+        val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
+            listOf(CALENDAR_LEGACY_CARD to "Fatura legada")
         if (editingFilters && (view == 0 || projections)) {
-            val cardChoices = listOf<Pair<String?, String>>(null to "Todos os cartões") + cards +
-                listOf(CALENDAR_LEGACY_CARD to "Fatura legada")
-            AlertDialog(
+            ArcanumSheet(
                 onDismissRequest = { editingFilters = false },
                 title = { Text("Filtros do calendário") },
                 text = {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         CalendarFilterPicker("Cartão", context.cardId, cardChoices) { card ->
                             onContext { it.copy(cardId = card) }
                         }
@@ -149,7 +148,7 @@ internal fun CalendarScreen(
                         }
                     }
                 },
-                confirmButton = { ContextAction(onClick = { editingFilters = false }) { Text("Fechar") } },
+                confirmButton = { SheetButton(onClick = { editingFilters = false }) { Text("Fechar") } },
             )
         }
         modules.visible.forEach { index ->
@@ -166,7 +165,9 @@ internal fun CalendarScreen(
                                 Column {
                                     Text("Calendário financeiro", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                                     if (view == 0 || projections) Text(
-                                        cards.firstOrNull { it.first == context.cardId }?.second ?: "Todos os cartões",
+                                        listOf(cardChoices.firstOrNull { it.first == context.cardId }?.second ?: "Cartão indisponível",
+                                            if (projections) CalendarProjectionFilter.entries[projectionFilter].label else context.agendaStatus.label
+                                        ).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -597,12 +598,16 @@ internal fun <T> CalendarFilterPicker(
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     Box {
-        ContextAction(onClick = { choosing = true }) {
-            Text("$label · ${options.firstOrNull { it.first == selected }?.second ?: "Seleção indisponível"}")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ArcanumActionRow(options.firstOrNull { it.first == selected }?.second ?: "Seleção indisponível") { choosing = true }
         }
         androidx.compose.material3.DropdownMenu(choosing, { choosing = false }) {
             options.forEach { (value, text) ->
-                androidx.compose.material3.DropdownMenuItem(text = { Text(text) }, onClick = {
+                androidx.compose.material3.DropdownMenuItem(
+                    modifier = Modifier.semantics { this.selected = selected == value },
+                    text = { Text(text, fontWeight = if (selected == value) FontWeight.Bold else FontWeight.Normal) },
+                    trailingIcon = { if (selected == value) Text("✓", color = MaterialTheme.colorScheme.primary) }, onClick = {
                     choosing = false
                     onSelect(value)
                 })
@@ -621,7 +626,7 @@ private fun CalendarOpeningReference(calendar: FinancialCalendar, canEdit: Boole
         OverviewLine("Saldo inicial de referência", period.start.format(transactionDateFormat),
             opening?.let(::formatMoney) ?: "Sem valor informado")
         if (canEdit) {
-            ContextAction(onClick = {
+            ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
                 input = opening?.let { (if (it < 0L) "-" else "") + moneyInput(kotlin.math.abs(it)) }.orEmpty()
                 editing = true
             }) { Text(if (opening == null) "Informar saldo inicial" else "Editar saldo inicial") }
@@ -630,20 +635,24 @@ private fun CalendarOpeningReference(calendar: FinancialCalendar, canEdit: Boole
     if (editing && canEdit) {
         val signed = input.trim()
         val amount = parseSettlementMoney(signed.removePrefix("-"))?.let { if (signed.startsWith('-')) -it else it }
-        AlertDialog(
+        ArcanumSheet(
             onDismissRequest = { editing = false },
             title = { Text("Saldo inicial de referência") },
             text = {
-                Column {
-                    Text("Informe o saldo livre de reservas antes das movimentações de ${period.start.format(transactionDateFormat)}.")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AmountLine("Antes das movimentações", period.start.format(transactionDateFormat),
+                        opening?.let { "Referência atual · ${formatMoney(it)}" }.orEmpty())
+                    ReadingNote("Informe o saldo livre de reservas. Use o sinal − para saldo negativo.")
                     OutlinedTextField(input, { input = it.take(22) }, label = { Text("Saldo em R$") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         isError = input.isNotBlank() && amount == null)
-                    if (opening != null) ContextAction(onClick = { onSave(null); editing = false }) { Text("Remover referência") }
+                    if (amount != null) AmountLine("Nova referência", formatMoney(amount), strong = true)
+                    else if (input.isNotBlank()) ReadingNote("Confira o valor. Exemplo: -120,50", warning = true)
+                    if (opening != null) ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { onSave(null); editing = false }) { Text("Remover referência") }
                 }
             },
-            confirmButton = { ContextAction(enabled = amount != null, onClick = { onSave(amount); editing = false }) { Text("Confirmar") } },
-            dismissButton = { ContextAction(onClick = { editing = false }) { Text("Cancelar") } },
+            confirmButton = { SheetButton(enabled = amount != null, onClick = { onSave(amount); editing = false }) { Text("Confirmar") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { editing = false }) { Text("Cancelar") } },
         )
     }
 }
