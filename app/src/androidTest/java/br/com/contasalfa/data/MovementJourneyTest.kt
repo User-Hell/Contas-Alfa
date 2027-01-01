@@ -1203,6 +1203,59 @@ class MovementJourneyTest {
         check(reserve() == before)
     }
 
+    @Test fun fixedBillForm() = scheduleForm("bill")
+    @Test fun fixedIncomeForm() = scheduleForm("income")
+    @Test fun fixedServiceForm() = scheduleForm("service")
+
+    private fun scheduleForm(kind: String) {
+        val service = kind == "service"
+        val income = kind == "income"
+        enter(if (service) "fixed-subscriptions" else "fixed-center")
+        fun records() = runBlocking { app.database.planningDao().allFixed().toSet() }
+        val before = records()
+        if (income) {
+            tap("Filtrar")
+            tap("Receitas")
+            find(hasText("Concluir") and hasClickAction()).assertIsDisplayed().performClick()
+        }
+        if (service) find(hasContentDescription("Adicionar")).performScrollTo().assertIsDisplayed().performClick()
+        else tap("Nova recorrência")
+        fun inspect(label: String, stage: String) {
+            find(form and hasText(label)).performScrollTo().assertIsDisplayed()
+            capture("$kind-$stage")
+        }
+        val name = when { income -> "Aulas de desenho"; service -> "Biblioteca digital"; else -> "Condomínio" }
+        inspect("Competência", "name")
+        amount(name)
+        action("Continuar").performClick()
+        find(form and hasText(if (income) "Quanto você recebe?" else "Qual é o valor?")).assertIsDisplayed()
+        amount("120,00")
+        inspect("Tipo", "amount")
+        action("Continuar").performClick()
+        if (service) {
+            inspect("Por cobrança", "cycle")
+            choose("annual")
+        }
+        find(form and hasText("23") and hasClickAction()).performScrollTo().performClick()
+        inspect("Neste mês", "day")
+        action("Continuar").performClick()
+        inspect("Dia escolhido", "options")
+        choose(when { income -> "fortnightly"; service -> "Pix"; else -> "yes" })
+        inspect(if (income) "Seguinte" else if (service) "Por cobrança" else "2 dias antes", "review")
+        action("Salvar").performClick()
+        action("Desfazer").assertIsEnabled()
+        inspect(if (income) "Por recebimento" else "Por cobrança", "saved")
+        val new = (records() - before).single()
+        check(new.name == name && new.income == income && new.cents == 12000L)
+        when {
+            income -> check(new.intervalDays == 14 && new.firstDueEpochDay == VisualScene.december.atDay(23).toEpochDay())
+            service -> check(new.subscription == true && new.intervalMonths == 12 && new.method == "Pix")
+            else -> check(new.dueDay == 23)
+        }
+        action("Desfazer").performClick()
+        ui.waitUntil(8000) { records() == before }
+    }
+
     @Test fun recurring() {
         enter("fixed-center")
         fun records() = runBlocking { app.database.planningDao().allFixed().toSet() }
