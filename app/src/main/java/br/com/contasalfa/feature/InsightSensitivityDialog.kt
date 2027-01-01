@@ -1,6 +1,16 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.HorizontalDivider
 import br.com.contasalfa.app.ArcanumLineIcons
@@ -78,7 +88,19 @@ private fun Long.decimalInput() = BigDecimal.valueOf(this, 2).toPlainString().re
 
 @Composable
 private fun DiagnosticInput(label: String, raw: String, valid: Boolean, error: String, update: (String) -> Unit) {
-    OutlinedTextField(raw, update, Modifier.fillMaxWidth(), singleLine = true, isError = !valid,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(label) })
-    if (!valid) ReadingNote(error, warning = true)
+    val region = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(valid, focused, keyboard) {
+        if (!valid && focused) {
+            withFrameNanos { }
+            region.bringIntoView()
+        }
+    }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(region)) {
+        OutlinedTextField(raw, update, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            singleLine = true, isError = !valid,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(label) })
+        if (!valid) ReadingNote(error, warning = true)
+    }
 }

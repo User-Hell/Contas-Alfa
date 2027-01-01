@@ -449,6 +449,8 @@ class MovementJourneyTest {
         find(cable).performClick()
         find(next).assertIsEnabled()
         tap("Opções avançadas")
+        tap("Selecionar todos")
+        find(cable).assertIsOn()
         tap("Desmarcar todos")
         find(next).assertIsNotEnabled()
         tap("Selecionar todos")
