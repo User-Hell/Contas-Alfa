@@ -78,3 +78,11 @@ A sequência do contador exige fechar a rodada anterior antes de lançar outra. 
 - general-simulator/p05 — Ao editar a data dentro do mês, a nota sobre a margem não identificava o pagamento. A prévia agora exibe quantia e data juntas.
 - general-simulator/07 — Escolher novamente a mesma fonte apagava a simulação em andamento. A lista mostra o valor de origem e mantém o rascunho na mesma previsão.
 - general-simulator/p06 — Na edição, recuperar o valor de referência dependia de redigitação. A ação contextual repõe a quantia no rascunho sem gravar.
+
+### 53080210699 • Evidências do lote 722c699
+
+Inspecionei dez imagens em 320 dp e fonte 1,3. Copy-persisted mostra janeiro com R$ 1.300 e quatro limites copiados. A jornada suggestions comparou o conjunto persistido com dezembro substituindo apenas a competência, complementando planning-limits 2 sem nova contagem. Hypothesis-off mostra a margem sem a hipótese e os controles juntos. Hypothesis-paused-edit e hypothesis-edited documentam a edição sem reativação. Purchase-split e purchase-quote alcançam a opção 3× e o início do resumo. Advance-cross e advance-same mostram Óculos selecionado e as duas competências. Source-impact e source-revert permitem distinguir previsão e edição. O recorte advance-same termina no título da prévia, por isso ainda falta ver o valor e a data juntos. O teste de reposição da fonte também precisa conferir o conteúdo do campo antes de cancelar.
+
+### 53080912801 • Compras e Coleções
+
+O job 164370183825 passou no commit 3a4edfb com shoppingLayout e collectionLayout. As evidências desta execução são funcionais. O conector GitHub encerrou o transporte dos logs e o download via CLI retornou HTTP 403. Não foi possível examinar as capturas. A seleção de cor foi exercitada na edição, sem provar a prévia no cadastro. O teste da exclusão de coleção chegou a Produtos vinculados e cancelou, mas não conferiu a contagem. A confirmação de excluir item ainda precisa da conferência dos valores salvos. Próximo lote deve incluir essas asserções e reduzir o volume de imagens no log mantendo a suíte funcional completa. Faltam ainda a edição da compra parcelada, a prévia da antecipação e a reposição do campo de renda.
