@@ -42,6 +42,7 @@ internal fun ObligationPaymentSheet(
     allowPaymentNote: Boolean = false,
     onEditAppearance: (() -> Unit)? = null,
     fixedIncome: Boolean? = null,
+    subscription: Boolean = false,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var futureChange by rememberSaveable { mutableStateOf(false) }
@@ -73,12 +74,23 @@ internal fun ObligationPaymentSheet(
                 "Valor em aberto" to formatMoney(remainingCents))
             ReadingNote("Remover a obrigação desta competência?", warning = true)
         } else if (editing) {
-            MovementPanel(if (futureChange) "Reajuste programado" else "Ajuste deste mês", calendar,
-                listOf("Valor atual" to formatMoney(plannedCents),
-                    "Vigência" to if (futureChange) effectiveMonth?.let { monthLabel(it) } ?: "Confira o mês"
-                        else monthLabel(competence)),
+            val label = when {
+                fixedIncome == true -> "Receita prevista"
+                subscription -> "Cobrança da assinatura"
+                else -> "Novo valor da obrigação"
+            }
+            FormLabel(if (futureChange) "Reajuste programado" else "Ajuste deste mês", calendar)
+            SheetMoneyField(plannedText, { plannedText = it }, label, !busy)
+            val difference = adjustedPlan?.minus(plannedCents)
+            MovementPanel(if (futureChange) "A partir de" else "Somente nesta competência",
+                br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                listOfNotNull("Vigência" to if (futureChange) effectiveMonth?.let { monthLabel(it) } ?: "Confira o mês"
+                    else monthLabel(competence),
+                    "Valor atual" to formatMoney(plannedCents),
+                    difference?.takeIf { it != 0L }?.let {
+                        (if (it > 0) "Aumento" else "Redução") to formatMoney(kotlin.math.abs(it))
+                    }),
                 "Novo valor" to (adjustedPlan?.let(::formatMoney) ?: "A definir"))
-            SheetMoneyField(plannedText, { plannedText = it }, "Novo valor da obrigação", !busy)
             if (plannedText.isNotEmpty() && adjustedPlan == null) ReadingNote("Informe um valor maior que zero.", warning = true)
             if (futureChange) {
                 AlfaField(firstAffected, { firstAffected = it.take(7) }, { Text("Primeira competência · AAAA-MM") },
@@ -89,7 +101,8 @@ internal fun ObligationPaymentSheet(
         } else {
             MovementPanel(monthLabel(competence), calendar,
                 listOf((if (variableAmount) "Estimativa original" else "Previsto originalmente") to formatMoney(plannedCents),
-                    "Já registrado" to formatMoney(paidCents)), "Em aberto" to formatMoney(remainingCents))
+                    (if (fixedIncome == true) "Recebido" else "Já registrado") to formatMoney(paidCents)),
+                (if (fixedIncome == true) "A receber" else "Em aberto") to formatMoney(remainingCents))
             ruleNote?.let { ReadingNote(it) }
         }
         if (!cancelOccurrence && !editing && (!settled || editingPayment)) {

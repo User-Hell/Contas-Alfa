@@ -344,12 +344,19 @@ internal fun PlanningScreen(
                 if (rules.weeklyLimits.isNotEmpty()) {
                     SectionCard {
                         PanelTitle("Limites semanais",br.com.contasalfa.app.ArcanumLineIcons.Calendar)
-                        Text("Segunda a domingo", style = MaterialTheme.typography.bodyMedium)
-                        rules.weeklyLimits.values.sortedBy { it.name }.forEach { limit ->
+                        Text("Segunda a domingo", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        rules.weeklyLimits.values.sortedBy { it.name }.forEachIndexed { index, limit ->
+                            if (index > 0) androidx.compose.material3.HorizontalDivider()
                             val used = categorySpending(week, limit.name).cents
-                            OverviewLine(limit.name, "${formatMoney(used)} de ${formatMoney(limit.cents)}",
-                                formatMoney(limit.cents - used))
-                            ContextAction(enabled = !saving, onClick = { removeWeeklyKey = limitCategoryKey(limit.name) }) {
+                            val room = limit.cents - used
+                            val tone = if (room < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            AmountLine(limit.name, formatMoney(limit.cents), "Utilizado · ${formatMoney(used)}")
+                            LinearProgressIndicator(progress = { (used.toFloat() / limit.cents.coerceAtLeast(1L)).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp), color = tone)
+                            AmountLine(if (room < 0) "Acima do limite" else "Disponível na semana",
+                                formatMoney(kotlin.math.abs(room)), strong = true, ink = tone)
+                            ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !saving, onClick = { removeWeeklyKey = limitCategoryKey(limit.name) }) {
                                 Text("Remover limite semanal")
                             }
                         }

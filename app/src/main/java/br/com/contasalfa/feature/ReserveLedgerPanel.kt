@@ -621,24 +621,27 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                         Box {
                             androidx.compose.material3.FilledTonalIconButton(colors = protectionIconColors(), onClick = { options = true },
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "Opções da meta" }) { Text("•••") }
-                            DropdownMenu(options, { options = false }) {
-                                DropdownMenuItem(text = { Text("Editar") }, enabled = !busy,
-                                    onClick = { options = false; error = null; editorId = detailId })
-                                if (photo != null) DropdownMenuItem(text = { Text("Remover foto da meta") }, enabled = !busy,
-                                    onClick = { options = false; removePhoto = true })
-                                if (state != GoalStatus.COMPLETED) DropdownMenuItem(
-                                    text = { Text(if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta") },
-                                    enabled = !busy, onClick = {
-                                        options = false
-                                        val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
-                                        write({}) { repository.changeGoalStatus(account.id, state, next) }
-                                    })
-                                if (state != GoalStatus.ARCHIVED) DropdownMenuItem(text = { Text("Arquivar meta") },
-                                    enabled = !busy && detail.savedCents == 0L,
-                                    onClick = { options = false; archiveGoalId = account.id })
-                                if (state != GoalStatus.ARCHIVED && detail.savedCents > 0L)
-                                    Text("Retire o saldo antes de arquivar.", Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
-                            }
+                            if (options) ArcanumSheet(onDismissRequest = { options = false },
+                                title = { Text(account.name) },
+                                text = {
+                                    StatusMark(status)
+                                    ArcanumActionRow("Editar", { options = false; error = null; editorId = detailId }, enabled = !busy)
+                                    if (state != GoalStatus.COMPLETED) ArcanumActionRow(
+                                        if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta", {
+                                            options = false
+                                            val next = if (state == GoalStatus.ACTIVE) GoalStatus.PAUSED else GoalStatus.ACTIVE
+                                            write({}) { repository.changeGoalStatus(account.id, state, next) }
+                                        }, enabled = !busy)
+                                    if (photo != null) ArcanumActionRow("Remover foto da meta",
+                                        { options = false; removePhoto = true }, enabled = !busy)
+                                    if (state != GoalStatus.ARCHIVED) {
+                                        androidx.compose.material3.HorizontalDivider()
+                                        ArcanumActionRow("Arquivar meta", { options = false; archiveGoalId = account.id },
+                                            enabled = !busy && detail.savedCents == 0L)
+                                        if (detail.savedCents > 0L) ReadingNote("Retire o saldo antes de arquivar.")
+                                    }
+                                })
+
                         }
             }
             Surface(Modifier.fillMaxWidth(), color = colors.surface, shape = RoundedCornerShape(18.dp),
@@ -698,13 +701,24 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                     error?.let { Text(it, color = colors.error) }
                 }
             }
-            if (removePhoto) androidx.compose.material3.AlertDialog(
-                onDismissRequest = { removePhoto = false },
+            if (removePhoto) ArcanumSheet(
+                onDismissRequest = { if (!busy) removePhoto = false },
                 title = { Text("Remover foto da meta?") },
-                confirmButton = { ContextAction(onClick = {
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (bitmap != null) Surface(shape = RoundedCornerShape(16.dp)) {
+                            Image(bitmap, "Foto atual", Modifier.size(64.dp), contentScale = ContentScale.Crop)
+                        }
+                        Text(account.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    }
+                    ReadingNote("Só a imagem será removida. O saldo e o histórico da meta continuam disponíveis.")
+                    error?.let { Text(it, color = colors.error) }
+                },
+                confirmButton = { SheetButton(enabled = !busy, destructive = true, onClick = {
                     write({ removePhoto = false }) { repository.setGoalPhoto(detailId, null) }
                 }) { Text("Remover foto") } },
-                dismissButton = { ContextAction(onClick = { removePhoto = false }) { Text("Cancelar") } },
+                dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                    onClick = { removePhoto = false }) { Text("Cancelar") } },
             )
             GoalWhatIf(detail, month) {
                 simulatedMonthly = it
@@ -1394,7 +1408,9 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
             .replace(".", "").replaceFirstChar { ch -> ch.uppercase() } + " (${it}m)"
     } ?: if (account.monthlyCents == 0L) "Sem plano" else "> 120m"
     FinanceCard {
-        OverviewLine("Simulador “E se?”", "", "Não altera saldos")
+        PanelTitle("Simulador “E se?”", br.com.contasalfa.app.ArcanumLineIcons.Trend)
+        Text("Linha tracejada · plano atual   /   Linha contínua · simulação",
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         MetricGroup(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(14.dp)).padding(12.dp)) { slot ->
             Column(slot) {
                 Text("Plano atual", style = MaterialTheme.typography.labelSmall)
@@ -1433,8 +1449,16 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
         GoalSlider("Aporte mensal", amount, 2500, maxOf(150000, account.monthlyCents), formatMoney(amount)) { amount = it }
         GoalSlider("Aporte extra hoje", extra, 5000, 250000, formatMoney(extra)) { extra = it }
         GoalSlider("Rendimento est. (a.a.)", rate, 1, 36, "${rate / 2}${if (rate % 2 == 0L) "" else ",5"}%") { rate = it }
+        ReadingNote("Só o aporte mensal segue para revisão. O extra e o rendimento são hipóteses.")
         androidx.compose.material3.Button(onClick = { review(amount) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Aplicar ${formatMoney(amount)}/mês ao plano")
+            Text("Revisar ${formatMoney(amount)}/mês")
+        }
+        if (extra != 0L || rate != 0L || amount != account.monthlyCents) {
+            ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
+                amount = account.monthlyCents
+                extra = 0L
+                rate = 0L
+            }) { Text("Restaurar plano atual") }
         }
     }
 }
@@ -1442,12 +1466,16 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
 @Composable
 private fun GoalSlider(label: String, value: Long, step: Long, limit: Long, display: String, change: (Long) -> Unit) {
     Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            androidx.compose.material3.IconButton(onClick = { change((value - step).coerceAtLeast(0)) },
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.FilledTonalIconButton(onClick = { change((value - step).coerceAtLeast(0)) },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Diminuir $label" },
                 enabled = value > 0) { Text("−") }
-            Text(display, style = MaterialTheme.typography.titleSmall)
-            androidx.compose.material3.IconButton(onClick = { change((value + step).coerceAtMost(limit)) },
+            Text(display, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.titleSmall)
+            androidx.compose.material3.FilledTonalIconButton(onClick = { change((value + step).coerceAtMost(limit)) },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Aumentar $label" },
                 enabled = value < limit) { Text("+") }
         }
         ReferenceRange(value = value.toFloat(), tint = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF)), onValueChange = {

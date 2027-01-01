@@ -744,6 +744,8 @@ class MovementJourneyTest {
         capture("weekly-saved")
         action("Concluir").performClick()
         check(rules()[limitCategoryKey("Lazer")]?.cents == 22000L)
+        find(hasText("Disponível na semana") or hasText("Acima do limite")).performScrollTo().assertIsDisplayed()
+        capture("focus-week")
         tap("Remover limite semanal")
         find(hasText("Limite semanal")).performScrollTo().assertIsDisplayed()
         capture("weekly-remove")
@@ -1322,6 +1324,89 @@ class MovementJourneyTest {
         ui.waitUntil(8000) { read().account.essentialMonthlyCents == 130000L }
         check(read().savedCents == initial.savedCents)
         check(decodeEssentialCosts(checkNotNull(read().account.essentialCosts)).any { it.name == "Farmácia" && it.cents == 10000L })
+    }
+
+    @Test fun goalControls() {
+        val repo = app.reserveLedger
+        enter("financial-goals", prepare = {
+            val image = Bitmap.createBitmap(80, 60, Bitmap.Config.ARGB_8888)
+            image.eraseColor(android.graphics.Color.rgb(32, 120, 119))
+            val output = java.io.ByteArrayOutputStream()
+            check(image.compress(Bitmap.CompressFormat.JPEG, 85, output))
+            image.recycle()
+            repo.setGoalPhoto("g1", android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP))
+        })
+        fun read() = runBlocking { repo.state.first().single { it.account.id == "g1" } }
+        fun photo() = runBlocking { repo.observeGoalPhoto("g1").first() }
+        val before = read()
+        val original = checkNotNull(photo()).jpeg
+        find(hasTestTag("goal-details-g1")).performScrollTo().performClick()
+        find(hasContentDescription("Trocar foto da meta")).performScrollTo().assertIsDisplayed()
+        fun remove() {
+            find(hasContentDescription("Opções da meta")).performScrollTo().performClick()
+            find(hasText("Arquivar meta") and hasClickAction()).performScrollTo().assertIsNotEnabled()
+            capture("focus-menu")
+            tap("Remover foto da meta")
+            find(hasContentDescription("Foto atual")).performScrollTo().assertIsDisplayed()
+            capture("focus-photo")
+        }
+        remove()
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(photo()?.jpeg == original)
+        remove()
+        find(hasText("Remover foto") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(8000) { photo() == null }
+        find(hasContentDescription("Adicionar foto da meta")).performScrollTo().assertIsDisplayed()
+        find(hasContentDescription("Aumentar Aporte mensal")).performScrollTo().performClick()
+        find(hasText("Revisar ${formatMoney(before.account.monthlyCents + 2500)}/mês")).performScrollTo().assertIsDisplayed()
+        capture("focus-scenario")
+        tap("Restaurar plano atual")
+        find(hasText("Revisar ${formatMoney(before.account.monthlyCents)}/mês")).performScrollTo().assertIsDisplayed()
+        check(read() == before)
+    }
+
+    @Test fun serviceLifecycle() {
+        val dao = app.database.planningDao()
+        enter("fixed-subscriptions", prepare = { check(dao.endFixed("2026-12", "visual-news") == 1) })
+        fun records() = runBlocking { dao.allFixed().associateBy { it.id } }
+        val before = records()
+        val paid = runBlocking { dao.recordedPayments().toSet() }
+        find(hasTestTag("subscription-details-visual-music")).performScrollTo().performClick()
+        tap("Gerenciar cobrança")
+        tap("Editar valor deste mês")
+        find(hasSetTextAction() and hasText("Cobrança da assinatura")).performScrollTo().performTextReplacement("50")
+        find(hasText("Redução")).performScrollTo().assertIsDisplayed()
+        capture("focus-service")
+        repeat(2) { find(hasText("Voltar") and hasClickAction()).assertIsDisplayed().performClick() }
+        tap("Encerrar assinatura")
+        find(hasText("Encerrar") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(8000) { records()["visual-music"]?.endsBefore == "2027-01" }
+        find(hasText("Desfazer encerramento")).performScrollTo().assertIsDisplayed()
+        capture("focus-scheduled")
+        tap("Desfazer encerramento")
+        ui.waitUntil(8000) { records() == before }
+        tap("Encerradas")
+        find(hasTestTag("subscription-details-visual-news")).performScrollTo().performClick()
+        tap("Reativar assinatura")
+        ui.waitUntil(8000) { records().getValue("visual-news").endsBefore == null }
+        tap("Ativas")
+        find(hasTestTag("subscription-details-visual-news")).performScrollTo().assertIsDisplayed()
+        capture("focus-resumed")
+        check(runBlocking { dao.recordedPayments().toSet() } == paid)
+    }
+
+    @Test fun incomeCorrection() {
+        enter("fixed-center")
+        val dao = app.database.planningDao()
+        val before = runBlocking { dao.allPayments().toSet() }
+        tap("Freela UI/UX")
+        tap("Gerenciar Freela UI/UX")
+        tap("Editar valor deste mês")
+        find(hasSetTextAction() and hasText("Receita prevista")).performScrollTo().performTextReplacement("675")
+        find(hasText("Aumento")).performScrollTo().assertIsDisplayed()
+        capture("focus-income")
+        find(hasText("Voltar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(runBlocking { dao.allPayments().toSet() } == before)
     }
 
     @Test fun goalBudget() {

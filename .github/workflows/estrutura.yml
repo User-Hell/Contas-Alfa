@@ -99,7 +99,7 @@ jobs:
               return 1
             fi
           }
-          for scene in invoice reserve recurring goals settlement duplicate invoiceDecisions unexpected periods dataControls acquisitions preferences reminders navigationOrder limits projection planAllocation weeklyLimit analysisModules diagnostics alertColor suggestions simulation simulatedBill simulatedSource shoppingLayout collectionLayout paymentOptions checkoutFlow goalCreation goalAllocation goalHistory reserveHistory protectionPlan reserveSettings completeRecovery fixedBillForm fixedIncomeForm fixedServiceForm reserveCreation essentialBreakdown goalBudget chartFamilies categoryIdentity walletSetup walletPurchase walletSchedule walletMonths walletYear walletAppearance calendarReading; do
+          for scene in invoice reserve recurring goals settlement duplicate invoiceDecisions unexpected periods dataControls acquisitions preferences reminders navigationOrder limits projection planAllocation weeklyLimit analysisModules diagnostics alertColor suggestions simulation simulatedBill simulatedSource shoppingLayout collectionLayout paymentOptions checkoutFlow goalCreation goalAllocation goalHistory reserveHistory protectionPlan reserveSettings completeRecovery fixedBillForm fixedIncomeForm fixedServiceForm reserveCreation essentialBreakdown goalBudget chartFamilies categoryIdentity walletSetup walletPurchase walletSchedule walletMonths walletYear walletAppearance calendarReading goalControls serviceLifecycle incomeCorrection; do
             adb shell pm clear "$pkg" | grep -F Success
             adb shell wm size 320x720
             adb shell settings put system font_scale 1.3
@@ -109,7 +109,7 @@ jobs:
               case "$scene" in
                 simulation) case "$file" in movement-purchase-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
                 fixedIncomeForm|fixedServiceForm|recurring) case "$file" in movement-series-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
-                walletSchedule|calendarReading) ;;
+                goalControls|serviceLifecycle|incomeCorrection|weeklyLimit) ;;
                 *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
               esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_compact-$file /"

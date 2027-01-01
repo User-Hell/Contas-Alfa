@@ -983,6 +983,7 @@ fun ContasAlfaApp(
     }
 
     selectedFixed?.let { item ->
+        val classifiedServices by model.subscriptions.collectAsStateWithLifecycle(initialValue = emptyList())
         val state by model.settingsState.collectAsStateWithLifecycle()
         val month = item.competence
         val close = { selectedFixed = null }
@@ -995,6 +996,7 @@ fun ContasAlfaApp(
             item.settled, state.saving, state.error, close,
             onPayment = { amount, settled, date, note -> model.recordFixed(month, item.id, amount, settled, date, note, close) },
             variableAmount = item.variableAmount,
+            subscription = classifiedServices.any { it.id == item.seriesId },
             fixedIncome = item.income.takeIf { item.transactionId == null },
             ruleNote = item.note,
             revisionAfter = maxOf(currentMonth, item.starts.minusMonths(1)),

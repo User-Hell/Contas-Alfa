@@ -128,7 +128,8 @@ internal fun SubscriptionsScreen(
                                     if (index != 0) HorizontalDivider()
                                     val expanded = opened == item.id
                                     val subtitle = listOfNotNull(item.category, when {
-                                        item.endsBefore != null -> "Encerramento em ${monthLabel(item.endsBefore)}"
+                                        item.endsBefore != null && item.endsBefore > month -> "Encerramento agendado · ${monthLabel(item.endsBefore)}"
+                                        item.endsBefore != null -> "Encerrada desde ${monthLabel(item.endsBefore)}"
                                         item.intervalDays == 7 -> "Semanal"
                                         item.intervalDays == 14 -> "Quinzenal"
                                         item.intervalMonths == 1 -> "Mensal"
@@ -152,7 +153,9 @@ internal fun SubscriptionsScreen(
                                             modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { ending = item.id }
                                         ) { Text("Encerrar assinatura", color = if (busy) colors.onSurfaceVariant else colors.error) }
                                         else ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy,
-                                            onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
+                                            onClick = { onResume(item.id) }) {
+                                            Text(if (item.endsBefore > month) "Desfazer encerramento" else "Reativar assinatura")
+                                        }
                                     }
                                 }
                             }
