@@ -219,7 +219,7 @@
 |lists/p06|Remover foto|1/15|1/15|2|
 |lists/p07|Compartilhamento indisponível|0/15|0/15|1|
 |lists/p08|Estornar aquisição|1/15|0/15|1|
-|lists/p09|Excluir item|1/15|1/15|2|
+|lists/p09|Excluir item|1/15|0/15|1|
 |lists/p10|Detalhes opcionais na edição|1/15|1/15|2|
 |lists/p11|Confirmação combinada|0/15|0/15|1|
 |lists/p12|Trocar para à vista|0/15|0/15|1|
