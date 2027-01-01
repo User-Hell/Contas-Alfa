@@ -992,7 +992,17 @@ private fun InstallmentList(
         }
     }
     AlfaSegments(listOf("Ativos", "Todos", "Concluídos"), filter) { filter = it }
-    PanelTitle("Suas compras · ${purchases.size}", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            PanelTitle("Suas compras", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+        }
+        Surface(shape = AlfaTokens.Pill, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+            Text(purchases.size.toString(), Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                .semantics { contentDescription = "Compras no filtro: ${purchases.size}" },
+                style = MaterialTheme.typography.labelLarge)
+        }
+    }
     if (purchases.isEmpty()) FinanceCard {
         ReadingNote("Nenhum parcelamento neste recorte.")
         if (filter != 1) ContextAction(onClick = { filter = 1 }) { Text("Ver todos os parcelamentos") }

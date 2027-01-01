@@ -289,6 +289,7 @@ class FinancialScreensTest {
         compose.onNodeWithContentDescription("Fechar painel").revealControl().performClick()
         compose.onNodeWithText("Parcelamentos", substring = false).performScrollTo().performClick()
         compose.onNodeWithText("Suas compras").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Compras no filtro: 1").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Notebook").performScrollTo().assertIsDisplayed()
     }
 
