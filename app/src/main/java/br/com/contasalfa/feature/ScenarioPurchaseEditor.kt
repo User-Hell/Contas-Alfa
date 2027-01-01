@@ -84,6 +84,9 @@ internal fun ScenarioPurchaseEditor(
 
     SectionCard {
         FormLabel(if (old == null) "Simular aquisição" else "Editar aquisição", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+        original?.let {
+            AmountLine("Custo salvo com juros", formatMoney(it.quote().totalCents), it.date.format(transactionDateFormat))
+        }
         PurchaseHypothesisField("Descrição", description, !busy) { description = it }
         PurchaseHypothesisField("Data da aquisição (AAAA-MM-DD)", date, !busy) { date = it }
         PurchaseHypothesisField("Custo da compra", price, !busy) { price = it }
@@ -91,7 +94,8 @@ internal fun ScenarioPurchaseEditor(
         else Text("Pagamento à vista")
         fields.chunked(4).forEachIndexed { index, row ->
             val offset = index * 4
-            Text("Cartão ${index + 1}", style = MaterialTheme.typography.titleSmall)
+            androidx.compose.material3.HorizontalDivider()
+            FormLabel("Cartão ${index + 1}", br.com.contasalfa.app.ArcanumLineIcons.Card)
             availableCards.forEach { card ->
                 FilterChip(row[0] == card.cardId, { editField(offset, card.cardId) }, { Text(card.name) }, enabled = !busy)
             }
@@ -110,8 +114,11 @@ internal fun ScenarioPurchaseEditor(
         }) { Text("Adicionar cartão") }
         if (candidate != null) {
             val (purchase, quote) = candidate
-            OverviewLine("Custo com juros", "", formatMoney(quote.totalCents))
-            purchase.schedule().forEach { payment ->
+            val schedule = purchase.schedule()
+            MovementPanel("Custo com juros", br.com.contasalfa.app.ArcanumLineIcons.Cart,
+                listOf("À vista" to formatMoney(purchase.cashCents), "Pagamentos" to schedule.size.toString()),
+                "Total" to formatMoney(quote.totalCents))
+            schedule.forEach { payment ->
                 OverviewLine(payment.cardName ?: "À vista", payment.due.format(transactionDateFormat), formatMoney(payment.cents))
             }
             val warnings = purchase.creditWarnings(quote)
@@ -141,7 +148,15 @@ internal fun ScenarioPurchaseEditor(
 
 @Composable
 private fun PurchaseHypothesisField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true, label = { Text(label) })
+    val currency = label in listOf("Custo da compra", "À vista", "Principal")
+    val keyboard = when {
+        currency || label == "Juros totais (%)" -> androidx.compose.ui.text.input.KeyboardType.Decimal
+        label == "Parcelas" -> androidx.compose.ui.text.input.KeyboardType.Number
+        else -> androidx.compose.ui.text.input.KeyboardType.Text
+    }
+    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+        prefix = if (currency) ({ Text("R$") }) else null,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboard), label = { Text(label) })
 }
 
 private fun Long.editorMoney() = BigDecimal.valueOf(this, 2).toPlainString().replace('.', ',')

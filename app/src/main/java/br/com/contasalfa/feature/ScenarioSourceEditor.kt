@@ -58,8 +58,9 @@ internal fun ScenarioSourceEditor(
     val adjustment = if (selected != null && cents != null && validEnd && !overlaps)
         runCatching { ScenarioOfficialChange(selected, cents, following) }.getOrNull() else null
     SectionCard {
-        FormLabel("Ajustar fonte oficial", br.com.contasalfa.app.ArcanumLineIcons.Cash)
+        FormLabel(if (old == null) "Ajustar fonte oficial" else "Editar fonte simulada", br.com.contasalfa.app.ArcanumLineIcons.Cash)
         ReadingNote("Ajuste uma fonte da referência congelada. Os valores oficiais permanecem no orçamento original.")
+        old?.let { AmountLine("Valor salvo na hipótese", formatMoney(it.remainingCents), it.source.title) }
         Box {
             ContextAction(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
                 Text(selected?.let { "${it.title} · ${monthLabel(it.month)}" } ?: "Escolher previsão da referência")
@@ -67,7 +68,11 @@ internal fun ScenarioSourceEditor(
             DropdownMenu(expanded, { expanded = false }, Modifier.heightIn(max = 360.dp)) {
                 choices.forEach { source ->
                     DropdownMenuItem(text = {
-                        Text("${source.title} · ${source.type.label} · ${monthLabel(source.month)}")
+                        androidx.compose.foundation.layout.Column {
+                            Text(source.title, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                            Text("${source.type.label} · ${monthLabel(source.month)}",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        }
                     }, onClick = {
                         selectedId = source.id
                         recurring = false
@@ -88,20 +93,28 @@ internal fun ScenarioSourceEditor(
             }
         }
         if (selected?.seriesId != null) {
-            Row {
-                FilterChip(!recurring, { recurring = false }, { Text("Pontual") }, enabled = !busy)
-                FilterChip(recurring, { recurring = true }, { Text("Por vigência") }, enabled = !busy)
-            }
+            AlfaSegments(listOf("Pontual", "Por vigência"), if (recurring) 1 else 0, enabled = !busy) { recurring = it == 1 }
         }
         if (hasDuration) {
             OutlinedTextField(end, { end = it.take(7) }, Modifier.fillMaxWidth(),
                 label = { Text("Até (AAAA-MM) · opcional") }, singleLine = true, enabled = !busy, isError = !validEnd)
-            Text("${following.size + 1} ocorrência(s) da referência. Vazio inclui todas as ocorrências elegíveis futuras.")
+            if (!validEnd) ReadingNote("Use AAAA-MM a partir da primeira competência.", warning = true)
+            else ReadingNote("${following.size + 1} ocorrência(s) da referência. Vazio inclui todas as ocorrências elegíveis futuras.")
             if (overlaps) ReadingNote("Já há hipótese ativa sobre uma ocorrência nessa vigência.", warning = true)
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
             label = { Text(if (selected?.type?.isAdditionalFunding == true) "Valor hipotético" else "Novo valor em aberto") },
-            singleLine = true, enabled = !busy)
+            singleLine = true, enabled = !busy, prefix = { Text("R$") },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+            isError = selected != null && amount.isNotBlank() && cents == null)
+        if (adjustment != null) {
+            AmountLine("Impacto na margem", formatMoney(adjustment.impactCents),
+                "${adjustment.occurrences.size} ocorrência(s)", strong = true)
+        } else if (selected != null && validEnd && !overlaps) {
+            ReadingNote(if (cents == null) "Informe um valor válido."
+                else "Confira o mínimo e o teto das ocorrências selecionadas.", warning = true)
+        }
         androidx.compose.foundation.layout.Column(
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
         ) {
