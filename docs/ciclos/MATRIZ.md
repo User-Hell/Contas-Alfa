@@ -1,6 +1,6 @@
 |ID|Unidade|Implementadas|Verificadas|Próxima aberta|
 |---|---|---:|---:|---:|
-|acquisition-history|Compras anteriores|3/15|2/15|3|
+|acquisition-history|Compras anteriores|3/15|3/15|4|
 |backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
 |cards|Cartões|2/15|2/15|3|
@@ -16,7 +16,7 @@
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
-|lists|Compras|2/15|1/15|2|
+|lists|Compras|2/15|2/15|3|
 |monthly-diagnostics|Diagnóstico|1/15|1/15|2|
 |monthly-overview|Visão mensal|1/15|0/15|1|
 |navigation-settings|Navegação|1/15|1/15|2|
@@ -52,11 +52,11 @@
 |cards/08|Linha do tempo|0/15|0/15|1|
 |cards/09|Histórico de faturas|0/15|0/15|1|
 |cards/10|Compra no cartão · Nome|1/15|0/15|1|
-|lists/01|Ficha do produto|2/15|1/15|2|
+|lists/01|Ficha do produto|2/15|2/15|3|
 |lists/02|Novo item · Nome|1/15|1/15|2|
 |lists/03|Editar produto|1/15|0/15|1|
 |lists/04|Gerenciar coleções|1/15|1/15|2|
-|lists/05|Revisão do carrinho|1/15|0/15|1|
+|lists/05|Revisão do carrinho|1/15|1/15|2|
 |lists/06|Simular compra|1/15|1/15|2|
 |lists/07|Condição de pagamento|1/15|1/15|2|
 |financial-goals/01|Nova meta · Nome|1/15|1/15|2|
@@ -214,18 +214,18 @@
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
 |lists/p03|Criar coleção|1/15|1/15|2|
-|lists/p04|Editar coleção|2/15|1/15|2|
+|lists/p04|Editar coleção|2/15|2/15|3|
 |lists/p05|Excluir coleção|1/15|1/15|2|
 |lists/p06|Remover foto|1/15|1/15|2|
 |lists/p07|Compartilhamento indisponível|1/15|0/15|1|
 |lists/p08|Estornar aquisição|1/15|0/15|1|
 |lists/p09|Excluir item|1/15|1/15|2|
 |lists/p10|Detalhes opcionais na edição|1/15|1/15|2|
-|lists/p11|Confirmação combinada|1/15|0/15|1|
-|lists/p12|Trocar para à vista|1/15|0/15|1|
-|lists/p13|Data da compra|1/15|0/15|1|
-|lists/p14|Opções avançadas|1/15|0/15|1|
-|lists/p15|Confirmar compra real|2/15|1/15|2|
+|lists/p11|Confirmação combinada|1/15|1/15|2|
+|lists/p12|Trocar para à vista|1/15|1/15|2|
+|lists/p13|Data da compra|1/15|1/15|2|
+|lists/p14|Opções avançadas|1/15|1/15|2|
+|lists/p15|Confirmar compra real|2/15|2/15|3|
 |lists/p16|Excluir simulação|1/15|1/15|2|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
@@ -254,12 +254,12 @@
 |planning-limits/p01|Reaproveitar limites|1/15|1/15|2|
 |planning-limits/p02|Remover limite|1/15|1/15|2|
 |planning-limits/p03|Revisar sugestão|1/15|1/15|2|
-|monthly-diagnostics/p01|Sensibilidade|1/15|1/15|2|
+|monthly-diagnostics/p01|Sensibilidade|2/15|2/15|3|
 |general-simulator/p01|Renomear cenário|1/15|1/15|2|
 |general-simulator/p02|Excluir cenário|1/15|1/15|2|
 |general-simulator/p03|Remover hipótese|1/15|1/15|2|
-|general-simulator/p04|Editar compra simulada|1/15|0/15|1|
-|general-simulator/p05|Editar antecipação|2/15|1/15|2|
+|general-simulator/p04|Editar compra simulada|2/15|2/15|3|
+|general-simulator/p05|Editar antecipação|2/15|2/15|3|
 |general-simulator/p06|Editar fonte|2/15|2/15|3|
 |settings/p01|Agenda da Home|2/15|2/15|3|
 |settings/p02|Estilo dos ícones|2/15|2/15|3|
