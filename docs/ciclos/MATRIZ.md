@@ -2,7 +2,7 @@
 |---|---|---:|---:|---:|
 |acquisition-history|Compras anteriores|3/15|3/15|4|
 |backup-settings|Backup|1/15|1/15|2|
-|calendar|Calendário|1/15|1/15|2|
+|calendar|Calendário|2/15|1/15|2|
 |cards|Cartões|3/15|3/15|4|
 |chart-preview|Gráficos|2/15|2/15|3|
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
@@ -39,18 +39,18 @@
 |transactions/02|Imprevisto · Motivo|0/15|0/15|1|
 |transactions/03|Editar lançamento|1/15|0/15|1|
 |transactions/04|Filtros do extrato|1/15|1/15|2|
-|calendar/01|Fluxo diário|0/15|0/15|1|
-|calendar/02|Hábitos|0/15|0/15|1|
-|calendar/03|Projeções do calendário|0/15|0/15|1|
+|calendar/01|Fluxo diário|1/15|0/15|1|
+|calendar/02|Hábitos|1/15|0/15|1|
+|calendar/03|Projeções do calendário|1/15|0/15|1|
 |cards/01|Novo cartão · Nome|1/15|1/15|2|
-|cards/02|Editar cartão|1/15|0/15|1|
+|cards/02|Editar cartão|1/15|1/15|2|
 |cards/03|Gerenciar fatura|1/15|1/15|2|
 |cards/04|Pagar fatura · Cartão|2/15|2/15|3|
 |cards/05|Pagamento antecipado|1/15|1/15|2|
-|cards/06|Parcelamentos|1/15|0/15|1|
-|cards/07|Antecipação de parcelas|1/15|0/15|1|
-|cards/08|Linha do tempo|1/15|0/15|1|
-|cards/09|Histórico de faturas|1/15|0/15|1|
+|cards/06|Parcelamentos|2/15|1/15|2|
+|cards/07|Antecipação de parcelas|3/15|2/15|3|
+|cards/08|Linha do tempo|1/15|1/15|2|
+|cards/09|Histórico de faturas|1/15|1/15|2|
 |cards/10|Compra no cartão · Nome|1/15|1/15|2|
 |lists/01|Ficha do produto|2/15|2/15|3|
 |lists/02|Novo item · Nome|1/15|1/15|2|
@@ -114,15 +114,15 @@
 |cards/10/e02|Compra no cartão · Valor total|1/15|1/15|2|
 |cards/10/e03|Compra no cartão · Cartão|1/15|1/15|2|
 |cards/10/e04|Compra no cartão · Parcelas|2/15|2/15|3|
-|cards/10/e05|Compra no cartão · Nº de parcelas|2/15|1/15|2|
+|cards/10/e05|Compra no cartão · Nº de parcelas|2/15|2/15|3|
 |cards/10/e06|Compra no cartão · Revisão|2/15|2/15|3|
 |cards/10/e07|Compra no cartão · Confirmação de sucesso|2/15|2/15|3|
 |cards/01/e02|Novo cartão · Limite total|1/15|1/15|2|
 |cards/01/e03|Novo cartão · Cor|2/15|2/15|3|
 |cards/01/e04|Novo cartão · Fechamento|1/15|1/15|2|
 |cards/01/e05|Novo cartão · Vencimento|1/15|1/15|2|
-|cards/01/e06|Novo cartão · Revisão|2/15|1/15|2|
-|cards/01/e07|Novo cartão · Confirmação de sucesso|2/15|1/15|2|
+|cards/01/e06|Novo cartão · Revisão|2/15|2/15|3|
+|cards/01/e07|Novo cartão · Confirmação de sucesso|2/15|2/15|3|
 |cards/04/e02|Pagar fatura · Quanto|1/15|1/15|2|
 |cards/04/e03|Pagar fatura · Valor|1/15|1/15|2|
 |cards/04/e04|Pagar fatura · Revisão|1/15|1/15|2|
@@ -193,16 +193,16 @@
 |home/p02|Configurar apresentação de limite|1/15|1/15|2|
 |home/p03|Disponibilidade para gastar|1/15|0/15|1|
 |acquisition-history/p01|Filtros de aquisição|2/15|2/15|3|
-|calendar/p01|Filtros|0/15|0/15|1|
-|calendar/p02|Referência de abertura|0/15|0/15|1|
+|calendar/p01|Filtros|1/15|0/15|1|
+|calendar/p02|Referência de abertura|1/15|0/15|1|
 |cards/p01|Confirmar valor|1/15|1/15|2|
 |cards/p02|Corrigir valor|1/15|1/15|2|
-|cards/p03|Cancelar parcelamento|1/15|0/15|1|
-|cards/p04|Encerrar parcelamento|1/15|0/15|1|
-|cards/p05|Fatura histórica|1/15|0/15|1|
-|cards/p06|Lançamentos da fatura|1/15|0/15|1|
+|cards/p03|Cancelar parcelamento|2/15|1/15|2|
+|cards/p04|Encerrar parcelamento|2/15|1/15|2|
+|cards/p05|Fatura histórica|1/15|1/15|2|
+|cards/p06|Lançamentos da fatura|1/15|1/15|2|
 |cards/p07|Pagamentos e estornos|1/15|0/15|1|
-|cards/p08|Ajuste fino da cor|1/15|0/15|1|
+|cards/p08|Ajuste fino da cor|1/15|1/15|2|
 |cards/p09|Estorno de antecipação|1/15|0/15|1|
 |cards/p10|Fechar e travar fatura|1/15|1/15|2|
 |cards/p11|Reabrir fatura|1/15|1/15|2|
