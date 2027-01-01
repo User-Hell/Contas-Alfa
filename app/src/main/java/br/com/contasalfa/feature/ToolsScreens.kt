@@ -484,7 +484,10 @@ internal fun NotificationPreferences(
                     picking = false
                 }, minute / 60, minute % 60, true)
                 picker.setOnDismissListener { picking = false }
+                picker.setTitle("Horário dos lembretes")
                 picker.show()
+                picker.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.text = "Salvar horário"
+                picker.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.text = "Cancelar"
                 onDispose { picker.setOnDismissListener(null); picker.dismiss() }
             }
             Surface(onClick = { picking = true }, modifier = Modifier.fillMaxWidth(),

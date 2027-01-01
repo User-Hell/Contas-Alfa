@@ -36,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -141,14 +142,21 @@ internal fun SettingsScreen(
                         showPeriod = !showPeriod
                     }
                     if (showPeriod) {
+                        val period = br.com.contasalfa.finance.FinancialMonth(br.com.contasalfa.DemoEnvironment.month(), financialMonthStart)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart - 1) },
-                                enabled = financialMonthStart > 1) { Text("−") }
-                            Text("Início no dia $financialMonthStart",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Dia anterior" },
+                                enabled = financialMonthStart > 1, contentPadding = PaddingValues(0.dp)) { Text("−") }
+                            Text("Início no dia $financialMonthStart", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             OutlinedButton(onClick = { onFinancialMonthStart(financialMonthStart + 1) },
-                                enabled = financialMonthStart < 31) { Text("+") }
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Próximo dia" },
+                                enabled = financialMonthStart < 31, contentPadding = PaddingValues(0.dp)) { Text("+") }
                         }
+                        AmountLine(monthLabel(period.competence), period.start.format(transactionDateFormat),
+                            "Até ${period.endExclusive.minusDays(1).format(transactionDateFormat)}")
+                        if (financialMonthStart > 28) ReadingNote("Nos meses mais curtos, o início se ajusta ao último dia disponível.")
                     }
                     onOpenFixed?.let { HorizontalDivider(); SettingsDestination("Compromissos financeiros", "Fixos e recorrências", it) }
                     onAddCategory?.let { HorizontalDivider(); SettingsDestination("Categorias", "Despesas e receitas", it) }
@@ -518,7 +526,9 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 systemPreviewLight = it == 0
             }
         }
-        Text("Paletas do Arcanum", style = MaterialTheme.typography.titleSmall)
+        PanelTitle("Paletas do Arcanum", ArcanumLineIcons.Sliders)
+        val currentPalette = palettes.firstOrNull { it.second == seed }?.first ?: "Personalizada"
+        StatusMark("${if (previewLight) "Clara" else "Escura"} · $currentPalette")
         val shell = MaterialTheme.colorScheme
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             palettes.chunked(2).forEachIndexed { index, row ->
@@ -528,7 +538,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (name, color) ->
                         val sample = remember(color, previewLight) { br.com.contasalfa.app.appColorScheme(color, !previewLight) }
-                        Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f),
+                        Surface(onClick = { choose(color) }, modifier = Modifier.weight(1f).semantics { selected = seed == color },
                             shape = RoundedCornerShape(14.dp), color = shell.surface,
                             border = BorderStroke(1.dp, if (seed == color) shell.primary else shell.outlineVariant)) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.Start,
@@ -538,7 +548,10 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                                         Surface(color = swatch, shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, shell.outlineVariant), modifier = Modifier.size(18.dp)) {}
                                     }
                                 }
-                                Text(name, style = MaterialTheme.typography.labelMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                                    if (seed == color) Icon(ArcanumLineIcons.Check, null, Modifier.size(16.dp), tint = shell.primary)
+                                }
                             }
                         }
                     }
@@ -546,7 +559,7 @@ private fun AppearanceEditor(system: Boolean, light: Boolean, seeds: Pair<Int, I
                 }
             }
         }
-        androidx.compose.material3.FilledTonalButton(onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
+        androidx.compose.material3.FilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = { custom = !custom }) { Text(if (custom) "Recolher cores" else "Personalizar cores") }
         if (custom) {
             FilterChipRow(ColorRole.entries.map { it.label }, setOf(role.ordinal), onSelect = {
                 role = ColorRole.entries[it]

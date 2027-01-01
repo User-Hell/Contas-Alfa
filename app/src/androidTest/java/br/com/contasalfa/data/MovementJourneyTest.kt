@@ -837,6 +837,69 @@ class MovementJourneyTest {
         footer("Cancelar").performClick()
     }
 
+    @Test fun detailReading() {
+        enter("transaction-detail-list")
+        val list = find(hasTestTag("ledger-list"))
+        find(hasText("Movimentações detalhadas")).assertIsDisplayed()
+        capture("focus-ledger")
+        val entry = hasText("Supermercado Estação") and hasClickAction()
+        list.performScrollToNode(entry)
+        find(entry).assertIsDisplayed().performClick()
+        find(hasText("Editar") and hasClickAction()).assertIsDisplayed().performClick()
+        tap("Hoje")
+        find(hasText("Data selecionada")).performScrollTo().assertIsDisplayed()
+        capture("focus-date")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Hoje") and hasClickAction()).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun preferencesReading() {
+        enter("settings")
+        tap("Aparência")
+        find(hasText("Paletas do Arcanum")).performScrollTo().assertIsDisplayed()
+        capture("focus-theme")
+        find(hasContentDescription("Voltar")).performScrollTo().performClick()
+        tap("Preferências gerais")
+        tap("Períodos e datas")
+        find(hasContentDescription("Próximo dia")).performScrollTo().assertIsDisplayed()
+        capture("focus-period")
+    }
+
+    @Test fun kyuControls() {
+        val expression = br.com.contasalfa.mascot.MascotExpression.CONFIDENT
+        val file = br.com.contasalfa.mascot.mascotMedia(app, expression)
+        enter("kyu-expression/CONFIDENT", prepare = {
+            check(!file.exists())
+            val image = Bitmap.createBitmap(80, 60, Bitmap.Config.ARGB_8888)
+            image.eraseColor(android.graphics.Color.rgb(32, 120, 119))
+            file.outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
+            image.recycle()
+        })
+        val original = file.readBytes()
+        val field = hasText("Nova fala") and hasSetTextAction()
+        find(field).performScrollTo().performTextReplacement("Tudo em ordem")
+        find(hasText("Adicionar") and hasClickAction()).performScrollTo().assertIsEnabled()
+        capture("focus-phrase")
+        tap("Adicionar")
+        tap("Confiante")
+        find(hasText("Sério") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Destino")).performScrollTo().assertIsDisplayed()
+        capture("focus-switch")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        tap("Mídia 1")
+        find(hasContentDescription("Enquadramento horizontal")).performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(35f) }
+        find(hasText("Horizontal · 35")).performScrollTo().assertIsDisplayed()
+        capture("focus-crop")
+        tap("Centralizar")
+        find(hasText("Horizontal · 0")).performScrollTo().assertIsDisplayed()
+        tap("Remover mídia")
+        find(hasText("Remover mídia?")).assertIsDisplayed()
+        capture("focus-media")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(file.readBytes().contentEquals(original))
+    }
+
     @Test fun preferences() {
         enter("settings")
         val search = hasSetTextAction()
@@ -860,6 +923,13 @@ class MovementJourneyTest {
         tap("Notificações")
         find(hasText("Horário padrão")).assertIsDisplayed()
         capture("notifications")
+        tap("Horário padrão")
+        androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText("Salvar horário"))
+            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+            .check(androidx.test.espresso.assertion.ViewAssertions.matches(androidx.test.espresso.matcher.ViewMatchers.isDisplayed()))
+        capture("focus-clock")
+        androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button2))
+            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(androidx.test.espresso.action.ViewActions.click())
     }
 
     @Test fun reminders() {
@@ -955,6 +1025,8 @@ class MovementJourneyTest {
         val ledger = rows()
         tap("+ Lançar")
         tap("Lançar imprevisto")
+        find(hasText("Consertos domésticos")).performScrollTo().assertIsDisplayed()
+        capture("focus-reasons")
         choose("Casa")
         amount("99999,00")
         find(form and hasText("Excede a reserva em")).performScrollTo().assertIsDisplayed()

@@ -355,7 +355,13 @@ internal fun TransactionEditorScreen(
         ArcanumSheet(
             onDismissRequest = { pickingDate = false },
             title = { Text("Data do lançamento") },
-            text = { DatePicker(picker, title = null, headline = null) },
+            text = {
+                val chosen = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate() }
+                AmountLine("Data selecionada", chosen?.format(transactionDateFormat) ?: "Escolha um dia",
+                    if (chosen == today) "Hoje" else chosen?.format(java.time.format.DateTimeFormatter.ofPattern(
+                        "EEEE", java.util.Locale.forLanguageTag("pt-BR"))).orEmpty(), strong = true)
+                DatePicker(picker, title = null, headline = null)
+            },
             confirmButton = {
                 SheetButton(enabled = picker.selectedDateMillis != null, onClick = {
                     picker.selectedDateMillis?.let {
@@ -365,7 +371,7 @@ internal fun TransactionEditorScreen(
                     pickingDate = false
                 }) { Text("Selecionar") }
             },
-            dismissButton = { ContextAction(onClick = { pickingDate = false }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { pickingDate = false }) { Text("Cancelar") } },
         )
     }
     if (delete && onDelete != null) {

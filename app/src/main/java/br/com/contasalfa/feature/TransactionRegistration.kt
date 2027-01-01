@@ -251,9 +251,9 @@ private fun UnexpectedExpenseRegistration(model: FinanceViewModel, close: () -> 
         title = "Novo imprevisto",
         steps = listOf(
             RegistrationStep("Motivo", "O que aconteceu?", RegistrationInput.Choice,
-                options = listOf(RegistrationChoice("Saúde", "Saúde", icons.category(br.com.contasalfa.data.LimitIcon.HEALTH)),
-                    RegistrationChoice("Carro", "Carro", icons.category(br.com.contasalfa.data.LimitIcon.TRANSPORT)),
-                    RegistrationChoice("Casa", "Casa", icons.Home), RegistrationChoice("Outro", "Outro", icons.Diagnostic))),
+                options = listOf(RegistrationChoice("Saúde", "Saúde", icons.category(br.com.contasalfa.data.LimitIcon.HEALTH), detail = "Consultas e medicamentos"),
+                    RegistrationChoice("Carro", "Carro", icons.category(br.com.contasalfa.data.LimitIcon.TRANSPORT), detail = "Reparo ou manutenção"),
+                    RegistrationChoice("Casa", "Casa", icons.Home, detail = "Consertos domésticos"), RegistrationChoice("Outro", "Outro", icons.Diagnostic, detail = "Outro gasto inesperado"))),
             RegistrationStep("Valor", "Quanto custou?", RegistrationInput.Money),
             RegistrationStep("Origem", "De onde sai o dinheiro?", RegistrationInput.Choice,
                 options = listOf(RegistrationChoice("reserve", "Reserva", icons.Shield,

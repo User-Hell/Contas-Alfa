@@ -263,6 +263,13 @@ fun TransactionsScreen(
                 }
                 }
             } else {
+                if (onBack != null && onMonthChange != null && !loading) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Movimentações detalhadas", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        StatusMark(visible.size.toString())
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     onBack?.let { back ->
                         ArcanumBackButton(onClick = back, modifier = Modifier.testTag("report-ledger-detail"))

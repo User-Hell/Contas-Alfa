@@ -11,6 +11,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import br.com.contasalfa.feature.ArcanumSheet
+import br.com.contasalfa.feature.SheetButton
+import br.com.contasalfa.feature.MovementPanel
 import br.com.contasalfa.feature.AlfaSegments
 import br.com.contasalfa.feature.ContextAction
 import br.com.contasalfa.feature.FormLabel
@@ -121,8 +124,18 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(),
                     label = { Text("Nova fala") },
                     placeholder = { Text("Ex.: Foco total nas metas!", style = MaterialTheme.typography.bodySmall) })
+                if (newLine.isNotBlank()) Surface(shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MascotAvatar(MascotPresentation(expression, ""), Modifier.size(48.dp),
+                            style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
+                        Text(newLine.trim(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = newLine.isNotBlank(), onClick = {
                     lines = ArrayList(lines).apply { add(newLine.trim()) }
+                    preview = lines.lastIndex
                     newLine = ""
                     phraseQuery = ""
                     visiblePhrases = maxOf(visiblePhrases, lines.size)
@@ -199,15 +212,19 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             if (lines.isEmpty()) ReadingNote("O Kyu usa o comentário original desta expressão.")
         }
         pendingExpression?.let { next ->
-            AlertDialog(onDismissRequest = { pendingExpression = null },
+            ArcanumSheet(onDismissRequest = { pendingExpression = null },
                 title = { Text("Trocar de expressão?") },
-                text = { Text("As alterações ainda não salvas serão descartadas.") },
-                confirmButton = { ContextAction(onClick = {
+                text = {
+                    MovementPanel("Expressão do Kyu", ArcanumLineIcons.Swap,
+                        listOf("Atual" to mascotLabel(expression)), "Destino" to mascotLabel(next))
+                    ReadingNote("As alterações ainda não salvas serão descartadas.", warning = true)
+                },
+                confirmButton = { SheetButton(destructive = true, onClick = {
                     draftContext.filesDir.deleteRecursively()
                     pendingExpression = null
                     switchExpression?.invoke(next)
                 }) { Text("Descartar e trocar") } },
-                dismissButton = { ContextAction(onClick = { pendingExpression = null }) { Text("Cancelar") } })
+                dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { pendingExpression = null }) { Text("Cancelar") } })
         }
         FinanceCard {
             PanelTitle("Imagens e GIFs", ArcanumLineIcons.Mark)
@@ -261,12 +278,30 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 Slider(currentCrop.vertical.toFloat(), { crop(currentCrop.copy(vertical = it.toInt())) },
                     modifier = Modifier.semantics { contentDescription = "Enquadramento vertical" },
                     valueRange = -100f..100f)
-                ContextAction(onClick = { crop(AvatarCrop()) }) { Text("Centralizar") }
-                ContextAction(enabled = !importing, onClick = { removing = true }) { Text("Remover mídia") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(60.dp),
+                        style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
+                    Column(Modifier.weight(1f)) {
+                        Text("Horizontal · ${currentCrop.horizontal}", style = MaterialTheme.typography.labelMedium)
+                        Text("Vertical · ${currentCrop.vertical}", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { crop(AvatarCrop()) }) { Text("Centralizar") }
+                ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !importing, onClick = { removing = true }) { Text("Remover mídia") }
             }
         }
-        if (removing) AlertDialog(onDismissRequest = { removing = false }, title = { Text("Remover mídia?") },
-            confirmButton = { ContextAction(onClick = {
+        if (removing) ArcanumSheet(onDismissRequest = { removing = false }, title = { Text("Remover mídia?") },
+            text = {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(72.dp),
+                        style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
+                    Text(mascotLabel(expression), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                }
+                ReadingNote("A remoção será aplicada ao salvar a expressão.")
+            },
+            confirmButton = { SheetButton(destructive = true, onClick = {
                 removed = ArrayList(removed + slot)
                 mediaDraft = media.copy(crops = media.crops - slot,
                     fixedSlot = if (media.fixedSlot == slot) -1 else media.fixedSlot).encode()
@@ -274,7 +309,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 slot = -1
                 removing = false
             }) { Text("Remover mídia") } },
-            dismissButton = { ContextAction(onClick = { removing = false }) { Text("Cancelar") } })
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { removing = false }) { Text("Cancelar") } })
         Button(enabled = !importing && lines.all { it.isNotBlank() } && newLine.isBlank(), onClick = {
             val phrases = KyuPhrases(mode, lines.map(String::trim), fixed)
             val options = media.copy(crops = media.crops.toMap())
