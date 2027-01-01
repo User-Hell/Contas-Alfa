@@ -78,6 +78,7 @@ internal data class RegistrationStep(
     val shortChoices: Boolean = false,
     val invalidMessage: String? = null,
     val showInvalidWhileTyping: Boolean = false,
+    val daySummary: ((List<String>) -> Pair<String, String>)? = null,
     val placeholder: String? = null,
     val textLines: Int = 1,
     val keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
@@ -354,7 +355,21 @@ internal fun RegistrationWizard(
                                     else -> {
                                         RegistrationNumber(step, values[index], accent) { set(index, it) }
                                         if (step.input == RegistrationInput.Day && values[index].isNotBlank()) {
-                                            ContextAction(onClick = { set(index, "") }) { Text("Remover escolha", color = WizardMuted) }
+                                            val summary = step.daySummary?.invoke(values)
+                                            if (summary == null) ContextAction(onClick = { set(index, "") }) {
+                                                Text("Remover escolha", color = WizardMuted)
+                                            } else Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(summary.first, style = MaterialTheme.typography.labelMedium, color = WizardMuted)
+                                                    Text(summary.second, style = MaterialTheme.typography.titleSmall, color = WizardText)
+                                                }
+                                                androidx.compose.material3.FilledTonalIconButton(onClick = { set(index, "") },
+                                                    modifier = Modifier.size(48.dp)) {
+                                                    Icon(ArcanumLineIcons.Minus, "Remover escolha")
+                                                }
+                                            }
                                         }
                                     }
                                 }

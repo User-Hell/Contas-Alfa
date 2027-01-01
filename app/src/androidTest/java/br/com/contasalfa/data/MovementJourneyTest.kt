@@ -1081,7 +1081,7 @@ class MovementJourneyTest {
         tap("6 meses")
         find(hasText("6 meses") and hasClickAction()).assertIsSelected()
         capture("essential-average")
-        tap("Manual")
+        find(hasText("Manual") and isNotSelected()).performScrollTo().assertIsDisplayed().performClick()
         tap("Adicionar despesa")
         val save = hasText("Salvar despesas essenciais") and hasClickAction()
         find(save).assertIsNotEnabled()
@@ -1387,7 +1387,7 @@ class MovementJourneyTest {
             choose("annual")
         }
         find(form and hasText("23") and hasClickAction()).performScrollTo().performClick()
-        inspect(if (service) "Anual" else "Neste mês", "day")
+        inspect("23/12/2026", "day")
         action("Continuar").performClick()
         inspect("Dia escolhido", "options")
         choose(when { income -> "fortnightly"; service -> "Pix"; else -> "yes" })

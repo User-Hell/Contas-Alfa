@@ -63,7 +63,9 @@ internal fun FixedRegistration(
     }
     val day = RegistrationStep(if (income) "Dia" else "Vencimento",
         if (income) "Recebe em que dia?" else "Vence em que dia?", RegistrationInput.Day,
-        hint = if (income) "Dia previsto para receber" else "Dia de vencimento da cobrança", range = 1..31)
+        range = 1..31, daySummary = { answers ->
+            (if (subscription) cadence(answers) else "Neste mês") to date(answers[dayIndex].toInt()).format(dateFormat)
+        })
     val steps = mutableListOf(
         RegistrationStep("Nome", when { income -> "Qual receita?"; subscription -> "Qual assinatura?"; else -> "Qual conta?" },
             placeholder = when {
@@ -102,9 +104,7 @@ internal fun FixedRegistration(
                 if (index == 1) add("Tipo" to type)
                 if (index > dayIndex) add("Dia escolhido" to values[dayIndex])
             }
-            if (index == dayIndex && values[index].isNotBlank()) {
-                AmountLine(if (subscription) cadence(values) else "Neste mês", date(values[index].toInt()).format(dateFormat), strong = true)
-            } else if (index != dayIndex) {
+            if (index != dayIndex) {
                 MovementPanel(if (index == 0) type else values[0], icon, rows,
                     when {
                         index == 0 -> "Registro" to "Previsão"
