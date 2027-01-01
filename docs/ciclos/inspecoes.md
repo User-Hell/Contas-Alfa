@@ -59,3 +59,11 @@ O registro não cobre nem confirma o retorno aos valores dos registros, o aviso 
 ### 53045190620 • Análises
 
 Recuperei a execução existente de 7c7d83b. Em 320 dp e fonte 1,3, analysisModules mudou ordem, selecionou espaçamento compacto e acionou restaurar em Visão mensal. A captura modules-density mostra situação financeira no topo, enquanto modules-order mostra composição das despesas. Examinei ainda plan-compare, evolution e categories, além das duas prévias Bento. A imagem evolution não alcança as datas dos intervalos. A legenda de categories está legível, mas chama de total o recorte das categorias com limite. O novo ensaio precisa mostrar as datas e a seleção na legenda. Nenhum desses resultados comprova o funcionamento do editor nos demais destinos.
+
+### 53077606066 • Limites, plano e análises
+
+Em 320 dp e fonte 1,3, copy-empty-month mostra o par de competências e quatro categorias selecionadas. A jornada confirma que janeiro estava vazio e continuou vazio após cancelar. Não confirmou gravação no mês vazio. Suggestions e suggestion-review mostram a passagem da linha de Mercado ao editor com R$ 400. Alert-choice e diagnosis-invalid mantêm ações acima do teclado. Diagnosis-band diferencia urgência e revisão. Intervals identifica a primeira semana. Category-selection mostra Alimentação sob o recorte de categorias com limite. Plan-review apresenta o restante em destaque e o acesso à edição por linha.
+
+### 53078094727 • Simulador
+
+Examinei 15 capturas da jornada simulation em 320 dp com fonte 1,3. Na primeira imagem Criar cenário aparece bloqueado com mensagem de referência indisponível antes de carregar. A jornada conseguiu criar em seguida. Convém distinguir carregamento de indisponibilidade. O recibo de cenário explica Concluir, mas Cadastrar outro ainda tem maior destaque. A revisão da compra mostra o efeito de R$ 120 na margem de janeiro e o comprovante identifica o cenário. A imagem sim-detail mostra o topo, sem a linha de ativação. O teste abriu a remoção e cancelou, sem provar alternância nem edição da hipótese. Próximo bloco inclui essas duas ações, compra parcelada, antecipação e fonte simuladas.
