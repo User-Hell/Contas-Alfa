@@ -97,7 +97,8 @@ internal fun PurchaseSimulatorSheet(
                 text = {
                     MovementPanel(item.name, ArcanumLineIcons.Cart, listOf(
                         "Condição" to conversion.draft.label,
-                        "Parcelas" to quote.installments.size.toString()
+                        if (quote.installments.isEmpty()) "Pagamento" to "À vista"
+                        else "Parcelas" to quote.installments.size.toString()
                     ), "Total" to formatMoney(quote.totalCents))
                     if (initial != null && initial.month == YearMonth.from(today)) {
                         Row(Modifier.fillMaxWidth().toggleable(paidToday, enabled = !busy, role = Role.Checkbox) { paidToday = it }
@@ -152,7 +153,11 @@ internal fun PurchaseSimulatorSheet(
                     val selected = saved.id in compareIds
                     FinanceCard {
                         val quote = saved.draft.quote
-                        val plan = if (quote.installments.isEmpty()) "À vista" else "${quote.installments.size} parcelas"
+                        val plan = when (val count = quote.installments.size) {
+                            0 -> "À vista"
+                            1 -> "1 parcela"
+                            else -> "$count parcelas"
+                        }
                         AmountLine(saved.draft.label, formatMoney(quote.totalCents),
                             "$plan · ${monthLabel(saved.draft.firstMonth)}", strong = true)
                         if (quote.additionalCostCents != 0L)

@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import br.com.contasalfa.finance.ScenarioAdvance
 import br.com.contasalfa.finance.ScenarioChange
 import br.com.contasalfa.finance.ScenarioReference
@@ -107,7 +108,9 @@ internal fun ScenarioAdvanceEditor(
                 ReadingNote(reason, warning = dateText.isNotBlank())
             }
             else if (reference.competence(move.date) == reference.competence(bill.due)) {
-                AmountLine("Pagamento simulado", formatMoney(move.cents), move.date.format(transactionDateFormat), strong = true)
+                Column(Modifier.testTag("advance-same-month")) {
+                    AmountLine("Pagamento simulado", formatMoney(move.cents), move.date.format(transactionDateFormat), strong = true)
+                }
                 ReadingNote("A data muda dentro da mesma competência. A margem mensal permanece igual.")
             } else {
                 OverviewLine("Desembolso antecipado", monthLabel(reference.competence(move.date)), formatMoney(move.cents))

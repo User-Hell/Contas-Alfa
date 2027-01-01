@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import br.com.contasalfa.app.ArcanumLineIcons
 import br.com.contasalfa.data.collectionIcons
 import br.com.contasalfa.data.collectionTints
@@ -102,10 +103,10 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                 FinanceCard(compact = true) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(color = accent.copy(alpha = .17f), shape = MaterialTheme.shapes.medium) {
+                        Surface(color = accent, shape = MaterialTheme.shapes.medium) {
                             Box(Modifier.size(36.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(21.dp), accent)
-                                else CollectionSymbol(group.icon.orEmpty(), accent)
+                                if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(21.dp), symbolInk(accent))
+                                else CollectionSymbol(group.icon.orEmpty(), symbolInk(accent))
                             }
                         }
                         Column(Modifier.weight(1f)) {
@@ -131,9 +132,9 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().bringIntoViewRequester(editor), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = MaterialTheme.shapes.medium, color = accent.copy(alpha = .16f)) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = accent) {
                         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                            icon?.let { CollectionSymbol(it, accent) } ?: ReferenceItemGlyph(name, Modifier.size(22.dp), accent)
+                            icon?.let { CollectionSymbol(it, symbolInk(accent)) } ?: ReferenceItemGlyph(name, Modifier.size(22.dp), symbolInk(accent))
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -151,10 +152,12 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                             val active = icon == key
                             Surface(onClick = { icon = key.takeUnless { active } }, enabled = !busy,
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active }, shape = RoundedCornerShape(11.dp),
-                                color = if (active) accent.copy(alpha = .16f) else colors.surfaceVariant,
+                                color = if (active) accent else colors.surfaceVariant,
                                 border = if (active) androidx.compose.foundation.BorderStroke(1.dp, accent) else null) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    CollectionSymbol(key, if (active) accent else colors.onSurfaceVariant)
+                                    CollectionSymbol(key, if (active) symbolInk(accent) else colors.onSurfaceVariant)
+                                    if (active) Icon(ArcanumLineIcons.Check, null,
+                                        Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp), tint = symbolInk(accent))
                                 }
                             }
                         }
@@ -185,7 +188,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                 Box(contentAlignment = Alignment.Center) {
                     Box(Modifier.fillMaxWidth().height(9.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(
                         (0..360 step 60).map { Color(collectionHue(it)) }), CircleShape))
-                    Slider(hue, { hue = it; tint = collectionHue(it.toInt()) }, enabled = !busy, valueRange = 0f..360f,
+                    Slider(hue, { hue = it; tint = collectionHue(it.toInt()) }, modifier = Modifier.semantics { contentDescription = "Matiz da coleção" }, enabled = !busy, valueRange = 0f..360f,
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = Color.Transparent,
                             inactiveTrackColor = Color.Transparent))
                 }
@@ -214,9 +217,21 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                             FilterChip(icon == item, { icon = item.takeUnless { it == icon } }, { Text(item) })
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        collectionTints.forEach { item ->
-                            FilterChip(tint == item, { setSwatch(item.takeUnless { it == tint }) }, { Text("●", color = Color(item)) })
+                    val deepNames = listOf("Violeta", "Azul profundo", "Verde escuro", "Vinho", "Ocre", "Ardósia")
+                    collectionTints.indices.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { i ->
+                                val item = collectionTints[i]
+                                Surface(onClick = { setSwatch(item.takeUnless { it == tint }) }, enabled = !busy,
+                                    modifier = Modifier.weight(1f).height(48.dp).semantics {
+                                        contentDescription = deepNames[i]
+                                        selected = tint == item
+                                    }, color = Color(item), shape = MaterialTheme.shapes.medium) {
+                                    if (tint == item) Box(contentAlignment = Alignment.Center) {
+                                        Icon(ArcanumLineIcons.Check, null, Modifier.size(20.dp), tint = symbolInk(Color(item)))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -236,6 +251,17 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
             dismissButton = { ContextAction(onClick = { removing = null }) { Text("Cancelar") } })
     }
 }
+
+private fun symbolInk(background: Color) = if (background.luminance() > .179f) Color.Black else Color.White
+
+private val symbolNames = mapOf(
+    "headphones" to "Fones de ouvido", "monitor" to "Monitor", "keyboard" to "Teclado",
+    "chair" to "Cadeira", "lamp" to "Luminária", "coffee" to "Café", "phone" to "Celular",
+    "laptop" to "Notebook", "camera" to "Câmera", "watch" to "Relógio", "shirt" to "Camiseta",
+    "sneaker" to "Tênis", "book" to "Livro", "gamepad" to "Controle", "tool" to "Ferramenta",
+    "home" to "Casa", "backpack" to "Mochila", "plant" to "Planta", "utensils" to "Talheres",
+    "dumbbell" to "Halter", "gift" to "Presente", "music" to "Música", "cpu" to "Processador", "tag" to "Etiqueta"
+)
 
 private val collectionArt = mapOf(
     "headphones" to br.com.contasalfa.R.drawable.shop_headphones,
@@ -268,5 +294,5 @@ private val collectionArt = mapOf(
 internal fun CollectionSymbol(key: String, color: Color) {
     val resource = collectionArt[key]
     if (resource == null) Text(key, color = color)
-    else Icon(painterResource(resource), key, Modifier.size(21.dp), tint = color)
+    else Icon(painterResource(resource), symbolNames[key] ?: key, Modifier.size(21.dp), tint = color)
 }

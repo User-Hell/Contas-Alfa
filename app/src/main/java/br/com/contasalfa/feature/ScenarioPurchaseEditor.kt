@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import br.com.contasalfa.data.CardSnapshot
 import br.com.contasalfa.finance.FinancialScenario
@@ -127,7 +128,7 @@ internal fun ScenarioPurchaseEditor(
                 listOf("Compra" to formatMoney(purchase.priceCents),
                     "Juros" to formatMoney(quote.totalCents - purchase.priceCents),
                     "À vista" to formatMoney(purchase.cashCents), "Pagamentos" to schedule.size.toString()),
-                "Total" to formatMoney(quote.totalCents))
+                "Total" to formatMoney(quote.totalCents), modifier = Modifier.testTag("purchase-requote"))
             schedule.forEach { payment ->
                 OverviewLine(payment.cardName ?: "À vista", payment.due.format(transactionDateFormat), formatMoney(payment.cents))
             }

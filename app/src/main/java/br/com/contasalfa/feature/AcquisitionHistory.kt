@@ -328,7 +328,11 @@ internal fun AcquisitionHistory(repository: ShoppingRepository, close: () -> Uni
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 HorizontalDivider()
                                 FormLabel("Composição da compra", ArcanumLineIcons.Cart)
-                                entry.details.forEach { (label, amount) -> OverviewLine(label, "", amount) }
+                                val sameProduct = entry.details.firstOrNull() == (entry.title to formatMoney(entry.total)) &&
+                                    entry.productCosts.size == 1
+                                entry.details.drop(if (sameProduct) 1 else 0).forEach { (label, amount) ->
+                                    OverviewLine(label, "", amount)
+                                }
                             }
                         }
                     }

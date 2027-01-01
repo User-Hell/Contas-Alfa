@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -252,7 +253,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         androidx.compose.material3.Checkbox(checked = item.enabled, enabled = available, onCheckedChange = null)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(enabled = !busy && !editorOpen, onClick = {
+                        OutlinedButton(modifier = Modifier.testTag("edit-hypothesis-$index"), enabled = !busy && !editorOpen, onClick = {
                             if (item.officialChange != null) {
                                 resetHypothesis()
                                 sourceIndex = index

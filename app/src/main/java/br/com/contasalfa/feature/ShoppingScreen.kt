@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
@@ -314,12 +315,13 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     if (goals.isEmpty() && linkedGoal == null) {
                                         ArcanumEmptyMessage("Crie uma meta para vincular este item.", br.com.contasalfa.app.ArcanumLineIcons.Target)
                                     }
-                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         goals.forEach { goal ->
                                             val id = goal.account.id
                                             val selected = linkedGoal?.goalId == id
-                                            FilterChip(selected, { update { repository.setProductGoal(detail.id, id.takeUnless { selected }) } },
-                                                { Text(goal.account.name) }, enabled = !busy)
+                                            ProductLink(goal.account.name, selected, !busy, single = true) {
+                                                update { repository.setProductGoal(detail.id, id.takeUnless { selected }) }
+                                            }
                                         }
                                     }
                                     goals.firstOrNull { it.account.id == linkedGoal?.goalId }?.let {
@@ -331,11 +333,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     if (collections.isNotEmpty()) {
                                         HorizontalDivider()
                                         Text("Coleções", style = MaterialTheme.typography.labelLarge)
-                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             collections.forEach { group ->
                                                 val included = membersByCollection[group.id].orEmpty().any { it.productId == detail.id }
-                                                FilterChip(included, { update { repository.setCollectionProduct(group.id, detail.id, !included) } },
-                                                    { Text(group.name) }, enabled = !busy)
+                                                ProductLink(group.name, included, !busy, single = false) {
+                                                    update { repository.setCollectionProduct(group.id, detail.id, !included) }
+                                                }
                                             }
                                         }
                                     }
@@ -348,12 +351,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     }
                 }
             }
-            FinanceCard {
-                Text("Gerenciar produto", style = MaterialTheme.typography.titleMedium)
-                if (detail.status != ListStatus.BOUGHT) androidx.compose.material3.FilledTonalButton(enabled = !busy,
-                    onClick = { changeStatus(detail, ListStatus.BOUGHT) }) { Text("Marcar comprado") }
-                else if (detail.id in checkoutProducts) ContextAction(enabled = !busy,
-                    onClick = { reversalProductId = detail.id }) { Text("Estornar aquisição") }
+            if (detail.status == ListStatus.BOUGHT && detail.id in checkoutProducts) {
+                ArcanumActionRow("Estornar aquisição", { reversalProductId = detail.id }, enabled = !busy)
+            } else if (detail.status != ListStatus.BOUGHT && 1 !in product.visible) {
+                SheetButton(enabled = !busy, onClick = { changeStatus(detail, ListStatus.BOUGHT) }) {
+                    Text("Marcar comprado")
+                }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -603,7 +606,15 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     if (shareUnavailable) ArcanumSheet(
         onDismissRequest = { shareUnavailable = false },
         title = { Text("Compartilhamento indisponível") },
-        text = { Text("O Android não encontrou um aplicativo para receber a lista.") },
+        text = {
+            FormLabel("Lista de compras", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+            ReadingNote("O Android não encontrou um aplicativo para receber a lista.")
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            SheetButton(enabled = visible.isNotEmpty(), onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(shoppingShareText(ListKind.SHOPPING, visible)))
+                shareUnavailable = false
+            }) { Text("Copiar lista") }
+        },
         confirmButton = { SheetButton(onClick = { shareUnavailable = false }) { Text("Fechar") } },
     )
 
@@ -1248,6 +1259,23 @@ private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, onChange:
                 })
             }
         }
+    }
+}
+
+@Composable
+private fun ProductLink(label: String, active: Boolean, enabled: Boolean, single: Boolean, toggle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val role = if (single) androidx.compose.ui.semantics.Role.RadioButton else androidx.compose.ui.semantics.Role.Checkbox
+    val target = if (single) Modifier.selectable(active, enabled = enabled, role = role, onClick = toggle)
+        else Modifier.toggleable(active, enabled = enabled, role = role) { toggle() }
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+        .background(if (active) colors.primaryContainer else colors.surfaceContainerHigh)
+        .then(target).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+            color = if (active) colors.onPrimaryContainer else colors.onSurface)
+        if (single) RadioButton(active, onClick = null, enabled = enabled)
+        else Checkbox(active, onCheckedChange = null, enabled = enabled)
     }
 }
 
