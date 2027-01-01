@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import br.com.contasalfa.app.ArcanumLineIcons
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
@@ -96,7 +100,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             currentReference?.let { reference ->
                 val series = reference.margins.toSortedMap().entries.take(12)
                 if (series.isNotEmpty() && series.all { it.value != null }) FinanceCard {
-                    Text("Simulador financeiro", style = MaterialTheme.typography.titleMedium)
+                    FormLabel("Simulador financeiro", ArcanumLineIcons.Trend)
                     Text("Margem livre antes da simulação", style = MaterialTheme.typography.labelMedium)
                     ReferenceBalanceTrace(series.map { checkNotNull(it.value) }, "Margem livre prevista por mês")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -114,18 +118,40 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 SectionLabel("Cenários salvos neste aparelho",scenarios.size)
 
                 if (currentReference == null) Text("A referência financeira está indisponível no momento.")
-                Button(enabled = !busy && currentReference != null, onClick = { creating = true }) {
+                SheetButton(enabled = !busy && currentReference != null, onClick = { creating = true }) {
                     Text("Criar cenário")
                 }
             }
             if (creating && currentReference != null) {
+                val baseDate = LocalDate.ofEpochDay(currentReference.capturedEpochDay).format(transactionDateFormat)
+                fun coverage(count: Int): String {
+                    val dates = currentReference.margins.keys.sorted().take(count)
+                    if (dates.isEmpty()) return "Sem competências disponíveis"
+                    return monthLabel(dates.first()) + " a " + monthLabel(dates.last())
+                }
                 RegistrationWizard(
                     title = "Novo cenário",
                     steps = listOf(
                         RegistrationStep("Nome", "Como se chama o cenário?", placeholder = "Ex.: mudança de cidade"),
                         RegistrationStep("Horizonte", "Quanto tempo quer simular?", RegistrationInput.Choice,
-                            options = listOf(6, 12, 24).map { RegistrationChoice(it.toString(), "$it meses") }),
+                            options = listOf(6, 12, 24).map { RegistrationChoice(it.toString(), "$it meses", ArcanumLineIcons.Calendar, detail = coverage(it)) }),
                     ),
+                    preview = { index, _ ->
+                        if (index == 0) {
+                            FormLabel("Base de $baseDate", ArcanumLineIcons.Calendar)
+                            ReadingNote("As hipóteses ficam somente neste cenário. Seus lançamentos não mudam.")
+                        }
+                    },
+                    reviewPanel = { values ->
+                        MovementPanel(values[0].trim(), ArcanumLineIcons.Chart,
+                            listOf("Base" to baseDate, "Período disponível" to coverage(values[1].toIntOrNull() ?: 0)),
+                            "Horizonte" to "${values[1]} meses")
+                    },
+                    receiptPanel = { values ->
+                        MovementPanel(values[0].trim(), ArcanumLineIcons.Check,
+                            listOf("Horizonte" to "${values[1]} meses"), "Período disponível" to coverage(values[1].toInt()))
+                        ReadingNote("Concluir abre o cenário para incluir hipóteses.")
+                    },
                     busy = busy,
                     error = "Não foi possível salvar o cenário.".takeIf { error },
                     close = {
@@ -144,15 +170,18 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             }
             scenarios.forEach { scenario ->
                 SectionCard {
-                    Text(scenario.name, style = MaterialTheme.typography.titleMedium)
                     val pressure = remember(scenario) { scenario.months().take(scenario.displayHorizon).scenarioPressure() }
-                    Text("${scenario.changes.size} hipóteses · ${pressure.deficitMonths} meses em déficit",
-                        style = MaterialTheme.typography.labelMedium)
+                    PanelTitle(scenario.name, ArcanumLineIcons.Chart)
                     Text("Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
-                        style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ContextAction(onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
-                        ContextAction(enabled = !busy, onClick = {
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AmountLine("Horizonte", "${scenario.displayHorizon} meses")
+                    AmountLine("Hipóteses", scenario.changes.size.toString())
+                    AmountLine("Meses em déficit", pressure.deficitMonths.toString(),
+                        ink = if (pressure.deficitMonths > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(modifier = Modifier.weight(1f), enabled = !busy,
+                            onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
+                        OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
                             val copy = scenario.copy(id = UUID.randomUUID().toString(), name = "${scenario.name} (cópia)")
                             persist { store.save(copy); resetHypothesis(); selected = copy.id }
                         }) { Text("Duplicar") }
@@ -168,19 +197,17 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             val hypothesisStatuses = remember(active) { active.changeStatuses() }
             val totals = remember(months) { months.accumulatedScenarioMargins().lastOrNull() }
             SectionCard {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Ambiente isolado · Sem escrita real", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
-                        color = colors.tertiary)
-                    androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = {
-                        resetHypothesis()
-                        selected = null
-                    }) { Text("Cenários (${scenarios.size})") }
+                PanelTitle(active.name, ArcanumLineIcons.Chart) {
+                    ContextAction(enabled = !busy, onClick = { resetHypothesis(); selected = null }) {
+                        Text("Cenários (${scenarios.size})")
+                    }
                 }
+                ReadingNote("Ambiente isolado · Sem escrita real")
                 AmountLine("Original (${months.size}m)",totals?.originalCents?.let(::formatMoney)?:"Sem base")
                 AmountLine("Simulado (${months.size}m)",totals?.simulatedCents?.let(::formatMoney)?:"Sem base")
                 androidx.compose.material3.HorizontalDivider()
                 val impact=totals?.impactCents()
-                AmountLine("Impacto líquido",impact?.let(::formatMoney)?:"Sem base",active.name,true,
+                AmountLine("Impacto líquido",impact?.let(::formatMoney)?:"Sem base","",true,
                     if(impact==null||impact==0L) colors.onSurface else if(impact<0) colors.error else br.com.contasalfa.app.incomeAccent())
             }
             SectionCard {
@@ -203,18 +230,19 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             otherIndex != index && other.enabled && other.officialChange != null &&
                                 item.officialChange?.conflictsWith(other.officialChange) == true
                         }
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.description, style = MaterialTheme.typography.titleSmall)
-                            Text(hypothesisStatuses[index].label, style = MaterialTheme.typography.bodySmall)
+                    if (index > 0) HorizontalDivider()
+                    val available = !busy && !editorOpen && (item.enabled || !collides)
+                    Row(Modifier.fillMaxWidth().toggleable(item.enabled, enabled = available, role = Role.Checkbox) { enabled ->
+                        val changes = active.changes.mapIndexed { i, change ->
+                            if (i == index) change.copy(enabled = enabled) else change
                         }
-                        androidx.compose.material3.Checkbox(checked = item.enabled, enabled = !busy && !editorOpen && (item.enabled || !collides),
-                            onCheckedChange = { enabled ->
-                                val changes = active.changes.mapIndexed { i, change ->
-                                    if (i == index) change.copy(enabled = enabled) else change
-                                }
-                                persist { store.save(active.copy(changes = changes)) }
-                            })
+                        persist { store.save(active.copy(changes = changes)) }
+                    }.heightIn(min = 56.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(item.description, style = MaterialTheme.typography.titleSmall)
+                            Text(hypothesisStatuses[index].label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.Checkbox(checked = item.enabled, enabled = available, onCheckedChange = null)
                     }
                 }
             }
@@ -224,7 +252,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 color = lerp(colors.surfaceContainer, colors.primary, .09f),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(active.name, style = MaterialTheme.typography.headlineSmall)
+                    FormLabel("Dados da referência", ArcanumLineIcons.Calendar)
                     Text("Referência v${active.referenceVersion} · ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.labelMedium)
                     val current = currentReference
@@ -238,12 +266,9 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ContextAction(enabled = !busy, onClick = { resetHypothesis(); selected = null }) { Text("Meus cenários") }
-                ContextAction(enabled = !busy && currentReference != null, onClick = {
-                    currentReference?.let { fresh -> persist { store.reviseReference(active.id, fresh) } }
-                }) { Text("Atualizar referência") }
-            }
+            ArcanumActionRow("Atualizar referência", {
+                currentReference?.let { fresh -> persist { store.reviseReference(active.id, fresh) } }
+            }, enabled = !busy && currentReference != null)
             if (active.previousReferences.isNotEmpty()) {
                 SectionCard {
                     ContextAction(onClick = { revisionsExpanded = !revisionsExpanded }) { Text("Revisões da referência") }
@@ -267,21 +292,30 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                 }
             }
-            Row {
-                ContextAction(enabled = !busy, onClick = { renamed = active.name; action = "rename" }) { Text("Renomear cenário") }
-                ContextAction(enabled = !busy, onClick = { action = "delete" }) { Text("Excluir cenário") }
+            ArcanumActionRow("Renomear cenário", { renamed = active.name; action = "rename" }, enabled = !busy)
+            OutlinedButton(onClick = { action = "delete" }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Excluir cenário", color = colors.error)
             }
             if (action != null) {
                 val deleting = action == "delete"
-                androidx.compose.material3.AlertDialog(
+                ArcanumSheet(
                     onDismissRequest = { if (!busy) action = null },
                     title = { Text(if (deleting) "Excluir cenário?" else "Renomear cenário") },
                     text = {
-                        if (deleting) Text(active.name)
-                        else OutlinedTextField(renamed, { renamed = it }, label = { Text("Nome do cenário") }, singleLine = true)
+                        if (deleting) {
+                            MovementPanel(active.name, ArcanumLineIcons.Chart,
+                                listOf("Hipóteses" to active.changes.size.toString()), "Horizonte" to "${active.displayHorizon} meses")
+                            ReadingNote("A exclusão remove o cenário e suas hipóteses. Os registros financeiros permanecem.", warning = true)
+                        } else {
+                            AmountLine("Nome atual", active.name)
+                            OutlinedTextField(renamed, { renamed = it }, Modifier.fillMaxWidth(), enabled = !busy,
+                                label = { Text("Nome do cenário") }, singleLine = true, isError = renamed.isBlank())
+                            if (renamed.isBlank()) ReadingNote("Informe o nome do cenário.", warning = true)
+                        }
+                        if (error) ReadingNote("Não foi possível salvar o cenário.", warning = true)
                     },
                     confirmButton = {
-                        ContextAction(enabled = !busy && (deleting || renamed.isNotBlank()), onClick = {
+                        SheetButton(destructive = deleting, enabled = !busy && (deleting || renamed.isNotBlank()), onClick = {
                             val newName = renamed.trim()
                             persist {
                                 if (deleting) { store.delete(active.id); selected = null }
@@ -296,18 +330,9 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             if (lowest?.simulatedCents != null) SectionCard {
                 Text("Mês mais apertado", style = MaterialTheme.typography.titleMedium)
                 Text(monthLabel(lowest.month), style = MaterialTheme.typography.labelMedium)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Margem de referência", style = MaterialTheme.typography.labelSmall)
-                        Text(lowest.originalCents?.let(::formatMoney) ?: "Sem referência",
-                            style = MaterialTheme.typography.titleSmall)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Margem simulada", style = MaterialTheme.typography.labelSmall)
-                        Text(lowest.simulatedCents?.let(::formatMoney).orEmpty(),
-                            style = MaterialTheme.typography.titleSmall)
-                    }
-                }
+                AmountLine("Margem de referência", lowest.originalCents?.let(::formatMoney) ?: "Sem referência")
+                AmountLine("Margem simulada", formatMoney(lowest.simulatedCents), strong = true,
+                    ink = if (lowest.simulatedCents < 0L) colors.error else colors.onSurface)
             }
             if (months.isNotEmpty()) ScenarioBudgetPressure(months)
             if (editorOpen) {
@@ -378,23 +403,63 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 var lastDescription by rememberSaveable(active.id) { mutableStateOf("") }
                 var lastMonth by rememberSaveable(active.id) { mutableStateOf("") }
                 var lastDelta by rememberSaveable(active.id) { mutableLongStateOf(0) }
-                val monthsToChoose = months.map { RegistrationChoice(it.month.toString(), monthLabel(it.month)) }
+                val monthsToChoose = months.map {
+                    RegistrationChoice(it.month.toString(), monthLabel(it.month), ArcanumLineIcons.Calendar,
+                        detail = it.simulatedCents?.let { available -> "Margem simulada: ${formatMoney(available)}" } ?: "Sem base")
+                }
+                fun draft(values: List<String>): ScenarioChange? {
+                    val month = runCatching { YearMonth.parse(values[3]) }.getOrNull() ?: return null
+                    val cents = values[2].toLongOrNull() ?: return null
+                    return ScenarioChange(month, values[0].trim(), if (values[1] == "income") cents else -cents)
+                }
                 RegistrationWizard(
                     title = "Nova hipótese",
                     steps = listOf(
                         RegistrationStep("Nome", "Qual a hipótese?", placeholder = "Ex.: aluguel mais baixo"),
                         RegistrationStep("Tipo", "Que tipo é?", RegistrationInput.Choice,
-                            options = listOf(RegistrationChoice("purchase", "Compra"), RegistrationChoice("unexpected", "Imprevisto"),
-                                RegistrationChoice("income", "Receita"))),
+                            options = listOf(
+                                RegistrationChoice("purchase", "Compra", ArcanumLineIcons.Cart, detail = "Saída pontual"),
+                                RegistrationChoice("unexpected", "Imprevisto", ArcanumLineIcons.Shield, detail = "Despesa não planejada"),
+                                RegistrationChoice("income", "Receita", ArcanumLineIcons.Cash, detail = "Entrada pontual"))),
                         RegistrationStep("Valor", "Qual o valor?", RegistrationInput.Money),
                         RegistrationStep("Quando", "Quando acontece?", RegistrationInput.Choice, options = monthsToChoose),
                     ),
+                    preview = { step, values ->
+                        if (step == 0) {
+                            FormLabel(active.name, ArcanumLineIcons.Chart)
+                            ReadingNote("Esta hipótese vale para um mês. Para repetir, use a opção recorrente no cenário.")
+                        }
+                        if (step == 2) {
+                            val incoming = values[1] == "income"
+                            FormLabel(values[0], if (incoming) ArcanumLineIcons.Plus else ArcanumLineIcons.Minus)
+                            ReadingNote(if (incoming) "Esta entrada aumenta a margem simulada." else "Esta saída reduz a margem simulada.")
+                        }
+                    },
+                    reviewPanel = { values ->
+                        val change = draft(values)
+                        if (change == null) ReadingNote("Complete o valor e o mês para simular.", warning = true)
+                        else {
+                            val before = months.firstOrNull { it.month == change.month }?.simulatedCents
+                            val after = remember(active, change) {
+                                runCatching { active.copy(changes = active.changes + change).months()
+                                    .firstOrNull { it.month == change.month }?.simulatedCents }.getOrNull()
+                            }
+                            MovementPanel(monthLabel(change.month), ArcanumLineIcons.Trend,
+                                listOf("Margem atual" to (before?.let(::formatMoney) ?: "Sem base"),
+                                    "Variação" to formatMoney(change.deltaCents)),
+                                "Após a hipótese" to (after?.let(::formatMoney) ?: "Sem base"))
+                        }
+                    },
+                    receiptPanel = {
+                        MovementPanel(lastDescription, ArcanumLineIcons.Check,
+                            listOf("Cenário" to active.name, "Competência" to monthLabel(YearMonth.parse(lastMonth))),
+                            "Variação" to formatMoney(lastDelta))
+                    },
                     busy = busy,
                     error = "Não foi possível salvar a hipótese.".takeIf { error },
                     close = { addingHypothesis = false },
                     save = { values, done ->
-                        val change = ScenarioChange(YearMonth.parse(values[3]), values[0].trim(),
-                            values[2].toLong() * if (values[1] == "income") 1 else -1)
+                        val change = checkNotNull(draft(values))
                         persist {
                             store.save(active.copy(changes = active.changes + change))
                             lastIndex = active.changes.size
@@ -426,17 +491,20 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 SectionCard {
                     Text(if (editing == null) "Nova hipótese" else "Editar hipótese",
                         style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!recurring, { recurring = false }, { Text("Pontual") }, enabled = !busy)
-                        FilterChip(recurring, { recurring = true }, { Text("Mensal") }, enabled = !busy)
-                    }
+                    FormLabel("Frequência", ArcanumLineIcons.Repeat)
+                    AlfaSegments(listOf("Pontual", "Mensal"), if (recurring) 1 else 0, enabled = !busy) { recurring = it == 1 }
                     OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(),
                         label = { Text("Descrição (opcional)") }, singleLine = true, enabled = !busy)
                     OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(),
-                        label = { Text("Valor") }, singleLine = true, enabled = !busy)
-                    ContextAction(enabled = !busy, onClick = { expense = !expense }) {
-                        Text(if (expense) "Reduz a margem" else "Aumenta a margem")
+                        label = { Text("Valor") }, prefix = { Text("R$") }, singleLine = true, enabled = !busy,
+                        isError = amount.isNotBlank() && cents == null,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                    if (amount.isNotBlank() && cents == null) ReadingNote("Informe um valor positivo em reais.", warning = true)
+                    AlfaSegments(listOf("Reduz a margem", "Aumenta a margem"), if (expense) 0 else 1, enabled = !busy) {
+                        expense = it == 0
                     }
+                    FormLabel("Período", ArcanumLineIcons.Calendar)
                     OutlinedTextField(startInput, { startMonth = it }, Modifier.fillMaxWidth(),
                         label = { Text("Início (AAAA-MM)") }, singleLine = true, enabled = !busy,
                         isError = invalidStart,
@@ -450,8 +518,8 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             supportingText = { Text(if (invalidEnd) "Informe um mês a partir do início."
                                 else "Deixe vazio para repetir sem data final.") })
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ContextAction(enabled = !busy && cents != null && !invalidStart && !invalidEnd, onClick = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SheetButton(enabled = !busy && cents != null && !invalidStart && !invalidEnd, onClick = {
                             val value = checkNotNull(cents)
                             val first = checkNotNull(start)
                             val change = ScenarioChange(
@@ -505,14 +573,20 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                 }
             }
-            if (active.changes.isNotEmpty()) Text("Gerenciar hipóteses", style = MaterialTheme.typography.titleMedium)
+            if (active.changes.isNotEmpty()) SectionLabel("Gerenciar hipóteses", active.changes.size)
             val pendingRemoval = removalIndex?.let(active.changes::getOrNull)
-            if (pendingRemoval != null) AlertDialog(
-                onDismissRequest = { removalIndex = null },
+            if (pendingRemoval != null) ArcanumSheet(
+                onDismissRequest = { if (!busy) removalIndex = null },
                 title = { Text("Remover hipótese?") },
-                text = { Text(pendingRemoval.description) },
+                text = {
+                    MovementPanel(pendingRemoval.description, ArcanumLineIcons.List,
+                        listOf("Cenário" to active.name, "Início" to monthLabel(pendingRemoval.month)),
+                        "Valor" to formatMoney(pendingRemoval.presentedAmount()))
+                    ReadingNote("A remoção afeta somente este cenário.", warning = true)
+                    if (error) ReadingNote("Não foi possível salvar o cenário.", warning = true)
+                },
                 confirmButton = {
-                    Button(enabled = !busy, onClick = {
+                    SheetButton(destructive = true, enabled = !busy, onClick = {
                         val index = removalIndex
                         persist {
                             store.save(active.copy(changes = active.changes.filterIndexed { i, _ -> i != index }))
@@ -520,7 +594,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         }
                     }) { Text("Remover hipótese") }
                 },
-                dismissButton = { ContextAction(onClick = { removalIndex = null }) { Text("Cancelar") } },
+                dismissButton = { ContextAction(enabled = !busy, onClick = { removalIndex = null }) { Text("Cancelar") } },
             )
             active.changes.forEachIndexed { index, item ->
                 SectionCard {
@@ -531,10 +605,9 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                     Column {
                         Text(item.description, style = MaterialTheme.typography.titleSmall)
-                        val amountCents = item.purchase?.quote()?.totalCents ?: item.advance?.cents
-                            ?: item.officialChange?.impactCents ?: item.deltaCents
-                        Text("${formatMoney(amountCents)} · $period")
-                        Text(hypothesisStatuses[index].label)
+                        AmountLine(period, formatMoney(item.presentedAmount()))
+                        Text(hypothesisStatuses[index].label, style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(enabled = !busy && !editorOpen, onClick = {
@@ -576,3 +649,6 @@ private fun parseScenarioMonth(value: String): YearMonth? {
     if (!Regex("[0-9]{4}-[0-9]{2}").matches(value)) return null
     return runCatching { YearMonth.parse(value) }.getOrNull()
 }
+
+private fun ScenarioChange.presentedAmount(): Long = purchase?.quote()?.totalCents ?: advance?.cents
+    ?: officialChange?.impactCents ?: deltaCents
