@@ -1069,8 +1069,9 @@ private fun InstallmentList(
                     }
                     if (purchase.stopMonth == null) {
                         if (advances.isNotEmpty()) {
-                            AmountLine("Parcelas antecipadas", advances.size.toString(),
-                                "Desconto · ${formatMoney(advances.sumOf { it.discountCents })}")
+                            MovementPanel("Parcelas antecipadas", br.com.contasalfa.app.ArcanumLineIcons.Swap,
+                                advances.sortedBy { it.index }.map { "Parcela ${it.index}" to monthLabel(it.destination) },
+                                "Desconto total" to formatMoney(advances.sumOf { it.discountCents }))
                         }
                         FilledTonalButton(onClick = { onAdvance(purchase) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Antecipar ou estornar parcelas") }
                     }

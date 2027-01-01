@@ -178,7 +178,7 @@ internal fun SubscriptionsScreen(
                 MovementPanel(service.name, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
                     listOf("Por cobrança" to formatMoney(service.occurrenceCents)),
                     "Sem previsão a partir de" to monthLabel(month.plusMonths(1)))
-                ReadingNote("O Arcanum encerra a previsão. Para cancelar o serviço, fale com o fornecedor.", warning = true)
+                ReadingNote("Para cancelar o serviço, fale com o fornecedor. Aqui termina apenas a previsão.")
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             },
             confirmButton = { SheetButton(enabled = !busy, destructive = true,
