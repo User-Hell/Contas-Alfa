@@ -1471,7 +1471,8 @@ class MovementJourneyTest {
         enter("fixed-center")
         val dao = app.database.planningDao()
         val before = runBlocking { dao.allPayments().toSet() }
-        tap("Freela UI/UX")
+        find(hasTestTag("occurrence-visual-freelance-2026-12") and hasText("Freela UI/UX"))
+            .performScrollTo().assertIsDisplayed().performClick()
         tap("Gerenciar Freela UI/UX")
         tap("Editar valor deste mês")
         find(hasSetTextAction() and hasText("Receita prevista")).performScrollTo().performTextReplacement("675")

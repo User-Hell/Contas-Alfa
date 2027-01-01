@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import br.com.contasalfa.data.FixedSubscription
 import br.com.contasalfa.data.FixedCommitment
 import br.com.contasalfa.data.FixedDraft
@@ -272,7 +273,8 @@ private fun FixedAgendaRow(
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)
         .background(colors.surfaceContainerLow, MaterialTheme.shapes.large).padding(10.dp)) {
-        Surface(onClick = onExpand, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        Surface(onClick = onExpand, enabled = enabled, modifier = Modifier.fillMaxWidth()
+            .testTag("occurrence-${item.id}-${item.displayCompetence}"),
             color = androidx.compose.ui.graphics.Color.Transparent) {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -285,6 +287,8 @@ private fun FixedAgendaRow(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.name, style = MaterialTheme.typography.titleSmall)
+                    if (item.income || item.overdue) Text(monthLabel(item.displayCompetence),
+                        style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text(status, modifier = Modifier.background(ink.copy(alpha = .09f), MaterialTheme.shapes.small)
                         .padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = ink)
                 }

@@ -66,7 +66,13 @@ internal fun ObligationPaymentSheet(
     var firstAffected by rememberSaveable(revisionAfter.toString()) { mutableStateOf(revisionAfter.plusMonths(1).toString()) }
     val effectiveMonth = if (futureChange) runCatching { YearMonth.parse(firstAffected.trim()) }
         .getOrNull()?.takeIf { it > revisionAfter } else null
-    ArcanumSheet(onDismissRequest = { if (!busy) onClose() }, title = { Text(name) }, text = {
+    ArcanumSheet(onDismissRequest = { if (!busy) onClose() },
+        scrollKey = when {
+            editing -> if (futureChange) "revision" else "monthly"
+            editingPayment -> "movement"
+            cancelOccurrence -> "cancel"
+            else -> "summary"
+        }, title = { Text(name) }, text = {
         val calendar = br.com.contasalfa.app.ArcanumLineIcons.Calendar
         if (cancelOccurrence) {
             MovementPanel("Remover desta competência", calendar,
@@ -229,7 +235,7 @@ internal fun ObligationPaymentSheet(
             onClick = { if (amount != null && date != null) onPayment(amount, closeObligation, date, paymentNote.takeIf { allowPaymentNote }) },
         ) { Text(if (closeObligation) "Registrar quitação" else "Registrar parcial") }
     }, dismissButton = {
-        ContextAction(onClick = { when {
+        ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { when {
             cancelOccurrence -> cancelOccurrence = false
             editing -> editing = false
             editingPayment -> {

@@ -26,6 +26,7 @@ internal fun ArcanumSheet(
     text: (@Composable ColumnScope.() -> Unit)? = null,
     confirmButton: (@Composable () -> Unit)? = null,
     dismissButton: (@Composable () -> Unit)? = null,
+    scrollKey: Any? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val shopping = LocalShoppingPalette.current
@@ -71,7 +72,7 @@ internal fun ArcanumSheet(
                         }
                     }
                 if (title != null) HorizontalDivider()
-                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(androidx.compose.runtime.key(scrollKey) { rememberScrollState() }),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val scope=this
                     androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
