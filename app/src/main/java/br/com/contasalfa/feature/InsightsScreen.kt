@@ -560,16 +560,13 @@ internal fun InsightsScreen(
                         val select: (String) -> Unit = { name ->
                             selectedCategory = name.takeUnless { it == selectedCategory }
                         }
-                        val donut: @Composable () -> Unit = {
-                            SpendingDonut(chartCategories, total, selected, palette, select)
-                        }
                         if (isOverview) {
                             val ranked = chartCategories.sortedByDescending { it.cents }
                             if (!accumulated) {
                                 val focus = selected ?: ranked.first()
 
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    SpendingDonut(chartCategories, total, focus, palette, select, percentage = true)
+                                    SpendingDonut(chartCategories, total, focus, palette, select)
                                 }
                                 ranked.forEach { category ->
                                     ExpenseLegend(category, palette[chartCategories.indexOf(category) % palette.size],
@@ -605,12 +602,18 @@ internal fun InsightsScreen(
                             androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
                             }
                         } else {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { donut() }
+                            val basis = if (buckets.isEmpty()) "Categorias com saídas" else "Categorias com limite"
+                            SectionLabel(basis, chartCategories.size)
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                SpendingDonut(chartCategories, total, selected, palette, select)
+                            }
+                            AmountLine(selected?.category?.ifBlank { "Sem categoria" } ?: "Total do recorte",
+                                formatMoney(selected?.cents ?: total), strong = true)
+                            if (selected != null) ArcanumActionRow("Ver geral") { selectedCategory = null }
                             chartCategories.forEachIndexed { index, category ->
                                 ExpenseLegend(category, palette[index % palette.size], category == selected, select)
                             }
                         }
-                        if (!isOverview && selected != null) androidx.compose.material3.FilledTonalButton(onClick = { selectedCategory = null }) { Text("Ver geral") }
                     }
                 }
                 if (isOverview) {
@@ -745,14 +748,13 @@ private fun SpendingDonut(
     selected: CategorySpending?,
     palette: List<Color>,
     onSelect: (String) -> Unit,
-    percentage: Boolean = false,
 ) {
     val sweeps = remember(categories, total) {
         categories.map { (it.cents.toDouble() / total * 360).toFloat() }
     }
     val currentSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
     Box(contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(if (percentage) 100.dp else 112.dp).pointerInput(categories, sweeps) {
+        Canvas(Modifier.size(112.dp).pointerInput(categories, sweeps) {
             detectTapGestures { point ->
                 val x = point.x - size.width / 2f
                 val y = point.y - size.height / 2f
@@ -771,12 +773,12 @@ private fun SpendingDonut(
             }
         }) {
             var start = -90f
-            val stroke = Stroke(if (percentage) 9.dp.toPx() else 13.dp.toPx())
+            val stroke = Stroke(11.dp.toPx())
             sweeps.forEachIndexed { index, sweep ->
                 val gap = minOf(2f, sweep / 4f)
                 drawArc(
                     color = palette[index % palette.size].copy(
-                        alpha = if (selected == null || categories[index] == selected) 1f else if (percentage) 1f else .26f,
+                        alpha = if (selected == null || categories[index] == selected) 1f else .38f,
                     ),
                     startAngle = start + gap / 2,
                     sweepAngle = sweep - gap,
@@ -789,15 +791,9 @@ private fun SpendingDonut(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (percentage && selected != null) {
-                Text("${kotlin.math.round(selected.cents.toDouble() / total * 100).toInt()}%",
-                    style = MaterialTheme.typography.titleLarge)
-                Text("do total", style = MaterialTheme.typography.labelSmall)
-            } else {
-            Text(formatMoney(selected?.cents ?: total), style = MaterialTheme.typography.labelLarge)
-            Text(selected?.let { "${(it.cents.toDouble() / total * 100).toInt()}%" } ?: "Total",
-                style = MaterialTheme.typography.labelSmall)
-            }
+            val share = selected?.let { kotlin.math.round(it.cents.toDouble() / total * 100).toInt() } ?: 100
+            Text("$share%", style = MaterialTheme.typography.titleMedium)
+            Text("do total", style = MaterialTheme.typography.labelSmall)
         }
     }
 }

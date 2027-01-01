@@ -292,9 +292,20 @@ class MovementJourneyTest {
         tap("Evolução")
         find(hasText("Entradas e saídas por intervalo")).performScrollTo().assertIsDisplayed()
         capture("evolution")
+        find(hasText(" – ", substring = true) and hasText(" · Entradas", substring = true) and
+            hasText("1 dez – 7 dez", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("intervals")
         tap("Gastos")
         find(hasText("Onde você gasta")).performScrollTo().assertIsDisplayed()
         capture("categories")
+        find(hasText("Categorias com limite")).performScrollTo().assertIsDisplayed()
+        val food = hasText("Alimentação") and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected)
+        find(food).performScrollTo().performClick()
+        find(food).assertIsSelected()
+        find(hasText("Ver geral")).performScrollTo().assertIsDisplayed()
+        capture("category-selection")
+        tap("Ver geral")
+        find(food).assertIsNotSelected()
     }
 
     @Test fun planAllocation() {
