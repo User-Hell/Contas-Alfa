@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -104,12 +103,14 @@ internal fun SubscriptionsScreen(
                                         }
                                         Column(Modifier.weight(1f)) {
                                             Text(item.name, style = MaterialTheme.typography.titleSmall)
-                                            Text(cycle, style = MaterialTheme.typography.bodySmall)
+                                            Text(cycle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                            if (compactTextSpace()) Text(formatMoney(item.remainingCents),
+                                                style = MaterialTheme.typography.titleSmall, color = colors.primary)
                                         }
-                                        Text(formatMoney(item.remainingCents), style = MaterialTheme.typography.labelLarge)
+                                        if (!compactTextSpace()) Text(formatMoney(item.remainingCents), style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
-                                androidx.compose.material3.Button(onClick = { adding = true }, enabled = !busy) { Text("Cadastrar recorrência") }
+                                androidx.compose.material3.Button(modifier = Modifier.fillMaxWidth(), onClick = { adding = true }, enabled = !busy) { Text("Cadastrar recorrência") }
                             }
                         }
                         2 -> {
@@ -135,16 +136,23 @@ internal fun SubscriptionsScreen(
                                     }, item.next?.due?.takeIf { item in active }?.let { "Próxima: ${it.format(transactionDateFormat)}" })
                                         .joinToString(" · ")
                                     OverviewLine(item.name, subtitle, formatMoney(item.occurrenceCents), total = false)
-                                    ContextAction(onClick = { opened = item.id.takeUnless { expanded } }) {
+                                    ContextAction(modifier = Modifier.fillMaxWidth().testTag("subscription-details-${item.id}"), onClick = { opened = item.id.takeUnless { expanded } }) {
                                         Text(if (expanded) "Recolher detalhes" else "Detalhes")
                                     }
                                     if (expanded) {
-                                        OverviewLine("Equivalente anual", "", formatMoney(item.annualCents))
-                                        ContextAction(onClick = onHistory) { Text("Histórico") }
-                                        item.next?.let { next -> androidx.compose.material3.OutlinedButton(enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") } }
-                                        if (item.endsBefore == null) ContextAction(enabled = !busy, onClick = { ending = item.id }) {
-                                            Text("Encerrar assinatura")
-                                        } else ContextAction(enabled = !busy, onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
+                                        MovementPanel("Custo equivalente", br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                                            listOf("Por mês" to formatMoney(item.monthlyCents)),
+                                            "Equivalente anual" to formatMoney(item.annualCents))
+                                        item.next?.let { next ->
+                                            androidx.compose.material3.FilledTonalButton(modifier = Modifier.fillMaxWidth(),
+                                                enabled = !busy, onClick = { onManage(next) }) { Text("Gerenciar cobrança") }
+                                        }
+                                        ArcanumActionRow("Histórico", onHistory)
+                                        if (item.endsBefore == null) androidx.compose.material3.OutlinedButton(
+                                            modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { ending = item.id }
+                                        ) { Text("Encerrar assinatura", color = if (busy) colors.onSurfaceVariant else colors.error) }
+                                        else ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                                            onClick = { onResume(item.id) }) { Text("Reativar assinatura") }
                                     }
                                 }
                             }
@@ -163,12 +171,19 @@ internal fun SubscriptionsScreen(
         adding = false
         onAdd(it)
     }
-    ending?.let { id ->
-        AlertDialog(onDismissRequest = { ending = null },
+    services.firstOrNull { it.id == ending && it.endsBefore == null }?.let { service ->
+        ArcanumSheet(onDismissRequest = { ending = null },
             title = { Text("Encerrar assinatura?") },
-            text = { Text("A previsão termina a partir de ${monthLabel(month.plusMonths(1))}. Para cancelar o serviço, fale com o fornecedor.") },
-            confirmButton = { ContextAction(enabled = !busy, onClick = { ending = null; onEnd(id) }) { Text("Encerrar") } },
-            dismissButton = { ContextAction(onClick = { ending = null }) { Text("Voltar") } })
+            text = {
+                MovementPanel(service.name, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                    listOf("Por cobrança" to formatMoney(service.occurrenceCents)),
+                    "Sem previsão a partir de" to monthLabel(month.plusMonths(1)))
+                ReadingNote("O Arcanum encerra a previsão. Para cancelar o serviço, fale com o fornecedor.", warning = true)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            },
+            confirmButton = { SheetButton(enabled = !busy, destructive = true,
+                onClick = { ending = null; onEnd(service.id) }) { Text("Encerrar") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { ending = null }) { Text("Voltar") } })
     }
 }
 

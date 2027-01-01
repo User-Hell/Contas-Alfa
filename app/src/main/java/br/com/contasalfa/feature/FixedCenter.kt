@@ -164,16 +164,28 @@ internal fun FixedCenter(
                                         style = MaterialTheme.typography.labelMedium)
                                     androidx.compose.material3.OutlinedButton(onClick = { choosingFilters = true }) { Text("Filtrar") }
                                 }
+                                val filtered = kind != FixedKind.ALL || status != FixedStatus.ALL
+                                fun resetFilters() {
+                                    kind = FixedKind.ALL
+                                    status = FixedStatus.ALL
+                                }
                                 if (choosingFilters) ArcanumSheet(onDismissRequest = { choosingFilters = false },
                                     title = { Text("Filtros de recorrências") },
                                     text = {
+                                        AmountLine("Recorrências no recorte", "${visible.size} de ${items.size}",
+                                            monthLabel(month), strong = true)
                                         PanelTitle("Tipo",br.com.contasalfa.app.ArcanumLineIcons.List)
                                         AlfaSegments(FixedKind.entries.map { it.label }, kind.ordinal) { kind = FixedKind.entries[it] }
                                         PanelTitle("Situação",br.com.contasalfa.app.ArcanumLineIcons.Check)
                                         AlfaSegments(labels, status.ordinal) { status = FixedStatus.entries[it] }
+                                        if (filtered) ContextAction(modifier = Modifier.fillMaxWidth(),
+                                            onClick = { resetFilters() }) { Text("Limpar filtros") }
                                     },
                                     confirmButton = { SheetButton(onClick = { choosingFilters = false }) { Text("Concluir") } })
-                                if (visible.isEmpty()) ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
+                                if (visible.isEmpty()) {
+                                    ArcanumEmptyMessage("Nenhuma recorrência neste recorte.")
+                                    if (filtered && items.isNotEmpty()) ArcanumActionRow("Mostrar todas as recorrências") { resetFilters() }
+                                }
                                 val ordered = if (classic) visible.sortedBy { it.name } else visible
                                 ordered.groupBy { it.due }.forEach { (day, group) ->
                                     if (day == null) Text("Sem data", style = MaterialTheme.typography.labelLarge)
@@ -193,15 +205,17 @@ internal fun FixedCenter(
                                             } else FixedAgendaRow(item, !busy, expanded, { expandedId = if (expanded) null else key },
                                                 { checked -> onPaid(item, checked) })
                                             if (expanded) {
-                                                OverviewLine("Competência", "", monthLabel(item.displayCompetence))
-                                                OverviewLine(if (item.income) "Recebido" else "Pago", "", formatMoney(item.paidCents))
-                                                OverviewLine(if (item.income) "A receber" else "Em aberto", "", formatMoney(item.remainingCents))
-                                                OverviewLine("Previsto", "", formatMoney(item.plannedCents))
-                                                item.paymentDate?.let { date -> Text("Última movimentação · ${date.format(transactionDateFormat)}") }
-                                                androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
+                                                MovementPanel(monthLabel(item.displayCompetence),
+                                                    br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                                                    listOfNotNull("Previsto" to formatMoney(item.plannedCents),
+                                                        (if (item.income) "Recebido" else "Pago") to formatMoney(item.paidCents),
+                                                        item.paymentDate?.let { "Última movimentação" to it.format(transactionDateFormat) }),
+                                                    (if (item.income) "A receber" else "Em aberto") to formatMoney(item.remainingCents))
+                                                androidx.compose.material3.FilledTonalButton(modifier = Modifier.fillMaxWidth(),
+                                                    enabled = !busy, onClick = { onManage(item) }) { Text("Gerenciar ${item.name}") }
                                                 if (!item.income && item.installment == null) {
                                                     val classified = item.seriesId in subscriptionIds
-                                                    ContextAction(enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
+                                                    ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { onSubscriptionChange(item.seriesId, !classified) }) {
                                                         Text(if (classified) "Remover classificação de assinatura" else "Classificar como assinatura")
                                                     }
                                                 }

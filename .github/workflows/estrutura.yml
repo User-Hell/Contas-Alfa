@@ -108,6 +108,7 @@ jobs:
             adb shell "run-as $pkg ls cache" | tr -d '\r' | grep -E '^movement-[a-z-]+[.]jpg$' | while read -r file; do
               case "$scene" in
                 simulation) case "$file" in movement-purchase-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
+                fixedIncomeForm|fixedServiceForm|recurring) case "$file" in movement-series-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
                 walletSchedule|calendarReading) ;;
                 *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
               esac
