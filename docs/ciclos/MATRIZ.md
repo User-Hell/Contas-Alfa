@@ -16,7 +16,7 @@
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
 |kyu-expression|Expressão do Kyu|1/15|1/15|2|
-|lists|Compras|0/15|0/15|1|
+|lists|Compras|1/15|0/15|1|
 |monthly-diagnostics|Diagnóstico|1/15|1/15|2|
 |monthly-overview|Visão mensal|1/15|0/15|1|
 |navigation-settings|Navegação|1/15|1/15|2|
@@ -52,10 +52,10 @@
 |cards/08|Linha do tempo|0/15|0/15|1|
 |cards/09|Histórico de faturas|0/15|0/15|1|
 |cards/10|Compra no cartão · Nome|1/15|0/15|1|
-|lists/01|Ficha do produto|0/15|0/15|1|
+|lists/01|Ficha do produto|1/15|0/15|1|
 |lists/02|Novo item · Nome|1/15|1/15|2|
 |lists/03|Editar produto|1/15|0/15|1|
-|lists/04|Gerenciar coleções|0/15|0/15|1|
+|lists/04|Gerenciar coleções|1/15|0/15|1|
 |lists/05|Revisão do carrinho|0/15|0/15|1|
 |lists/06|Simular compra|0/15|0/15|1|
 |lists/07|Condição de pagamento|0/15|0/15|1|
@@ -211,16 +211,16 @@
 |transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
 |transactions/p04|Selecionar quantidade na edição|1/15|0/15|1|
 |transactions/p05|Data do lançamento|0/15|0/15|1|
-|lists/p01|Filtros e ordenação|0/15|0/15|1|
+|lists/p01|Filtros e ordenação|1/15|0/15|1|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
-|lists/p03|Criar coleção|0/15|0/15|1|
-|lists/p04|Editar coleção|0/15|0/15|1|
-|lists/p05|Excluir coleção|0/15|0/15|1|
-|lists/p06|Remover foto|0/15|0/15|1|
+|lists/p03|Criar coleção|1/15|0/15|1|
+|lists/p04|Editar coleção|1/15|0/15|1|
+|lists/p05|Excluir coleção|1/15|0/15|1|
+|lists/p06|Remover foto|1/15|0/15|1|
 |lists/p07|Compartilhamento indisponível|0/15|0/15|1|
-|lists/p08|Estornar aquisição|0/15|0/15|1|
-|lists/p09|Excluir item|0/15|0/15|1|
-|lists/p10|Detalhes opcionais na edição|0/15|0/15|1|
+|lists/p08|Estornar aquisição|1/15|0/15|1|
+|lists/p09|Excluir item|1/15|0/15|1|
+|lists/p10|Detalhes opcionais na edição|1/15|0/15|1|
 |lists/p11|Confirmação combinada|0/15|0/15|1|
 |lists/p12|Trocar para à vista|0/15|0/15|1|
 |lists/p13|Data da compra|0/15|0/15|1|

@@ -67,3 +67,14 @@ Em 320 dp e fonte 1,3, copy-empty-month mostra o par de competências e quatro c
 ### 53078094727 • Simulador
 
 Examinei 15 capturas da jornada simulation em 320 dp com fonte 1,3. Na primeira imagem Criar cenário aparece bloqueado com mensagem de referência indisponível antes de carregar. A jornada conseguiu criar em seguida. Convém distinguir carregamento de indisponibilidade. O recibo de cenário explica Concluir, mas Cadastrar outro ainda tem maior destaque. A revisão da compra mostra o efeito de R$ 120 na margem de janeiro e o comprovante identifica o cenário. A imagem sim-detail mostra o topo, sem a linha de ativação. O teste abriu a remoção e cancelou, sem provar alternância nem edição da hipótese. Próximo bloco inclui essas duas ações, compra parcelada, antecipação e fonte simuladas.
+
+### 722c699 • Alterações aguardando verificação individual
+
+A sequência do contador exige fechar a rodada anterior antes de lançar outra. Registros para conciliar com a execução 53080210699, sem antecipar aprovação.
+
+- general-simulator/04 — Durante a edição de uma hipótese pausada faltava contexto. Agora o editor mostra o valor salvo, a condição de pausa e a variação antes de aplicar.
+- general-simulator/05 — Parcelamento dependia de digitação e não discriminava juros. Acrescentei atalhos que convivem com a entrada livre, saldo por cartão e composição do custo.
+- general-simulator/06 — Selecionar a fatura novamente apagava a parcela escolhida. A seleção agora é idempotente e as datas sugeridas seguem a referência.
+- general-simulator/p05 — Ao editar a data dentro do mês, a nota sobre a margem não identificava o pagamento. A prévia agora exibe quantia e data juntas.
+- general-simulator/07 — Escolher novamente a mesma fonte apagava a simulação em andamento. A lista mostra o valor de origem e mantém o rascunho na mesma previsão.
+- general-simulator/p06 — Na edição, recuperar o valor de referência dependia de redigitação. A ação contextual repõe a quantia no rascunho sem gravar.
