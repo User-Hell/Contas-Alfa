@@ -3,8 +3,8 @@
 |acquisition-history|Compras anteriores|3/15|3/15|4|
 |backup-settings|Backup|1/15|1/15|2|
 |calendar|Calendário|1/15|1/15|2|
-|cards|Cartões|3/15|2/15|3|
-|chart-preview|Gráficos|2/15|1/15|2|
+|cards|Cartões|3/15|3/15|4|
+|chart-preview|Gráficos|2/15|2/15|3|
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
 |financial-goals|Metas|3/15|3/15|4|
@@ -51,7 +51,7 @@
 |cards/07|Antecipação de parcelas|1/15|0/15|1|
 |cards/08|Linha do tempo|1/15|0/15|1|
 |cards/09|Histórico de faturas|1/15|0/15|1|
-|cards/10|Compra no cartão · Nome|1/15|0/15|1|
+|cards/10|Compra no cartão · Nome|1/15|1/15|2|
 |lists/01|Ficha do produto|2/15|2/15|3|
 |lists/02|Novo item · Nome|1/15|1/15|2|
 |lists/03|Editar produto|1/15|0/15|1|
@@ -111,18 +111,18 @@
 |transactions/02/e03|Imprevisto · Origem|1/15|1/15|2|
 |transactions/02/e04|Imprevisto · Revisão|1/15|1/15|2|
 |transactions/02/e05|Imprevisto · Confirmação de sucesso|1/15|1/15|2|
-|cards/10/e02|Compra no cartão · Valor total|1/15|0/15|1|
-|cards/10/e03|Compra no cartão · Cartão|1/15|0/15|1|
-|cards/10/e04|Compra no cartão · Parcelas|1/15|0/15|1|
-|cards/10/e05|Compra no cartão · Nº de parcelas|1/15|0/15|1|
-|cards/10/e06|Compra no cartão · Revisão|1/15|0/15|1|
-|cards/10/e07|Compra no cartão · Confirmação de sucesso|1/15|0/15|1|
-|cards/01/e02|Novo cartão · Limite total|1/15|0/15|1|
-|cards/01/e03|Novo cartão · Cor|1/15|0/15|1|
-|cards/01/e04|Novo cartão · Fechamento|1/15|0/15|1|
-|cards/01/e05|Novo cartão · Vencimento|1/15|0/15|1|
-|cards/01/e06|Novo cartão · Revisão|1/15|0/15|1|
-|cards/01/e07|Novo cartão · Confirmação de sucesso|1/15|0/15|1|
+|cards/10/e02|Compra no cartão · Valor total|1/15|1/15|2|
+|cards/10/e03|Compra no cartão · Cartão|1/15|1/15|2|
+|cards/10/e04|Compra no cartão · Parcelas|2/15|2/15|3|
+|cards/10/e05|Compra no cartão · Nº de parcelas|2/15|1/15|2|
+|cards/10/e06|Compra no cartão · Revisão|2/15|2/15|3|
+|cards/10/e07|Compra no cartão · Confirmação de sucesso|2/15|2/15|3|
+|cards/01/e02|Novo cartão · Limite total|1/15|1/15|2|
+|cards/01/e03|Novo cartão · Cor|2/15|2/15|3|
+|cards/01/e04|Novo cartão · Fechamento|1/15|1/15|2|
+|cards/01/e05|Novo cartão · Vencimento|1/15|1/15|2|
+|cards/01/e06|Novo cartão · Revisão|2/15|1/15|2|
+|cards/01/e07|Novo cartão · Confirmação de sucesso|2/15|1/15|2|
 |cards/04/e02|Pagar fatura · Quanto|1/15|1/15|2|
 |cards/04/e03|Pagar fatura · Valor|1/15|1/15|2|
 |cards/04/e04|Pagar fatura · Revisão|1/15|1/15|2|
@@ -186,7 +186,7 @@
 |general-simulator/03/e05|Nova hipótese · Revisão|1/15|1/15|2|
 |general-simulator/03/e06|Nova hipótese · Confirmação de sucesso|1/15|1/15|2|
 |registration-category/e02|Nova categoria · Ícone|1/15|1/15|2|
-|registration-category/e03|Nova categoria · Cor|2/15|1/15|2|
+|registration-category/e03|Nova categoria · Cor|2/15|2/15|3|
 |registration-category/e04|Nova categoria · Revisão|1/15|1/15|2|
 |registration-category/e05|Nova categoria · Confirmação de sucesso|1/15|1/15|2|
 |home/p01|Seletor de layout|1/15|0/15|1|
