@@ -47,7 +47,7 @@
 |cards/03|Gerenciar fatura|1/15|1/15|2|
 |cards/04|Pagar fatura · Cartão|2/15|2/15|3|
 |cards/05|Pagamento antecipado|1/15|1/15|2|
-|cards/06|Parcelamentos|4/15|3/15|4|
+|cards/06|Parcelamentos|5/15|5/15|6|
 |cards/07|Antecipação de parcelas|3/15|3/15|4|
 |cards/08|Linha do tempo|1/15|1/15|2|
 |cards/09|Histórico de faturas|1/15|1/15|2|
@@ -247,7 +247,7 @@
 |fixed-center/p05|Programar reajuste|1/15|1/15|2|
 |fixed-center/p06|Editar movimento|1/15|0/15|1|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
-|fixed-subscriptions/p01|Encerrar assinatura|2/15|1/15|2|
+|fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
 |planning/p02|Configuração semanal|0/15|0/15|1|
 |planning/p03|Remover limite semanal|1/15|1/15|2|
