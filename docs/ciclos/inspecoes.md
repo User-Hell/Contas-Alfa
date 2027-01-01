@@ -99,3 +99,8 @@ No primeiro ensaio faltava selecionar todos antes de desmarcar todos após uma s
 
 O resultado global de 53086420897 foi falha em simulation. A imagem purchase-original mostra a entrada do editor mas não comprova a cotação, que não aparecia. Compra sem entrada reabria com 0,00 onde o parser requer valor positivo ou campo vazio. O teste também precisa distinguir preço e total quando iguais. Corrigidos em 161f334 e pendentes de verificação própria.
 A execução 53088359133 passou em 161f334. Examinei purchase-original e purchase-updated, com quantia anterior, três pagamentos e entrada nula.
+
+### Metas e Reserva · 938c9c3 · 53127348234 / 164515858004
+Tema inicial, 320 × 720 dp, fonte 1,3. Conferidas as 13 cenas identificadas nas evidências. A tela de prazo acomoda as quatro escolhas. A revisão ainda repete nome e valor na lista de campos editáveis abaixo do resumo. O seletor de distribuição diferencia a exclusão do limite disponível. No histórico de metas o ritmo com dados insuficientes ocupa espaço demais antes da busca. Em Reserva o topo tem um retorno e as autonomias empilham. A confirmação de encerramento mostra os dois valores, mas os botões têm peso visual semelhante.
+
+Próximo bloco: diferenciar a confirmação de encerramento, testar troca de alvo e os dois textos de ajuda, criar e editar a reserva com pausa, comparar o aporte habitual e o planejamento da meta, capturar a escolha de direção na meta. Experimentar resumo recolhível do ritmo, buscar por nome e data e conferir excesso na distribuição. O teste de cancelamento não comprova encerramento efetivo.
