@@ -21,6 +21,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -211,9 +212,16 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
             }
         }
         var removePhoto by rememberSaveable(detail.id) { mutableStateOf(false) }
-        if (removePhoto) AlertDialog(onDismissRequest = { removePhoto = false },
+        if (removePhoto) ArcanumSheet(onDismissRequest = { removePhoto = false },
             title = { Text("Remover foto do produto?") },
-            confirmButton = { ContextAction(onClick = {
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShoppingThumbnail(bitmap, detail.name, 64.dp)
+                    Text(detail.name, style = MaterialTheme.typography.titleSmall)
+                }
+                ReadingNote("Só a imagem será removida. O item continua na lista.")
+            },
+            confirmButton = { SheetButton(destructive = true, enabled = !busy, onClick = {
                 removePhoto = false
                 update { repository.setProductPhoto(detail.id, null) }
             }) { Text("Confirmar remoção") } },
@@ -239,32 +247,30 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     if (bitmap != null) Image(bitmap, "Foto de ${detail.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     else ReferenceItemGlyph(detail.name, Modifier.size(58.dp), shoppingColor(0xFFAA94FF, MaterialTheme.colorScheme.primary))
                                 }
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        if (photo != null) FilledTonalButton(modifier=Modifier.weight(1f),enabled = !busy, onClick = { removePhoto = true }) { Text("Remover foto") }
-                                        FilledTonalButton(modifier=Modifier.weight(1f),enabled = !busy, onClick = { picker.launch("image/*") },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                            colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.background.copy(alpha = .82f),
-                                                contentColor = MaterialTheme.colorScheme.onBackground)) {
-                                            Text("Alterar foto", style = MaterialTheme.typography.labelMedium)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    FilledTonalButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        enabled = !busy, onClick = { picker.launch("image/*") },
+                                        shape = RoundedCornerShape(14.dp)) {
+                                        Text(if (photo == null) "Adicionar foto" else "Alterar foto",
+                                            style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    if (photo != null) {
+                                        FilledTonalIconButton(modifier = Modifier.size(48.dp), enabled = !busy,
+                                            shape = RoundedCornerShape(14.dp), onClick = { removePhoto = true }) {
+                                            Icon(br.com.contasalfa.app.ArcanumLineIcons.Trash, "Remover foto",
+                                                Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                                         }
+                                    }
                                 }
                             }
                             1 -> {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Surface(shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                            Text(detail.status.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        ShoppingPriority(detail.priority, !busy, compact = true) { priority ->
-                                            update { repository.save(detail.copy(priority = priority)) }
-                                        }
-                                        }
-                                    val origin = listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · ")
-                                    if (origin.isNotEmpty()) Text(origin, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(detail.price?.let(::formatMoney) ?: "Preço desconhecido",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.headlineMedium)
+                                    AmountLine("Preço do produto", detail.price?.let(::formatMoney) ?: "Preço desconhecido",
+                                        listOf(detail.category, detail.platform).filter(String::isNotBlank).joinToString(" · "), strong = true)
+                                    ShoppingPriority(detail.priority, !busy) { priority ->
+                                        update { repository.save(detail.copy(priority = priority)) }
+                                    }
                                     ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                                     if (uri != null) androidx.compose.material3.FilledTonalButton(onClick = {
@@ -333,8 +339,8 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                             }
                                         }
                                     }
-                                    if (detail.notes.isNotBlank()) Text(detail.notes)
-                                    if (detail.expenseId != null) Text("Despesa vinculada")
+                                    if (detail.notes.isNotBlank()) ReadingNote(detail.notes)
+                                    if (detail.expenseId != null) FormLabel("Despesa vinculada", br.com.contasalfa.app.ArcanumLineIcons.Check)
                                 }
                             }
                             else -> Unit
@@ -794,9 +800,17 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         ArcanumSheet(
             onDismissRequest = { if (!busy) reversalProductId = null },
             title = { Text("Estornar aquisição?") },
-            text = { Text(error ?: "Todos os produtos da aquisição voltam ao carrinho. Saídas à vista, parcelas e retiradas das metas serão revertidas juntas.") },
+            text = {
+                records.firstOrNull { it.id == id }?.let { product ->
+                    FormLabel(product.name, br.com.contasalfa.app.ArcanumLineIcons.Cart)
+                }
+                ReadingNote("Todos os produtos da aquisição voltam ao carrinho.", warning = true)
+                Text("Saídas à vista, parcelas e retiradas das metas serão revertidas juntas.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { ReadingNote(it, warning = true) }
+            },
             confirmButton = {
-                SheetButton(enabled = !busy, onClick = {
+                SheetButton(enabled = !busy, destructive = true, onClick = {
                     update({ reversalProductId = null }) { repository.reverseCheckoutForProduct(id) }
                 }) { Text("Estornar aquisição") }
             },
@@ -816,12 +830,11 @@ private fun ShoppingListControls(
 ) {
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val search: @Composable (Modifier) -> Unit = { width ->
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                modifier = Modifier.weight(1f),
+                modifier = width,
                 placeholder = { Text("Buscar", maxLines = 1, style=MaterialTheme.typography.bodyMedium) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -836,36 +849,57 @@ private fun ShoppingListControls(
                     }
                 } else null,
             )
-            IconButton(onClick = onFilters, modifier = Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp))) {
-                val tint = if (activeFilters > 0) shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary)
-                    else shoppingColor(0xFFECEEF2, MaterialTheme.colorScheme.onSurface)
-                androidx.compose.foundation.Canvas(Modifier.size(21.dp).semantics {
-                    contentDescription = if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)"
-                }) {
-                    repeat(3) { i ->
-                        val y = size.height * (.2f + .3f * i)
-                        drawLine(tint, androidx.compose.ui.geometry.Offset(0f, y),
-                            androidx.compose.ui.geometry.Offset(size.width, y), 1.5.dp.toPx())
-                        drawCircle(tint, 2.5.dp.toPx(), androidx.compose.ui.geometry.Offset(
-                            size.width * (if (i == 1) .3f else .7f), y))
+        }
+        val narrow = compactTextSpace()
+        if (narrow) search(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!narrow) search(Modifier.weight(1f))
+            val button = Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp))
+            if (narrow) {
+                FilledTonalButton(onClick = onFilters, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    val label = if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)"
+                    Text(label, Modifier.semantics { contentDescription = label }, style = MaterialTheme.typography.labelLarge)
+                }
+                FilledTonalButton(onClick = { onGrid(!grid) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    .testTag("shopping-view").semantics {
+                        toggleableState = androidx.compose.ui.state.ToggleableState(grid)
+                    }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    val label = if (grid) "Exibir lista" else "Exibir grade"
+                    Text(label, Modifier.semantics { contentDescription = label }, style = MaterialTheme.typography.labelLarge)
+                }
+            } else {
+                IconButton(onClick = onFilters, modifier = button) {
+                    val tint = if (activeFilters > 0) shoppingColor(0xFF78B7FF, MaterialTheme.colorScheme.primary)
+                        else shoppingColor(0xFFECEEF2, MaterialTheme.colorScheme.onSurface)
+                    androidx.compose.foundation.Canvas(Modifier.size(21.dp).semantics {
+                        contentDescription = if (activeFilters == 0) "Filtros" else "Filtros ($activeFilters)"
+                    }) {
+                        repeat(3) { i ->
+                            val y = size.height * (.2f + .3f * i)
+                            drawLine(tint, androidx.compose.ui.geometry.Offset(0f, y),
+                                androidx.compose.ui.geometry.Offset(size.width, y), 1.5.dp.toPx())
+                            drawCircle(tint, 2.5.dp.toPx(), androidx.compose.ui.geometry.Offset(
+                                size.width * (if (i == 1) .3f else .7f), y))
+                        }
                     }
                 }
-            }
-            val tintGrid=MaterialTheme.colorScheme.onSurfaceVariant
-            IconToggleButton(checked = grid, onCheckedChange = onGrid, modifier = Modifier.size(52.dp).background(
-                MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp)).testTag("shopping-view")) {
-                Row(Modifier.semantics {
-                    contentDescription = if (grid) "Exibir lista" else "Exibir grade"
-                }, verticalAlignment = Alignment.CenterVertically) {
-                    if(grid) Icon(br.com.contasalfa.app.ArcanumLineIcons.List,null,Modifier.size(21.dp))
-                    else androidx.compose.foundation.Canvas(Modifier.size(19.dp)) {
-                        val w=size.width*.42f
-                        repeat(4){i->drawRoundRect(tintGrid,Offset((i%2)*(size.width-w),(i/2)*(size.width-w)),
-                            androidx.compose.ui.geometry.Size(w,w),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))}
+                val tintGrid=MaterialTheme.colorScheme.onSurfaceVariant
+                IconToggleButton(checked = grid, onCheckedChange = onGrid, modifier = button.testTag("shopping-view")) {
+                    Row(Modifier.semantics {
+                        contentDescription = if (grid) "Exibir lista" else "Exibir grade"
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        if(grid) Icon(br.com.contasalfa.app.ArcanumLineIcons.List,null,Modifier.size(21.dp))
+                        else androidx.compose.foundation.Canvas(Modifier.size(19.dp)) {
+                            val w=size.width*.42f
+                            repeat(4){i->drawRoundRect(tintGrid,Offset((i%2)*(size.width-w),(i/2)*(size.width-w)),
+                                androidx.compose.ui.geometry.Size(w,w),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))}
+                        }
                     }
                 }
-            }
 
+            }
         }
     }
 }
@@ -931,13 +965,22 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
             }
             }
         }
-        if (!compact || showActions) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)){ShoppingPriority(entry.priority, enabled, onChange = onPriority)}
-            if (entry.status != ListStatus.BOUGHT) {
-                OutlinedButton(onClick = onSimulate, modifier=Modifier.weight(1f).heightIn(min=48.dp),enabled = enabled && entry.price != null,
-                    shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text("Simular compra", style = MaterialTheme.typography.labelSmall)
+        if (!compact || showActions) {
+            val simulate: @Composable (Modifier) -> Unit = { modifier ->
+                OutlinedButton(onClick = onSimulate, modifier = modifier.heightIn(min = 48.dp),
+                    enabled = enabled && entry.price != null, shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Simular compra", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            if (compactTextSpace() || entry.status == ListStatus.BOUGHT) {
+                ShoppingPriority(entry.priority, enabled, onChange = onPriority)
+                if (entry.status != ListStatus.BOUGHT) simulate(Modifier.fillMaxWidth())
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { ShoppingPriority(entry.priority, enabled, onChange = onPriority) }
+                    simulate(Modifier.weight(1f))
                 }
             }
         }
@@ -967,6 +1010,13 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         ArcanumSheet(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Excluir este item da lista?") },
+            text = {
+                item?.let { saved ->
+                    AmountLine(saved.name, saved.price?.let(::formatMoney) ?: "Sem preço", saved.status.label)
+                    if (name.trim() != saved.name || price != saved.price)
+                        ReadingNote("A exclusão usa o item salvo. Cancele para voltar à edição.", warning = true)
+                }
+            },
             confirmButton = { SheetButton(onClick = { confirmDelete = false; onDelete() }, destructive = true) { Text("Excluir") } },
             dismissButton = { ContextAction(onClick = { confirmDelete = false }) { Text("Cancelar") } },
         )
@@ -987,12 +1037,14 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         }
         DetailSwitch(details, !busy) { details = !details }
         if (details) {
+            FormLabel("Classificação e origem", br.com.contasalfa.app.ArcanumLineIcons.Cart)
             AlfaField(category, { category = it }, label = { Text("Categoria") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             AlfaField(platform, { platform = it }, label = { Text("Loja ou plataforma") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             AlfaField(link, { link = it }, label = { Text("Link da loja") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (link.isNotBlank() && webLink == null) ReadingNote("Use um endereço com http:// ou https:// para abrir a loja.", warning = true)
             if (webLink != null) androidx.compose.material3.FilledTonalButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webLink))) }
             }) { Text("Abrir link") }
@@ -1132,16 +1184,24 @@ private fun ShoppingSelectionSheet(
         }
         Text("STATUS", style = MaterialTheme.typography.labelSmall)
         val colors = MaterialTheme.colorScheme
-        Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(4.dp)) {
-            listOf("Todos", "Carrinho", "Lista", "Comprados").forEachIndexed { i, label ->
-                val active = !onlyActive && statuses[i] == status
-                Column(Modifier.testTag("shopping-status-$i").weight(if (i == 3) 1.24f else 1f)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(if (active) colors.surface else androidx.compose.ui.graphics.Color.Transparent)
-                    .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { onlyActive = false; status = statuses[i] }
-                    .padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Text(counts[i].toString(), fontSize = 10.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant)
+        val labels = listOf("Todos", "Carrinho", "Lista", "Comprados")
+        val columns = if (compactTextSpace()) 2 else 4
+        Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp)).padding(4.dp)) {
+            labels.indices.chunked(columns).forEach { line ->
+                Row(Modifier.fillMaxWidth()) {
+                    line.forEach { i ->
+                        val active = !onlyActive && statuses[i] == status
+                        Column(Modifier.testTag("shopping-status-$i").weight(if (columns == 4 && i == 3) 1.24f else 1f)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(if (active) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                            .selectable(active, role = androidx.compose.ui.semantics.Role.RadioButton) { onlyActive = false; status = statuses[i] }
+                            .heightIn(min = 48.dp).padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            val ink = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+                            Text(labels[i], style = MaterialTheme.typography.labelMedium, color = ink)
+                            Text(counts[i].toString(), style = MaterialTheme.typography.labelSmall, color = ink)
+                        }
+                    }
                 }
             }
         }
@@ -1185,13 +1245,10 @@ internal fun ShoppingThumbnail(bitmap: androidx.compose.ui.graphics.ImageBitmap?
 }
 
 @Composable
-private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, compact: Boolean = false, onChange: (ListPriority) -> Unit) {
+private fun ShoppingPriority(priority: ListPriority, enabled: Boolean, onChange: (ListPriority) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        if (compact) Surface(enabled = enabled, onClick = { expanded = true },
-            shape = AlfaTokens.Pill, color = MaterialTheme.colorScheme.surfaceVariant) {
-            Text(priority.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
-        } else OutlinedButton(enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(12.dp),contentPadding=PaddingValues(horizontal=6.dp),onClick={expanded=true}) {
+        OutlinedButton(enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(12.dp),contentPadding=PaddingValues(horizontal=6.dp),onClick={expanded=true}) {
             Text("Prioridade ${priority.label.lowercase()}",style=MaterialTheme.typography.labelSmall)
         }
         androidx.compose.material3.DropdownMenu(expanded, onDismissRequest = { expanded = false }) {

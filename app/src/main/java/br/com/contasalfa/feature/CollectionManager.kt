@@ -1,6 +1,11 @@
 package br.com.contasalfa.feature
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +33,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         FilterChip(selected == null, { select(null) }, { Text("Todas  $total", style = MaterialTheme.typography.labelMedium) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.surface))
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
         collections.sortedWith(compareByDescending<ShoppingCollection> { counts[it.id] ?: 0 }
             .thenBy { java.text.Normalizer.normalize(it.name.lowercase(), java.text.Normalizer.Form.NFD) }).forEach { group ->
             key(group.id) {
@@ -38,7 +43,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
                         if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(18.dp), group.tint?.let { Color(it) } ?: shoppingColor(if ("áudio" in group.name.lowercase()) 0xFFB49AFF else 0xFF78B7FF, MaterialTheme.colorScheme.primary))
                         group.icon?.let { CollectionSymbol(it, group.tint?.let { value -> Color(value) } ?: LocalContentColor.current) }
                         Text(group.name, maxLines = 1, style = MaterialTheme.typography.labelMedium,
-                            color = group.tint?.let { Color(it) } ?: LocalContentColor.current)
+                            color = LocalContentColor.current)
                         Text("${counts[group.id] ?: 0}", style = MaterialTheme.typography.labelSmall)
                     }
                 })
@@ -55,6 +60,7 @@ internal fun CollectionGallery(collections: List<ShoppingCollection>, counts: Ma
 internal fun CollectionManager(collections: List<ShoppingCollection>, links: List<CollectionProduct>,
     busy: Boolean, error: String?, close: () -> Unit, delete: (ShoppingCollection) -> Unit,
     create: (ShoppingCollection, () -> Unit) -> Unit, undoCreate: (ShoppingCollection, () -> Unit) -> Unit) {
+    val editor = remember { BringIntoViewRequester() }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var icon by rememberSaveable { mutableStateOf<String?>("tag") }
@@ -75,6 +81,12 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
         tint = collectionSwatches.first()
         hue = 211f
     }
+    LaunchedEffect(editing) {
+        if (editing != null) {
+            withFrameNanos { }
+            editor.bringIntoView()
+        }
+    }
     ArcanumSheet(onDismissRequest = { if (!busy) close() }, title = { Text("Gerenciar coleções") }, text = {
         if (collections.isEmpty()) ArcanumEmptyMessage("Nenhuma coleção", ArcanumLineIcons.Cart)
         val ordered = remember(collections) {
@@ -90,7 +102,7 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(color = accent.copy(alpha = .17f), shape = MaterialTheme.shapes.medium) {
-                            Box(Modifier.size(42.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Box(Modifier.size(36.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 if (group.icon.isNullOrBlank()) ReferenceItemGlyph(group.name, Modifier.size(21.dp), accent)
                                 else CollectionSymbol(group.icon.orEmpty(), accent)
                             }
@@ -101,11 +113,11 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                             Text(if (count == 1) "1 produto" else "$count produtos",
                                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                         }
-                        FilledTonalIconButton(modifier = Modifier.size(34.dp), onClick = { editing = group.id; name = group.name; icon = group.icon; setSwatch(group.tint) },
+                        FilledTonalIconButton(modifier = Modifier.size(48.dp), onClick = { editing = group.id; name = group.name; icon = group.icon; setSwatch(group.tint) },
                             enabled = !busy) {
                             Icon(ArcanumLineIcons.Edit, "Editar ${group.name}", Modifier.size(18.dp))
                         }
-                        FilledTonalIconButton(modifier = Modifier.size(34.dp), onClick = { removing = group.id }, enabled = !busy) {
+                        FilledTonalIconButton(modifier = Modifier.size(48.dp), onClick = { removing = group.id }, enabled = !busy) {
                             Icon(ArcanumLineIcons.Trash, "Excluir ${group.name}", Modifier.size(18.dp), tint = colors.error)
                         }
                     }
@@ -116,16 +128,28 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
         val accent = tint?.let { Color(it) } ?: colors.primary
         Surface(shape = RoundedCornerShape(16.dp), color = colors.surface) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (editing == null) "Nova coleção" else "Editar coleção", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth().bringIntoViewRequester(editor), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = accent.copy(alpha = .16f)) {
+                        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                            icon?.let { CollectionSymbol(it, accent) } ?: ReferenceItemGlyph(name, Modifier.size(22.dp), accent)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(if (editing == null) "Nova coleção" else "Editar coleção", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        Text(name.ifBlank { "Sem nome" }, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
                 OutlinedTextField(name, { name = it.take(80) }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Ex: Viagem, Cozinha...") }, enabled = !busy, singleLine = true,
+                    label = { Text("Nome da coleção") }, placeholder = { Text("Ex: Viagem, Cozinha...") }, enabled = !busy, singleLine = true,
                     shape = RoundedCornerShape(12.dp))
-                collectionArt.keys.chunked(6).forEach { group ->
+                val columns = if (compactTextSpace()) 4 else 5
+                collectionArt.keys.chunked(columns).forEach { group ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         group.forEach { key ->
                             val active = icon == key
                             Surface(onClick = { icon = key.takeUnless { active } }, enabled = !busy,
-                                modifier = Modifier.weight(1f).aspectRatio(1f), shape = RoundedCornerShape(11.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active }, shape = RoundedCornerShape(11.dp),
                                 color = if (active) accent.copy(alpha = .16f) else colors.surfaceVariant,
                                 border = if (active) androidx.compose.foundation.BorderStroke(1.dp, accent) else null) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -133,14 +157,27 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
                                 }
                             }
                         }
+                        repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    collectionSwatches.forEach { swatch ->
-                        Surface(onClick = { setSwatch(swatch.takeUnless { it == tint }) }, enabled = !busy,
-                            modifier = Modifier.size(29.dp), shape = CircleShape, color = Color(swatch),
-                            border = if (tint == swatch) androidx.compose.foundation.BorderStroke(2.dp, colors.onSurface) else null) {
-                            if (tint == swatch) Icon(ArcanumLineIcons.Check, "Selecionada", Modifier.padding(5.dp), tint = Color.Black)
+                FormLabel("Cor da coleção", ArcanumLineIcons.Sliders)
+                val swatchNames = listOf("Azul", "Verde", "Lilás", "Rosa", "Amarelo", "Laranja", "Turquesa", "Cinza")
+                collectionSwatches.indices.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { i ->
+                            val swatch = collectionSwatches[i]
+                            Surface(onClick = { setSwatch(swatch.takeUnless { it == tint }) }, enabled = !busy,
+                                modifier = Modifier.weight(1f).height(48.dp).semantics {
+                                    contentDescription = swatchNames[i]
+                                    selected = tint == swatch
+                                }, shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh,
+                                border = if (tint == swatch) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(27.dp).background(Color(swatch), CircleShape), contentAlignment = Alignment.Center) {
+                                        if (tint == swatch) Icon(ArcanumLineIcons.Check, null, Modifier.size(17.dp), tint = Color.Black)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -187,9 +224,12 @@ internal fun CollectionManager(collections: List<ShoppingCollection>, links: Lis
         error?.let { Text(it, color = colors.error) }
     })
     collections.firstOrNull { it.id == removing }?.let { group ->
-        AlertDialog(onDismissRequest = { removing = null }, title = { Text("Excluir ${group.name}?") },
-            text = { Text("Os produtos continuam na lista e nas outras coleções.") },
-            confirmButton = { ContextAction(enabled = !busy, onClick = { delete(group); removing = null }) { Text("Excluir coleção") } },
+        ArcanumSheet(onDismissRequest = { removing = null }, title = { Text("Excluir ${group.name}?") },
+            text = {
+                AmountLine("Produtos vinculados", links.count { it.collectionId == group.id }.toString())
+                ReadingNote("Os produtos continuam na lista e nas outras coleções.")
+            },
+            confirmButton = { SheetButton(enabled = !busy, destructive = true, onClick = { delete(group); if (editing == group.id) resetEditor(); removing = null }) { Text("Excluir coleção") } },
             dismissButton = { ContextAction(onClick = { removing = null }) { Text("Cancelar") } })
     }
 }

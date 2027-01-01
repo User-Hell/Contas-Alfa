@@ -355,6 +355,77 @@ class MovementJourneyTest {
         check(sandbox() == saved)
     }
 
+    @Test fun shoppingLayout() {
+        val shopping = app.shoppingRepository
+        var productId = 0L
+        enter("lists") {
+            productId = shopping.items.first().single { it.name == "Fone Referência Studio" }.id
+            val image = Bitmap.createBitmap(80, 60, Bitmap.Config.ARGB_8888)
+            image.eraseColor(android.graphics.Color.rgb(32, 120, 119))
+            val output = java.io.ByteArrayOutputStream()
+            check(image.compress(Bitmap.CompressFormat.JPEG, 85, output))
+            image.recycle()
+            shopping.setProductPhoto(productId, android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP))
+        }
+        val list = find(hasTestTag("shopping-list"))
+        val view = hasTestTag("shopping-view")
+        list.performScrollToNode(view)
+        find(view).assertIsOff().performClick()
+        find(view).assertIsOn().performClick()
+        find(view).assertIsOff()
+        capture("shop-tools")
+        find(hasContentDescription("Filtros")).assertIsDisplayed().performClick()
+        val bought = hasTestTag("shopping-status-3")
+        find(bought).performScrollTo().assertIsDisplayed().performClick()
+        find(bought).assertIsSelected()
+        capture("shop-status")
+        find(hasContentDescription("Fechar painel")).performClick()
+        val product = hasText("Fone Referência Studio")
+        list.performScrollToNode(product)
+        find(product).assertIsDisplayed().performClick()
+        find(hasText("Preço do produto")).performScrollTo().assertIsDisplayed()
+        capture("shop-detail")
+        find(hasContentDescription("Remover foto")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Remover foto do produto?")).assertIsDisplayed()
+        capture("shop-photo")
+        find(hasText("Cancelar") and hasClickAction()).performClick()
+        check(runBlocking { shopping.observeProductPhoto(productId).first() } != null)
+        tap("Editar")
+        find(hasText("Mais detalhes")).performScrollTo().performClick()
+        find(hasText("Link da loja") and hasSetTextAction()).performScrollTo().performTextReplacement("sem protocolo")
+        find(hasText("Use um endereço", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("shop-url")
+        tap("Excluir item")
+        find(hasText("Excluir este item da lista?")).assertIsDisplayed()
+        capture("shop-delete")
+        find(hasText("Cancelar") and hasClickAction()).performClick()
+        find(hasText("Editar item")).assertIsDisplayed()
+    }
+
+    @Test fun collectionLayout() {
+        enter("lists")
+        val manage = hasContentDescription("Gerenciar coleções")
+        find(hasTestTag("shopping-list")).performScrollToNode(manage)
+        find(manage).assertIsDisplayed().performClick()
+        val edit = hasContentDescription("Editar Áudio")
+        find(edit).performScrollTo().assertIsDisplayed()
+        capture("collection-actions")
+        find(edit).performClick()
+        find(hasText("Editar coleção")).assertIsDisplayed()
+        capture("collection-edit")
+        find(hasContentDescription("Rosa")).performScrollTo().performClick()
+        find(hasContentDescription("Rosa")).assertIsSelected()
+        capture("collection-color")
+        tap("Cancelar")
+        find(hasText("Nova coleção")).performScrollTo().assertIsDisplayed()
+        capture("collection-new")
+        find(hasContentDescription("Excluir Áudio")).performScrollTo().performClick()
+        find(hasText("Produtos vinculados")).assertIsDisplayed()
+        capture("collection-delete")
+        find(hasText("Cancelar") and hasClickAction()).performClick()
+        find(edit).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun diagnostics() {
         enter("monthly-diagnostics")
         fun preferences() = runBlocking { app.preferencesRepository.insightSensitivity.first() }
