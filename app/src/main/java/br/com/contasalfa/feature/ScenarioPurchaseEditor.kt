@@ -91,7 +91,7 @@ internal fun ScenarioPurchaseEditor(
         PurchaseHypothesisField("Data da aquisição (AAAA-MM-DD)", date, !busy) { date = it }
         PurchaseHypothesisField("Custo da compra", price, !busy) { price = it }
         if (fields.isNotEmpty()) PurchaseHypothesisField("À vista", cash, !busy) { cash = it }
-        else Text("Pagamento à vista")
+        else if (availableCards.isNotEmpty()) ReadingNote("Pagamento à vista. Adicione um cartão para dividir a compra.")
         fields.chunked(4).forEachIndexed { index, row ->
             val offset = index * 4
             androidx.compose.material3.HorizontalDivider()
@@ -101,8 +101,16 @@ internal fun ScenarioPurchaseEditor(
             }
             if (offset + 4 < fields.size) {
                 PurchaseHypothesisField("Principal", row[3], !busy) { editField(offset + 3, it) }
-            } else Text("Principal restante")
+            } else {
+                val remaining = candidate?.first?.let { it.priceCents - it.cashCents -
+                    it.cards.dropLast(1).sumOf { card -> card.principalCents ?: 0L } }
+                AmountLine("Saldo para este cartão", remaining?.let(::formatMoney) ?: "A calcular", "Antes dos juros")
+            }
             PurchaseHypothesisField("Parcelas", row[1], !busy) { editField(offset + 1, it) }
+            AlfaSegments(listOf("1×", "3×", "6×", "12×"),
+                listOf("1", "3", "6", "12").indexOf(row[1]), enabled = !busy) {
+                editField(offset + 1, listOf("1", "3", "6", "12")[it])
+            }
             PurchaseHypothesisField("Juros totais (%)", row[2], !busy) { editField(offset + 2, it) }
             ContextAction(enabled = !busy, onClick = {
                 fields = ArrayList(fields).apply { subList(offset, offset + 4).clear() }
@@ -116,7 +124,9 @@ internal fun ScenarioPurchaseEditor(
             val (purchase, quote) = candidate
             val schedule = purchase.schedule()
             MovementPanel("Custo com juros", br.com.contasalfa.app.ArcanumLineIcons.Cart,
-                listOf("À vista" to formatMoney(purchase.cashCents), "Pagamentos" to schedule.size.toString()),
+                listOf("Compra" to formatMoney(purchase.priceCents),
+                    "Juros" to formatMoney(quote.totalCents - purchase.priceCents),
+                    "À vista" to formatMoney(purchase.cashCents), "Pagamentos" to schedule.size.toString()),
                 "Total" to formatMoney(quote.totalCents))
             schedule.forEach { payment ->
                 OverviewLine(payment.cardName ?: "À vista", payment.due.format(transactionDateFormat), formatMoney(payment.cents))

@@ -69,15 +69,19 @@ internal fun ScenarioSourceEditor(
                 choices.forEach { source ->
                     DropdownMenuItem(text = {
                         androidx.compose.foundation.layout.Column {
+                            Text(formatMoney(source.cents), color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
                             Text(source.title, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
                             Text("${source.type.label} · ${monthLabel(source.month)}",
                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                         }
                     }, onClick = {
-                        selectedId = source.id
-                        recurring = false
-                        end = ""
-                        amount = formatBalance(source.cents)
+                        if (selectedId != source.id) {
+                            selectedId = source.id
+                            recurring = false
+                            end = ""
+                            amount = formatBalance(source.cents)
+                        }
                         expanded = false
                     })
                 }
@@ -85,6 +89,11 @@ internal fun ScenarioSourceEditor(
         }
         if (choices.isEmpty()) ArcanumEmptyMessage("Nenhuma previsão disponível nesta referência.")
         selected?.let {
+            if (amount != formatBalance(it.cents)) {
+                ContextAction(enabled = !busy, onClick = { amount = formatBalance(it.cents) }) {
+                    Text("Usar valor da referência")
+                }
+            }
             AmountLine("Valor na referência", formatMoney(it.cents), strong = true)
             if (it.minimumCents > 0) AmountLine("Mínimo nesta ocorrência", formatMoney(it.minimumCents))
             if (it.maximumCents < MAX_AMOUNT_CENTS) AmountLine("Teto na referência", formatMoney(it.maximumCents))

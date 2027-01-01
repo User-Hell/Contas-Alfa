@@ -11,7 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.com.contasalfa.ContasAlfaApplication
 import br.com.contasalfa.MainActivity
 import br.com.contasalfa.app.ContasAlfaApp
-import br.com.contasalfa.finance.formatMoney
+import br.com.contasalfa.finance.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -241,11 +241,41 @@ class MovementJourneyTest {
         capture("hypothesis-receipt")
         action("Concluir").performClick()
         check(current().changes.single().deltaCents == -12000L)
+        val course = hasText("Curso") and isToggleable()
+        find(course).performScrollTo().assertIsDisplayed().assertIsOn().performClick()
+        ui.waitUntil(12000) { !current().changes.single().enabled }
+        find(course and isEnabled()).performScrollTo().assertIsOff()
+        capture("hypothesis-off")
+        tap("Editar")
+        find(hasText("A hipótese continuará", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("hypothesis-paused-edit")
+        find(hasText("Valor") and hasSetTextAction()).performScrollTo().performTextReplacement("145")
+        find(hasText("Variação pontual")).performScrollTo().assertIsDisplayed()
+        capture("hypothesis-edited")
+        tap("Salvar hipótese")
+        ui.waitUntil(12000) { current().changes.single().deltaCents == -14500L }
+        check(!current().changes.single().enabled)
+        find(course and isEnabled()).performScrollTo().assertIsOff().performClick()
+        ui.waitUntil(12000) { current().changes.single().enabled }
+        find(course and isEnabled()).assertIsOn()
         tap("Remover")
         find(hasText("Remover hipótese?")).assertIsDisplayed()
         capture("hypothesis-removal")
         find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
         check(current().changes.single().description == "Curso")
+        tap("Simular aquisição")
+        find(hasText("Custo da compra") and hasSetTextAction()).performScrollTo().performTextReplacement("300")
+        tap("Adicionar cartão")
+        tap("3×")
+        find(hasText("Saldo para este cartão")).performScrollTo().assertIsDisplayed()
+        capture("purchase-split")
+        find(hasText("Custo com juros")).performScrollTo().assertIsDisplayed()
+        capture("purchase-quote")
+        tap("Salvar aquisição simulada")
+        ui.waitUntil(12000) { current().changes.size == 2 }
+        val purchase = checkNotNull(current().changes.last().purchase)
+        check(purchase.cards.single().count == 3 && purchase.quote().totalCents == 30000L)
+        check(ledger() == financial)
         tap("Renomear cenário")
         val name = hasText("Nome do cenário") and hasSetTextAction()
         find(name).performTextReplacement("")
@@ -260,6 +290,69 @@ class MovementJourneyTest {
         find(hasText("Excluir") and hasClickAction()).assertIsDisplayed().performClick()
         ui.waitUntil(12000) { scenarios() == original }
         check(ledger() == financial)
+    }
+
+    private val billMonth = VisualScene.december.plusMonths(1)
+    private fun openSandbox() {
+        val start = VisualScene.december
+        val ref = ScenarioReference(start.atDay(1).toEpochDay(),
+            (0L..5L).associate { start.plusMonths(it) to 100000L },
+            cardBills = listOf(ScenarioBill("demo", "Fatura laboratório", billMonth.atDay(5), 35000,
+                listOf(ScenarioBillPart("part", "Óculos", 9000)))),
+            officialSources = listOf(ScenarioOfficialSource("freela", "Tradução", ScenarioSourceType.INCOME,
+                start, start.atDay(21), 40000)))
+        enter("general-simulator") {
+            app.scenarioStore.save(FinancialScenario("visual-scenario", "Teste isolado", ref))
+        }
+        tap("Abrir")
+    }
+
+    private fun sandbox() = runBlocking { app.scenarioStore.scenarios.first().single() }
+
+    @Test fun simulatedBill() {
+        openSandbox()
+        tap("Simular antecipação de fatura")
+        tap("Fatura laboratório")
+        find(hasText("Óculos", substring = true) and hasClickAction()).performScrollTo().performClick()
+        tap("Fatura laboratório")
+        find(hasText("7 d antes", substring = true) and hasClickAction()).performScrollTo().performClick()
+        find(hasText("Desembolso antecipado")).performScrollTo().assertIsDisplayed()
+        capture("advance-cross")
+        tap("Salvar antecipação")
+        ui.waitUntil(12000) { sandbox().changes.singleOrNull()?.advance?.cents == 9000L }
+        val saved = sandbox()
+        check(saved.changes.single().advance?.date == billMonth.atDay(5).minusDays(7))
+        tap("Editar")
+        find(hasText("1 d antes", substring = true) and hasClickAction()).performScrollTo().performClick()
+        find(hasText("Pagamento simulado")).performScrollTo().assertIsDisplayed()
+        capture("advance-same")
+        tap("Cancelar")
+        find(hasText("Editar") and isEnabled()).assertExists()
+        check(sandbox() == saved)
+    }
+
+    @Test fun simulatedSource() {
+        openSandbox()
+        tap("Ajustar fonte oficial")
+        tap("Escolher previsão da referência")
+        find(hasText("Tradução") and hasClickAction()).assertIsDisplayed().performClick()
+        val field = hasText("Novo valor em aberto") and hasSetTextAction()
+        find(field).performScrollTo().performTextReplacement("250")
+        find(hasText("Tradução ·", substring = true) and hasClickAction()).performScrollTo().performClick()
+        find(hasText("Tradução") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Impacto na margem")).performScrollTo().assertIsDisplayed()
+        capture("source-impact")
+        tap("Salvar hipótese")
+        ui.waitUntil(12000) { sandbox().changes.singleOrNull()?.officialChange?.remainingCents == 25000L }
+        val saved = sandbox()
+        check(saved.changes.single().officialChange?.impactCents == -15000L)
+        tap("Editar")
+        tap("Usar valor da referência")
+        find(hasText("Valor salvo na hipótese")).performScrollTo().assertIsDisplayed()
+        capture("source-revert")
+        tap("Cancelar")
+        find(hasText("Editar") and isEnabled()).assertExists()
+        check(sandbox() == saved)
     }
 
     @Test fun diagnostics() {
@@ -335,6 +428,16 @@ class MovementJourneyTest {
         find(hasText("Concluir") and hasClickAction()).assertIsDisplayed()
         ui.onNode(option).assertDoesNotExist()
         check(initial == stored())
+        find(hasText("Concluir") and hasClickAction()).assertIsDisplayed().performClick()
+        val source = runBlocking { app.database.planningDao().monthLimits(VisualScene.december.toString()) }
+        check(source.size == 4)
+        find(hasText("Reaproveitar limites de", substring = true) and hasClickAction())
+            .performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Copiar (4)") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(12000) { stored().size == source.size }
+        check(stored().toSet() == source.map { it.copy(month = month.toString()) }.toSet())
+        find(hasContentDescription("Opções de Alimentação")).performScrollTo().assertIsDisplayed()
+        capture("copy-persisted")
     }
 
     @Test fun analysisModules() {

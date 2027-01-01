@@ -57,8 +57,10 @@ internal fun ScenarioAdvanceEditor(
                 shape = MaterialTheme.shapes.medium,
                 border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null) {
                 Row(Modifier.fillMaxWidth().selectable(active, enabled = !busy, role = Role.RadioButton) {
-                    selected = item.id
-                    partId = null
+                    if (!active) {
+                        selected = item.id
+                        partId = null
+                    }
                 }.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RadioButton(active, onClick = null, enabled = !busy)
@@ -80,6 +82,17 @@ internal fun ScenarioAdvanceEditor(
                         enabled = !busy && existing.none { it.partId == null || it.partId == part.id })
                 }
             }
+            FormLabel("Data simulada", br.com.contasalfa.app.ArcanumLineIcons.Calendar)
+            val suggested = listOf(1L, 7L, 14L).map { bill.due.minusDays(it) }
+                .filter { reference.competence(it) in reference.margins }
+            if (suggested.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth()) {
+                    suggested.forEach { day ->
+                        FilterChip(day == date, { dateText = day.toString() },
+                            { Text("${day.format(transactionDateFormat)} · ${bill.due.toEpochDay() - day.toEpochDay()} d antes") }, Modifier.fillMaxWidth(), enabled = !busy)
+                    }
+                }
+            }
             OutlinedTextField(dateText, { dateText = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text("Pagar em (AAAA-MM-DD)") },
                 isError = dateText.isNotBlank() && (date == null || date >= bill.due))
@@ -94,6 +107,7 @@ internal fun ScenarioAdvanceEditor(
                 ReadingNote(reason, warning = dateText.isNotBlank())
             }
             else if (reference.competence(move.date) == reference.competence(bill.due)) {
+                AmountLine("Pagamento simulado", formatMoney(move.cents), move.date.format(transactionDateFormat), strong = true)
                 ReadingNote("A data muda dentro da mesma competência. A margem mensal permanece igual.")
             } else {
                 OverviewLine("Desembolso antecipado", monthLabel(reference.competence(move.date)), formatMoney(move.cents))

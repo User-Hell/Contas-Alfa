@@ -117,7 +117,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             SectionCard {
                 SectionLabel("Cenários salvos neste aparelho",scenarios.size)
 
-                if (currentReference == null) Text("A referência financeira está indisponível no momento.")
+                if (currentReference == null) ReadingNote("Para criar um cenário, é preciso ter uma referência financeira disponível.")
                 SheetButton(enabled = !busy && currentReference != null, onClick = { creating = true }) {
                     Text("Criar cenário")
                 }
@@ -392,7 +392,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             val purchaseEditing = purchaseIndex
             val advanceEditing = advanceIndex
             val sourceEditing = sourceIndex
-            if (editorOpen) Text("Editar hipótese do cenário",
+            if (editorOpen) Text(active.name,
                 modifier = Modifier.bringIntoViewRequester(editTarget), style = MaterialTheme.typography.titleSmall)
             if (sourceEditing != null) {
                 val old = active.changes.getOrNull(sourceEditing)
@@ -526,6 +526,10 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 SectionCard {
                     Text(if (editing == null) "Nova hipótese" else "Editar hipótese",
                         style = MaterialTheme.typography.titleMedium)
+                    editing?.let {
+                        AmountLine("Valor salvo", formatMoney(it.deltaCents), monthLabel(it.month))
+                        if (!it.enabled) ReadingNote("A hipótese continuará desativada após salvar. Ative na lista para aplicar o efeito.")
+                    }
                     FormLabel("Frequência", ArcanumLineIcons.Repeat)
                     AlfaSegments(listOf("Pontual", "Mensal"), if (recurring) 1 else 0, enabled = !busy) { recurring = it == 1 }
                     OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(),
@@ -552,6 +556,12 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                             isError = invalidEnd,
                             supportingText = { Text(if (invalidEnd) "Informe um mês a partir do início."
                                 else "Deixe vazio para repetir sem data final.") })
+                    }
+                    if (cents != null && start != null && !invalidStart && !invalidEnd) {
+                        AmountLine(if (recurring) "Variação por mês" else "Variação pontual",
+                            formatMoney(if (expense) -cents else cents),
+                            if (!recurring) monthLabel(start) else monthLabel(start) + " até " +
+                                (last?.let { monthLabel(it) } ?: "o fim da projeção"), strong = true)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SheetButton(enabled = !busy && cents != null && !invalidStart && !invalidEnd, onClick = {
