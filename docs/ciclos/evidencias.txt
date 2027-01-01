@@ -535,3 +535,10 @@ emergency-reserve/p01|2|implementada|Pausar exigia digitar zero e distinguir de 
 emergency-reserve/p01|2|verificada|Pausar exigia digitar zero e distinguir de vazio|Escolha entre habitual e pausa com projeção do plano e valor posterior|6b70855|53132497772 reserve-pause mostrou Pausar selecionado, planejamento de 400 e zero temporário. Conferida gravação isolada.
 emergency-reserve/p02|2|implementada|Sem retorno rápido ao valor vigente durante edição|Restaurar o habitual localmente e explicar prevalência do temporário|6b70855|
 emergency-reserve/p02|2|verificada|Sem retorno rápido ao valor vigente durante edição|Restaurar o habitual localmente e explicar prevalência do temporário|6b70855|53132497772 reserveSettings restaurou de 500 para 400 antes de salvar e conferiu o valor persistido.
+financial-goals|3|implementada|Ações de detalhe e aporte disputavam uma linha estreita|Empilhar em largura reduzida e distinguir consulta contornada de ação tonal|bac92ca|
+financial-goals/03|2|implementada|Excesso de aporte só apontava erro global|Localizar excesso em cada meta, aplicar a capacidade com um toque e projetar saldo individual|bac92ca|
+emergency-reserve/03|1|implementada|Retorno duplicado e fontes de custo espalhadas|Unificar navegação e resumo, separar fontes e exibir validação local em linhas verticais|bac92ca|
+fixed-center|3|implementada|Criar receita exigia mudar o filtro do extrato de compromissos|Ações explícitas de entrada e saída mesmo na lista vazia ou com atalhos ocultos|bac92ca|
+fixed-center/01/e03|2|implementada|Calendário repetia quantia e nome abaixo da área visível|Mostrar apenas data efetiva da conta no rodapé da grade|bac92ca|
+fixed-center/05/e03|2|implementada|Data da entrada dividia espaço com outro painel de valor|Reduzir seleção do dia a uma linha com a data de recebimento|bac92ca|
+fixed-subscriptions/01/e04|2|implementada|Vencimento do serviço exigia percorrer painel adicional|Combinar periodicidade e data em uma só linha depois da grade|bac92ca|

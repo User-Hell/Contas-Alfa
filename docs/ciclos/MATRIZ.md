@@ -7,8 +7,8 @@
 |chart-preview|Gráficos|0/15|0/15|1|
 |edit-monthly-plan|Ajustar plano|1/15|1/15|2|
 |emergency-reserve|Reserva|1/15|1/15|2|
-|financial-goals|Metas|2/15|2/15|3|
-|fixed-center|Fixos|2/15|2/15|3|
+|financial-goals|Metas|3/15|2/15|3|
+|fixed-center|Fixos|3/15|2/15|3|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
 |fixed-subscriptions|Assinaturas|1/15|1/15|2|
 |general-simulator|Simulador|1/15|1/15|2|
@@ -61,12 +61,12 @@
 |lists/07|Condição de pagamento|1/15|1/15|2|
 |financial-goals/01|Nova meta · Nome|1/15|1/15|2|
 |financial-goals/02|Editar meta|1/15|1/15|2|
-|financial-goals/03|Distribuir dinheiro|1/15|1/15|2|
+|financial-goals/03|Distribuir dinheiro|2/15|1/15|2|
 |financial-goals/04|Movimentar meta · Ação|1/15|1/15|2|
 |financial-goals/05|Histórico de metas|2/15|2/15|3|
 |emergency-reserve/01|Criar reserva|1/15|0/15|1|
 |emergency-reserve/02|Objetivo de proteção|1/15|1/15|2|
-|emergency-reserve/03|Custos essenciais|0/15|0/15|1|
+|emergency-reserve/03|Custos essenciais|1/15|0/15|1|
 |emergency-reserve/04|Plano de recomposição|2/15|2/15|3|
 |emergency-reserve/05|Movimentações da reserva|2/15|2/15|3|
 |emergency-reserve/06|Movimentar reserva · Ação|2/15|2/15|3|
@@ -162,18 +162,18 @@
 |planning-limits/01/e04|Novo limite · Revisão|1/15|1/15|2|
 |planning-limits/01/e05|Novo limite · Confirmação de sucesso|1/15|1/15|2|
 |fixed-center/01/e02|Nova conta fixa · Valor|1/15|1/15|2|
-|fixed-center/01/e03|Nova conta fixa · Vencimento|1/15|1/15|2|
+|fixed-center/01/e03|Nova conta fixa · Vencimento|2/15|1/15|2|
 |fixed-center/01/e04|Nova conta fixa · Lembrete|1/15|1/15|2|
 |fixed-center/01/e05|Nova conta fixa · Revisão|1/15|1/15|2|
 |fixed-center/01/e06|Nova conta fixa · Confirmação de sucesso|2/15|2/15|3|
 |fixed-center/05/e02|Receita recorrente · Valor|1/15|1/15|2|
-|fixed-center/05/e03|Receita recorrente · Dia|1/15|1/15|2|
+|fixed-center/05/e03|Receita recorrente · Dia|2/15|1/15|2|
 |fixed-center/05/e04|Receita recorrente · Frequência|1/15|1/15|2|
 |fixed-center/05/e05|Receita recorrente · Revisão|1/15|1/15|2|
 |fixed-center/05/e06|Receita recorrente · Confirmação de sucesso|2/15|2/15|3|
 |fixed-subscriptions/01/e02|Nova assinatura · Valor|1/15|1/15|2|
 |fixed-subscriptions/01/e03|Nova assinatura · Cobrança|1/15|1/15|2|
-|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|1/15|1/15|2|
+|fixed-subscriptions/01/e04|Nova assinatura · Vencimento|2/15|1/15|2|
 |fixed-subscriptions/01/e05|Nova assinatura · Pagamento|1/15|1/15|2|
 |fixed-subscriptions/01/e06|Nova assinatura · Revisão|1/15|1/15|2|
 |fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|2/15|2/15|3|
