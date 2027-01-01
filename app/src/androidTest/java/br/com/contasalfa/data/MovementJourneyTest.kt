@@ -988,6 +988,62 @@ class MovementJourneyTest {
         capture("history-year")
     }
 
+    @Test fun chartFamilies() {
+        enter("chart-preview")
+        tap("Em aberto")
+        find(hasText("Em aberto") and isSelected()).assertIsDisplayed()
+        capture("chart-cascade")
+        tap("Linhas")
+        find(hasText("Saldo acumulado por dia")).performScrollTo().assertIsDisplayed()
+        capture("chart-line")
+        tap("Colunas")
+        find(hasText("Gastos por categoria")).performScrollTo().assertIsDisplayed()
+        capture("chart-columns")
+        tap("Anéis")
+        val item = "Transporte · ${formatMoney(14000L)}"
+        tap(item)
+        find(hasText(item) and isSelected()).assertIsSelected()
+        find(hasText("Participação nos gastos")).performScrollTo().assertIsDisplayed()
+        capture("chart-ring")
+        tap("Divergentes")
+        find(hasText("A pagar na competência")).performScrollTo().assertIsDisplayed()
+        capture("chart-diverging")
+        tap("Mapa de calor")
+        val day = hasContentDescription("Dia 14, ${formatMoney(-14000L)}") and hasClickAction()
+        find(day).performScrollTo().assertIsDisplayed().performClick()
+        find(day).assertIsSelected()
+        find(hasText("Dia 14")).performScrollTo().assertIsDisplayed()
+        capture("chart-heat")
+    }
+
+    @Test fun categoryIdentity() {
+        enter("registration-category")
+        fun categories() = runBlocking { app.preferencesRepository.limitPresentation.first() }
+        val before = categories()
+        amount("Sem categoria")
+        action("Continuar").assertIsNotEnabled()
+        find(form and hasText("Escolha um nome diferente de Sem categoria.")).performScrollTo().assertIsDisplayed()
+        capture("identity-invalid")
+        amount("Mobilidade urbana")
+        action("Continuar").performClick()
+        find(form and hasText("Categoria em edição")).performScrollTo().assertIsDisplayed()
+        capture("identity-symbol")
+        find(form and hasText("Transporte") and hasClickAction()).performScrollTo().performClick()
+        find(form and hasContentDescription("Verde")).performScrollTo().assertIsDisplayed().performClick()
+        find(form and hasText("Transporte · Verde")).performScrollTo().assertIsDisplayed()
+        capture("identity-color")
+        action("Continuar").performClick()
+        find(form and hasText("Identidade da categoria")).performScrollTo().assertIsDisplayed()
+        capture("identity-review")
+        action("Salvar").performClick()
+        find(form and hasText("Categoria cadastrada")).performScrollTo().assertIsDisplayed()
+        capture("identity-receipt")
+        check(categories().values.single { it.categoryName == "Mobilidade urbana" } ==
+            LimitPresentation(0x79C9AD, null, "Mobilidade urbana", LimitIcon.TRANSPORT))
+        action("Desfazer").performClick()
+        ui.waitUntil(8000) { categories() == before }
+    }
+
     @Test fun reserveCreation() {
         enter("emergency-reserve", includeReserve = false)
         tap("Configurar reserva")

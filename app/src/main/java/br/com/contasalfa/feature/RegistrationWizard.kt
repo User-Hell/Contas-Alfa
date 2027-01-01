@@ -77,6 +77,7 @@ internal data class RegistrationStep(
     val canAdvance: Boolean = true,
     val shortChoices: Boolean = false,
     val invalidMessage: String? = null,
+    val showInvalidWhileTyping: Boolean = false,
     val placeholder: String? = null,
     val textLines: Int = 1,
     val keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
@@ -326,7 +327,7 @@ internal fun RegistrationWizard(
                                             },
                                         )
                                         if (step.invalidMessage != null && values[index].isNotBlank() &&
-                                            (!focused || values[index].length >= step.length) && !step.answered(values[index])) {
+                                            (step.showInvalidWhileTyping || !focused || values[index].length >= step.length) && !step.answered(values[index])) {
                                             Text(step.invalidMessage, Modifier.padding(top = 6.dp).semantics {
                                                 liveRegion = LiveRegionMode.Polite
                                             }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
