@@ -11,7 +11,7 @@
 |fixed-center|Fixos|2/15|2/15|3|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
 |fixed-subscriptions|Assinaturas|1/15|1/15|2|
-|general-simulator|Simulador|0/15|0/15|1|
+|general-simulator|Simulador|1/15|0/15|1|
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
@@ -79,10 +79,10 @@
 |fixed-center/03|Observação e aparência|1/15|0/15|1|
 |fixed-center/04|Realização e estorno|1/15|0/15|1|
 |fixed-center/05|Receita recorrente · Nome|0/15|0/15|1|
-|general-simulator/01|Novo cenário · Nome|0/15|0/15|1|
-|general-simulator/02|Detalhe do cenário|0/15|0/15|1|
-|general-simulator/03|Nova hipótese · Nome|0/15|0/15|1|
-|general-simulator/04|Editar hipótese|0/15|0/15|1|
+|general-simulator/01|Novo cenário · Nome|1/15|0/15|1|
+|general-simulator/02|Detalhe do cenário|1/15|0/15|1|
+|general-simulator/03|Nova hipótese · Nome|1/15|0/15|1|
+|general-simulator/04|Editar hipótese|1/15|0/15|1|
 |general-simulator/05|Compra simulada|1/15|0/15|1|
 |general-simulator/06|Antecipação simulada|1/15|0/15|1|
 |general-simulator/07|Fonte de renda simulada|1/15|0/15|1|
@@ -177,14 +177,14 @@
 |fixed-subscriptions/01/e05|Nova assinatura · Pagamento|0/15|0/15|1|
 |fixed-subscriptions/01/e06|Nova assinatura · Revisão|0/15|0/15|1|
 |fixed-subscriptions/01/e07|Nova assinatura · Confirmação de sucesso|0/15|0/15|1|
-|general-simulator/01/e02|Novo cenário · Horizonte|0/15|0/15|1|
-|general-simulator/01/e03|Novo cenário · Revisão|0/15|0/15|1|
-|general-simulator/01/e04|Novo cenário · Confirmação de sucesso|0/15|0/15|1|
-|general-simulator/03/e02|Nova hipótese · Tipo|0/15|0/15|1|
-|general-simulator/03/e03|Nova hipótese · Valor|0/15|0/15|1|
-|general-simulator/03/e04|Nova hipótese · Quando|0/15|0/15|1|
-|general-simulator/03/e05|Nova hipótese · Revisão|0/15|0/15|1|
-|general-simulator/03/e06|Nova hipótese · Confirmação de sucesso|0/15|0/15|1|
+|general-simulator/01/e02|Novo cenário · Horizonte|1/15|0/15|1|
+|general-simulator/01/e03|Novo cenário · Revisão|1/15|0/15|1|
+|general-simulator/01/e04|Novo cenário · Confirmação de sucesso|1/15|0/15|1|
+|general-simulator/03/e02|Nova hipótese · Tipo|1/15|0/15|1|
+|general-simulator/03/e03|Nova hipótese · Valor|1/15|0/15|1|
+|general-simulator/03/e04|Nova hipótese · Quando|1/15|0/15|1|
+|general-simulator/03/e05|Nova hipótese · Revisão|1/15|0/15|1|
+|general-simulator/03/e06|Nova hipótese · Confirmação de sucesso|1/15|0/15|1|
 |registration-category/e02|Nova categoria · Ícone|0/15|0/15|1|
 |registration-category/e03|Nova categoria · Cor|0/15|0/15|1|
 |registration-category/e04|Nova categoria · Revisão|0/15|0/15|1|
@@ -255,12 +255,12 @@
 |planning-limits/p02|Remover limite|1/15|1/15|2|
 |planning-limits/p03|Revisar sugestão|1/15|0/15|1|
 |monthly-diagnostics/p01|Sensibilidade|1/15|0/15|1|
-|general-simulator/p01|Renomear cenário|0/15|0/15|1|
-|general-simulator/p02|Excluir cenário|0/15|0/15|1|
-|general-simulator/p03|Remover hipótese|0/15|0/15|1|
-|general-simulator/p04|Editar compra simulada|0/15|0/15|1|
-|general-simulator/p05|Editar antecipação|0/15|0/15|1|
-|general-simulator/p06|Editar fonte|0/15|0/15|1|
+|general-simulator/p01|Renomear cenário|1/15|0/15|1|
+|general-simulator/p02|Excluir cenário|1/15|0/15|1|
+|general-simulator/p03|Remover hipótese|1/15|0/15|1|
+|general-simulator/p04|Editar compra simulada|1/15|0/15|1|
+|general-simulator/p05|Editar antecipação|1/15|0/15|1|
+|general-simulator/p06|Editar fonte|1/15|0/15|1|
 |settings/p01|Agenda da Home|2/15|2/15|3|
 |settings/p02|Estilo dos ícones|2/15|2/15|3|
 |settings/p03|Mês financeiro|1/15|1/15|2|
