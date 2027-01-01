@@ -216,7 +216,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             }
             SectionCard {
                 PanelTitle("Hipóteses do cenário",br.com.contasalfa.app.ArcanumLineIcons.List) {
-                    androidx.compose.material3.FilledTonalButton(enabled = !busy && !editorOpen, onClick = { addingHypothesis = true }) {
+                    androidx.compose.material3.FilledTonalButton(enabled = !busy && !editorOpen && months.isNotEmpty(), onClick = { addingHypothesis = true }) {
                         Text("+ Nova hipótese")
                     }
                 }
@@ -231,6 +231,11 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                                 item.officialChange?.conflictsWith(other.officialChange) == true
                         }
                     if (index > 0) HorizontalDivider()
+                    val period = when (item.lastMonth) {
+                        item.month -> monthLabel(item.month)
+                        null -> "Desde ${monthLabel(item.month)}"
+                        else -> "${monthLabel(item.month)} a ${monthLabel(item.lastMonth)}"
+                    }
                     val available = !busy && !editorOpen && (item.enabled || !collides)
                     Row(Modifier.fillMaxWidth().toggleable(item.enabled, enabled = available, role = Role.Checkbox) { enabled ->
                         val changes = active.changes.mapIndexed { i, change ->
@@ -240,10 +245,52 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }.heightIn(min = 56.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(item.description, style = MaterialTheme.typography.titleSmall)
+                            Text(period, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                            Text(formatMoney(item.presentedAmount()), style = MaterialTheme.typography.titleSmall)
                             Text(hypothesisStatuses[index].label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         }
                         androidx.compose.material3.Checkbox(checked = item.enabled, enabled = available, onCheckedChange = null)
                     }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(enabled = !busy && !editorOpen, onClick = {
+                            if (item.officialChange != null) {
+                                resetHypothesis()
+                                sourceIndex = index
+                                return@OutlinedButton
+                            }
+                            if (item.advance != null) {
+                                resetHypothesis()
+                                advanceIndex = index
+                                return@OutlinedButton
+                            }
+                            if (item.purchase != null) {
+                                resetHypothesis()
+                                purchaseIndex = index
+                                return@OutlinedButton
+                            }
+                            editingIndex = index
+                            startMonth = item.month.toString()
+                            recurring = item.lastMonth != item.month
+                            endMonth = if (recurring) item.lastMonth?.toString().orEmpty() else ""
+                            description = item.description
+                            expense = item.deltaCents < 0
+                            amount = formatBalance(kotlin.math.abs(item.deltaCents))
+                        }) { Text("Editar") }
+                        OutlinedButton(enabled = !busy && !editorOpen, onClick = { removalIndex = index }) {
+                            Text("Remover", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+            if (!editorOpen && months.isNotEmpty()) SectionCard {
+                FormLabel("Outras simulações", ArcanumLineIcons.Sliders)
+                ArcanumActionRow("Hipótese recorrente ou avançada", { editingIndex = -1 }, enabled = !busy)
+                ArcanumActionRow("Simular aquisição", { purchaseIndex = -1 }, enabled = !busy)
+                if (active.reference.officialSources.isNotEmpty()) {
+                    ArcanumActionRow("Ajustar fonte oficial", { sourceIndex = -1 }, enabled = !busy)
+                }
+                if (active.reference.cardBills.isNotEmpty()) {
+                    ArcanumActionRow("Simular antecipação de fatura", { advanceIndex = -1 }, enabled = !busy)
                 }
             }
             Surface(
@@ -385,18 +432,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         persist { store.save(active.copy(changes = changes)); purchaseIndex = null }
                     }
                 }
-            } else if (editing == null && months.isNotEmpty()) {
-                androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { purchaseIndex = -1 }) { Text("Simular aquisição") }
-                if (active.reference.officialSources.isNotEmpty()) {
-                    ContextAction(enabled = !busy, onClick = { sourceIndex = -1 }) { Text("Ajustar fonte oficial") }
-                }
-                if (active.reference.cardBills.isNotEmpty()) {
-                    androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { advanceIndex = -1 }) { Text("Simular antecipação de fatura") }
-                }
-            }
-            if (editingIndex == null && purchaseEditing == null && advanceEditing == null && sourceEditing == null && months.isNotEmpty()) {
-                ContextAction(enabled = !busy, onClick = { addingHypothesis = true }) { Text("Nova hipótese") }
-                ContextAction(enabled = !busy, onClick = { editingIndex = -1 }) { Text("Hipótese recorrente ou avançada") }
             }
             if (addingHypothesis) {
                 var lastIndex by rememberSaveable(active.id) { mutableIntStateOf(-1) }
@@ -573,7 +608,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     }
                 }
             }
-            if (active.changes.isNotEmpty()) SectionLabel("Gerenciar hipóteses", active.changes.size)
             val pendingRemoval = removalIndex?.let(active.changes::getOrNull)
             if (pendingRemoval != null) ArcanumSheet(
                 onDismissRequest = { if (!busy) removalIndex = null },
@@ -596,50 +630,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 },
                 dismissButton = { ContextAction(enabled = !busy, onClick = { removalIndex = null }) { Text("Cancelar") } },
             )
-            active.changes.forEachIndexed { index, item ->
-                SectionCard {
-                    val period = when (item.lastMonth) {
-                        item.month -> monthLabel(item.month)
-                        null -> "Desde ${monthLabel(item.month)}"
-                        else -> "${monthLabel(item.month)} a ${monthLabel(item.lastMonth)}"
-                    }
-                    Column {
-                        Text(item.description, style = MaterialTheme.typography.titleSmall)
-                        AmountLine(period, formatMoney(item.presentedAmount()))
-                        Text(hypothesisStatuses[index].label, style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(enabled = !busy && !editorOpen, onClick = {
-                            if (item.officialChange != null) {
-                                resetHypothesis()
-                                sourceIndex = index
-                                return@OutlinedButton
-                            }
-                            if (item.advance != null) {
-                                resetHypothesis()
-                                advanceIndex = index
-                                return@OutlinedButton
-                            }
-                            if (item.purchase != null) {
-                                resetHypothesis()
-                                purchaseIndex = index
-                                return@OutlinedButton
-                            }
-                            editingIndex = index
-                            startMonth = item.month.toString()
-                            recurring = item.lastMonth != item.month
-                            endMonth = if (recurring) item.lastMonth?.toString().orEmpty() else ""
-                            description = item.description
-                            expense = item.deltaCents < 0
-                            amount = formatBalance(kotlin.math.abs(item.deltaCents))
-                        }) { Text("Editar") }
-                        OutlinedButton(enabled = !busy && !editorOpen, onClick = { removalIndex = index }) {
-                            Text("Remover", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            }
         }
         if (error) Text("Não foi possível salvar o cenário.")
     }
