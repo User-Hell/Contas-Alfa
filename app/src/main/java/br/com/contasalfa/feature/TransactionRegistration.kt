@@ -47,7 +47,7 @@ internal fun TransactionRegistration(
         if (count !in 1..MAX_CARD_REGISTRATION_INSTALLMENTS || total < count) return emptyList()
         val amounts = installmentAmounts(total, count)
         return amounts.groupingBy { it }.eachCount().map { (amount, quantity) ->
-            (if (quantity == 1) "1 parcela" else "$quantity parcelas") to formatMoney(amount)
+            (if (quantity == 1) "1 parcela" else "$quantity parcelas") to if (quantity == 1) formatMoney(amount) else "${formatMoney(amount)} cada"
         }
     }
     val parcelOptions = listOf(1, 2, 3, 6, 10).map { RegistrationChoice(it.toString(), "${it}x") } +

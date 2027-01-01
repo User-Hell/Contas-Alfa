@@ -1128,6 +1128,7 @@ class MovementJourneyTest {
         choose("other")
         repeat(2) { find(form and hasContentDescription("Aumentar")).performScrollTo().assertIsDisplayed().performClick() }
         find(form and hasText("2 parcelas")).performScrollTo().assertIsDisplayed()
+        find(form and hasText("${formatMoney(3333L)} cada")).assertIsDisplayed()
         capture("credit-parts")
         action("Continuar").performClick()
         find(form and hasText("1 parcela")).performScrollTo().assertIsDisplayed()

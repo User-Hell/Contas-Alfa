@@ -353,9 +353,22 @@ internal fun CardsScreen(
                             Text("Limite · ${formatMoney(values[1].toLong())}", style = MaterialTheme.typography.titleSmall)
                         }
                     }
-                    AmountLine("Cor escolhida", name)
-                    AmountLine("Fecha", "Dia ${values[3]}")
-                    AmountLine("Vence", "Dia ${values[4]}")
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("Fecha" to values[3], "Vence" to values[4]).forEach { (label, day) ->
+                            Surface(Modifier.weight(1f), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Dia $day", style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(14.dp).background(tone, RoundedCornerShape(5.dp)))
+                        Text("Cor escolhida · $name", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 RegistrationWizard(
                     title = "Novo cartão",
