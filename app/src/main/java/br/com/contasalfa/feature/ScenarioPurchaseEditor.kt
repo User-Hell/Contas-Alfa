@@ -50,7 +50,7 @@ internal fun ScenarioPurchaseEditor(
         mutableStateOf((original?.date ?: baseline.reference.margins.keys.minOrNull()?.let(baseline.reference::firstDay))?.toString().orEmpty())
     }
     var price by rememberSaveable { mutableStateOf(original?.priceCents?.editorMoney().orEmpty()) }
-    var cash by rememberSaveable { mutableStateOf(original?.cashCents?.editorMoney().orEmpty()) }
+    var cash by rememberSaveable { mutableStateOf(original?.takeIf { it.cards.isNotEmpty() && it.cashCents > 0L }?.cashCents?.editorMoney().orEmpty()) }
     // Each component has four saveable fields: card identity, installments, interest and principal.
     var fields by rememberSaveable {
         mutableStateOf(ArrayList(original?.cards.orEmpty().flatMap { card ->
@@ -86,7 +86,12 @@ internal fun ScenarioPurchaseEditor(
     SectionCard {
         FormLabel(if (old == null) "Simular aquisição" else "Editar aquisição", br.com.contasalfa.app.ArcanumLineIcons.Cart)
         original?.let {
-            AmountLine("Custo salvo com juros", formatMoney(it.quote().totalCents), it.date.format(transactionDateFormat))
+            androidx.compose.foundation.layout.Column(Modifier.testTag("previous-purchase")) {
+                AmountLine("Custo salvo com juros", formatMoney(it.quote().totalCents), it.date.format(transactionDateFormat))
+                if (it.cards.isNotEmpty() && it.cashCents == 0L) {
+                    ReadingNote("Compra sem entrada. Deixe o campo à vista vazio para manter tudo no cartão.")
+                }
+            }
         }
         PurchaseHypothesisField("Descrição", description, !busy) { description = it }
         PurchaseHypothesisField("Data da aquisição (AAAA-MM-DD)", date, !busy) { date = it }
