@@ -160,7 +160,8 @@ internal fun LimitEditor(
             steps = listOf(
                 RegistrationStep("Categoria", "Para qual categoria?", RegistrationInput.Choice,
                     options = offered.map { name -> RegistrationChoice(name, name,
-                        br.com.contasalfa.app.ArcanumLineIcons.category(defaultLimitIcon(name))) }),
+                        br.com.contasalfa.app.ArcanumLineIcons.category(defaultLimitIcon(name)),
+                        detail = if (name.lowercase() in used) "Mensal definido · opção semanal" else null) }),
                 RegistrationStep("Valor", "Qual o limite?", RegistrationInput.Money),
                 RegistrationStep("Período", "Por quanto tempo vale?", RegistrationInput.Choice,
                     contextualOptions = { answers ->
@@ -176,6 +177,10 @@ internal fun LimitEditor(
             onAlternativeDraft = { entered = ArrayList(it) },
             alternative = "Categoria e opções avançadas" to { advanced = true },
             preview = { step, values ->
+                if (step == 0 && values[0].isNotBlank() && values[1].toLongOrNull() != null) {
+                    MovementPanel("Rascunho", ArcanumLineIcons.Gauge,
+                        listOf("Categoria" to values[0]), "Valor informado" to formatMoney(values[1].toLong()))
+                }
                 if (step == 1) {
                     MovementPanel(values[0], ArcanumLineIcons.category(defaultLimitIcon(values[0])),
                         listOf("Gasto na semana" to formatMoney(categorySpending(week, values[0]).cents)),
@@ -232,7 +237,7 @@ internal fun LimitEditor(
     }
     var name by rememberSaveable { mutableStateOf(current?.name ?: entered.firstOrNull() ?: suggestedName) }
     var amount by rememberSaveable { mutableStateOf((current?.baseCents ?: if (entered.isEmpty()) suggestedCents else entered.getOrNull(1)?.toLongOrNull())?.let(::moneyInput).orEmpty()) }
-    var iconName by rememberSaveable { mutableStateOf((current?.symbol ?: suggestedIcon).name) }
+    var iconName by rememberSaveable { mutableStateOf((current?.symbol ?: entered.firstOrNull()?.takeIf { it.isNotBlank() && it != suggestedName }?.let { defaultLimitIcon(it) } ?: suggestedIcon).name) }
     var confirmingRemoval by rememberSaveable { mutableStateOf(false) }
     var recurring by rememberSaveable { mutableStateOf(current?.recurring == true) }
     var carry by rememberSaveable { mutableStateOf(current?.carry == true) }

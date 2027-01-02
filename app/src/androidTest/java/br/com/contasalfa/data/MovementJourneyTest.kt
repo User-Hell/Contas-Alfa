@@ -393,6 +393,7 @@ class MovementJourneyTest {
             }
         }
         find(hasText(content)).performScrollTo().assertIsDisplayed()
+        Thread.sleep(4200) // Android's clipboard overlay must be gone from the screenshot.
         capture("share")
         find(hasText("Fechar") and hasClickAction()).assertIsDisplayed().performClick()
         check(clip() == "Inicial")
@@ -418,8 +419,16 @@ class MovementJourneyTest {
         choose("today")
         choose("pix")
         action("Pular").performClick()
-        find(form and hasText("Categoria") and hasText("Ateliê")).performScrollTo().assertIsDisplayed()
+        val category = form and hasText("Categoria") and hasText("Ateliê")
+        find(category and hasClickAction()).performScrollTo().assertIsDisplayed()
+        find(category and !hasClickAction()).performScrollTo().assertIsDisplayed()
         capture("category-review")
+        action("Salvar").performClick()
+        find(form and hasText("Salvo!")).assertExists()
+        find(category).performScrollTo().assertIsDisplayed()
+        capture("category-saved")
+        val rows = runBlocking { app.database.financeDao().cashTransactions(0L, 100000L) }
+        check(rows.single { it.category == "Ateliê" }.amountCents == 3150L)
     }
 
     @Test fun productRevision() {
@@ -909,6 +918,18 @@ class MovementJourneyTest {
         enter("planning-limits/${VisualScene.december}")
         fun rules() = runBlocking { app.preferencesRepository.registrationRules.first().weeklyLimits }
         val initial = rules()
+        tap("Adicionar limite")
+        choose("Lazer")
+        amount("220")
+        find(form and hasContentDescription("Voltar")).performClick()
+        find(form and hasText("Valor informado") and hasText(formatMoney(22000L))).performScrollTo().assertIsDisplayed()
+        capture("limit-draft")
+        tap("Categoria e opções avançadas")
+        find(hasSetTextAction() and hasText("Categoria")).performScrollTo().assertTextContains("Lazer")
+        find(hasContentDescription("Limite mensal")).performScrollTo().assertTextContains("220,00")
+        capture("limit-advanced")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(rules() == initial)
         tap("Adicionar limite")
         choose("Lazer")
         find(form and hasText("Gasto na semana")).performScrollTo().assertIsDisplayed()

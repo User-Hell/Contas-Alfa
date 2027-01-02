@@ -305,7 +305,7 @@ internal fun RegistrationWizard(
                                                 pending?.cancel()
                                                 set(index, "")
                                             }, enabled = !busy) {
-                                                Icon(ArcanumLineIcons.Minus, "Limpar categoria")
+                                                Icon(ArcanumLineIcons.Close, "Limpar categoria")
                                             }
                                         }})
                                     if (step.options.isNotEmpty()) Text("Categorias disponíveis",
@@ -360,7 +360,7 @@ internal fun RegistrationWizard(
                                                 color = if (values[index].length == step.length) accent else WizardMuted)
                                         }
                                     }
-                                    RegistrationInput.Choice -> if (!step.editingChoice) RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, step.shortChoices, select = { value ->
+                                    RegistrationInput.Choice -> if (!step.editingChoice) RegistrationChoices(step.options, values[index], accent, step.iconGrid, step.swatches, step.shortChoices, !step.allowCustomText, select = { value ->
                                         pending?.cancel()
                                         set(index, value)
                                         if (!step.swatches && step.autoAdvance) pending = scope.launch {
@@ -458,7 +458,7 @@ internal fun RegistrationWizard(
 
 @Composable
 private fun RegistrationChoices(
-    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, swatches: Boolean, shortChoices: Boolean, select: (String) -> Unit, clear: () -> Unit,
+    options: List<RegistrationChoice>, current: String, accent: Color, grid: Boolean, swatches: Boolean, shortChoices: Boolean, showClear: Boolean, select: (String) -> Unit, clear: () -> Unit,
 ) {
     Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (shortChoices) {
@@ -604,7 +604,7 @@ private fun RegistrationChoices(
                 }
             }
         }
-        if (current.isNotBlank()) ContextAction(onClick = clear, modifier = Modifier.align(Alignment.End)) {
+        if (showClear && current.isNotBlank()) ContextAction(onClick = clear, modifier = Modifier.align(Alignment.End)) {
             Icon(ArcanumLineIcons.Close,null,Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text("Remover escolha")
