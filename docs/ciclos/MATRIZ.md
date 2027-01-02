@@ -52,9 +52,9 @@
 |cards/08|Linha do tempo|1/15|1/15|2|
 |cards/09|Histórico de faturas|1/15|1/15|2|
 |cards/10|Compra no cartão · Nome|1/15|1/15|2|
-|lists/01|Ficha do produto|2/15|2/15|3|
+|lists/01|Ficha do produto|3/15|3/15|4|
 |lists/02|Novo item · Nome|1/15|1/15|2|
-|lists/03|Editar produto|1/15|0/15|1|
+|lists/03|Editar produto|2/15|2/15|3|
 |lists/04|Gerenciar coleções|1/15|1/15|2|
 |lists/05|Revisão do carrinho|1/15|1/15|2|
 |lists/06|Simular compra|1/15|1/15|2|
@@ -218,8 +218,8 @@
 |lists/p05|Excluir coleção|1/15|1/15|2|
 |lists/p06|Remover foto|1/15|1/15|2|
 |lists/p07|Compartilhamento indisponível|1/15|0/15|1|
-|lists/p08|Estornar aquisição|1/15|0/15|1|
-|lists/p09|Excluir item|1/15|1/15|2|
+|lists/p08|Estornar aquisição|2/15|2/15|3|
+|lists/p09|Excluir item|2/15|2/15|3|
 |lists/p10|Detalhes opcionais na edição|1/15|1/15|2|
 |lists/p11|Confirmação combinada|1/15|1/15|2|
 |lists/p12|Trocar para à vista|1/15|1/15|2|
@@ -228,9 +228,9 @@
 |lists/p15|Confirmar compra real|2/15|2/15|3|
 |lists/p16|Excluir simulação|1/15|1/15|2|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
-|financial-goals/p02|Arquivar meta|1/15|0/15|1|
+|financial-goals/p02|Arquivar meta|2/15|2/15|3|
 |financial-goals/p03|Planejamento da meta|3/15|3/15|4|
-|goal-details/p01|Menu da meta|1/15|1/15|2|
+|goal-details/p01|Menu da meta|2/15|2/15|3|
 |goal-details/p02|Excluir foto|1/15|1/15|2|
 |goal-details/p03|Simulador da meta|3/15|3/15|4|
 |emergency-reserve/p01|Editar reserva|2/15|2/15|3|
@@ -269,7 +269,7 @@
 |tool-due/p02|Antecedência individual|1/15|1/15|2|
 |tool-projection/p01|Margens do corredor|1/15|1/15|2|
 |backup-settings/p01|Histórico de backup|2/15|2/15|3|
-|backup-settings/p02|Retenção automática|2/15|2/15|3|
+|backup-settings/p02|Retenção automática|3/15|3/15|4|
 |backup-settings/p03|Restaurar backup|2/15|2/15|3|
 |storage-settings/p01|Limpar cache|1/15|1/15|2|
 |storage-settings/p02|Restaurar preferências|1/15|1/15|2|
