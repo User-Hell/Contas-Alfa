@@ -734,3 +734,7 @@ kyu-expression/p05|2|verificada|Remoção pendente sem retorno local|Recuperar m
 fixed-center/p02|3|implementada|Receita reaberta perdia a previsão ajustada no campo|Inicializar a receita prevista com o valor da competência|25d1bf1|
 fixed-center/p02|3|verificada|Receita reaberta perdia a previsão ajustada no campo|Inicializar a receita prevista com o valor da competência|25d1bf1|53208353953 incomeSettlement gravou 675 e releu 675,00 no campo mantendo original 600
 fixed-center/p04|4|implementada|Diferença de nova correção era calculada contra a série|Usar a referência mensal no comparativo e manter a base para reajuste futuro|25d1bf1|
+goal-details/p03|3|implementada|Legenda corrida e traço sem explicação quando a meta não chega ao alvo|Associar traço, previsão e prazo de cada curva e distinguir cenário parado de horizonte longo|61f687f|
+financial-goals/p03|3|implementada|Simulação substituía a referência vigente antes de salvar|Usar proposta apenas na entrada, restaurar valor gravado e destacar o aporte no botão|61f687f|
+transactions/p05|3|implementada|Digitação dependia de formato regional e não permitia conferir na grade compacta|Validar oito dígitos em ordem brasileira e retornar à grade no mês escolhido sem confirmar automaticamente|0150325|
+kyu-expression|2|implementada|Busca vazia e termo longo dificultavam recuperar catálogo|Identificar campo, limpar com ícone e oferecer retorno direto à lista do estado sem resultados|0150325|

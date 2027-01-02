@@ -15,7 +15,7 @@
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
-|kyu-expression|Expressão do Kyu|1/15|1/15|2|
+|kyu-expression|Expressão do Kyu|2/15|1/15|2|
 |lists|Compras|2/15|2/15|3|
 |monthly-diagnostics|Diagnóstico|1/15|1/15|2|
 |monthly-overview|Visão mensal|1/15|0/15|1|
@@ -210,7 +210,7 @@
 |transactions/p02|Excluir lançamento|1/15|1/15|2|
 |transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
 |transactions/p04|Selecionar quantidade na edição|1/15|0/15|1|
-|transactions/p05|Data do lançamento|2/15|2/15|3|
+|transactions/p05|Data do lançamento|3/15|2/15|3|
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
 |lists/p03|Criar coleção|1/15|1/15|2|
@@ -229,10 +229,10 @@
 |lists/p16|Excluir simulação|1/15|1/15|2|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
-|financial-goals/p03|Planejamento da meta|2/15|2/15|3|
+|financial-goals/p03|Planejamento da meta|3/15|2/15|3|
 |goal-details/p01|Menu da meta|1/15|1/15|2|
 |goal-details/p02|Excluir foto|1/15|1/15|2|
-|goal-details/p03|Simulador da meta|2/15|2/15|3|
+|goal-details/p03|Simulador da meta|3/15|2/15|3|
 |emergency-reserve/p01|Editar reserva|2/15|2/15|3|
 |emergency-reserve/p02|Aporte habitual|2/15|2/15|3|
 |emergency-reserve/p03|Encerrar recomposição|3/15|3/15|4|
