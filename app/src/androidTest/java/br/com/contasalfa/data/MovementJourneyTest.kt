@@ -900,10 +900,17 @@ class MovementJourneyTest {
         tap("1x · Parcelas")
         val choice = find(hasText("3x") and hasClickAction() and hasText(formatMoney(7284L)))
         choice.performScrollTo().assertIsDisplayed()
+        find(hasText("1x") and hasClickAction()).performScrollTo().assertIsSelected()
         capture("ledger-division")
+        choice.performScrollTo()
         choice.performClick()
         find(hasText("Último vencimento") and hasText("16/03/2027")).performScrollTo().assertIsDisplayed()
+        find(hasText("1x de ${formatMoney(7284L)} + 2x de ${formatMoney(7283L)}")).performScrollTo().assertIsDisplayed()
         capture("ledger-plan")
+        tap("3x · Parcelas")
+        find(hasText("3x") and hasClickAction()).performScrollTo().assertIsSelected()
+        capture("ledger-selected")
+        tap("3x")
         tap("Valor da parcela")
         find(hasText("Total da compra") and hasText(formatMoney(65550L))).performScrollTo().assertIsDisplayed()
         tap("Cancelar")
@@ -1060,6 +1067,155 @@ class MovementJourneyTest {
         find(hasText("Início da janela de aviso", substring = true)).performScrollTo().assertIsDisplayed()
         capture("individual-lead")
         find(hasText("Cancelar") and hasClickAction()).performClick()
+    }
+
+    @Test fun backupControls() {
+        val repo = app.backups
+        val automatic = repo.automatic
+        enter("backup-settings", prepare = {
+            repo.setFolder(android.net.Uri.parse("content://fixture.invalid/tree/backups"))
+            automatic.setOptions(br.com.contasalfa.backup.AutomaticFrequency.WEEKLY, 5)
+            br.com.contasalfa.backup.BackupHistoryKind.entries.forEach { automatic.record(it) }
+        })
+        val original = automatic.options.value
+        fun footer(label: String) = find(hasText(label) and hasClickAction()).assertIsDisplayed()
+        tap("Histórico de backup")
+        tap("Alertas (3)")
+        find(hasText("Alertas (3)") and hasClickAction()).assertIsSelected()
+        capture("backup-alerts")
+        tap("Tudo (5)")
+        footer("Fechar").performClick()
+        tap("Retenção · 5 cópias gerenciadas")
+        val field = hasSetTextAction() and hasText("Quantidade de 1 a 30")
+        find(field).performScrollTo().performTextReplacement("100")
+        find(field).assertTextContains("100")
+        footer("Salvar").assertIsNotEnabled()
+        find(hasText("Escolha entre 1 e 30 cópias.")).performScrollTo().assertIsDisplayed()
+        capture("backup-invalid")
+        tap("Manter configuração atual (5)")
+        find(field).assertTextContains("5")
+        find(hasContentDescription("Manter uma cópia a menos")).performScrollTo().performClick()
+        find(field).assertTextContains("4")
+        footer("Cancelar").performClick()
+        check(automatic.options.value == original)
+        tap("Retenção · 5 cópias gerenciadas")
+        find(hasContentDescription("Manter uma cópia a mais")).performScrollTo().performClick()
+        find(field).assertTextContains("6")
+        capture("backup-count")
+        footer("Salvar").performClick()
+        ui.waitUntil(8000) { automatic.options.value.retention == 6 }
+        check(br.com.contasalfa.backup.AutomaticBackupSettings(app).options.value == original.copy(retention = 6))
+        tap("Retenção · 6 cópias gerenciadas")
+        find(field).assertTextContains("6")
+        footer("Cancelar").performClick()
+        repo.setFolder(null)
+    }
+
+    @Test fun backupReview() {
+        org.junit.Assume.assumeTrue(ui.activity.packageName == "br.com.contasalfa.cadastros.test" &&
+            InstrumentationRegistry.getArguments().getString("structure") == "disposable")
+        runBlocking {
+            app.financeRepository.saveTransaction(VisualScene.entries.first(), null, 1)
+        }
+        val repo = app.backups
+        fun ledger() = runBlocking { app.financeRepository.observeTransactions(VisualScene.december).first() }
+        val before = ledger()
+        val zip = java.io.ByteArrayOutputStream()
+        val file = runBlocking {
+            repo.writeBackup(zip)
+            repo.readBackup(zip.toByteArray().inputStream())
+        }
+        check(file.summary.transactions > 0)
+        val replace = androidx.compose.runtime.mutableStateOf(false)
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        ui.runOnUiThread {
+            ui.activity.setContent {
+                StartupTheme {
+                    if (open.value) br.com.contasalfa.feature.RestoreReview(file, replace.value, false, "", false,
+                        { replace.value = it }, { open.value = false }, { error("Unexpected export") }) {
+                        error("Unexpected restore")
+                    }
+                }
+            }
+        }
+        find(hasText("Arquivo válido")).performScrollTo().assertIsDisplayed()
+        capture("backup-summary")
+        find(hasText("Mesclar") and hasClickAction()).performScrollTo().assertIsSelected()
+        tap("Substituir tudo")
+        find(hasText("Substituir tudo") and hasClickAction()).assertIsSelected()
+        find(hasText("Substitui os dados e as imagens atuais pelo conteúdo do ZIP.")).performScrollTo().assertIsDisplayed()
+        find(hasText("Substituir e restaurar") and hasClickAction()).assertIsDisplayed()
+        capture("backup-replace")
+        tap("Mesclar")
+        find(hasText("Mesclar e restaurar") and hasClickAction()).assertIsDisplayed()
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(5000) { !open.value }
+        check(ledger() == before)
+    }
+
+    @Test fun legacyChoice() {
+        enter("cards")
+        val cards = VisualScene.cards().cards
+        ui.runOnUiThread {
+            ui.activity.setContent {
+                StartupTheme {
+                    br.com.contasalfa.feature.ArcanumSheet(onDismissRequest = {}, text = {
+                        br.com.contasalfa.feature.TransactionEditorScreen(
+                            transaction = null, initialType = TransactionType.EXPENSE,
+                            onSave = { _, _, _, _, _, _, _ -> error("Unexpected save") }, onDelete = null,
+                            onCancel = {}, saving = false, error = null, cards = cards, initialCardId = "primary")
+                    })
+                }
+            }
+        }
+        tap("Cartão Principal")
+        find(hasText("Cartão Principal") and hasText("Fecha dia 14 · Vence dia 21")).performScrollTo().assertIsSelected()
+        capture("legacy-current")
+        find(hasText("Cartão Reserva") and hasText("Fecha dia 3 · Vence dia 10")).performScrollTo().performClick()
+        ui.waitUntil(5000) { ui.onAllNodes(hasText("Cartão da compra")).fetchSemanticsNodes().isEmpty() }
+        tap("Cartão Reserva")
+        find(hasText("Cartão Reserva") and hasText("Fecha dia 3 · Vence dia 10")).performScrollTo().assertIsSelected()
+        tap("Sem cartão · vencimento manual")
+        find(hasText("Primeiro vencimento · DD/MM/AAAA") and hasSetTextAction()).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun groupReview() {
+        enter("transaction-detail-list")
+        val finance = app.financeRepository
+        val dao = app.database.financeDao()
+        val day = VisualScene.today
+        val id = runBlocking {
+            finance.saveTransaction(TransactionEntity(10000L, "Cadeira ajustável", TransactionType.EXPENSE,
+                day.toEpochDay(), "Casa"), day.plusMonths(1), 3)
+        }
+        fun group() = runBlocking { dao.observeTransactionGroup(id).first() }
+        val parts = group()
+        check(parts.map { it.amountCents } == listOf(3334L, 3333L, 3333L))
+        val close = androidx.compose.runtime.mutableStateOf(false)
+        ui.runOnUiThread {
+            ui.activity.setContent {
+                StartupTheme {
+                    if (!close.value) br.com.contasalfa.feature.ArcanumSheet(onDismissRequest = { close.value = true },
+                        text = {
+                            br.com.contasalfa.feature.TransactionEditorScreen(
+                                transaction = parts.first().copy(amountCents = parts.sumOf { it.amountCents }),
+                                initialType = TransactionType.EXPENSE,
+                                onSave = { _, _, _, _, _, _, _ -> error("Unexpected save") },
+                                onDelete = { error("Unexpected deletion") }, onCancel = { close.value = true },
+                                saving = false, error = null, installmentCount = parts.size)
+                        })
+                }
+            }
+        }
+        find(hasTestTag("ledger-editor-delete")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasText("Parcelas") and hasText("3")).performScrollTo().assertIsDisplayed()
+        find(hasText("Total da compra") and hasText(formatMoney(10000L)) and
+            hasAnyAncestor(hasTestTag("ledger-delete-summary"))).performScrollTo().assertIsDisplayed()
+        capture("group-delete")
+        find(hasText("Todas as parcelas serão removidas.")).performScrollTo().assertIsDisplayed()
+        find(hasTestTag("ledger-delete-cancel")).assertIsDisplayed().performClick()
+        find(hasTestTag("ledger-editor-delete")).performScrollTo().assertIsDisplayed()
+        check(group() == parts)
     }
 
     @Test fun dataControls() {

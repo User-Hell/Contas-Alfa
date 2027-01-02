@@ -252,7 +252,7 @@ internal fun TransactionEditorScreen(
                     }
                     if (total != null && count != null && count in 1..60 && total >= count) {
                         val amounts = installmentAmounts(total, count).groupingBy { it }.eachCount()
-                        val preview = amounts.entries.sortedBy { it.key }.joinToString(" + ") {
+                        val preview = amounts.entries.joinToString(" + ") {
                             "${it.value}x de ${formatMoney(it.key)}"
                         }
                         MovementPanel("Resumo da compra", br.com.contasalfa.app.ArcanumLineIcons.Card,
@@ -331,12 +331,13 @@ internal fun TransactionEditorScreen(
         title = { Text("Cartão da compra") },
         text = {
             (listOf<BankCard?>(null) + cards).forEach { card ->
-                val selected = card?.id == cardId
+                val activeCard = card?.id == cardId
                 val colors = MaterialTheme.colorScheme
                 Surface(onClick = { cardId = card?.id; chooseCard = false },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { selected = activeCard },
                     shape = MaterialTheme.shapes.large,
-                    color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh) {
+                    color = if (activeCard) colors.primary else colors.surfaceContainerHigh,
+                    contentColor = if (activeCard) colors.onPrimary else colors.onSurface) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(if (card == null) br.com.contasalfa.app.ArcanumLineIcons.Calendar else br.com.contasalfa.app.ArcanumLineIcons.Card, null)
@@ -345,7 +346,7 @@ internal fun TransactionEditorScreen(
                             if (card != null) Text("Fecha dia ${card.closeDay} · Vence dia ${card.dueDay}",
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        if (selected) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, "Selecionado")
+                        if (activeCard) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, "Selecionado")
                     }
                 }
             }
@@ -369,10 +370,14 @@ internal fun TransactionEditorScreen(
                         val colors = MaterialTheme.colorScheme
                         Surface(onClick = { installments = value.toString(); chooseCount = false },
                             modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { selected = active },
-                            color = if (active) colors.primaryContainer else colors.surfaceContainerHigh,
+                            color = if (active) colors.primary else colors.surfaceContainerHigh,
+                            contentColor = if (active) colors.onPrimary else colors.onSurface,
                             shape = MaterialTheme.shapes.medium) {
                             Column(Modifier.padding(8.dp)) {
-                                Text("${value}x", style = MaterialTheme.typography.titleSmall)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${value}x", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                    if (active) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(16.dp))
+                                }
                                 if (first != null) {
                                     Text(if (byParcel) "Total" else "1ª parcela", style = MaterialTheme.typography.labelSmall)
                                     Text(formatMoney(if (byParcel) checkNotNull(sum) else first), style = MaterialTheme.typography.labelMedium)

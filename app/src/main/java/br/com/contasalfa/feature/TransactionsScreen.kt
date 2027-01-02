@@ -765,11 +765,11 @@ internal fun LedgerDeleteDialog(
                         !bundled -> "Valor do lançamento"
                         groupSize != null -> "Total da compra"
                         else -> "Valor desta parcela"
-                    } to formatMoney(entry.amountCents))
+                    } to formatMoney(entry.amountCents), modifier = Modifier.testTag("ledger-delete-summary"))
                 ReadingNote(if (bundled) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.", warning = true)
             }
         },
         confirmButton = { SheetButton(onClick = confirm, enabled = entry != null, destructive = true) { Text("Excluir") } },
-        dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = dismiss) { Text("Cancelar") } },
+        dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth().testTag("ledger-delete-cancel"), onClick = dismiss) { Text("Cancelar") } },
     )
 }
