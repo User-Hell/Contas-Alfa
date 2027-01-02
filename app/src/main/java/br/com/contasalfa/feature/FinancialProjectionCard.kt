@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -368,8 +369,8 @@ private fun ProjectionMonthChoices(
     active: ProjectedBudgetMonth?,
     onSelect: (String) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         periods.forEach { period ->
             val colors = MaterialTheme.colorScheme
             val activeMonth = period.month == active?.month
@@ -378,10 +379,14 @@ private fun ProjectionMonthChoices(
                     containerColor = if (activeMonth) colors.primaryContainer else colors.surfaceContainerHigh,
                     contentColor = if (activeMonth) colors.onPrimaryContainer else colors.onSurface,
                 ),
-                modifier = Modifier.semantics {
+                modifier = Modifier.heightIn(min = 48.dp).semantics {
                     selected = period.month == active?.month
                     contentDescription = monthLabel(period.month)
-                }) { Text(monthLabel(period.month).take(3)) }
+                }) {
+                    val crossesYear = periods.first().month.year != periods.last().month.year
+                    val suffix = if (crossesYear) "/${period.month.year.toString().takeLast(2)}" else ""
+                    Text(monthLabel(period.month).take(3) + suffix, style = MaterialTheme.typography.labelLarge)
+                }
         }
     }
 }
@@ -542,7 +547,8 @@ private fun ProjectionCorridor(
     )
     val activeIndex = periods.indexOfFirst { it.month == active?.month }
     ProjectionPanel("Corredor de cenários") {
-        androidx.compose.material3.FilledTonalButton(onClick = { open = !open }) { Text(if (open) "Recolher comparação" else "Comparar cenários") }
+        androidx.compose.material3.FilledTonalButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            onClick = { open = !open }) { Text(if (open) "Recolher comparação" else "Comparar cenários") }
         if (open) {
             val samples = lines.flatten().filterNotNull()
             if (samples.isEmpty()) Text("Receita ou planejamento indisponível no horizonte.")
@@ -589,15 +595,26 @@ private fun ProjectionCorridor(
                     }
                 }
             }
-            ProjectionMonthChoices(periods, active, onSelect)
+            Column(Modifier.fillMaxWidth().testTag("corridor-months")) {
+                ProjectionMonthChoices(periods, active, onSelect)
+            }
+            active?.let {
+                val top = lines.first().getOrNull(activeIndex)
+                val bottom = lines.last().getOrNull(activeIndex)
+                AmountLine("Distância entre cenários",
+                    if (top != null && bottom != null) formatMoney(top - bottom) else "Sem base",
+                    monthLabel(it.month), strong = true, ink = colors.primary)
+            }
             names.forEachIndexed { i, name ->
                 val values = lines[i]
                 val amount = values.getOrNull(activeIndex)?.let(::formatMoney) ?: "Sem base"
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().testTag("corridor-line-$i").semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.padding(top = 6.dp).size(10.dp).background(inks[i], androidx.compose.foundation.shape.CircleShape))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(name, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                        Text(amount, style = MaterialTheme.typography.titleMedium)
+                        Text(amount, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            color = if ((values.getOrNull(activeIndex) ?: 0L) < 0L) colors.error else colors.onSurface)
                         Text("${values.count { it != null && it < 0L }} em déficit · ${values.count { it == null }} sem base",
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
@@ -606,7 +623,7 @@ private fun ProjectionCorridor(
             }
             ReadingNote("Economia mensal de até ${formatMoney(projectionMarginInput(saving) ?: 0L)} no cotidiano. " +
                 "Imprevistos de ${formatMoney(projectionMarginInput(reserve) ?: 0L)} por mês.")
-            ContextAction(onClick = {
+            ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
                 draftSaving = saving
                 draftReserve = reserve
                 editing = true

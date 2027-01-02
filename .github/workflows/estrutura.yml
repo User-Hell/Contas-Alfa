@@ -107,9 +107,9 @@ jobs:
             adb shell am instrument -w -r -e structure disposable -e class "br.com.contasalfa.data.MovementJourneyTest#$scene" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "movement-$scene.txt"
             adb shell "run-as $pkg ls cache" | tr -d '\r' | grep -E '^movement-[a-z-]+[.]jpg$' | while read -r file; do
               case "$scene" in
-                simulation) case "$file" in movement-purchase-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
+                simulation) case "$file" in movement-sim-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
                 fixedIncomeForm|fixedServiceForm) case "$file" in movement-series-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
-                simulatedSource|analysisModules|weeklyLimit|limits) ;;
+                simulatedSource|projection|homeProfiles|backupControls|limits) ;;
                 *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
               esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_compact-$file /"

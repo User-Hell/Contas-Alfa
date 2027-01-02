@@ -112,17 +112,15 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             }
             if (creating && currentReference != null) {
                 val baseDate = LocalDate.ofEpochDay(currentReference.capturedEpochDay).format(transactionDateFormat)
-                fun coverage(count: Int): String {
-                    val dates = currentReference.margins.keys.sorted().take(count)
-                    if (dates.isEmpty()) return "Sem competências disponíveis"
-                    return monthLabel(dates.first()) + " a " + monthLabel(dates.last())
-                }
+                val saved = scenarios.firstOrNull { it.id == registeredScenario }
+                val reference = saved?.reference ?: currentReference
+                fun coverage(count: Int) = reference.coverageFor(count)
                 RegistrationWizard(
                     title = "Novo cenário",
                     steps = listOf(
                         RegistrationStep("Nome", "Como se chama o cenário?", placeholder = "Ex.: mudança de cidade"),
                         RegistrationStep("Horizonte", "Quanto tempo quer simular?", RegistrationInput.Choice,
-                            options = listOf(6, 12, 24).map { RegistrationChoice(it.toString(), "$it meses", ArcanumLineIcons.Calendar, detail = coverage(it)) }),
+                            options = listOf(6, 12, 24).map { RegistrationChoice(it.toString(), "$it meses", ArcanumLineIcons.Calendar, detail = coverage(it).detail) }),
                     ),
                     preview = { index, _ ->
                         if (index == 0) {
@@ -131,13 +129,16 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         }
                     },
                     reviewPanel = { values ->
+                        val window = coverage(values[1].toInt())
                         MovementPanel(values[0].trim(), ArcanumLineIcons.Chart,
-                            listOf("Base" to baseDate, "Período disponível" to coverage(values[1].toIntOrNull() ?: 0)),
-                            "Horizonte" to "${values[1]} meses")
+                            listOf("Base" to baseDate, "Horizonte solicitado" to "${window.requested} meses",
+                                "Período disponível" to window.span), "Cobertura" to window.count)
                     },
                     receiptPanel = { values ->
+                        val window = coverage(saved?.displayHorizon ?: values[1].toInt())
                         MovementPanel(values[0].trim(), ArcanumLineIcons.Check,
-                            listOf("Horizonte" to "${values[1]} meses"), "Período disponível" to coverage(values[1].toInt()))
+                            listOf("Horizonte solicitado" to "${window.requested} meses", "Cobertura" to window.count),
+                            "Período disponível" to window.span)
                         ReadingNote("Concluir abre o cenário para incluir hipóteses.")
                     },
                     busy = busy,
@@ -162,7 +163,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     PanelTitle(scenario.name, ArcanumLineIcons.Chart)
                     Text("Base de ${LocalDate.ofEpochDay(scenario.reference.capturedEpochDay).format(transactionDateFormat)}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    AmountLine("Horizonte", "${scenario.displayHorizon} meses")
+                    CoverageStrip(scenario.reference.coverageFor(scenario.displayHorizon))
                     AmountLine("Hipóteses", scenario.changes.size.toString())
                     AmountLine("Meses em déficit", pressure.deficitMonths.toString(),
                         ink = if (pressure.deficitMonths > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
@@ -206,6 +207,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     Text("Cenários (${scenarios.size})")
                 }
                 ReadingNote("Simulação · Base de ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}. Os registros reais não mudam.")
+                CoverageStrip(active.reference.coverageFor(active.displayHorizon))
                 AmountLine("Original (${months.size}m)",totals?.originalCents?.let(::formatMoney)?:"Sem base")
                 AmountLine("Simulado (${months.size}m)",totals?.simulatedCents?.let(::formatMoney)?:"Sem base")
                 androidx.compose.material3.HorizontalDivider()
@@ -354,7 +356,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     text = {
                         if (deleting) {
                             MovementPanel(active.name, ArcanumLineIcons.Chart,
-                                listOf("Hipóteses" to active.changes.size.toString()), "Horizonte" to "${active.displayHorizon} meses")
+                                listOf("Hipóteses" to active.changes.size.toString()), "Cobertura" to active.reference.coverageFor(active.displayHorizon).count)
                             ReadingNote("A exclusão remove o cenário e suas hipóteses. Os registros financeiros permanecem.", warning = true)
                         } else {
                             AmountLine("Nome atual", active.name)
@@ -609,14 +611,14 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                 if (first != null) {
                     val comparison = remember(active, first) { active.compareWith(first).orEmpty() }
                     val third = eligible.getOrNull(1)
-                    val thirdMonths = remember(third) { third?.months().orEmpty().take(active.displayHorizon) }
+                    val thirdMonths = remember(third, active.displayHorizon) { third?.months().orEmpty().take(active.displayHorizon) }
                     val scenariosInCorridor = listOf(active, first) + listOfNotNull(third)
-                    Text("Margens de cada cenário no mesmo horizonte.")
+                    CoverageStrip(active.reference.coverageFor(active.displayHorizon))
                     ScenarioImpactChart(active, comparison.take(active.displayHorizon).map {
                         ScenarioMonth(it.month, it.firstCents, it.secondCents)
                     }, comparedWith = first, thirdScenario = third, thirdMonths = thirdMonths)
                     scenariosInCorridor.forEach { represented ->
-                        val pressure = remember(represented) { represented.months().take(active.displayHorizon).scenarioPressure() }
+                        val pressure = remember(represented, active.displayHorizon) { represented.months().take(active.displayHorizon).scenarioPressure() }
                         OverviewLine(represented.name, "Meses em déficit", pressure.deficitMonths.toString())
                     }
                 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.outlined.Settings
 import br.com.contasalfa.app.AppTab
 import br.com.contasalfa.app.ArcanumLineIcons
@@ -288,20 +289,15 @@ internal fun UpcomingPaymentsCard(
                     Text("Próximos vencimentos", style = MaterialTheme.typography.labelLarge)
                 }
                 if (upcoming.isNotEmpty()) {
-                    val countLabel = if (upcoming.size == 1) "em 1 conta" else "em ${upcoming.size} contas"
-                    val amount = formatMoney(upcoming.sumOf { it.cents })
-                    Text(androidx.compose.ui.text.buildAnnotatedString {
-                        append(amount)
-                        append(" ")
-                        pushStyle(androidx.compose.ui.text.SpanStyle(color = colors.onSurfaceVariant, fontSize = 12.sp))
-                        append(countLabel)
-                        pop()
-                    }, style = MaterialTheme.typography.headlineSmall)
+                    Text(formatMoney(upcoming.sumOf { it.cents }), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                    Text(if (payments.size > upcoming.size) "Primeiros ${upcoming.size} de ${payments.size} vencimentos"
+                        else if (upcoming.size == 1) "1 vencimento" else "${upcoming.size} vencimentos",
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                        modifier = Modifier.testTag("due-subtotal"))
                 }
             }
             if (!compactTextSpace()) androidx.compose.material3.OutlinedButton(onClick = open) { Text("Ver todos ›") }
         }
-        if (compactTextSpace()) ArcanumActionRow("Ver todos ›", open)
         if (upcoming.isEmpty()) ArcanumEmptyMessage("Nenhum vencimento próximo.")
         upcoming.forEachIndexed { index, payment ->
             val days = java.time.temporal.ChronoUnit.DAYS.between(today, payment.due)
@@ -311,9 +307,14 @@ internal fun UpcomingPaymentsCard(
                 -1L -> "Ontem"
                 else -> if (days < 0) "Há ${-days} dias" else "Em $days dias"
             }
-            val emphasis = if (days <= 2L) colors.error else colors.onSurfaceVariant
+            val emphasis = when {
+                days < 0L -> colors.error
+                days <= 2L -> colors.primary
+                else -> colors.onSurfaceVariant
+            }
             if (index == 0) androidx.compose.material3.HorizontalDivider()
-            Row(Modifier.fillMaxWidth().clickable { openDay(payment.due) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("due-item-$index")
+                .clickable(onClickLabel = "Abrir dia do vencimento") { openDay(payment.due) }
                 .drawBehind {
                     val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 4.5.dp.toPx()
                         else size.width - 4.5.dp.toPx()
@@ -329,7 +330,8 @@ internal fun UpcomingPaymentsCard(
                         color = colors.onSurfaceVariant)
                     if (compactTextSpace()) {
                         Text(formatMoney(payment.cents), style = MaterialTheme.typography.titleSmall)
-                        Text(relative, style = MaterialTheme.typography.labelMedium, color = emphasis)
+                        Text(if (days < 0L) "Em atraso · $relative" else relative,
+                            style = MaterialTheme.typography.labelMedium, color = emphasis)
                     }
                 }
                 if (!compactTextSpace()) Column(horizontalAlignment = Alignment.End) {
@@ -339,6 +341,7 @@ internal fun UpcomingPaymentsCard(
             }
         }
         androidx.compose.material3.HorizontalDivider()
+        if (compactTextSpace()) ArcanumActionRow("Ver todos ›", open)
         ArcanumActionRow("Detalhes do mês", openMonth)
     }
 }

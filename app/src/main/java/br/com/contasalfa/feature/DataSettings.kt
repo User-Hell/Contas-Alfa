@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import android.net.Uri
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -155,31 +157,44 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                     Modifier.fillMaxWidth()) { import.launch(arrayOf("*/*")) }
             }
             DataPanel("Backup automático") {
+                val revoked = folder?.let { !context.hasBackupFolderAccess(Uri.parse(it)) } == true
+                val status = when {
+                    folder == null -> "Desativado"
+                    revoked -> "Pasta sem acesso"
+                    else -> "Ativado"
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (folder == null) "Desativado" else "Ativado", style = MaterialTheme.typography.titleSmall)
+                        Text(status, style = MaterialTheme.typography.titleSmall,
+                            color = if (revoked) colors.error else colors.onSurface)
                         Text(if (folder == null) "Escolha uma pasta para agendar cópias."
                             else automatic.frequency.label,
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
-                    Switch(checked = folder != null, enabled = !busy, onCheckedChange = { enabled ->
+                    Switch(checked = folder != null, modifier = Modifier.semantics {
+                        contentDescription = "Agendamento de backup"
+                        stateDescription = status
+                    }, enabled = !busy, onCheckedChange = { enabled ->
                         if (enabled) chooseFolder.launch(folder?.let(Uri::parse))
                         else run("Não foi possível desativar o agendamento.") { setAutomaticBackupFolder(context, backups, null) }
                     })
                 }
                 if (folder != null) {
-                    if (folder?.let { context.hasBackupFolderAccess(Uri.parse(it)) } == false) {
-                        Surface(color = colors.errorContainer, contentColor = colors.onErrorContainer,
-                            shape = MaterialTheme.shapes.medium) {
-                            Text("Acesso à pasta revogado. Escolha a pasta novamente.", Modifier.padding(12.dp))
+                    if (revoked) {
+                        ReadingNote("Escolha a pasta novamente para permitir a gravação das cópias.", warning = true)
+                        SheetButton(onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                            Text("Escolher pasta novamente")
                         }
                     }
+                    HorizontalDivider()
+                    FormLabel("Frequência", ArcanumLineIcons.Calendar)
                     AlfaSegments(AutomaticFrequency.entries.map { it.label }, automatic.frequency.ordinal, !busy) {
                         val frequency = AutomaticFrequency.entries[it]
                         run("Não foi possível salvar a frequência.") { backups.automatic.setOptions(frequency, automatic.retention) }
                     }
-                    AmountLine("Próxima data elegível", automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
-                    ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
+                    AmountLine("Próxima data elegível", automatic.due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                        if (revoked) "Depende de acesso à pasta" else automatic.frequency.label)
+                    if (!revoked) ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { chooseFolder.launch(folder?.let(Uri::parse)) }, enabled = !busy) {
                         Text("Trocar pasta")
                     }
                     ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { copies = automatic.retention.toString(); showRetention = true }, enabled = !busy) {
