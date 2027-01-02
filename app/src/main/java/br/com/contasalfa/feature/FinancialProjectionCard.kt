@@ -19,8 +19,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -297,36 +297,43 @@ private fun ProjectionMarginChart(
     Text("Margem livre prevista", style = MaterialTheme.typography.titleSmall)
     val hasLoss = margins.any { it != null && it < 0L }
     val hasGain = margins.any { it != null && it >= 0L }
-    val fit = periods.size <= 3
-    Row(if (fit) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        periods.zip(margins).forEach { (period, margin) ->
-            val id = period.month.toString()
-            val label = monthLabel(period.month)
-            val amount = margin?.let(::formatMoney) ?: "Sem dados"
-            val barHeight = (48 * kotlin.math.abs(margin?.toDouble() ?: 0.0) / scale).toFloat().dp
-            Column(
-                (if (fit) Modifier.weight(1f) else Modifier.width(52.dp)).clickable(enabled = margin != null) { onSelect(id) }.semantics {
-                    contentDescription = "$label · $amount"
-                    selected = id == selectedMonth
-                },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (hasGain) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
-                    if (margin != null && margin >= 0L) {
-                        Box(Modifier.width(18.dp).height(if (margin == 0L) 2.dp else barHeight)
-                            .background(if (id == selectedMonth) colors.primary else positive))
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("margin-grid")) {
+        val width = maxOf(48.dp, 38.dp * LocalDensity.current.fontScale)
+        val count = ((maxWidth + 4.dp) / (width + 4.dp)).toInt().coerceAtLeast(1)
+        val columns = (1..count.coerceAtMost(periods.size)).last { periods.size % it == 0 }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            periods.zip(margins).chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    group.forEach { (period, margin) ->
+                        val id = period.month.toString()
+                        val label = monthLabel(period.month)
+                        val amount = margin?.let(::formatMoney) ?: "Sem dados"
+                        val barHeight = (48 * kotlin.math.abs(margin?.toDouble() ?: 0.0) / scale).toFloat().dp
+                        Column(
+                            Modifier.weight(1f).testTag("margin-$id").clickable(enabled = margin != null) { onSelect(id) }.semantics {
+                                contentDescription = "$label · $amount"
+                                selected = id == selectedMonth
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            if (hasGain) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
+                                if (margin != null && margin >= 0L) {
+                                    Box(Modifier.width(18.dp).height(if (margin == 0L) 2.dp else barHeight)
+                                        .background(if (id == selectedMonth) colors.primary else positive))
+                                }
+                            }
+                            HorizontalDivider(Modifier.fillMaxWidth())
+                            if (hasLoss) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.TopCenter) {
+                                if (margin != null && margin < 0L) {
+                                    Box(Modifier.width(18.dp).height(barHeight).background(colors.error))
+                                }
+                            }
+                            Text(label.take(3), style = MaterialTheme.typography.labelSmall,
+                                color = if (id == selectedMonth) colors.primary else colors.onSurfaceVariant)
+                            if (margin == null) Text("—", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
-                HorizontalDivider(Modifier.fillMaxWidth())
-                if (hasLoss) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.TopCenter) {
-                    if (margin != null && margin < 0L) {
-                        Box(Modifier.width(18.dp).height(barHeight).background(colors.error))
-                    }
-                }
-                Text(label.take(3), style = MaterialTheme.typography.labelSmall,
-                    color = if (id == selectedMonth) colors.primary else colors.onSurfaceVariant)
-                if (margin == null) Text("—", style = MaterialTheme.typography.labelSmall)
             }
         }
     }

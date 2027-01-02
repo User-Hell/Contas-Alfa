@@ -362,7 +362,9 @@ internal fun LimitEditor(
                 }
                 if (duplicate) Text("Já existe um limite com esse nome no mês.", color = MaterialTheme.colorScheme.error)
                 else error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (current != null) ContextAction(enabled = !busy, onClick = {
+                if (current != null) ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.errorContainer,
+                        contentColor = colors.onErrorContainer), onClick = {
                     confirmingRemoval = true
                 }) { Text("Remover limite") }
                 if (onDiscard != null) ContextAction(onClick = onDiscard, enabled = !busy) { Text("Descartar sugestão") }
@@ -373,7 +375,7 @@ internal fun LimitEditor(
                 onSave(CategoryLimitChange(current?.name, name, checkNotNull(value), icon, recurring, recurring && carry), onClose)
             }) { Text(if (suggestedCents == null) "Salvar" else "Usar limite") }
         },
-        dismissButton = { ContextAction(onClick = onClose, enabled = !busy) { Text("Cancelar") } },
+        dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = onClose, enabled = !busy) { Text("Cancelar") } },
     )
     if (confirmingRemoval && current != null) {
         LimitRemoval(current, busy, error, { confirmingRemoval = false }) {

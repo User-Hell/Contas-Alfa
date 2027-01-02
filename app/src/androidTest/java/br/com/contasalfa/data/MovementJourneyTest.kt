@@ -368,6 +368,39 @@ class MovementJourneyTest {
         check(sandbox() == saved)
     }
 
+    @Test fun partialReference() {
+        org.junit.Assume.assumeTrue(ui.activity.packageName == "br.com.contasalfa.cadastros.test" &&
+            InstrumentationRegistry.getArguments().getString("structure") == "disposable")
+        val month = VisualScene.december
+        val ref = ScenarioReference(VisualScene.today.toEpochDay(),
+            (0L..5L).associate { month.plusMonths(it) to if (it == 3L) null else 0L })
+        val store = app.scenarioStore
+        ui.runOnUiThread {
+            ui.activity.setContent {
+                StartupTheme { br.com.contasalfa.feature.GeneralSimulatorScreen(store, ref) }
+            }
+        }
+        tap("Novo cenário")
+        amount("Referência parcial")
+        action("Continuar").performClick()
+        val requested = hasTestTag("registration-choice-12")
+        find(requested and hasText("5 de 12 meses com base", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("partial-options")
+        choose("12")
+        val coverage = form and hasText("Cobertura") and hasText("5 de 12 meses com base")
+        find(coverage).performScrollTo().assertIsDisplayed()
+        find(form and hasText("O cenário mantém", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("partial-review")
+        action("Salvar").performClick()
+        find(form and hasText("Salvo!")).assertExists()
+        find(coverage).performScrollTo().assertIsDisplayed()
+        action("Concluir").performClick()
+        val saved = runBlocking { store.scenarios.first().single() }
+        check(saved.displayHorizon == 12 && saved.reference.margins == ref.margins)
+        find(hasText("Meses sem margem no período: 1", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("partial-detail")
+    }
+
     @Test fun simulatedSource() {
         openSandbox()
         tap("Ajustar fonte oficial")
@@ -868,6 +901,7 @@ class MovementJourneyTest {
         tap("Participação acumulada")
         find(hasText("Consumido")).performScrollTo().assertIsDisplayed()
         find(hasText("Disponível nos limites") or hasText("Acima dos limites")).performScrollTo().assertIsDisplayed()
+        find(hasText("Limite")).performScrollTo().assertIsDisplayed()
         capture("overview-usage")
         find(hasText("Organizar esta tela") or hasContentDescription("Organizar esta tela"))
             .performScrollTo().assertIsDisplayed().performClick()
@@ -1129,6 +1163,10 @@ class MovementJourneyTest {
         capture("projection-draft")
         footer("Aplicar premissas").assertIsEnabled().performClick()
         tap("Restaurar base")
+        val last = hasTestTag("margin-2027-06")
+        find(last).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        find(last).assertIsSelected()
+        capture("projection-bars")
         tap("Comparar cenários")
         val choices = hasAnyAncestor(hasTestTag("corridor-months")) and hasClickAction()
         val months = ui.onAllNodes(choices)
@@ -1253,6 +1291,11 @@ class MovementJourneyTest {
         ui.waitUntil(8000) { runBlocking { prefs.homeLayout.first() == HomeLayout.BENTO } }
         find(hasText("Bento") and hasClickAction()).performScrollTo().assertIsSelected()
         tap("Visualizar na Home")
+        find(hasText("Compromissos")).performScrollTo().assertIsDisplayed()
+        capture("home-commitments")
+        find(hasTestTag("home-limit-Alimentação")).performScrollTo().assertIsDisplayed()
+        find(hasTestTag("home-limit-Transporte")).performScrollTo().assertIsDisplayed()
+        capture("home-grid")
         find(hasTestTag("due-subtotal")).performScrollTo().assertIsDisplayed()
         find(hasTestTag("due-item-0") and hasClickAction()).performScrollTo().assertIsDisplayed()
         capture("home-upcoming")

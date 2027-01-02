@@ -113,8 +113,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             if (creating && currentReference != null) {
                 val baseDate = LocalDate.ofEpochDay(currentReference.capturedEpochDay).format(transactionDateFormat)
                 val saved = scenarios.firstOrNull { it.id == registeredScenario }
-                val reference = saved?.reference ?: currentReference
-                fun coverage(count: Int) = reference.coverageFor(count)
+                fun coverage(count: Int) = currentReference.coverageFor(count)
                 RegistrationWizard(
                     title = "Novo cenário",
                     steps = listOf(
@@ -133,9 +132,11 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         MovementPanel(values[0].trim(), ArcanumLineIcons.Chart,
                             listOf("Base" to baseDate, "Horizonte solicitado" to "${window.requested} meses",
                                 "Período disponível" to window.span), "Cobertura" to window.count)
+                        if (window.known < window.requested) ReadingNote(
+                            "O cenário mantém o prazo escolhido. Os meses sem base ficam sem valor.", warning = true)
                     },
                     receiptPanel = { values ->
-                        val window = coverage(saved?.displayHorizon ?: values[1].toInt())
+                        val window = saved?.let { it.reference.coverageFor(it.displayHorizon) } ?: coverage(values[1].toInt())
                         MovementPanel(values[0].trim(), ArcanumLineIcons.Check,
                             listOf("Horizonte solicitado" to "${window.requested} meses", "Cobertura" to window.count),
                             "Período disponível" to window.span)
@@ -165,7 +166,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CoverageStrip(scenario.reference.coverageFor(scenario.displayHorizon))
                     AmountLine("Hipóteses", scenario.changes.size.toString())
-                    AmountLine("Meses em déficit", pressure.deficitMonths.toString(),
+                    AmountLine("Meses em déficit", if (pressure.lowest == null) "Sem base" else pressure.deficitMonths.toString(),
                         ink = if (pressure.deficitMonths > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open-scenario-${scenario.id}"), enabled = !busy,

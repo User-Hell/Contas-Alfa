@@ -2,9 +2,10 @@ package br.com.contasalfa.feature
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import br.com.contasalfa.app.incomeAccent
 import androidx.compose.foundation.clickable
@@ -60,8 +61,8 @@ internal fun HomeInvoiceAndMetrics(
     compact: Boolean = false,
     onSpending: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(onClick = onCards, modifier = Modifier.weight(1f),
+    val invoice: @Composable (Modifier) -> Unit = { slot ->
+        Surface(onClick = onCards, modifier = slot,
             color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -102,7 +103,9 @@ internal fun HomeInvoiceAndMetrics(
                     style = MaterialTheme.typography.bodySmall)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    }
+    val metrics: @Composable (Modifier) -> Unit = { slot ->
+        Column(slot, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeMetric("Disponível por dia", formatMoney(budget.availability.dailyCents), onSpending)
             HomeMetric("Compromissos", "${budget.paymentsSettled} de ${budget.paymentCount} pagos", onFixed) {
                 val progress = if (budget.paymentCount > 0)
@@ -120,6 +123,19 @@ internal fun HomeInvoiceAndMetrics(
                     }
                 } else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(),
                     color = positive, trackColor = colors.outlineVariant)
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth / LocalDensity.current.fontScale < 280.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                invoice(Modifier.fillMaxWidth())
+                metrics(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                invoice(Modifier.weight(1f))
+                metrics(Modifier.weight(1f))
             }
         }
     }
@@ -174,22 +190,39 @@ internal fun HomeCategoryLimits(
     SectionCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Limites do mês", style = MaterialTheme.typography.titleMedium)
+            Text("Limites do mês", Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleSmall)
             ContextAction(onClick = onLimits) { Text("Ajustar") }
         }
         if (usage.isEmpty()) Text("Nenhum limite configurado.")
         when (style) {
         HomeLimitStyle.RINGS -> {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                usage.forEach { (limit, used) ->
-                    Column(Modifier.width(108.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val progress = limitUsageRatio(used, limit.cents).coerceIn(0f, 1f)
-                        CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(48.dp))
-                        Text(limit.name, maxLines = 2, style = MaterialTheme.typography.labelMedium)
-                        Text(formatMoney(used), style = MaterialTheme.typography.labelLarge)
-                        Text("de ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall)
+            BoxWithConstraints(Modifier.fillMaxWidth().testTag("home-limit-grid")) {
+                val columns = ((maxWidth + 8.dp) / (100.dp * LocalDensity.current.fontScale + 8.dp)).toInt().coerceIn(1, 4)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    usage.chunked(columns).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            group.forEach { (limit, used) ->
+                                val colors = MaterialTheme.colorScheme
+                                val progress = limitUsageRatio(used, limit.cents)
+                                val excess = used > limit.cents
+                                val tint = if (excess) colors.error else colors.primary
+                                Column(Modifier.weight(1f).testTag("home-limit-${limit.name}")
+                                    .semantics(mergeDescendants = true) {}
+                                    .background(if (excess) colors.errorContainer.copy(alpha = .36f) else colors.surfaceContainerHigh,
+                                        RoundedCornerShape(14.dp)).padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    CircularProgressIndicator(progress = { progress.coerceIn(0f, 1f) },
+                                        modifier = Modifier.size(38.dp), color = tint)
+                                    Text(limit.name, style = MaterialTheme.typography.labelMedium)
+                                    Text(formatMoney(used), style = MaterialTheme.typography.labelLarge, color = tint)
+                                    Text("de ${formatMoney(limit.cents)}", style = MaterialTheme.typography.labelSmall,
+                                        color = colors.onSurfaceVariant)
+                                    if (excess) Text("Excedido", style = MaterialTheme.typography.labelSmall, color = colors.error)
+                                }
+                            }
+                            repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                 }
             }
