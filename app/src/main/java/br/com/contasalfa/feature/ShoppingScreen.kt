@@ -272,7 +272,12 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                                     ShoppingPriority(detail.priority, !busy) { priority ->
                                         update { repository.save(detail.copy(priority = priority)) }
                                     }
-                                    ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
+                                    if (detail.id in checkoutProducts) {
+                                        FormLabel("Compra confirmada", br.com.contasalfa.app.ArcanumLineIcons.Check)
+                                        checkoutCosts[detail.id]?.let { paid ->
+                                            AmountLine("Custo na aquisição", formatMoney(paid))
+                                        }
+                                    } else ShoppingStatusSegments(detail.status, !busy) { changeStatus(detail, it) }
                                     val uri = remember(detail.link) { Uri.parse(detail.link).takeIf { it.scheme in listOf("http", "https") } }
                                     if (uri != null) androidx.compose.material3.FilledTonalButton(onClick = {
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -352,7 +357,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                 }
             }
             if (detail.status == ListStatus.BOUGHT && detail.id in checkoutProducts) {
-                ArcanumActionRow("Estornar aquisição", { reversalProductId = detail.id }, enabled = !busy)
+                ArcanumActionRow("Estornar aquisição", { error = null; reversalProductId = detail.id }, enabled = !busy)
             } else if (detail.status != ListStatus.BOUGHT && 1 !in product.visible) {
                 SheetButton(enabled = !busy, onClick = { changeStatus(detail, ListStatus.BOUGHT) }) {
                     Text("Marcar comprado")
@@ -795,7 +800,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     val editing = records.firstOrNull { it.id == editorId }
     if (editing != null) {
         key(editorId) {
-            ShoppingEditor(editing, busy, error, onCancel = { if (!busy) editorId = null }, onSave = { entry ->
+            ShoppingEditor(editing, busy, error, editing.id in checkoutProducts, onCancel = { if (!busy) editorId = null }, onSave = { entry ->
                 update(onSuccess = {
                     editorId = null
                     if (entry.status == ListStatus.BOUGHT && editing?.status != ListStatus.BOUGHT && entry.price != null && entry.expenseId == null) {
@@ -808,24 +813,62 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         }
     }
     reversalProductId?.let { id ->
+        var loaded by remember(id) { mutableStateOf(false) }
+        var changed by remember(id) { mutableStateOf(false) }
+        val record by produceState<br.com.contasalfa.data.CheckoutRecord?>(null, id) {
+            try {
+                value = repository.activeCheckout(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = "Não foi possível consultar a aquisição."
+            } finally {
+                loaded = true
+            }
+        }
+        val acquisition = remember(record) { record?.let(::decodeAcquisition) }
+        fun closeReview() {
+            if (!busy) {
+                error = null
+                reversalProductId = null
+            }
+        }
         ArcanumSheet(
-            onDismissRequest = { if (!busy) reversalProductId = null },
+            onDismissRequest = ::closeReview,
             title = { Text("Estornar aquisição?") },
             text = {
-                records.firstOrNull { it.id == id }?.let { product ->
-                    FormLabel(product.name, br.com.contasalfa.app.ArcanumLineIcons.Cart)
+                when {
+                    !loaded -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    changed || record == null -> ReadingNote("A aquisição mudou. Feche e confira a ficha novamente.", warning = true)
+                    acquisition != null -> {
+                        MovementPanel(acquisition.date.format(transactionDateFormat), br.com.contasalfa.app.ArcanumLineIcons.Cart,
+                            acquisition.productCosts.map { (category, _, cents, _, name) ->
+                                (name ?: category) to formatMoney(cents)
+                            }.ifEmpty { listOf("Produtos" to acquisition.title) },
+                            "Total da aquisição" to formatMoney(acquisition.total))
+                        ReadingNote("Todos os produtos da aquisição voltam ao carrinho.", warning = true)
+                        ReadingNote(if (acquisition.recorded)
+                            "O estorno desfaz os lançamentos vinculados à compra, inclusive parcelas e retiradas de metas."
+                            else "Compra apenas marcada. Não há lançamento financeiro a desfazer.")
+                    }
+                    else -> {
+                        FormLabel(records.firstOrNull { it.id == id }?.name ?: "Aquisição", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+                        ReadingNote("Todos os produtos da aquisição voltam ao carrinho. Lançamentos vinculados serão revertidos.", warning = true)
+                    }
                 }
-                ReadingNote("Todos os produtos da aquisição voltam ao carrinho.", warning = true)
-                Text("Saídas à vista, parcelas e retiradas das metas serão revertidas juntas.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let { ReadingNote(it, warning = true) }
             },
             confirmButton = {
-                SheetButton(enabled = !busy, destructive = true, onClick = {
-                    update({ reversalProductId = null }) { repository.reverseCheckoutForProduct(id) }
-                }) { Text("Estornar aquisição") }
+                Box(Modifier.fillMaxWidth().testTag("reversal-footer")) {
+                    SheetButton(enabled = !busy && record != null && !changed, destructive = true, onClick = {
+                        val reviewed = record ?: return@SheetButton
+                        update({
+                            if (!changed) reversalProductId = null
+                        }) { changed = !repository.reverseCheckoutForProduct(id, reviewed) }
+                    }) { Text("Estornar aquisição") }
+                }
             },
-            dismissButton = { ContextAction(enabled = !busy, onClick = { reversalProductId = null }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = ::closeReview) { Text("Cancelar") } },
         )
     }
 
@@ -1002,7 +1045,7 @@ private fun ShoppingRow(repository: ShoppingRepository, entry: ShoppingItem, ena
 }
 
 @Composable
-private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
+private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?, linked: Boolean,
     onCancel: () -> Unit, onSave: (ShoppingItem) -> Unit, onDelete: (() -> Unit)?) {
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
@@ -1017,7 +1060,10 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val price = parseMoney(priceText)
     val webLink = link.trim().takeIf { Uri.parse(it).scheme in listOf("http", "https") }
-    if (confirmDelete && onDelete != null) {
+    val dirty = item != null && (name.trim() != item.name || price != item.price || status != item.status ||
+        priority != item.priority || category.trim() != item.category || platform.trim() != item.platform ||
+        notes.trim() != item.notes || link.trim() != item.link || (priceText.isNotBlank() && price == null))
+    if (confirmDelete && onDelete != null && !linked) {
         ArcanumSheet(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Excluir este item da lista?") },
@@ -1026,12 +1072,12 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
                     Column(Modifier.testTag("saved-item-removal")) {
                         AmountLine(saved.name, saved.price?.let(::formatMoney) ?: "Sem preço", saved.status.label)
                     }
-                    if (name.trim() != saved.name || price != saved.price)
+                    if (dirty)
                         ReadingNote("A exclusão usa o item salvo. Cancele para voltar à edição.", warning = true)
                 }
             },
             confirmButton = { SheetButton(onClick = { confirmDelete = false; onDelete() }, destructive = true) { Text("Excluir") } },
-            dismissButton = { ContextAction(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { confirmDelete = false }) { Text("Cancelar") } },
         )
         return
     }
@@ -1041,12 +1087,27 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
         text = {
         AlfaField(name, { name = it }, label = { Text("Nome") }, singleLine = true,
             enabled = !busy, modifier = Modifier.fillMaxWidth())
+        if (name.isBlank()) ReadingNote("Informe um nome para salvar o item.", warning = true)
         SheetMoneyField(priceText, { priceText = it }, "Preço · opcional", !busy)
+        if (priceText.isNotBlank() && price == null) ReadingNote("Informe um preço válido ou deixe o campo vazio.", warning = true)
+        if (dirty && item != null) {
+            ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                name = item.name
+                priceText = item.price?.let(::moneyInput).orEmpty()
+                status = item.status
+                priority = item.priority
+                category = item.category
+                platform = item.platform
+                link = item.link
+                notes = item.notes
+            }) { Text("Restaurar dados salvos") }
+        }
         FormLabel("Prioridade", br.com.contasalfa.app.ArcanumLineIcons.Target)
         AlfaSegments(ListPriority.entries.map { it.label }, priority.ordinal, !busy) { priority = ListPriority.entries[it] }
         if (item != null) {
             FormLabel("Status", br.com.contasalfa.app.ArcanumLineIcons.Check)
-            AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, !busy) { status = ListStatus.entries[it] }
+            if (linked) ReadingNote("Compra confirmada. Para mudar o status ou excluir o item, estorne a aquisição na ficha.")
+            else AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, !busy) { status = ListStatus.entries[it] }
         }
         DetailSwitch(details, !busy) { details = !details }
         if (details) {
@@ -1064,7 +1125,11 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
             AlfaField(notes, { notes = it }, label = { Text("Observação") }, modifier = Modifier.fillMaxWidth())
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (onDelete != null) ContextAction(enabled = !busy, onClick = { confirmDelete = true }) { Text("Excluir item") }
+        if (onDelete != null && !linked) OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            enabled = !busy, onClick = { confirmDelete = true }) {
+            Icon(br.com.contasalfa.app.ArcanumLineIcons.Trash, null, Modifier.size(18.dp))
+            Text("Excluir item", Modifier.padding(start = 8.dp))
+        }
         },
         confirmButton = {
             SheetButton(onClick = {
@@ -1072,7 +1137,7 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?,
                     platform.trim(), link.trim(), notes.trim(), status, item?.expenseId, item?.id ?: 0L))
             }, enabled = !busy && name.isNotBlank() && (priceText.isBlank() || price != null)) { Text("Salvar item") }
         },
-        dismissButton = { ContextAction(onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
+        dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = onCancel, enabled = !busy) { Text("Cancelar") } },
     )
 }
 

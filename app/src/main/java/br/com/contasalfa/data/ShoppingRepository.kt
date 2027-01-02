@@ -254,10 +254,16 @@ class ShoppingRepository internal constructor(private val database: ContasAlfaDa
         record
     }
 
-    internal suspend fun reverseCheckoutForProduct(productId: Long): Boolean = database.withTransaction {
+    internal suspend fun activeCheckout(productId: Long): CheckoutRecord? = database.withTransaction {
+        val checkout = database.checkoutDao()
+        checkout.acquisitionOf(productId)?.let { checkout.record(it) }
+    }
+
+    internal suspend fun reverseCheckoutForProduct(productId: Long, reviewed: CheckoutRecord? = null): Boolean = database.withTransaction {
         val checkout = database.checkoutDao()
         val id = checkout.acquisitionOf(productId) ?: return@withTransaction false
         val record = checkNotNull(checkout.record(id))
+        if (reviewed != null && record != reviewed) return@withTransaction false
         val cards = database.cardsDao()
         val snapshot = database.cardSnapshot()
         val purchases = record.cardPurchaseIds().map { checkNotNull(cards.purchase(it)) }

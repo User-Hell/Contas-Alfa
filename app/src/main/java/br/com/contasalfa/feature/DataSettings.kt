@@ -291,7 +291,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
         title = { Text("Retenção automática") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FormLabel("Manter cópias na pasta", ArcanumLineIcons.Calendar)
+                FormLabel("Cópias na pasta · 1 a 30", ArcanumLineIcons.Calendar)
                 val quantity = copies.toIntOrNull()
                 val valid = quantity != null && quantity in 1..30
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +301,7 @@ internal fun DataSettings(backups: BackupRepository, storageScreen: Boolean = fa
                         Icon(ArcanumLineIcons.Minus, "Manter uma cópia a menos")
                     }
                     OutlinedTextField(copies, { copies = it.filter(Char::isDigit) },
-                        label = { Text("Quantidade de 1 a 30") }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text("Cópias") }, modifier = Modifier.weight(1f), singleLine = true,
                         enabled = !busy, isError = !valid, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
                     FilledTonalIconButton(enabled = !busy && valid && quantity != 30,

@@ -14,6 +14,7 @@ import br.com.contasalfa.app.ContasAlfaApp
 import br.com.contasalfa.finance.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import org.junit.Rule
 import org.junit.Test
 
@@ -369,6 +370,128 @@ class MovementJourneyTest {
         tap("Cancelar")
         find(hasText("Editar") and isEnabled()).assertExists()
         check(sandbox() == saved)
+    }
+
+    @Test fun productRevision() {
+        val repo = app.shoppingRepository
+        enter("lists")
+        val original = runBlocking { repo.items.first().single { it.name == "Cafeteira Italiana Inox" } }
+        fun read() = runBlocking { repo.items.first().single { it.id == original.id } }
+        val product = hasText(original.name)
+        find(hasTestTag("shopping-list")).performScrollToNode(product)
+        find(product).assertIsDisplayed().performClick()
+        tap("Editar")
+        val field = hasSetTextAction() and hasText("Nome")
+        val price = hasSetTextAction() and hasText("Preço · opcional")
+        find(field).performScrollTo().assertTextContains(original.name)
+        find(hasText("Prioridade")).performScrollTo().assertIsDisplayed()
+        capture("edit-product")
+        find(field).performScrollTo().performTextReplacement("")
+        find(hasText("Salvar item") and hasClickAction()).assertIsNotEnabled()
+        find(hasText("Informe um nome para salvar o item.")).performScrollTo().assertIsDisplayed()
+        tap("Restaurar dados salvos")
+        find(field).assertTextContains(original.name)
+        tap("Mais detalhes")
+        val store = hasText("Loja ou plataforma") and hasSetTextAction()
+        find(store).performScrollTo().performTextReplacement("Outro fornecedor")
+        tap("Excluir item")
+        find(hasText("A exclusão usa o item salvo.", substring = true)).performScrollTo().assertIsDisplayed()
+        capture("edit-discard")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        find(store).performScrollTo().assertTextContains("Outro fornecedor")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(read() == original)
+        tap("Editar")
+        find(price).performScrollTo().performTextReplacement("180")
+        find(hasText("Salvar item") and hasClickAction()).assertIsEnabled().performClick()
+        ui.waitUntil(10000) { read() == original.copy(price = 18000L) }
+        tap("Editar")
+        find(price).performScrollTo().assertTextContains("180,00")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+    }
+
+    @Test fun purchaseReversal() {
+        val repo = app.shoppingRepository
+        val db = app.database
+        val name = "Fone Referência Studio"
+        val other = "Suporte Articulado a Gás"
+        val checkoutId = "scope-test"
+        var before = 0L
+        var ids = setOf<Long>()
+        var expense = 0L
+        enter("lists") {
+            val products = repo.items.first().filter { it.name in setOf(name, other) }
+            check(products.size == 2)
+            val amounts = products.associate { it.id to checkNotNull(it.price) }
+            ids = amounts.keys
+            repo.setProductGoal(products.single { it.name == name }.id, "g1")
+            before = db.reserveLedgerDao().balance("g1")
+            val record = repo.confirmCheckout(CheckoutConfirmation(checkoutId, amounts, 0, 0, amounts.values.sum(),
+                emptyList(), mapOf("g1" to 10000L), VisualScene.today, true, CashMethod.PIX))
+            expense = checkNotNull(record.cashExpenseId)
+        }
+        fun states() = runBlocking { repo.items.first().filter { it.id in ids }.map { it.status } }
+        fun saved() = runBlocking { db.reserveLedgerDao().balance("g1") }
+        fun cash() = runBlocking { db.financeDao().findTransaction(expense) }
+        check(cash()?.amountCents == 60000L && saved() == before - 10000L)
+        val list = find(hasTestTag("shopping-list"))
+        list.performScrollToNode(hasTestTag("shopping-view"))
+        find(hasContentDescription("Filtros")).assertIsDisplayed().performClick()
+        find(hasTestTag("shopping-status-3")).performScrollTo().performClick()
+        find(hasText("Ver 7 produtos") and hasClickAction()).assertIsDisplayed().performClick()
+        list.performScrollToNode(hasText(name))
+        find(hasText(name)).assertIsDisplayed().performClick()
+        find(hasText("Custo na aquisição")).performScrollTo().assertIsDisplayed()
+        capture("reversal-detail")
+        tap("Editar")
+        find(hasText("Compra confirmada. Para mudar", substring = true)).performScrollTo().assertIsDisplayed()
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        fun review() {
+            tap("Estornar aquisição")
+            find(hasText(other) and hasText(formatMoney(18000L))).performScrollTo().assertIsDisplayed()
+            find(hasText("Total da aquisição") and hasText(formatMoney(60000L))).performScrollTo().assertIsDisplayed()
+        }
+        review()
+        capture("reversal-review")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(states() == listOf(ListStatus.BOUGHT, ListStatus.BOUGHT) && saved() == before - 10000L && cash() != null)
+        review()
+        find(hasText("Estornar aquisição") and hasClickAction() and hasAnyAncestor(hasTestTag("reversal-footer")))
+            .assertIsDisplayed().performClick()
+        ui.waitUntil(10000) { states() == listOf(ListStatus.CART, ListStatus.CART) }
+        check(saved() == before && cash() == null)
+        runBlocking {
+            check(db.checkoutDao().products(checkoutId).isEmpty())
+            check(org.json.JSONObject(checkNotNull(db.checkoutDao().record(checkoutId)).snapshot).has("reversedOn"))
+            check(!repo.reverseCheckoutForProduct(ids.first()))
+        }
+        check(saved() == before)
+    }
+
+    @Test fun archiveGoal() {
+        val repo = app.reserveLedger
+        val goal = ReserveAccount("archive-test", "Móveis do estúdio", 90000L, 12000L, "MEDIUM", "ACTIVE", null)
+        enter("goal-details/${goal.id}") { repo.save(goal) }
+        fun read() = runBlocking { app.database.reserveLedgerDao().account(goal.id) }
+        fun review() {
+            find(hasContentDescription("Opções da meta")).performScrollTo().assertIsDisplayed().performClick()
+            find(hasText("Guardado")).performScrollTo().assertIsDisplayed()
+            capture("archive-menu")
+            tap("Arquivar meta")
+            find(hasText("Aporte planejado") and hasText(formatMoney(12000L))).performScrollTo().assertIsDisplayed()
+            find(hasText("Ainda guardado") and hasText(formatMoney(0L))).performScrollTo().assertIsDisplayed()
+        }
+        review()
+        capture("archive-review")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(read() == goal)
+        review()
+        find(hasText("Arquivar") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(10000) { read() == goal.copy(status = "ARCHIVED") }
+        find(hasContentDescription("Opções da meta")).performScrollTo().performClick()
+        tap("Reativar meta")
+        ui.waitUntil(10000) { read() == goal }
+        check(runBlocking { app.database.reserveLedgerDao().balance(goal.id) } == 0L)
     }
 
     @Test fun shoppingLayout() {
@@ -1158,7 +1281,7 @@ class MovementJourneyTest {
         tap("Tudo (5)")
         footer("Fechar").performClick()
         tap("Retenção · 5 cópias gerenciadas")
-        val field = hasSetTextAction() and hasText("Quantidade de 1 a 30")
+        val field = hasSetTextAction() and hasText("Cópias")
         find(field).performScrollTo().performTextReplacement("100")
         find(field).assertTextContains("100")
         footer("Salvar").assertIsNotEnabled()
@@ -1203,9 +1326,14 @@ class MovementJourneyTest {
         ui.runOnUiThread {
             ui.activity.setContent {
                 StartupTheme {
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
                     if (open.value) br.com.contasalfa.feature.RestoreReview(file, replace.value, false, "", false,
                         { replace.value = it }, { open.value = false }, { error("Unexpected export") }) {
-                        error("Unexpected restore")
+                        val mode = replace.value
+                        scope.launch {
+                            repo.restore(file, mode)
+                            open.value = false
+                        }
                     }
                 }
             }
@@ -1222,6 +1350,21 @@ class MovementJourneyTest {
         find(hasText("Mesclar e restaurar") and hasClickAction()).assertIsDisplayed()
         find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
         ui.waitUntil(5000) { !open.value }
+        check(ledger() == before)
+
+        fun addLocal() = runBlocking { app.financeRepository.saveTransaction(VisualScene.entries[1], null, 1) }
+        fun restore(mode: String, action: String) {
+            ui.runOnIdle { open.value = true }
+            tap(mode)
+            find(hasText(action) and hasClickAction()).assertIsDisplayed().performClick()
+            ui.waitUntil(15000) { !open.value }
+        }
+        addLocal()
+        val combined = ledger()
+        check(combined.size == before.size + 1)
+        restore("Mesclar", "Mesclar e restaurar")
+        check(ledger() == combined)
+        restore("Substituir tudo", "Substituir e restaurar")
         check(ledger() == before)
     }
 

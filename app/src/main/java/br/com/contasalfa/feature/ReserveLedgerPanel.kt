@@ -140,19 +140,21 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 title = { Text("Arquivar meta?") },
                 text = {
                     MovementPanel(goal.account.name, br.com.contasalfa.app.ArcanumLineIcons.Target,
-                        listOf("Objetivo" to formatMoney(goal.account.targetCents)),
+                        listOf("Objetivo" to formatMoney(goal.account.targetCents),
+                            "Aporte planejado" to formatMoney(goal.account.monthlyCents)),
                         "Ainda guardado" to formatMoney(goal.savedCents))
                     if (goal.savedCents != 0L) ReadingNote("Zere o saldo da meta antes de arquivar.", warning = true)
                     ReadingNote("A meta continuará no histórico de metas.")
+                    error?.let { ReadingNote(it, warning = true) }
                 },
                 confirmButton = {
-                    SheetButton(enabled = !busy && goal.savedCents == 0L, onClick = {
+                    SheetButton(destructive = true, enabled = !busy && goal.savedCents == 0L, onClick = {
                         write({ archiveGoalId = null }) {
                             repository.changeGoalStatus(id, GoalStatus.valueOf(goal.account.status), GoalStatus.ARCHIVED)
                         }
                     }) { Text("Arquivar") }
                 },
-                dismissButton = { ContextAction(enabled = !busy, onClick = { archiveGoalId = null }) { Text("Cancelar") } },
+                dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { archiveGoalId = null; error = null }) { Text("Cancelar") } },
             )
         }
     }
@@ -625,6 +627,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                                 title = { Text(account.name) },
                                 text = {
                                     StatusMark(status)
+                                    AmountLine("Guardado", formatMoney(detail.savedCents), "Objetivo de ${formatMoney(account.targetCents)}")
                                     ArcanumActionRow("Editar", { options = false; error = null; editorId = detailId }, enabled = !busy)
                                     if (state != GoalStatus.COMPLETED) ArcanumActionRow(
                                         if (state == GoalStatus.ACTIVE) "Pausar meta" else "Reativar meta", {
@@ -636,9 +639,9 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                                         { options = false; removePhoto = true }, enabled = !busy)
                                     if (state != GoalStatus.ARCHIVED) {
                                         androidx.compose.material3.HorizontalDivider()
-                                        ArcanumActionRow("Arquivar meta", { options = false; archiveGoalId = account.id },
+                                        ArcanumActionRow("Arquivar meta", { options = false; error = null; archiveGoalId = account.id },
                                             enabled = !busy && detail.savedCents == 0L)
-                                        if (detail.savedCents > 0L) ReadingNote("Retire o saldo antes de arquivar.")
+                                        if (detail.savedCents > 0L) ReadingNote("Retire o saldo antes de arquivar.", warning = true)
                                     }
                                 })
 
