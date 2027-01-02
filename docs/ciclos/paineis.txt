@@ -1,13 +1,13 @@
 home|Seletor de layout|Configurar apresentação de limite|Disponibilidade para gastar
 acquisition-history|Filtros de aquisição
 calendar|Filtros|Referência de abertura
-cards|Confirmar valor|Corrigir valor|Cancelar parcelamento|Encerrar parcelamento|Fatura histórica|Lançamentos da fatura|Pagamentos e estornos|Ajuste fino da cor|Estorno de antecipação|Fechar e travar fatura|Reabrir fatura
+cards|Confirmar valor|Corrigir valor|Cancelar parcelamento|Encerrar parcelamento|Fatura histórica|Lançamentos da fatura|Pagamentos e estornos|Ajuste fino da cor|Estorno de antecipação|Fechar e travar fatura|Reabrir fatura|Confirmar estorno de pagamento
 transactions|Opções do lançamento|Excluir lançamento|Selecionar cartão na edição|Selecionar quantidade na edição|Data do lançamento
 lists|Filtros e ordenação|Nova coleção no cadastro|Criar coleção|Editar coleção|Excluir coleção|Remover foto|Compartilhamento indisponível|Estornar aquisição|Excluir item|Detalhes opcionais na edição|Confirmação combinada|Trocar para à vista|Data da compra|Opções avançadas|Confirmar compra real|Excluir simulação
 financial-goals|Escolher meta|Arquivar meta|Planejamento da meta
 goal-details|Menu da meta|Excluir foto|Simulador da meta
 emergency-reserve|Editar reserva|Aporte habitual|Encerrar recomposição|Detalhe de movimentação|Ajuda de objetivo|Ajuda de recomposição|Menu da reserva
-fixed-center|Filtros|Editar receita|Editar assinatura|Editar valor do mês|Programar reajuste|Editar movimento|Confirmar remoção da competência
+fixed-center|Filtros|Editar receita|Editar assinatura|Editar valor do mês|Programar reajuste|Editar movimento|Confirmar remoção da competência|Confirmar estorno de movimento recorrente
 fixed-subscriptions|Encerrar assinatura
 planning|Voltar aos registros|Configuração semanal|Remover limite semanal
 planning-limits|Reaproveitar limites|Remover limite|Revisar sugestão
