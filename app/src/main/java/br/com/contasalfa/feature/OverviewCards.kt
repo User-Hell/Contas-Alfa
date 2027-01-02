@@ -256,30 +256,17 @@ internal fun SpendingAvailabilitySheet(availability: SpendingAvailability, onClo
         title = { Text("Disponibilidade para gastos") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OverviewLine("Disponível agora", "Com o dinheiro que já entrou",
-                    formatMoney(availability.nowCents), total = true)
                 if (availability.daysLeft > 0) {
-                    SpendingRhythm(availability.dailyCents, availability.weeklyCents)
+                    FormLabel(if (availability.daysLeft == 1) "Último dia do mês" else "${availability.daysLeft} dias restantes",
+                        br.com.contasalfa.app.ArcanumLineIcons.Calendar)
                 }
-                if (availability.deficitCents > 0) {
-                    SpendingDeficit("Déficit com o dinheiro já recebido", availability.deficitCents)
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                OverviewLine("Disponibilidade projetada", "Se as entradas previstas forem recebidas",
-                    formatMoney(availability.projectedCents))
-                if (availability.daysLeft > 0) {
-                    SpendingRhythm(availability.projectedDailyCents, availability.projectedWeeklyCents)
-                }
-                if (availability.projectedDeficitCents > 0) {
-                    SpendingDeficit("Déficit projetado", availability.projectedDeficitCents)
-                }
-                Text(
-                    if (availability.daysLeft > 0) {
-                        "Estimativa para o restante do mês. Considere os limites das categorias ao decidir cada gasto."
-                    } else "Este mês já terminou.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SpendingScenario("Disponível agora", "Com o dinheiro que já entrou", availability.nowCents,
+                    availability.dailyCents, availability.weeklyCents, availability.daysLeft > 0,
+                    "Déficit com o dinheiro já recebido", availability.deficitCents, false)
+                SpendingScenario("Disponibilidade projetada", "Se as entradas previstas forem recebidas", availability.projectedCents,
+                    availability.projectedDailyCents, availability.projectedWeeklyCents, availability.daysLeft > 0,
+                    "Déficit projetado", availability.projectedDeficitCents, true)
+                ReadingNote(if (availability.daysLeft > 0) "Considere também os limites das categorias." else "Este mês já terminou.")
             }
         },
         confirmButton = { SheetButton(onClick = onClose) { Text("Fechar") } },
@@ -287,11 +274,19 @@ internal fun SpendingAvailabilitySheet(availability: SpendingAvailability, onClo
 }
 
 @Composable
-private fun SpendingRhythm(daily: Long, weekly: Long) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(daily to "por dia", weekly to "por semana").forEach { (amount, period) ->
+private fun SpendingScenario(title: String, note: String, total: Long, daily: Long, weekly: Long,
+    showRhythm: Boolean, deficitLabel: String, deficit: Long, projection: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = if (projection) colors.surfaceContainer else colors.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (projection) colors.outlineVariant else colors.primary)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FormLabel(title, if (projection) br.com.contasalfa.app.ArcanumLineIcons.Trend else br.com.contasalfa.app.ArcanumLineIcons.Cash)
+            Text(formatMoney(total), style = if (projection) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            if (deficit > 0L) SpendingDeficit(deficitLabel, deficit)
+            if (showRhythm) HorizontalDivider(color = colors.outlineVariant)
+            if (showRhythm) listOf(daily to "por dia", weekly to "por semana").forEach { (amount, period) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(if (period == "por dia") br.com.contasalfa.app.ArcanumLineIcons.Cash
                         else br.com.contasalfa.app.ArcanumLineIcons.Calendar, null,

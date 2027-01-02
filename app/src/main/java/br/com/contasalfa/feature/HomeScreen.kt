@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Settings
 import br.com.contasalfa.app.LocalAlfaDark
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -399,7 +401,10 @@ internal fun HomeScreen(
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box {
-                androidx.compose.material3.FilledTonalButton(onClick = { layoutMenuOpen = true }) { Text("Layout: ${layout.label}") }
+                ContextAction(onClick = { layoutMenuOpen = true }) {
+                    Icon(ArcanumLineIcons.Sliders, null, Modifier.size(18.dp))
+                    Text("Layout: ${layout.label}", Modifier.padding(start = 8.dp))
+                }
                 DropdownMenu(expanded = layoutMenuOpen, onDismissRequest = { layoutMenuOpen = false }) {
                     DropdownMenuItem(text = { Text("Organizar componentes") }, leadingIcon = { Icon(ArcanumLineIcons.Sliders, null) }, onClick = {
                         layoutMenuOpen = false
@@ -413,7 +418,14 @@ internal fun HomeScreen(
                             HomeLayout.AGENDA -> ArcanumLineIcons.Calendar
                             HomeLayout.ANALYTICAL -> ArcanumLineIcons.Chart
                         }
-                        DropdownMenuItem(text = { Text(option.label) }, leadingIcon = { Icon(glyph, null) },
+                        DropdownMenuItem(modifier = Modifier.semantics { selected = option == layout },
+                            text = {
+                                Column(Modifier.padding(vertical = 6.dp)) {
+                                    Text(option.label, style = MaterialTheme.typography.titleSmall)
+                                    Text(option.focusLabel(), style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant)
+                                }
+                            }, leadingIcon = { Icon(glyph, null) },
                             trailingIcon = { if (option == layout) Icon(ArcanumLineIcons.Check, "Layout atual") },
                             onClick = {
                             layoutMenuOpen = false
@@ -735,7 +747,7 @@ private fun HomeForecastAction(label: String, indicator: String = "›", onClick
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh,
         contentColor = colors.onSurface) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 14.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(indicator, color = colors.onSurfaceVariant)

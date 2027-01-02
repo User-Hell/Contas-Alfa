@@ -95,43 +95,57 @@ internal fun ToolsDrawer(
         drawerContainerColor = colors.background,
         drawerContentColor = colors.onSurface,
     ) {
+        var query by remember(exposed) { mutableStateOf("") }
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        fun normalized(value: String) = java.text.Normalizer.normalize(value.lowercase(), java.text.Normalizer.Form.NFD)
+            .filterNot { it.category == CharCategory.NON_SPACING_MARK }
+        val term = normalized(query.trim())
         val drawerSemantics = if (exposed) Modifier else Modifier.clearAndSetSemantics {}
-        Column(drawerSemantics.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        Column(drawerSemantics.imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(icons.Shield, null, Modifier.size(22.dp), tint = colors.primary)
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 IconButton(onClick = close) { Icon(icons.Close, "Fechar menu Ferramentas") }
             }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = surface) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Disponível real", style = MaterialTheme.typography.labelMedium, color = muted)
-                    Text(available?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.titleLarge)
-                    if (budget != null && !budget.neutral && budget.realBalanceCents >= 0L) {
-                        val ratio = budget.arc.toFloat().coerceIn(0f, 1f)
-                        LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth().height(5.dp),
-                            color = green, trackColor = field)
-                        Text("${kotlin.math.round(budget.arc * 100).toInt()}% livre",
-                            style = MaterialTheme.typography.labelMedium, color = br.com.contasalfa.app.readableRoleColor(green, surface))
+            OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                shape = RoundedCornerShape(16.dp), label = { Text("Buscar ferramenta") },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { focus.clearFocus(); query = "" }) {
+                        Icon(icons.Close, "Limpar busca de ferramentas")
+                    }
+                })
+            if (term.isEmpty()) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = surface) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Disponível real", style = MaterialTheme.typography.labelMedium, color = muted)
+                        Text(available?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.titleLarge)
+                        if (budget != null && !budget.neutral && budget.realBalanceCents >= 0L) {
+                            val ratio = budget.arc.toFloat().coerceIn(0f, 1f)
+                            LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                                color = green, trackColor = field)
+                            Text("${kotlin.math.round(budget.arc * 100).toInt()}% livre",
+                                style = MaterialTheme.typography.labelMedium, color = br.com.contasalfa.app.readableRoleColor(green, surface))
+                        }
                     }
                 }
-            }
-            listOf(AppTab.HOME to "Home", AppTab.EXTRACT to "Extrato", AppTab.PLANNING to "Planejar", AppTab.SHOPPING to "Compras")
-                .chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (tab, label) ->
-                            val active = activeTab == tab && activeRoute == tab.route
-                            Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
-                                shape = RoundedCornerShape(16.dp), color = if (active) field else surface,
-                                contentColor = if (active) colors.primary else colors.onSurface) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(tab.icon, null, Modifier.size(20.dp), tint = if (active) colors.primary else muted)
-                                    Text(label, style = MaterialTheme.typography.labelLarge)
+                listOf(AppTab.HOME to "Home", AppTab.EXTRACT to "Extrato", AppTab.PLANNING to "Planejar", AppTab.SHOPPING to "Compras")
+                    .chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (tab, label) ->
+                                val active = activeTab == tab && activeRoute == tab.route
+                                Surface(onClick = { onPrimary(tab) }, modifier = Modifier.weight(1f).semantics { selected = active },
+                                    shape = RoundedCornerShape(16.dp), color = if (active) field else surface,
+                                    contentColor = if (active) colors.primary else colors.onSurface) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(tab.icon, null, Modifier.size(20.dp), tint = if (active) colors.primary else muted)
+                                        Text(label, style = MaterialTheme.typography.labelLarge)
+                                    }
                                 }
                             }
                         }
                     }
-                }
+            }
             val organization = listOf(
                 DrawerEntry("Cartões", CARDS_ROUTE, icons.Card, colors.tertiary, "$cardCount cartões"),
                 DrawerEntry("Histórico de aquisições", "acquisition-history", icons.List, colors.tertiary),
@@ -157,14 +171,34 @@ internal fun ToolsDrawer(
                 DrawerEntry("Simulador", br.com.contasalfa.app.GENERAL_SIMULATOR_ROUTE, icons.Sliders, warning),
                 DrawerEntry("Diagnóstico", br.com.contasalfa.app.DIAGNOSTICS_ROUTE, icons.Diagnostic, colors.error),
             )
-            DrawerSection("Organização financeira", groupStates.first, { setGroup(true, !groupStates.first) }) {
-                organization.forEach { entry -> DrawerDestination(entry, entry.route == activeRoute, surface, muted) { openDestination(entry.route) } }
+            val otherTools = ToolPage.entries.filterNot { it == ToolPage.CARDS || it == ToolPage.PROJECTION }
+            val matching = (organization + insights).filter { normalized(it.title).contains(term) }
+            val pages = otherTools.filter { normalized(it.title).contains(term) }
+            val settingsMatch = "ajustes".contains(term)
+            if (term.isEmpty()) {
+                DrawerSection("Organização financeira", groupStates.first, { setGroup(true, !groupStates.first) }) {
+                    organization.forEach { entry -> DrawerDestination(entry, entry.route == activeRoute, surface, muted) { openDestination(entry.route) } }
+                }
+                DrawerSection("Inteligência financeira", groupStates.second, { setGroup(false, !groupStates.second) }) {
+                    insights.forEach { entry -> DrawerDestination(entry, entry.route == activeRoute, surface, muted) { openDestination(entry.route) } }
+                }
+            } else {
+                val results = matching.size + pages.size + if (settingsMatch) 1 else 0
+                if (results == 0) {
+                    ReadingNote("Nenhuma ferramenta encontrada.")
+                    ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { focus.clearFocus(); query = "" }) {
+                        Text("Ver todas as ferramentas")
+                    }
+                }
+                matching.forEach { entry ->
+                    DrawerDestination(entry, entry.route == activeRoute, surface, muted) {
+                        focus.clearFocus()
+                        openDestination(entry.route)
+                    }
+                }
             }
-            DrawerSection("Inteligência financeira", groupStates.second, { setGroup(false, !groupStates.second) }) {
-                insights.forEach { entry -> DrawerDestination(entry, entry.route == activeRoute, surface, muted) { openDestination(entry.route) } }
-            }
-            Text("FERRAMENTAS", Modifier.padding(start = 6.dp, top = 10.dp), color = muted, style = MaterialTheme.typography.labelMedium)
-            ToolPage.entries.filterNot { it == ToolPage.CARDS || it == ToolPage.PROJECTION }.forEach { page ->
+            if (term.isEmpty()) Text("FERRAMENTAS", Modifier.padding(start = 6.dp, top = 10.dp), color = muted, style = MaterialTheme.typography.labelMedium)
+            pages.forEach { page ->
                 val icon = when (page) {
                     ToolPage.DUE -> icons.Calendar
                     ToolPage.PLAN -> icons.Diagnostic
@@ -172,10 +206,10 @@ internal fun ToolsDrawer(
                 }
                 val summary = count.takeIf { page == ToolPage.DUE && it > 0 }?.toString()
                 DrawerDestination(DrawerEntry(page.title, page.route, icon, colors.primary, summary),
-                    activeRoute == page.route, surface, muted) { select(page) }
+                    activeRoute == page.route, surface, muted) { focus.clearFocus(); select(page) }
             }
-            DrawerDestination(DrawerEntry("Ajustes", "settings", icons.Settings, colors.primary),
-                activeRoute == "settings", surface, muted, onSettings)
+            if (settingsMatch) DrawerDestination(DrawerEntry("Ajustes", "settings", icons.Settings, colors.primary),
+                activeRoute == "settings", surface, muted) { focus.clearFocus(); onSettings() }
         }
     }
 }

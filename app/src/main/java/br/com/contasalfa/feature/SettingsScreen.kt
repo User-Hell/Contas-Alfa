@@ -174,30 +174,29 @@ internal fun SettingsScreen(
         FinanceScreen(title = null) {
             ReferenceHeader({ sheet = null }, tools) { Text("Central do Kyu", style = MaterialTheme.typography.titleMedium) }
             val current = currentKyu()
-            current?.let { (presentation, avatar, phrase) ->
-                FinanceCard {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(96.dp), framed = false, style = avatar)
-                        Text(phrase, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        expressionEditor?.let { open ->
-                            androidx.compose.material3.Button(onClick = { sheet = null; open(presentation.expression) }) {
-                                Text("Editar expressão e frases")
-                            }
+            FinanceCard {
+                current?.let { (presentation, avatar, phrase) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        br.com.contasalfa.mascot.MascotAvatar(presentation, Modifier.size(72.dp), framed = false, style = avatar)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (mascotEnabled) "Na tela inicial" else "Prévia · oculto", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(phrase, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    expressionEditor?.let { open ->
+                        ArcanumActionRow("Editar expressão e frases") { sheet = null; open(presentation.expression) }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
+                KyuPreference("Mostrar mascote", "Mostrar o Kyu na Home", mascotEnabled, onMascotEnabled)
+                KyuPreference("Reduzir movimento do Kyu", null, kyuReduceMotion, setKyuReduceMotion)
             }
-            Text("Cinco expressões", style = MaterialTheme.typography.titleSmall)
             FinanceCard {
+                PanelTitle("Cinco expressões", ArcanumLineIcons.Mark)
                 MascotMediaSettings(expressionEditor?.let { open ->
                     { expression -> sheet = null; open(expression) }
                 }, active = current?.first?.expression)
-            }
-            FinanceCard {
-                KyuPreference("Mostrar mascote", "Mostrar o Kyu na Home", mascotEnabled, onMascotEnabled)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                KyuPreference("Reduzir movimento do Kyu", null, kyuReduceMotion, setKyuReduceMotion)
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -209,32 +208,25 @@ internal fun SettingsScreen(
             ReferenceHeader({ sheet = null }, tools) {
                 Text("Tela Inicial", style = MaterialTheme.typography.titleMedium)
             }
-            Text("Escolha o destaque da tela inicial", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            homeLayout?.let { active ->
+                FormLabel("Em uso · ${active.label}", ArcanumLineIcons.Home)
+            }
             HomeLayout.entries.forEach { option ->
                 val active = homeLayout == option
+                val colors = MaterialTheme.colorScheme
                 Surface(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onHomeLayout(option) },
-                    shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            LayoutThumbnail(option, active)
-                            Spacer(Modifier.width(10.dp))
-                            Text(when (option) {
-                                HomeLayout.ESSENTIAL -> "Original · Essencial"
-                                HomeLayout.BENTO -> "A · Bento"
-                                HomeLayout.AGENDA -> "B · Agenda"
-                                HomeLayout.ANALYTICAL -> "D · Analítico"
-                            }, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            if (active) Text("Ativo", Modifier.background(br.com.contasalfa.app.incomeAccent().copy(alpha = .12f),
-                                RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-                                color = br.com.contasalfa.app.incomeAccent(), style = MaterialTheme.typography.labelSmall)
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (active) colors.primaryContainer else colors.surface,
+                    border = BorderStroke(1.dp, if (active) colors.primary else colors.outlineVariant)) {
+                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        LayoutThumbnail(option, active)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(option.label, style = MaterialTheme.typography.titleSmall)
+                            Text(option.focusLabel(), style = MaterialTheme.typography.bodySmall,
+                                color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
                         }
-                        Text(when (option) {
-                            HomeLayout.ESSENTIAL -> "Saldo em destaque, Kyu, previsão do mês, atalhos e compromissos."
-                            HomeLayout.BENTO -> "Fatura, vencimentos e indicadores em blocos compactos para acompanhar o mês."
-                            HomeLayout.AGENDA -> "Calendário mensal com compromissos e vencimentos por dia."
-                            HomeLayout.ANALYTICAL -> "Fluxo, limites e comparações financeiras para acompanhar tendências do mês."
-                        }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (active) Icon(ArcanumLineIcons.Check, "Ativo", Modifier.size(20.dp))
                     }
                 }
             }
@@ -627,6 +619,13 @@ private fun KyuPreference(label: String, hint: String?, active: Boolean, change:
         }
         Switch(active, onCheckedChange = null)
     }
+}
+
+internal fun HomeLayout.focusLabel() = when (this) {
+    HomeLayout.ESSENTIAL -> "Saldo, Kyu e previsão do mês"
+    HomeLayout.BENTO -> "Fatura e próximos vencimentos"
+    HomeLayout.AGENDA -> "Compromissos por dia"
+    HomeLayout.ANALYTICAL -> "Fluxo, limites e tendências"
 }
 
 @Composable

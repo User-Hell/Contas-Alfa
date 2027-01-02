@@ -925,6 +925,77 @@ class MovementJourneyTest {
         check(stored() == original.copy(description = revised))
     }
 
+    @Test fun homeProfiles() {
+        val prefs = app.preferencesRepository
+        enter("settings")
+        val original = runBlocking { prefs.homeLayout.first() }
+        tap("Tela inicial")
+        find(hasText(original.label) and hasClickAction()).performScrollTo().assertIsSelected()
+        capture("home-profiles")
+        tap("Bento")
+        ui.waitUntil(8000) { runBlocking { prefs.homeLayout.first() == HomeLayout.BENTO } }
+        find(hasText("Bento") and hasClickAction()).performScrollTo().assertIsSelected()
+        tap("Visualizar na Home")
+        tap("Layout: Bento")
+        find(hasText("Bento") and hasClickAction()).assertIsSelected()
+        capture("home-menu")
+        find(hasText("Essencial") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(8000) { runBlocking { prefs.homeLayout.first() == HomeLayout.ESSENTIAL } }
+        find(hasText("Layout: Essencial")).performScrollTo().assertIsDisplayed()
+        tap("Quanto posso gastar?")
+        find(hasText("Disponível agora")).performScrollTo().assertIsDisplayed()
+        capture("home-now")
+        find(hasText("Disponibilidade projetada")).performScrollTo().assertIsDisplayed()
+        find(hasText("Se as entradas previstas forem recebidas")).performScrollTo().assertIsDisplayed()
+        capture("home-projected")
+        find(hasText("Fechar") and hasClickAction()).assertIsDisplayed().performClick()
+        find(hasText("Layout: Essencial")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun companionSettings() {
+        val prefs = app.preferencesRepository
+        enter("settings")
+        val visible = runBlocking { prefs.mascotEnabled.first() }
+        val reduced = runBlocking { prefs.kyuReduceMotion.first() }
+        tap("Kyu")
+        find(hasText("Editar expressão e frases")).performScrollTo().assertIsDisplayed()
+        capture("kyu-panel")
+        tap("Mostrar mascote")
+        ui.waitUntil(8000) { runBlocking { prefs.mascotEnabled.first() != visible } }
+        tap("Reduzir movimento do Kyu")
+        ui.waitUntil(8000) { runBlocking { prefs.kyuReduceMotion.first() != reduced } }
+        find(hasText(if (visible) "Prévia · oculto" else "Na tela inicial")).performScrollTo().assertIsDisplayed()
+        capture("kyu-hidden")
+        tap("Mostrar mascote")
+        tap("Reduzir movimento do Kyu")
+        ui.waitUntil(8000) { runBlocking { prefs.mascotEnabled.first() == visible && prefs.kyuReduceMotion.first() == reduced } }
+        tap("Editar expressão e frases")
+        find(hasText("Falas do Kyu")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun toolFinder() {
+        val prefs = app.preferencesRepository
+        enter("home", prepare = { prefs.setPrivateHome(true) })
+        find(hasText("Valores ocultos")).performScrollTo().assertIsDisplayed()
+        find(hasContentDescription("Abrir menu Ferramentas")).performScrollTo().assertIsDisplayed().performClick()
+        val query = hasText("Buscar ferramenta") and hasSetTextAction()
+        find(query).performScrollTo().assertIsDisplayed()
+        capture("tools-hidden")
+        find(query).performTextReplacement("reserva")
+        find(hasText("Reserva") and hasClickAction()).performScrollTo().assertIsDisplayed()
+            .assert(!hasText("R$", substring = true))
+        find(query).performScrollTo().performTextReplacement("xxxxxy")
+        tap("Ver todas as ferramentas")
+        find(query).performScrollTo().assertTextContains("")
+        find(query).performTextReplacement("cartoes")
+        find(hasText("Cartões") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        capture("tools-search")
+        find(hasContentDescription("Limpar busca de ferramentas")).performScrollTo().performClick()
+        find(query).performScrollTo().performTextReplacement("ajustes")
+        tap("Ajustes")
+        find(hasText("Aparência") and hasClickAction()).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun preferencesReading() {
         enter("settings")
         tap("Aparência")
