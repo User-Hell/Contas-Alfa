@@ -217,6 +217,13 @@ internal fun TransactionEditorScreen(
                         Text(if (purchase == today) "Hoje" else date, Modifier.padding(start = 6.dp))
                     }
                 }
+                if (type == TransactionType.EXPENSE && savedCategories.isNotEmpty()) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        savedCategories.forEach { tag ->
+                            CategoryTag(tag, tag == category) { if (!saving) category = if (category == tag) "" else tag }
+                        }
+                    }
+                }
                 if (type == TransactionType.EXPENSE) {
                     FormLabel("Forma de pagamento", br.com.contasalfa.app.ArcanumLineIcons.Card)
                     AlfaSegments(listOf("À vista", "Crédito"), if (credit) 1 else 0, !saving) {
@@ -231,8 +238,15 @@ internal fun TransactionEditorScreen(
                 if (isCredit) {
                     if (selectedCard == null) AlfaField(due, { due = it }, label = { Text("Primeiro vencimento · DD/MM/AAAA") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving)
-                    AssistChip(onClick = { keyboard?.hide(); chooseCount = true },
-                        label = { Text("${count ?: 1}x · Parcelas") }, enabled = !saving)
+                    if (selectedCard == null && due.isNotBlank()) {
+                        if (firstDue == null) ReadingNote("Confira o vencimento em DD/MM/AAAA.", warning = true)
+                        else if (purchase != null && firstDue < purchase)
+                            ReadingNote("O vencimento não pode ser anterior à compra.", warning = true)
+                    }
+                    ArcanumActionRow("${count ?: 1}x · Parcelas", onClick = {
+                        keyboard?.hide()
+                        chooseCount = true
+                    }, enabled = !saving)
                     AlfaSegments(listOf("Valor total", "Valor da parcela"), if (byParcel) 1 else 0, !saving) {
                         byParcel = it == 1
                     }
@@ -241,13 +255,21 @@ internal fun TransactionEditorScreen(
                         val preview = amounts.entries.sortedBy { it.key }.joinToString(" + ") {
                             "${it.value}x de ${formatMoney(it.key)}"
                         }
-                        Text(preview, style = MaterialTheme.typography.bodyMedium)
+                        MovementPanel("Resumo da compra", br.com.contasalfa.app.ArcanumLineIcons.Card,
+                            buildList {
+                                add("Parcelamento" to preview)
+                                if (firstDue != null) {
+                                    val schedule = br.com.contasalfa.finance.creditSchedule(total, firstDue, count)
+                                    add("Primeiro vencimento" to firstDue.format(transactionDateFormat))
+                                    if (count > 1) add("Último vencimento" to schedule.last().first.format(transactionDateFormat))
+                                }
+                                if (firstInvoice != null) add("Primeira fatura" to monthLabel(firstInvoice))
+                            }, "Total da compra" to formatMoney(total))
                     }
                     if (conflict != null) {
                         Text("Reabra a fatura de ${monthLabel(conflict)} para registrar esta compra.", color = MaterialTheme.colorScheme.error)
-                    } else if (firstInvoice != null) {
-                        val month = firstInvoice
-                        Text("Primeira fatura · ${monthLabel(month)}", style = MaterialTheme.typography.bodySmall)
+                    } else if (firstInvoice != null && (total == null || count == null || total < count)) {
+                        ReadingNote("Primeira fatura · ${monthLabel(firstInvoice)}")
                     }
                     if (submitted && !validCredit) Text(
                         "Confira o vencimento e o número de parcelas.",
@@ -277,13 +299,6 @@ internal fun TransactionEditorScreen(
                     }
                 }
             }
-            if (savedCategories.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    savedCategories.forEach { tag ->
-                        CategoryTag(tag, tag == category) { if (!saving) category = if (category == tag) "" else tag }
-                    }
-                }
-            }
             val frequent = suggestions?.frequent.orEmpty()
             if (id == null && frequent.isNotEmpty()) {
                 Text("Frequentes", style = MaterialTheme.typography.labelLarge)
@@ -302,10 +317,13 @@ internal fun TransactionEditorScreen(
             purchase != null && count != null && (total ?: 0L) >= count) {
             Text(if (saving) "Salvando" else "Salvar")
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ContextAction(modifier=Modifier.weight(1f),onClick = onCancel, enabled = !saving) { Text("Cancelar") }
-            if (onDelete != null) ContextAction(onClick = { delete = true }, enabled = !saving,
-                modifier = Modifier.weight(1f).testTag("ledger-editor-delete")) { Text("Excluir",color=MaterialTheme.colorScheme.error) }
+        MetricGroup { slot ->
+            ContextAction(modifier = slot, onClick = onCancel, enabled = !saving) { Text("Cancelar") }
+            if (onDelete != null) OutlinedButton(onClick = { delete = true }, enabled = !saving,
+                modifier = slot.heightIn(min = 48.dp).testTag("ledger-editor-delete"),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text("Excluir")
+            }
         }
     }
     if (chooseCard) ArcanumSheet(
@@ -339,13 +357,28 @@ internal fun TransactionEditorScreen(
         text = {
             val max = if (id == null) 24 else maxOf(24, installmentCount)
             FormLabel(if (byParcel) "Valor por parcela" else "Valor total", br.com.contasalfa.app.ArcanumLineIcons.Card)
-            parseMoney(amount.value)?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleMedium) }
-            val columns = if (compactTextSpace()) 3 else 4
+            val entered = parseMoney(amount.value)
+            entered?.let { Text(formatMoney(it), style = MaterialTheme.typography.titleMedium) }
+            val columns = if (compactTextSpace()) 2 else 3
             (1..max).chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { value ->
-                        FilterChip(count == value, onClick = { installments = value.toString(); chooseCount = false },
-                            label = { Text("${value}x") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp))
+                        val sum = entered?.let { financingTotal(it, value, byParcel) }
+                        val first = sum?.takeIf { it >= value }?.let { installmentAmounts(it, value).first() }
+                        val active = count == value
+                        val colors = MaterialTheme.colorScheme
+                        Surface(onClick = { installments = value.toString(); chooseCount = false },
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { selected = active },
+                            color = if (active) colors.primaryContainer else colors.surfaceContainerHigh,
+                            shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.padding(8.dp)) {
+                                Text("${value}x", style = MaterialTheme.typography.titleSmall)
+                                if (first != null) {
+                                    Text(if (byParcel) "Total" else "1ª parcela", style = MaterialTheme.typography.labelSmall)
+                                    Text(formatMoney(if (byParcel) checkNotNull(sum) else first), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -405,7 +438,7 @@ internal fun TransactionEditorScreen(
         )
     }
     if (delete && onDelete != null) {
-        LedgerDeleteDialog(transaction, installmentCount > 1,
+        LedgerDeleteDialog(transaction, installmentCount > 1, groupSize = installmentCount,
             dismiss = { delete = false },
             confirm = { delete = false; onDelete() })
     }

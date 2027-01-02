@@ -1,4 +1,6 @@
 package br.com.contasalfa.feature
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 
 import android.net.Uri
 import java.io.OutputStream
@@ -668,22 +670,34 @@ internal fun TransactionList(
                         title = { Text("Opções do lançamento") },
                         text = {
                             MovementPanel(transaction.description.ifBlank { transaction.category.ifBlank { "Lançamento" } },
-                                symbol, listOf("Data" to LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat),
-                                    "Categoria" to transaction.category.ifBlank { "Sem categoria" }),
+                                symbol, buildList {
+                                    transaction.purchaseDay?.let { add("Compra" to LocalDate.ofEpochDay(it).format(transactionDateFormat)) }
+                                    add((if (transaction.creditGroup != null) "Vencimento" else "Data") to
+                                        LocalDate.ofEpochDay(transaction.dateEpochDay).format(transactionDateFormat))
+                                    add("Categoria" to transaction.category.ifBlank { "Sem categoria" })
+                                },
                                 (if (income) "Entrada" else "Saída") to formatMoney(transaction.amountCents))
                         },
                         confirmButton = {
                             if (onEdit != null) SheetButton(onClick = {
                                 menuOpen = false
                                 onEdit(transaction.id)
-                            }) { Text("Editar") }
+                            }) {
+                                Icon(ArcanumLineIcons.Edit, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Editar")
+                            }
                         },
                         dismissButton = {
                             ContextAction(modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = colors.errorContainer, contentColor = colors.onErrorContainer), onClick = {
                                 menuOpen = false
                                 deleteEntry(transaction.id)
-                            }) { Text("Excluir") }
+                            }) {
+                                Icon(ArcanumLineIcons.Trash, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Excluir")
+                            }
                         },
                     )
                 }
@@ -728,6 +742,7 @@ private fun LedgerFilterGroup(title: String? = null, content: @Composable () -> 
 @Composable
 internal fun LedgerDeleteDialog(
     entry: TransactionEntity?, bundled: Boolean, dismiss: () -> Unit, confirm: () -> Unit,
+    groupSize: Int? = null,
 ) {
     ArcanumSheet(
         onDismissRequest = dismiss,
@@ -736,13 +751,25 @@ internal fun LedgerDeleteDialog(
             if (entry == null) ReadingNote("Este lançamento não está mais disponível.", warning = true)
             else {
                 MovementPanel(entry.description.ifBlank { "Lançamento" }, ArcanumLineIcons.Trash,
-                    listOf("Data" to LocalDate.ofEpochDay(entry.dateEpochDay).format(transactionDateFormat),
-                        "Categoria" to entry.category.ifBlank { "Sem categoria" }),
-                    (if (bundled) "Valor desta parcela" else "Valor do lançamento") to formatMoney(entry.amountCents))
+                    buildList {
+                        val dateLabel = when {
+                            !bundled -> "Data"
+                            groupSize != null -> "Primeiro vencimento"
+                            else -> "Vencimento da parcela"
+                        }
+                        add(dateLabel to LocalDate.ofEpochDay(entry.dateEpochDay).format(transactionDateFormat))
+                        add("Categoria" to entry.category.ifBlank { "Sem categoria" })
+                        if (bundled && groupSize != null) add("Parcelas" to groupSize.toString())
+                    },
+                    when {
+                        !bundled -> "Valor do lançamento"
+                        groupSize != null -> "Total da compra"
+                        else -> "Valor desta parcela"
+                    } to formatMoney(entry.amountCents))
                 ReadingNote(if (bundled) "Todas as parcelas serão removidas." else "O lançamento será removido do mês.", warning = true)
             }
         },
         confirmButton = { SheetButton(onClick = confirm, enabled = entry != null, destructive = true) { Text("Excluir") } },
-        dismissButton = { ContextAction(onClick = dismiss) { Text("Cancelar") } },
+        dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = dismiss) { Text("Cancelar") } },
     )
 }

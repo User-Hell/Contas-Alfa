@@ -875,6 +875,49 @@ class MovementJourneyTest {
         find(hasContentDescription("05/01/2027") and hasClickAction()).performScrollTo().assertIsSelected()
     }
 
+    @Test fun ledgerRevision() {
+        enter("transaction-detail-list")
+        val dao = app.database.financeDao()
+        val original = runBlocking {
+            dao.cashTransactions(VisualScene.today.toEpochDay(), VisualScene.today.plusDays(1).toEpochDay())
+                .single { it.description == "Supermercado Estação" }
+        }
+        fun stored() = runBlocking { dao.findTransaction(original.id) }
+        val name = hasText("Descrição") and hasSetTextAction()
+        fun edit(label: String) {
+            val entry = hasText(label) and hasClickAction()
+            find(hasTestTag("ledger-list")).performScrollToNode(entry)
+            find(entry).assertIsDisplayed().performClick()
+            find(hasText("Saída") and hasText(formatMoney(original.amountCents))).performScrollTo().assertIsDisplayed()
+            capture("ledger-options")
+            find(hasText("Editar") and hasClickAction()).assertIsDisplayed().performClick()
+            find(name).performScrollTo().assertTextContains(label)
+            find(hasText("Categoria") and hasSetTextAction()).performScrollTo().assertTextContains(original.category)
+            capture("ledger-fields")
+        }
+        edit(original.description)
+        tap("Crédito")
+        tap("1x · Parcelas")
+        val choice = find(hasText("3x") and hasClickAction() and hasText(formatMoney(7284L)))
+        choice.performScrollTo().assertIsDisplayed()
+        capture("ledger-division")
+        choice.performClick()
+        find(hasText("Último vencimento") and hasText("16/03/2027")).performScrollTo().assertIsDisplayed()
+        capture("ledger-plan")
+        tap("Valor da parcela")
+        find(hasText("Total da compra") and hasText(formatMoney(65550L))).performScrollTo().assertIsDisplayed()
+        tap("Cancelar")
+        check(stored() == original)
+        edit(original.description)
+        val revised = "Mercado da estação"
+        find(name).performScrollTo().performTextReplacement(revised)
+        tap("Salvar")
+        ui.waitUntil(10000) { stored() == original.copy(description = revised) }
+        edit(revised)
+        tap("Cancelar")
+        check(stored() == original.copy(description = revised))
+    }
+
     @Test fun preferencesReading() {
         enter("settings")
         tap("Aparência")
