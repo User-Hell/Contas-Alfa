@@ -144,3 +144,6 @@ Inspeção dos JPEGs compactos com tema inicial. flow-adjusted separa série e c
 
 ### 61f687f · 53248557187 · job 164900240811
 Falha isolada em kyuControls ao alcançar Confiante. focus-phrase enquadrou mídia com teclado aberto, portanto não comprova o aspecto do aviso. As asserções de bloqueio e aviso passaram antes da falha. goalControls e goalBudget passaram. goal-curves distingue as duas linhas e indica um mês antes. goal-proposal mostra 450 vigentes e 475 propostos, goal-saved reabre com 475 e 1.850 guardados. goal-difference mostra o botão com 500 acima do teclado. incomeSettlement passou. flow-change mostra 675 para 700 com diferença 25. flow-balance mostra saldo 525 acima da ação de 150, flow-reverse tem apenas um registro substituído.
+
+### 8afb8b5 · 53251321430 · job 164909071880
+detailReading passou. entry-invalid mostra mensagem vermelha e Selecionar indisponível com teclado à vista. entry-january mostra terça 05/01/2027 na nova grade. O teste kyuControls saiu do estado vazio, mas não isolou a linha da fala do termo pesquisado na linha 912. Edição e retorno ao seletor aguardam prova.

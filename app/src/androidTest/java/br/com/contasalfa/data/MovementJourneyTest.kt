@@ -902,14 +902,19 @@ class MovementJourneyTest {
         find(field).performScrollTo().performTextReplacement("Tudo em ordem")
         find(hasText("Adicionar") and hasClickAction()).performScrollTo().assertIsEnabled()
         find(hasText("Salvar expressão") and hasClickAction()).performScrollTo().assertIsNotEnabled()
-        find(hasText("Toque em Adicionar ou limpe o campo Nova fala antes de salvar.")).performScrollTo().assertIsDisplayed()
+        val notice = find(hasText("Toque em Adicionar ou limpe o campo Nova fala antes de salvar."))
+        ui.waitUntil(5000) { notice.performScrollTo().isDisplayed() }
+        notice.assertIsDisplayed()
         capture("focus-phrase")
         tap("Adicionar")
         val query = hasText("Buscar fala") and hasSetTextAction()
         find(query).performScrollTo().performTextReplacement("inexistente-xyz")
         tap("Exibir todas as falas")
         find(query).performScrollTo().performTextReplacement("Tudo em ordem")
-        tap("Tudo em ordem")
+        val result = find(hasContentDescription("Editar fala ", substring = true) and
+            hasText("Tudo em ordem") and hasClickAction())
+        ui.waitUntil(5000) { result.performScrollTo().isDisplayed() }
+        result.assertIsDisplayed().performClick()
         val editor = hasText("Texto da fala") and hasSetTextAction()
         find(editor).performScrollTo().performTextReplacement("Vamos em frente")
         find(editor).performScrollTo().assertTextContains("Vamos em frente")

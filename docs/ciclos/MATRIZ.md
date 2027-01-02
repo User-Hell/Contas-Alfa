@@ -210,7 +210,7 @@
 |transactions/p02|Excluir lançamento|1/15|1/15|2|
 |transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
 |transactions/p04|Selecionar quantidade na edição|1/15|0/15|1|
-|transactions/p05|Data do lançamento|3/15|2/15|3|
+|transactions/p05|Data do lançamento|3/15|3/15|4|
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
 |lists/p03|Criar coleção|1/15|1/15|2|
