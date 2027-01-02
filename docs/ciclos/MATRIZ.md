@@ -54,7 +54,7 @@
 |cards/10|Compra no cartão · Nome|1/15|1/15|2|
 |lists/01|Ficha do produto|3/15|3/15|4|
 |lists/02|Novo item · Nome|1/15|1/15|2|
-|lists/03|Editar produto|2/15|2/15|3|
+|lists/03|Editar produto|3/15|3/15|4|
 |lists/04|Gerenciar coleções|1/15|1/15|2|
 |lists/05|Revisão do carrinho|1/15|1/15|2|
 |lists/06|Simular compra|1/15|1/15|2|
@@ -71,7 +71,7 @@
 |emergency-reserve/05|Movimentações da reserva|2/15|2/15|3|
 |emergency-reserve/06|Movimentar reserva · Ação|2/15|2/15|3|
 |planning/01|Ajustar plano · Entradas previstas|1/15|1/15|2|
-|planning-limits/01|Novo limite · Categoria|1/15|0/15|1|
+|planning-limits/01|Novo limite · Categoria|2/15|2/15|3|
 |planning-limits/02|Editar limite|1/15|1/15|2|
 |planning-limits/03|Sugestões de categorias|1/15|1/15|2|
 |fixed-center/01|Nova conta fixa · Nome|2/15|2/15|3|
@@ -97,7 +97,7 @@
 |monthly-overview/01|Evolução financeira|1/15|1/15|2|
 |monthly-overview/02|Plano × Realidade|1/15|1/15|2|
 |transactions/01/e02|Novo lançamento · Valor|1/15|1/15|2|
-|transactions/01/e03|Novo lançamento · Categoria|1/15|0/15|1|
+|transactions/01/e03|Novo lançamento · Categoria|2/15|2/15|3|
 |transactions/01/e04|Novo lançamento · Data|1/15|1/15|2|
 |transactions/01/e05|Novo lançamento · Outra data|1/15|1/15|2|
 |transactions/01/e06|Novo lançamento · Pagamento|1/15|1/15|2|
@@ -105,8 +105,8 @@
 |transactions/01/e08|Novo lançamento · Parcelas|1/15|1/15|2|
 |transactions/01/e09|Novo lançamento · Nº de parcelas|2/15|2/15|3|
 |transactions/01/e10|Novo lançamento · Nome|1/15|1/15|2|
-|transactions/01/e11|Novo lançamento · Revisão|2/15|2/15|3|
-|transactions/01/e12|Novo lançamento · Confirmação de sucesso|1/15|1/15|2|
+|transactions/01/e11|Novo lançamento · Revisão|3/15|3/15|4|
+|transactions/01/e12|Novo lançamento · Confirmação de sucesso|2/15|2/15|3|
 |transactions/02/e02|Imprevisto · Valor|1/15|1/15|2|
 |transactions/02/e03|Imprevisto · Origem|1/15|1/15|2|
 |transactions/02/e04|Imprevisto · Revisão|1/15|1/15|2|
@@ -201,11 +201,12 @@
 |cards/p04|Encerrar parcelamento|2/15|2/15|3|
 |cards/p05|Fatura histórica|1/15|1/15|2|
 |cards/p06|Lançamentos da fatura|1/15|1/15|2|
-|cards/p07|Pagamentos e estornos|1/15|0/15|1|
+|cards/p07|Pagamentos e estornos|2/15|2/15|3|
 |cards/p08|Ajuste fino da cor|1/15|1/15|2|
 |cards/p09|Estorno de antecipação|2/15|2/15|3|
 |cards/p10|Fechar e travar fatura|1/15|1/15|2|
 |cards/p11|Reabrir fatura|1/15|1/15|2|
+|cards/p12|Confirmar estorno de pagamento|1/15|1/15|2|
 |transactions/p01|Opções do lançamento|2/15|2/15|3|
 |transactions/p02|Excluir lançamento|2/15|2/15|3|
 |transactions/p03|Selecionar cartão na edição|2/15|2/15|3|
@@ -217,7 +218,7 @@
 |lists/p04|Editar coleção|2/15|2/15|3|
 |lists/p05|Excluir coleção|1/15|1/15|2|
 |lists/p06|Remover foto|1/15|1/15|2|
-|lists/p07|Compartilhamento indisponível|1/15|0/15|1|
+|lists/p07|Compartilhamento indisponível|2/15|2/15|3|
 |lists/p08|Estornar aquisição|2/15|2/15|3|
 |lists/p09|Excluir item|2/15|2/15|3|
 |lists/p10|Detalhes opcionais na edição|1/15|1/15|2|
@@ -247,6 +248,7 @@
 |fixed-center/p05|Programar reajuste|3/15|3/15|4|
 |fixed-center/p06|Editar movimento|2/15|2/15|3|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
+|fixed-center/p08|Confirmar estorno de movimento recorrente|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
 |planning/p02|Configuração semanal|2/15|2/15|3|
