@@ -15,7 +15,7 @@
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
-|kyu-expression|Expressão do Kyu|2/15|1/15|2|
+|kyu-expression|Expressão do Kyu|2/15|2/15|3|
 |lists|Compras|2/15|2/15|3|
 |monthly-diagnostics|Diagnóstico|1/15|1/15|2|
 |monthly-overview|Visão mensal|1/15|0/15|1|
@@ -37,7 +37,7 @@
 |home/02|Editor de módulos|1/15|1/15|2|
 |transactions/01|Novo lançamento · Tipo|2/15|2/15|3|
 |transactions/02|Imprevisto · Motivo|1/15|1/15|2|
-|transactions/03|Editar lançamento|1/15|0/15|1|
+|transactions/03|Editar lançamento|2/15|2/15|3|
 |transactions/04|Filtros do extrato|1/15|1/15|2|
 |calendar/01|Fluxo diário|1/15|1/15|2|
 |calendar/02|Hábitos|1/15|1/15|2|
@@ -206,10 +206,10 @@
 |cards/p09|Estorno de antecipação|2/15|2/15|3|
 |cards/p10|Fechar e travar fatura|1/15|1/15|2|
 |cards/p11|Reabrir fatura|1/15|1/15|2|
-|transactions/p01|Opções do lançamento|1/15|0/15|1|
-|transactions/p02|Excluir lançamento|1/15|1/15|2|
+|transactions/p01|Opções do lançamento|2/15|2/15|3|
+|transactions/p02|Excluir lançamento|2/15|1/15|2|
 |transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
-|transactions/p04|Selecionar quantidade na edição|1/15|0/15|1|
+|transactions/p04|Selecionar quantidade na edição|2/15|2/15|3|
 |transactions/p05|Data do lançamento|3/15|3/15|4|
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
@@ -278,8 +278,8 @@
 |storage-settings/p05|Redefinir dados locais|1/15|1/15|2|
 |storage-settings/p06|Confirmar redefinição local|1/15|1/15|2|
 |storage-settings/p07|Diagnóstico local|1/15|1/15|2|
-|kyu-expression/p01|Adicionar fala|2/15|2/15|3|
-|kyu-expression/p02|Editar fala|1/15|0/15|1|
+|kyu-expression/p01|Adicionar fala|3/15|3/15|4|
+|kyu-expression/p02|Editar fala|2/15|2/15|3|
 |kyu-expression/p03|Trocar de expressão|1/15|1/15|2|
 |kyu-expression/p04|Enquadrar imagem|1/15|1/15|2|
 |kyu-expression/p05|Confirmar remoção de mídia|2/15|2/15|3|

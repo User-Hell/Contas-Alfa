@@ -147,3 +147,8 @@ Falha isolada em kyuControls ao alcançar Confiante. focus-phrase enquadrou míd
 
 ### 8afb8b5 · 53251321430 · job 164909071880
 detailReading passou. entry-invalid mostra mensagem vermelha e Selecionar indisponível com teclado à vista. entry-january mostra terça 05/01/2027 na nova grade. O teste kyuControls saiu do estado vazio, mas não isolou a linha da fala do termo pesquisado na linha 912. Edição e retorno ao seletor aguardam prova.
+
+### 2a8f6a1 e a45db12 · 53254307623 e 53254662424 aprovados
+Inspeção do job 164919648980, tema inicial, 320 dp e fonte 1,3. focus-phrase mostra o aviso e o bloqueio. phrase-edit mostra resultado 61 ainda editável depois da mudança do texto. focus-switch e flow-recover confirmam a volta às ações. ledger-options e ledger-fields mostram a descrição reaberta, categoria e ação de data. ledger-division e ledger-plan mostram a primeira parcela e os vencimentos. O preenchimento da opção selecionada ficou parecido com o das demais. Próximo lote deve acrescentar marca explícita e diferenciar o resumo de parcelas por ordem de vencimento.
+
+Pendências específicas. Conferir exclusão do grupo partindo do editor e cancelamento sem alteração. Em ContasAlfaApp o editor existente recebe lista vazia de cartões quando o id é diferente de zero. Para zero o app abre TransactionRegistration. Assim transactions/p03 só foi localizado como componente legado em teste isolado. Não creditar como percurso do app nem habilitar troca de cartão de uma compra existente por alteração visual. Manter a unidade na matriz até resolver o alcance. Depois continuar histórico, retenção e restauração de backup em base descartável.
