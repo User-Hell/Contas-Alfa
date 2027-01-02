@@ -153,11 +153,11 @@ internal fun ObligationPaymentSheet(
                 val remaining = occurrenceCents - (paidCents - replaced)
                 if (amount >= remaining) ReadingNote("Use Quitação quando o valor cobre o saldo da obrigação.", warning = true)
                 else AmountLine(if (fixedIncome) "A receber depois" else "Em aberto depois",
-                    formatMoney(remaining - amount), "Após este movimento", strong = true)
+                    formatMoney(remaining - amount), strong = true, ink = MaterialTheme.colorScheme.primary)
             }
             if (fixedIncome != null && closeObligation && amount != null && date != null) {
                 val replaced = payments.firstOrNull { it.date == date }?.cents ?: 0L
-                val difference = br.com.contasalfa.data.fixedSettlementDifference(plannedCents, paidCents, replaced, amount)
+                val difference = br.com.contasalfa.data.fixedSettlementDifference(occurrenceCents, paidCents, replaced, amount)
                 if (difference != 0L) {
                     val favorable = (difference > 0L) == fixedIncome
                     val color = if (favorable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error

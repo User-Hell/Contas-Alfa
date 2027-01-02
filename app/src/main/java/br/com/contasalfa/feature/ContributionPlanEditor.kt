@@ -49,12 +49,13 @@ internal fun ReserveDestination(
 @Composable
 internal fun ContributionPlanEditor(
     action: String, balance: ReserveAccountBalance, cost: Long?, busy: Boolean, error: String?,
-    close: () -> Unit, configureRecovery: (Long?, Boolean, Boolean) -> Unit, save: (Long?, String?, Long?) -> Unit,
+    proposalMonthly: Long? = null, close: () -> Unit, configureRecovery: (Long?, Boolean, Boolean) -> Unit, save: (Long?, String?, Long?) -> Unit,
 ) {
     val account = balance.account
     val initial = when (action) {
         "target" -> account.targetCents
         "replenish" -> account.temporaryMonthlyCents
+        "goal" -> proposalMonthly ?: account.monthlyCents
         else -> account.monthlyCents
     }
     val title = when (action) {
@@ -159,10 +160,14 @@ internal fun ContributionPlanEditor(
                         enabled = !busy, valueRange = 0f..250000f)
                     OverviewLine("Aporte habitual", "", formatMoney(account.monthlyCents))
                 } else {
+                    if (action == "goal" && proposalMonthly != null) {
+                        FormLabel("Revisão do cenário", br.com.contasalfa.app.ArcanumLineIcons.Trend)
+                        ReadingNote("O extra e o rendimento não entram no plano.")
+                    }
                     AmountLine("Plano atual", formatMoney(account.monthlyCents))
                     SheetMoneyField(amount, { amount = it }, "Aporte mensal", !busy)
                     if (amount != moneyInput(account.monthlyCents)) ContextAction(
-                        onClick = { amount = moneyInput(account.monthlyCents) }, enabled = !busy) { Text("Restaurar aporte") }
+                        modifier = Modifier.fillMaxWidth(), onClick = { amount = moneyInput(account.monthlyCents) }, enabled = !busy) { Text("Restaurar aporte") }
                     if (action == "habitual" && account.referenceCents != null && account.temporaryMonthlyCents != null)
                         ReadingNote("Até encerrar a recomposição, vale o aporte temporário de ${formatMoney(account.temporaryMonthlyCents)} por mês.")
                     if (validAmount && (parsed ?: 0L) == 0L) ReadingNote("Sem aporte planejado. O saldo guardado permanece igual.")
@@ -203,7 +208,12 @@ internal fun ContributionPlanEditor(
                 contentColor = MaterialTheme.colorScheme.background) else ButtonDefaults.buttonColors(),
             enabled = !busy && validAmount && validDeadline && (!target || contribution != null),
             onClick = { if (recover) configureRecovery(parsed, fullTarget, false) else save(parsed, deadline.takeIf { action == "goal" && it.isNotBlank() }, contribution.takeIf { target }) }) {
-            Text(if (target) "Salvar planejamento" else if (recover) "Salvar plano" else "Salvar")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (target) "Salvar planejamento" else if (recover) "Salvar plano" else "Salvar")
+                if (action == "goal" && validAmount) Text(
+                    if ((parsed ?: 0L) == 0L) "Sem aporte mensal" else "${formatMoney(parsed ?: 0L)}/mês",
+                    style = MaterialTheme.typography.labelMedium)
+            }
         }
         if (recover) ContextAction(onClick = { ending = true }, enabled = !busy) {
             Text("Encerrar plano de recomposição", color = MaterialTheme.colorScheme.error)

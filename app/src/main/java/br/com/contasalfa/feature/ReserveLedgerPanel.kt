@@ -426,7 +426,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             if (goalMoves.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             goalMoves.take(3).forEach { movement ->
                 val goal = goals.firstOrNull { it.account.id == movement.accountId }
-                OverviewLine(goal?.account?.name.orEmpty(), LocalDate.ofEpochDay(movement.epochDay).toString(),
+                OverviewLine(goal?.account?.name.orEmpty(), LocalDate.ofEpochDay(movement.epochDay).format(transactionDateFormat),
                     formatMoney(movement.cents))
             }
             androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
@@ -573,7 +573,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
             if (recent.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
             recent.forEach { movement ->
                 OverviewLine(if (movement.cents > 0) "Aporte" else "Retirada",
-                    LocalDate.ofEpochDay(movement.epochDay).toString(), formatMoney(movement.cents))
+                    LocalDate.ofEpochDay(movement.epochDay).format(transactionDateFormat), formatMoney(movement.cents))
             }
             androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
         }
@@ -737,7 +737,7 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
                 if (recent.isEmpty()) ArcanumEmptyMessage("Nenhum movimento registrado.")
                 recent.forEach {
                     OverviewLine(if (it.cents < 0) "Retirada" else "Aporte",
-                        LocalDate.ofEpochDay(it.epochDay).toString(), formatMoney(it.cents))
+                        LocalDate.ofEpochDay(it.epochDay).format(transactionDateFormat), formatMoney(it.cents))
                 }
                 androidx.compose.material3.FilledTonalButton(onClick = { showHistory = true }) { Text("Ver tudo") }
             }
@@ -748,10 +748,8 @@ internal fun ReserveLedgerPanel(repository: ReserveLedgerRepository, budget: Mon
     focusedEditor?.let { action ->
         val value = if (action == "goal") goals.firstOrNull { it.account.id == detailId } else reserve
         if (value != null) key(action, value.account.id) {
-            val preview = simulatedMonthly?.takeIf { action == "goal" }?.let {
-                value.copy(account = value.account.copy(monthlyCents = it))
-            } ?: value
-            ContributionPlanEditor(action, preview, value.account.effectiveEssentialCost(period), busy, error,
+            ContributionPlanEditor(action, value, value.account.effectiveEssentialCost(period), busy, error,
+                proposalMonthly = simulatedMonthly.takeIf { action == "goal" },
                 close = { if (!busy) focusedEditor = null },
                 configureRecovery = { temporary, fullTarget, end ->
                     write({ focusedEditor = null }) { repository.configureRecovery(value.account, temporary, fullTarget, end) }
@@ -1402,32 +1400,41 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
     val scenario = remember(balance, amount, extra, rate) { goalCurve(balance, amount, extra, rate) }
     val colors = MaterialTheme.colorScheme
     val accent = roleColor(ColorRole.GOAL, androidx.compose.ui.graphics.Color(0xFFAABEFF))
-    fun eta(count: Int?): String = count?.let {
+    fun eta(count: Int?, stationary: Boolean): String = count?.let {
         val date = month.plusMonths(it.toLong())
         date.format(java.time.format.DateTimeFormatter.ofPattern("MMM yy", java.util.Locale.forLanguageTag("pt-BR")))
             .replace(".", "").replaceFirstChar { ch -> ch.uppercase() } + " (${it}m)"
-    } ?: if (account.monthlyCents == 0L) "Sem plano" else "> 120m"
+    } ?: if (stationary) "Sem avanço" else "Mais de 10 anos"
     FinanceCard {
         PanelTitle("Simulador “E se?”", br.com.contasalfa.app.ArcanumLineIcons.Trend)
-        Text("Linha tracejada · plano atual   /   Linha contínua · simulação",
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        MetricGroup(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(14.dp)).padding(12.dp)) { slot ->
-            Column(slot) {
-                Text("Plano atual", style = MaterialTheme.typography.labelSmall)
-                Text(eta(base.months), style = MaterialTheme.typography.titleSmall)
+        val ink = readableRoleColor(accent, colors.background)
+        Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(14.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            @Composable fun CurveKey(label: String, forecast: String, simulated: Boolean) {
+                val tone = if (simulated) ink else colors.onSurfaceVariant
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.foundation.Canvas(Modifier.size(24.dp, 10.dp)) {
+                        drawLine(tone, androidx.compose.ui.geometry.Offset(0f, center.y),
+                            androidx.compose.ui.geometry.Offset(size.width, center.y), 2.dp.toPx(),
+                            pathEffect = if (simulated) null else androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text(forecast, style = MaterialTheme.typography.titleSmall, color = tone)
+                    }
+                }
             }
+            CurveKey("Plano atual", eta(base.months, account.monthlyCents == 0L), false)
+            CurveKey("Simulado", eta(scenario.months, amount == 0L && (rate == 0L || balance.savedCents + extra == 0L)), true)
             if (scenario.months != null && base.months != null) {
                 val delta = scenario.months - base.months
-                Text(when {
-                    delta == 0 -> "Igual"
-                    delta > 0 -> "+${delta}m"
-                    else -> "${delta}m"
-                }, color = accent, style = MaterialTheme.typography.labelMedium)
-            }
-            Column(slot, horizontalAlignment = Alignment.End) {
-                Text("Simulado", style = MaterialTheme.typography.labelSmall)
-                Text(if (scenario.months == null) "—" else eta(scenario.months),
-                    color = accent, style = MaterialTheme.typography.titleSmall)
+                val interval = if (kotlin.math.abs(delta) == 1) "1 mês" else "${kotlin.math.abs(delta)} meses"
+                StatusMark(when {
+                    delta == 0 -> "Mesmo prazo"
+                    delta > 0 -> "$interval depois"
+                    else -> "$interval antes"
+                })
             }
         }
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(100.dp).background(colors.background, RoundedCornerShape(14.dp)).padding(16.dp)) {
@@ -1439,7 +1446,7 @@ private fun GoalWhatIf(balance: ReserveAccountBalance, month: YearMonth, review:
                     val y = size.height * (1f - value)
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
-                drawPath(path, if (index == 0) colors.onSurface.copy(alpha = .4f) else accent,
+                drawPath(path, if (index == 0) colors.onSurfaceVariant else ink,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(
                         width = if (index == 0) 1.8.dp.toPx() else 2.5.dp.toPx(),
                         pathEffect = if (index == 0) androidx.compose.ui.graphics.PathEffect.dashPathEffect(
