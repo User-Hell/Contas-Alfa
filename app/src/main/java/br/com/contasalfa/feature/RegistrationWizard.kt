@@ -293,6 +293,25 @@ internal fun RegistrationWizard(
                                         style = MaterialTheme.typography.titleMedium, color = WizardText)
                                 }
                                 step.hint?.let { Text(it, Modifier.padding(top = 8.dp), color = WizardMuted, style = MaterialTheme.typography.bodySmall) }
+                                if (step.allowCustomText) {
+                                    androidx.compose.material3.OutlinedTextField(values[index], { value ->
+                                        pending?.cancel()
+                                        set(index, value.take(step.length))
+                                    }, label = { Text("Digitar categoria") },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                                        enabled = !busy, singleLine = true,
+                                        trailingIcon = if (values[index].isEmpty()) null else {{
+                                            androidx.compose.material3.IconButton(onClick = {
+                                                pending?.cancel()
+                                                set(index, "")
+                                            }, enabled = !busy) {
+                                                Icon(ArcanumLineIcons.Minus, "Limpar categoria")
+                                            }
+                                        }})
+                                    if (step.options.isNotEmpty()) Text("Categorias disponíveis",
+                                        Modifier.padding(top = 14.dp), style = MaterialTheme.typography.labelMedium,
+                                        color = WizardMuted)
+                                }
                                 if (step.swatches) preview(index, values)
                                 when (step.input) {
                                     RegistrationInput.Text -> if (step.customContent != null) {
@@ -376,17 +395,6 @@ internal fun RegistrationWizard(
                                 step.choiceAction?.invoke { value ->
                                     pending?.cancel()
                                     set(index, value)
-                                }
-                                if (step.allowCustomText) {
-                                    androidx.compose.material3.OutlinedTextField(
-                                        values[index], { value ->
-                                            pending?.cancel()
-                                            set(index, value.take(step.length))
-                                        },
-                                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                                        label = { Text("Digitar categoria") },
-                                        singleLine = true,
-                                    )
                                 }
                                 if (!step.swatches) preview(index, values)
                                 if (index == visible.first() && !editing && alternative != null) {

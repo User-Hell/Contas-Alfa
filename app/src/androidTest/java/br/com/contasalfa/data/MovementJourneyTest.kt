@@ -182,6 +182,11 @@ class MovementJourneyTest {
         find(hasText("Pagamento · Cartão Principal")).assertIsDisplayed()
         val field = hasSetTextAction() and hasText("Valor efetivo")
         find(field).performScrollTo().performTextReplacement("12,00")
+        tap("Estornar movimento de 16/12/2026")
+        find(hasText("Valor a estornar") and hasText(formatMoney(2590L))).performScrollTo().assertIsDisplayed()
+        capture("card-reverse")
+        find(hasText("Manter movimento") and hasClickAction()).assertIsDisplayed().performClick()
+        find(field).performScrollTo().assertTextContains("12,00")
         tap("Editar movimento de 16/12/2026")
         find(hasText("Movimento de 16/12/2026")).performScrollTo().assertIsDisplayed()
         capture("edit-payment")
@@ -372,6 +377,51 @@ class MovementJourneyTest {
         check(sandbox() == saved)
     }
 
+    @Test fun shareRecovery() {
+        org.junit.Assume.assumeTrue(ui.activity.packageName == "br.com.contasalfa.cadastros.test" &&
+            InstrumentationRegistry.getArguments().getString("structure") == "disposable")
+        val content = shoppingShareText(ListKind.SHOPPING, VisualScene.products.take(2))
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        val clipboard = checkNotNull(ui.activity.getSystemService(android.content.ClipboardManager::class.java))
+        fun clip() = ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() }
+        ui.runOnUiThread {
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Teste", "Inicial"))
+            ui.activity.setContent {
+                StartupTheme {
+                    if (open.value) br.com.contasalfa.feature.ShareRecovery(content) { open.value = false }
+                }
+            }
+        }
+        find(hasText(content)).performScrollTo().assertIsDisplayed()
+        capture("share")
+        find(hasText("Fechar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(clip() == "Inicial")
+        ui.runOnIdle { open.value = true }
+        find(hasText("Copiar lista") and hasClickAction()).assertIsDisplayed().performClick()
+        check(clip() == content)
+    }
+
+    @Test fun freeCategory() {
+        enter("transactions")
+        tap("+ Lançar")
+        choose("EXPENSE")
+        amount("31,50")
+        action("Continuar").performClick()
+        val input = form and hasSetTextAction() and hasText("Digitar categoria")
+        find(input).performScrollTo().performTextReplacement("Ateliê")
+        action("Continuar").assertIsEnabled()
+        find(hasContentDescription("Limpar categoria")).performClick()
+        action("Pular").assertIsEnabled()
+        find(input).performTextReplacement("Ateliê")
+        capture("category-free")
+        action("Continuar").performClick()
+        choose("today")
+        choose("pix")
+        action("Pular").performClick()
+        find(form and hasText("Categoria") and hasText("Ateliê")).performScrollTo().assertIsDisplayed()
+        capture("category-review")
+    }
+
     @Test fun productRevision() {
         val repo = app.shoppingRepository
         enter("lists")
@@ -385,6 +435,8 @@ class MovementJourneyTest {
         val price = hasSetTextAction() and hasText("Preço · opcional")
         find(field).performScrollTo().assertTextContains(original.name)
         find(hasText("Prioridade")).performScrollTo().assertIsDisplayed()
+        val status = hasTestTag("edit-status")
+        find(status and hasText("A comprar")).assertIsDisplayed()
         capture("edit-product")
         find(field).performScrollTo().performTextReplacement("")
         find(hasText("Salvar item") and hasClickAction()).assertIsNotEnabled()
@@ -402,11 +454,18 @@ class MovementJourneyTest {
         find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
         check(read() == original)
         tap("Editar")
+        find(status).performScrollTo().performClick()
+        find(hasText("No carrinho") and hasTestTag("product-choice-true-1")).performScrollTo().performClick()
+        find(status and hasText("No carrinho")).performScrollTo().assertIsDisplayed()
         find(price).performScrollTo().performTextReplacement("180")
         find(hasText("Salvar item") and hasClickAction()).assertIsEnabled().performClick()
-        ui.waitUntil(10000) { read() == original.copy(price = 18000L) }
+        ui.waitUntil(10000) { read() == original.copy(price = 18000L, status = ListStatus.CART) }
         tap("Editar")
         find(price).performScrollTo().assertTextContains("180,00")
+        find(status and hasText("No carrinho")).performScrollTo().assertIsDisplayed()
+        find(status).performClick()
+        find(hasText("Comprado") and hasTestTag("product-choice-true-2")).performScrollTo().assertIsDisplayed()
+        capture("edit-status")
         find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
     }
 
@@ -2065,6 +2124,9 @@ class MovementJourneyTest {
         find(hasText("Estornar movimento de 16/12/2026")).performScrollTo().assertIsDisplayed()
         capture("flow-reverse")
         tap("Estornar movimento de 16/12/2026")
+        find(hasText("Valor a estornar") and hasText(formatMoney(15000L))).performScrollTo().assertIsDisplayed()
+        capture("income-reverse")
+        footer("Confirmar estorno").performClick()
         ui.waitUntil(10000) { movements().isEmpty() }
         check(current()?.overrideCents == 67500L && current()?.paid == false)
         manage()

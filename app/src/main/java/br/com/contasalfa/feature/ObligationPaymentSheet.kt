@@ -67,6 +67,28 @@ internal fun ObligationPaymentSheet(
     var firstAffected by rememberSaveable(revisionAfter.toString()) { mutableStateOf(revisionAfter.plusMonths(1).toString()) }
     val effectiveMonth = if (futureChange) runCatching { YearMonth.parse(firstAffected.trim()) }
         .getOrNull()?.takeIf { it > revisionAfter } else null
+    var review by androidx.compose.runtime.remember(name, competence) { mutableStateOf<ObligationPayment?>(null) }
+    val movement = review
+    if (movement != null && onReverse != null) {
+        val current = movement in payments
+        ArcanumSheet(onDismissRequest = { if (!busy) review = null },
+            title = { Text("Estornar movimento?") },
+            text = {
+                MovementPanel(name, br.com.contasalfa.app.ArcanumLineIcons.Calendar,
+                    listOf("Competência" to monthLabel(competence),
+                        "Data" to movement.date.format(transactionDateFormat),
+                        "Registro" to if (movement.settled) "Quitação" else "Parcial"),
+                    "Valor a estornar" to formatMoney(movement.cents))
+                ReadingNote(if (current) "Só este registro será removido do histórico."
+                    else "O movimento mudou. Volte ao histórico e confira os valores.", warning = true)
+                error?.let { ReadingNote(it, warning = true) }
+            },
+            confirmButton = { SheetButton(enabled = current && !busy, destructive = true,
+                onClick = { onReverse(movement.date) }) { Text("Confirmar estorno") } },
+            dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                onClick = { review = null }) { Text("Manter movimento") } })
+        return
+    }
     ArcanumSheet(onDismissRequest = { if (!busy) onClose() },
         scrollKey = when {
             editing -> if (futureChange) "revision" else "monthly"
@@ -221,8 +243,8 @@ internal fun ObligationPaymentSheet(
                             amountText = moneyInput(payment.cents)
                             closeObligation = payment.settled
                         }, enabled = !busy)
-                        onReverse?.let { reverse ->
-                            ContextAction(onClick = { reverse(payment.date) }, enabled = !busy,
+                        if (onReverse != null) {
+                            ContextAction(onClick = { review = payment }, enabled = !busy,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                                     containerColor = palette.errorContainer, contentColor = palette.onErrorContainer)) {

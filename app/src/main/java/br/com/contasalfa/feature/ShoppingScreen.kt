@@ -19,6 +19,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -102,7 +103,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
     var platform by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var shareUnavailable by remember { mutableStateOf(false) }
+    var failedShare by remember { mutableStateOf<String?>(null) }
     val collections by repository.collections.collectAsStateWithLifecycle(emptyList())
     val memberships by repository.collectionProducts.collectAsStateWithLifecycle(emptyList())
     val membersByCollection = remember(memberships) { memberships.groupBy { it.collectionId } }
@@ -388,14 +389,15 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
                     }
                     if (records.isNotEmpty()) {
                         FilledTonalIconButton(shape=rail,modifier=Modifier.size(48.dp), enabled = visible.isNotEmpty(), onClick = {
+                        val snapshot = shoppingShareText(ListKind.SHOPPING, visible)
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shoppingShareText(ListKind.SHOPPING, visible))
+                            putExtra(Intent.EXTRA_TEXT, snapshot)
                         }
                         try {
                             context.startActivity(Intent.createChooser(shareIntent, "Compartilhar lista"))
                         } catch (_: ActivityNotFoundException) {
-                            shareUnavailable = true
+                            failedShare = snapshot
                         }
                     }) {
                             Icon(Icons.Outlined.Share, contentDescription = "Compartilhar itens exibidos")
@@ -608,20 +610,7 @@ internal fun ShoppingScreen(repository: ShoppingRepository, monthlyBalance: Long
         if (error != null) item { Text(error.orEmpty(), color = MaterialTheme.colorScheme.error) }
     }
 
-    if (shareUnavailable) ArcanumSheet(
-        onDismissRequest = { shareUnavailable = false },
-        title = { Text("Compartilhamento indisponível") },
-        text = {
-            FormLabel("Lista de compras", br.com.contasalfa.app.ArcanumLineIcons.Cart)
-            ReadingNote("O Android não encontrou um aplicativo para receber a lista.")
-            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-            SheetButton(enabled = visible.isNotEmpty(), onClick = {
-                clipboard.setText(androidx.compose.ui.text.AnnotatedString(shoppingShareText(ListKind.SHOPPING, visible)))
-                shareUnavailable = false
-            }) { Text("Copiar lista") }
-        },
-        confirmButton = { SheetButton(onClick = { shareUnavailable = false }) { Text("Fechar") } },
-    )
+    failedShare?.let { snapshot -> ShareRecovery(snapshot) { failedShare = null } }
 
     records.firstOrNull { it.id == simulationItemId }?.let { entry ->
         PurchaseSimulatorSheet(repository, entry, projection) { simulationItemId = null }
@@ -1103,11 +1092,11 @@ private fun ShoppingEditor(item: ShoppingItem?, busy: Boolean, error: String?, l
             }) { Text("Restaurar dados salvos") }
         }
         FormLabel("Prioridade", br.com.contasalfa.app.ArcanumLineIcons.Target)
-        AlfaSegments(ListPriority.entries.map { it.label }, priority.ordinal, !busy) { priority = ListPriority.entries[it] }
+        ProductChoices(ListPriority.entries.map { it.label }, priority.ordinal, !busy, false) { priority = ListPriority.entries[it] }
         if (item != null) {
             FormLabel("Status", br.com.contasalfa.app.ArcanumLineIcons.Check)
             if (linked) ReadingNote("Compra confirmada. Para mudar o status ou excluir o item, estorne a aquisição na ficha.")
-            else AlfaSegments(ListStatus.entries.map { it.label }, status.ordinal, !busy) { status = ListStatus.entries[it] }
+            else ProductChoices(ListStatus.entries.map { it.label }, status.ordinal, !busy, true) { status = ListStatus.entries[it] }
         }
         DetailSwitch(details, !busy) { details = !details }
         if (details) {
@@ -1429,3 +1418,69 @@ internal fun carbonShopping() =
 @Composable
 internal fun shoppingColor(reference: Long, themed: androidx.compose.ui.graphics.Color) =
     if (carbonShopping()) androidx.compose.ui.graphics.Color(reference) else themed
+
+@Composable
+internal fun ShareRecovery(snapshot: String, close: () -> Unit) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    ArcanumSheet(onDismissRequest = close,
+        title = { Text("Compartilhamento indisponível") },
+        text = {
+            ReadingNote("O Android não encontrou um aplicativo para receber a lista.")
+            FormLabel("Prévia da cópia", br.com.contasalfa.app.ArcanumLineIcons.Cart)
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large) {
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(snapshot, Modifier.fillMaxWidth().padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = { SheetButton(onClick = {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(snapshot))
+            close()
+        }) { Text("Copiar lista") } },
+        dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth(), onClick = close) { Text("Fechar") } })
+}
+
+@Composable
+private fun ProductChoices(labels: List<String>, selected: Int, enabled: Boolean, status: Boolean, select: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val vertical = maxWidth / scale < (if (status) 324.dp else 198.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (vertical && status) {
+                ArcanumActionRow(labels[selected], { expanded = !expanded },
+                    Modifier.testTag("edit-status").semantics {
+                        stateDescription = if (expanded) "Opções abertas" else "Alterar status"
+                    }, enabled)
+            }
+            if (!vertical || !status || expanded) {
+                Column(Modifier.fillMaxWidth().selectableGroup().background(colors.surfaceContainerHigh,
+                    RoundedCornerShape(14.dp)).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    labels.indices.chunked(if (vertical) 1 else labels.size).forEach { indices ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            indices.forEach { index ->
+                                val active = selected == index
+                                val shape = RoundedCornerShape(10.dp)
+                                Row(Modifier.weight(1f).testTag("product-choice-$status-$index").clip(shape)
+                                    .background(if (active) colors.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                    .selectable(selected = active, enabled = enabled, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                        select(index)
+                                        expanded = false
+                                    }.heightIn(min = 48.dp).padding(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center) {
+                                    val ink = if (active) colors.onPrimary else colors.onSurfaceVariant
+                                    if (vertical && active) Icon(Icons.Filled.Check, null,
+                                        Modifier.padding(end = 6.dp).size(18.dp), tint = ink)
+                                    Text(labels[index], style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, color = ink)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -138,6 +138,7 @@ internal fun TransactionRegistration(
         }
         val lines = buildList {
             date(values)?.let { add("Data" to it.format(transactionDateFormat)) }
+            if (!isDedicated && !isIncome && values[2].isNotBlank()) add("Categoria" to values[2].trim())
             if (isCard) {
                 val position = if (isDedicated) 3 else 7
                 cards.firstOrNull { it.id == values[position - 1] }?.let { add("Cartão" to it.name) }
