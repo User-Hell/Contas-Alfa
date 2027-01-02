@@ -897,6 +897,7 @@ class MovementJourneyTest {
         }
         edit(original.description)
         tap("Crédito")
+        find(hasText("Primeiro vencimento · DD/MM/AAAA") and hasSetTextAction()).performScrollTo().assertIsDisplayed()
         tap("1x · Parcelas")
         val choice = find(hasText("3x") and hasClickAction() and hasText(formatMoney(7284L)))
         choice.performScrollTo().assertIsDisplayed()
@@ -1227,27 +1228,29 @@ class MovementJourneyTest {
     @Test fun legacyChoice() {
         enter("cards")
         val cards = VisualScene.cards().cards
+        val current = androidx.compose.runtime.mutableStateOf<String?>("primary")
+        val open = androidx.compose.runtime.mutableStateOf(true)
         ui.runOnUiThread {
             ui.activity.setContent {
                 StartupTheme {
-                    br.com.contasalfa.feature.ArcanumSheet(onDismissRequest = {}, text = {
-                        br.com.contasalfa.feature.TransactionEditorScreen(
-                            transaction = null, initialType = TransactionType.EXPENSE,
-                            onSave = { _, _, _, _, _, _, _ -> error("Unexpected save") }, onDelete = null,
-                            onCancel = {}, saving = false, error = null, cards = cards, initialCardId = "primary")
-                    })
+                    if (open.value) br.com.contasalfa.feature.PurchaseCardChoice(cards, current.value, { open.value = false }) {
+                        current.value = it
+                        open.value = false
+                    }
                 }
             }
         }
-        tap("Cartão Principal")
-        find(hasText("Cartão Principal") and hasText("Fecha dia 14 · Vence dia 21")).performScrollTo().assertIsSelected()
+        fun option(name: String, cycle: String) = find(hasText(name) and hasText(cycle) and hasClickAction())
+            .performScrollTo().assertIsDisplayed()
+        find(hasText("Cartão da compra")).assertIsDisplayed()
         capture("legacy-current")
-        find(hasText("Cartão Reserva") and hasText("Fecha dia 3 · Vence dia 10")).performScrollTo().performClick()
-        ui.waitUntil(5000) { ui.onAllNodes(hasText("Cartão da compra")).fetchSemanticsNodes().isEmpty() }
-        tap("Cartão Reserva")
-        find(hasText("Cartão Reserva") and hasText("Fecha dia 3 · Vence dia 10")).performScrollTo().assertIsSelected()
+        option("Cartão Principal", "Fecha dia 14 · Vence dia 21").assertIsSelected()
+        option("Cartão Reserva", "Fecha dia 3 · Vence dia 10").performClick()
+        ui.waitUntil(5000) { !open.value && current.value == "secondary" }
+        ui.runOnIdle { open.value = true }
+        option("Cartão Reserva", "Fecha dia 3 · Vence dia 10").assertIsSelected()
         tap("Sem cartão · vencimento manual")
-        find(hasText("Primeiro vencimento · DD/MM/AAAA") and hasSetTextAction()).performScrollTo().assertIsDisplayed()
+        ui.waitUntil(5000) { !open.value && current.value == null }
     }
 
     @Test fun groupReview() {

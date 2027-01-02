@@ -326,32 +326,10 @@ internal fun TransactionEditorScreen(
             }
         }
     }
-    if (chooseCard) ArcanumSheet(
-        onDismissRequest = { chooseCard = false },
-        title = { Text("Cartão da compra") },
-        text = {
-            (listOf<BankCard?>(null) + cards).forEach { card ->
-                val activeCard = card?.id == cardId
-                val colors = MaterialTheme.colorScheme
-                Surface(onClick = { cardId = card?.id; chooseCard = false },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { selected = activeCard },
-                    shape = MaterialTheme.shapes.large,
-                    color = if (activeCard) colors.primary else colors.surfaceContainerHigh,
-                    contentColor = if (activeCard) colors.onPrimary else colors.onSurface) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(if (card == null) br.com.contasalfa.app.ArcanumLineIcons.Calendar else br.com.contasalfa.app.ArcanumLineIcons.Card, null)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(card?.name ?: "Sem cartão · vencimento manual", style = MaterialTheme.typography.titleSmall)
-                            if (card != null) Text("Fecha dia ${card.closeDay} · Vence dia ${card.dueDay}",
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (activeCard) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, "Selecionado")
-                    }
-                }
-            }
-        },
-    )
+    if (chooseCard) PurchaseCardChoice(cards, cardId, { chooseCard = false }) {
+        cardId = it
+        chooseCard = false
+    }
     if (chooseCount) ArcanumSheet(
         onDismissRequest = { chooseCount = false },
         title = { Text("Número de parcelas") },
@@ -557,4 +535,34 @@ private fun CompactEntryCalendar(picker: DatePickerState, chosen: LocalDate?) {
             }
         }
     }
+}
+
+@Composable
+internal fun PurchaseCardChoice(cards: List<BankCard>, cardId: String?, dismiss: () -> Unit, onChoose: (String?) -> Unit) {
+    ArcanumSheet(
+        onDismissRequest = dismiss,
+        title = { Text("Cartão da compra") },
+        text = {
+            (listOf<BankCard?>(null) + cards).forEach { card ->
+                val activeCard = card?.id == cardId
+                val colors = MaterialTheme.colorScheme
+                Surface(onClick = { onChoose(card?.id) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { selected = activeCard },
+                    shape = MaterialTheme.shapes.large,
+                    color = if (activeCard) colors.primary else colors.surfaceContainerHigh,
+                    contentColor = if (activeCard) colors.onPrimary else colors.onSurface) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(if (card == null) br.com.contasalfa.app.ArcanumLineIcons.Calendar else br.com.contasalfa.app.ArcanumLineIcons.Card, null)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(card?.name ?: "Sem cartão · vencimento manual", style = MaterialTheme.typography.titleSmall)
+                            if (card != null) Text("Fecha dia ${card.closeDay} · Vence dia ${card.dueDay}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (activeCard) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, "Selecionado")
+                    }
+                }
+            }
+        },
+    )
 }
