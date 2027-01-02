@@ -75,9 +75,9 @@
 |planning-limits/02|Editar limite|1/15|1/15|2|
 |planning-limits/03|Sugestões de categorias|1/15|1/15|2|
 |fixed-center/01|Nova conta fixa · Nome|2/15|2/15|3|
-|fixed-center/02|Editar recorrência|1/15|1/15|2|
-|fixed-center/03|Observação e aparência|1/15|0/15|1|
-|fixed-center/04|Realização e estorno|1/15|0/15|1|
+|fixed-center/02|Editar recorrência|2/15|2/15|3|
+|fixed-center/03|Observação e aparência|2/15|2/15|3|
+|fixed-center/04|Realização e estorno|2/15|2/15|3|
 |fixed-center/05|Receita recorrente · Nome|1/15|1/15|2|
 |general-simulator/01|Novo cenário · Nome|1/15|1/15|2|
 |general-simulator/02|Detalhe do cenário|1/15|1/15|2|
@@ -241,15 +241,15 @@
 |emergency-reserve/p06|Ajuda de recomposição|1/15|1/15|2|
 |emergency-reserve/p07|Menu da reserva|1/15|1/15|2|
 |fixed-center/p01|Filtros|1/15|1/15|2|
-|fixed-center/p02|Editar receita|2/15|2/15|3|
+|fixed-center/p02|Editar receita|3/15|3/15|4|
 |fixed-center/p03|Editar assinatura|2/15|2/15|3|
-|fixed-center/p04|Editar valor do mês|3/15|3/15|4|
+|fixed-center/p04|Editar valor do mês|4/15|3/15|4|
 |fixed-center/p05|Programar reajuste|3/15|3/15|4|
-|fixed-center/p06|Editar movimento|1/15|0/15|1|
+|fixed-center/p06|Editar movimento|2/15|1/15|2|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
-|planning/p02|Configuração semanal|1/15|1/15|2|
+|planning/p02|Configuração semanal|2/15|2/15|3|
 |planning/p03|Remover limite semanal|1/15|1/15|2|
 |planning-limits/p01|Reaproveitar limites|1/15|1/15|2|
 |planning-limits/p02|Remover limite|1/15|1/15|2|
@@ -278,8 +278,8 @@
 |storage-settings/p05|Redefinir dados locais|1/15|1/15|2|
 |storage-settings/p06|Confirmar redefinição local|1/15|1/15|2|
 |storage-settings/p07|Diagnóstico local|1/15|1/15|2|
-|kyu-expression/p01|Adicionar fala|1/15|1/15|2|
+|kyu-expression/p01|Adicionar fala|2/15|1/15|2|
 |kyu-expression/p02|Editar fala|1/15|0/15|1|
 |kyu-expression/p03|Trocar de expressão|1/15|1/15|2|
 |kyu-expression/p04|Enquadrar imagem|1/15|1/15|2|
-|kyu-expression/p05|Confirmar remoção de mídia|1/15|1/15|2|
+|kyu-expression/p05|Confirmar remoção de mídia|2/15|2/15|3|
