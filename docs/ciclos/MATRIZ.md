@@ -1,7 +1,7 @@
 |ID|Unidade|Implementadas|Verificadas|Próxima aberta|
 |---|---|---:|---:|---:|
 |acquisition-history|Compras anteriores|3/15|3/15|4|
-|backup-settings|Backup|1/15|1/15|2|
+|backup-settings|Backup|2/15|1/15|2|
 |calendar|Calendário|2/15|2/15|3|
 |cards|Cartões|3/15|3/15|4|
 |chart-preview|Gráficos|2/15|2/15|3|
@@ -207,9 +207,9 @@
 |cards/p10|Fechar e travar fatura|1/15|1/15|2|
 |cards/p11|Reabrir fatura|1/15|1/15|2|
 |transactions/p01|Opções do lançamento|2/15|2/15|3|
-|transactions/p02|Excluir lançamento|2/15|1/15|2|
+|transactions/p02|Excluir lançamento|2/15|2/15|3|
 |transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
-|transactions/p04|Selecionar quantidade na edição|2/15|2/15|3|
+|transactions/p04|Selecionar quantidade na edição|3/15|3/15|4|
 |transactions/p05|Data do lançamento|3/15|3/15|4|
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
 |lists/p02|Nova coleção no cadastro|3/15|3/15|4|
@@ -268,9 +268,9 @@
 |tool-due/p01|Antecedência|1/15|1/15|2|
 |tool-due/p02|Antecedência individual|1/15|1/15|2|
 |tool-projection/p01|Margens do corredor|1/15|1/15|2|
-|backup-settings/p01|Histórico de backup|1/15|0/15|1|
-|backup-settings/p02|Retenção automática|1/15|0/15|1|
-|backup-settings/p03|Restaurar backup|1/15|0/15|1|
+|backup-settings/p01|Histórico de backup|2/15|2/15|3|
+|backup-settings/p02|Retenção automática|2/15|2/15|3|
+|backup-settings/p03|Restaurar backup|2/15|2/15|3|
 |storage-settings/p01|Limpar cache|1/15|1/15|2|
 |storage-settings/p02|Restaurar preferências|1/15|1/15|2|
 |storage-settings/p03|Apagar finanças e cenários|1/15|1/15|2|
