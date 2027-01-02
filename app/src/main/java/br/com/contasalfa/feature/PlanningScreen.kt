@@ -144,8 +144,12 @@ internal fun PlanningScreen(
             ReferenceHeader(back, onTools) { MonthPill(month, true, onMonth) }
 
         } else if (back != null) {
-            ArcanumBackButton(onClick = back)
-            Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ArcanumBackButton(onClick = back)
+                Text(monthLabel(month), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (!limitsOnly && !recordsOnly) {
             val panels = rememberScreenModules("Planejamento mensal", "Distribuição do mês", "Seus objetivos", "Ferramentas")
@@ -700,15 +704,20 @@ private fun SavingsSettings(
     var targetInput by rememberSaveable(month.toString(), target) { mutableStateOf(target?.let(::moneyInput).orEmpty()) }
     var savedInput by rememberSaveable(month.toString(), saved) { mutableStateOf(moneyInput(saved)) }
     val parsedTarget = parseMoney(targetInput)
-    val parsedSaved = if (savedInput.isBlank() || savedInput.trim() in listOf("0", "0,00", "0.00")) 0L
-        else parseMoney(savedInput)
+    val parsedSaved = if (savedInput.isBlank()) 0L else br.com.contasalfa.finance.parseSettlementMoney(savedInput)
     SectionCard {
         PanelTitle("Meta de dinheiro guardado",br.com.contasalfa.app.ArcanumLineIcons.Target)
         val targetError = targetInput.isNotBlank() && parsedTarget == null
         if (!targetError && parsedSaved != null && parsedTarget != null) {
             val fraction = limitUsageRatio(parsedSaved, parsedTarget)
+            val gap = parsedTarget - parsedSaved
+            AmountLine(when {
+                gap > 0 -> "Falta guardar"
+                gap < 0 -> "Acima da meta"
+                else -> "Meta atingida"
+            }, formatMoney(if (gap == 0L) parsedSaved else kotlin.math.abs(gap)),
+                "${(fraction * 100).toInt()}% da meta", strong = true, ink = MaterialTheme.colorScheme.primary)
             LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            Text("${(fraction * 100).toInt()}% da meta", style = MaterialTheme.typography.labelLarge)
         }
         AlfaField(targetInput, { targetInput = it }, label = { Text("Meta opcional") },
             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
@@ -723,5 +732,11 @@ private fun SavingsSettings(
             onClick = { parsedSaved?.let { onSave(parsedTarget, it) } },
             enabled = !busy && parsedSaved != null && (targetInput.isBlank() || parsedTarget != null),
         ) { Text("Salvar reserva") }
+        if (targetInput != target?.let(::moneyInput).orEmpty() || savedInput != moneyInput(saved)) {
+            ContextAction(onClick = {
+                targetInput = target?.let(::moneyInput).orEmpty()
+                savedInput = moneyInput(saved)
+            }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Restaurar campos") }
+        }
     }
 }

@@ -2,6 +2,7 @@ package br.com.contasalfa.feature
 
 import br.com.contasalfa.app.ArcanumLineIcons
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,15 +111,18 @@ internal fun PlanRegistration(
         text = {
             val restored = calculateMonthlyBudget(summary.copy(planOverride = null), br.com.contasalfa.DemoEnvironment.today())
             MovementPanel(monthLabel(summary.month), ArcanumLineIcons.Repeat,
-                listOf("Margem manual" to formatMoney(official.freeMarginCents)),
+                listOf("Margem manual" to formatMoney(official.freeMarginCents),
+                    "Variação da margem" to formatMoney(
+                        restored.freeMarginCents - official.freeMarginCents)),
                 "Margem pelos registros" to formatMoney(restored.freeMarginCents))
             ReadingNote("A distribuição manual será removida desta competência.", warning = true)
+            error?.let { ReadingNote(it, warning = true) }
         },
         confirmButton = {
             SheetButton(enabled = !busy, destructive = true, onClick = { save(previous, null) { restoring = false; close() } }) {
                 Text("Restaurar")
             }
         },
-        dismissButton = { ContextAction(enabled = !busy, onClick = { restoring = false }) { Text("Cancelar") } },
+        dismissButton = { ContextAction(modifier = androidx.compose.ui.Modifier.fillMaxWidth(), enabled = !busy, onClick = { restoring = false }) { Text("Cancelar") } },
     )
 }

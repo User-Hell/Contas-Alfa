@@ -1,9 +1,9 @@
 package br.com.contasalfa.feature
 
 import br.com.contasalfa.app.ArcanumLineIcons
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.Alignment
@@ -260,10 +260,18 @@ internal fun LimitEditor(
                 AlfaField(name, { name = it }, label = { Text("Categoria") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy && current?.recurring != true)
                 if (current == null && categories.isNotEmpty()) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        categories.filterNot(::isUncategorized).take(8).forEach { category ->
-                            AssistChip(onClick = { name = category; iconName = defaultLimitIcon(category).name },
-                                label = { Text(category) }, enabled = !busy)
+                    val suggestions = categories.filterNot(::isUncategorized).distinctBy(::limitCategoryKey).take(8)
+                    if (suggestions.isNotEmpty()) {
+                        FlowRow(Modifier.fillMaxWidth().testTag("limit-suggestions"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            suggestions.forEach { category ->
+                                val selected = limitCategoryKey(name) == limitCategoryKey(category)
+                                FilterChip(selected = selected, onClick = {
+                                    name = category
+                                    iconName = defaultLimitIcon(category).name
+                                }, modifier = Modifier.heightIn(min = 48.dp),
+                                    label = { Text(category) }, enabled = !busy)
+                            }
                         }
                     }
                 }
@@ -318,11 +326,17 @@ internal fun LimitEditor(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Ícone", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.horizontalScroll(rememberScrollState()),
+                    var choosingIcon by rememberSaveable { mutableStateOf(false) }
+                    FormLabel("Ícone", ArcanumLineIcons.category(icon))
+                    ArcanumActionRow(if (choosingIcon) "Fechar opções" else icon.label,
+                        { choosingIcon = !choosingIcon }, Modifier.testTag("limit-icon-selector"), !busy)
+                    if (choosingIcon) FlowRow(Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LimitIcon.entries.forEach { option ->
-                            FilterChip(selected = option == icon, onClick = { iconName = option.name },
+                            FilterChip(selected = option == icon, onClick = {
+                                iconName = option.name
+                                choosingIcon = false
+                            }, modifier = Modifier.heightIn(min = 48.dp).testTag("limit-icon-${option.name}"),
                                 label = { Text(option.label) }, leadingIcon = { LimitGlyph(option) }, enabled = !busy)
                         }
                     }

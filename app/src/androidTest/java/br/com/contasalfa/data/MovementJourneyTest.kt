@@ -840,6 +840,18 @@ class MovementJourneyTest {
 
     @Test fun analysisModules() {
         enter("monthly-overview")
+        find(hasTestTag("expense-rank-1")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasTestTag("expense-rank-1")).assertIsSelected()
+        find(hasText("Acumulado até a posição 2")).performScrollTo().assertIsDisplayed()
+        capture("overview-rank")
+        tap("Ver anel")
+        find(hasTestTag("expense-legend-Transporte")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasTestTag("expense-legend-Transporte")).performScrollTo().assertIsSelected()
+        capture("overview-ring")
+        tap("Participação acumulada")
+        find(hasText("Consumido")).performScrollTo().assertIsDisplayed()
+        find(hasText("Disponível nos limites") or hasText("Acima dos limites")).performScrollTo().assertIsDisplayed()
+        capture("overview-usage")
         find(hasText("Organizar esta tela") or hasContentDescription("Organizar esta tela"))
             .performScrollTo().assertIsDisplayed().performClick()
         val up = hasContentDescription("Subir Situação financeira")
@@ -880,6 +892,60 @@ class MovementJourneyTest {
         capture("category-selection")
         tap("Ver geral")
         find(food).assertIsNotSelected()
+    }
+
+    @Test fun recordsAndRestore() {
+        val month = VisualScene.december.toString()
+        val manual = PlanDistributionOverride(400000L, 25, 15, 10, 10)
+        val other = VisualScene.december.minusMonths(1).toString()
+        fun plans() = runBlocking { app.preferencesRepository.registrationRules.first().plans }
+        fun totals() = runBlocking { app.database.financeDao().monthTotals(month) }
+        enter("planning") {
+            app.preferencesRepository.changeRegistrationRules {
+                it.copy(plans = it.plans + mapOf(month to manual, other to manual))
+            }
+            app.financeRepository.setSavings(VisualScene.december, 50000L, 10000L)
+        }
+        tap("Ajustar plano")
+        tap("Ajustar percentuais")
+        tap("Voltar aos valores dos registros")
+        find(hasText("Margem manual")).performScrollTo().assertIsDisplayed()
+        find(hasText("Variação da margem")).performScrollTo().assertIsDisplayed()
+        find(hasText("Margem pelos registros")).performScrollTo().assertIsDisplayed()
+        capture("plan-return")
+        find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
+        check(plans()[month] == manual)
+        tap("Voltar aos valores dos registros")
+        find(hasText("Restaurar") and hasClickAction()).assertIsDisplayed().performClick()
+        ui.waitUntil(12000) { month !in plans() }
+        check(plans()[other] == manual)
+        find(hasTestTag("plan-open-records")).performScrollTo().assertIsDisplayed().performClick()
+        val target = hasSetTextAction() and hasText("Meta opcional")
+        val saved = hasSetTextAction() and hasText("Já guardei no mês")
+        fun set(matcher: SemanticsMatcher, value: String) {
+            find(matcher).performScrollTo().performTextReplacement(value)
+        }
+        find(target).performScrollTo().assertTextContains("500,00")
+        set(target, "0")
+        find(hasText("Informe uma meta válida ou deixe em branco.")).performScrollTo().assertIsDisplayed()
+        set(saved, "-1")
+        find(hasText("Informe o valor já guardado ou zero.")).performScrollTo().assertIsDisplayed()
+        find(hasText("Salvar reserva") and hasClickAction()).assertIsNotEnabled()
+        tap("Restaurar campos")
+        find(saved).performScrollTo().assertTextContains("100,00")
+        find(target).performScrollTo().assertTextContains("500,00")
+        set(saved, "0,0")
+        find(hasText("Salvar reserva") and hasClickAction()).assertIsEnabled()
+        set(saved, "550")
+        find(hasText("Acima da meta")).performScrollTo().assertIsDisplayed()
+        capture("plan-over")
+        set(saved, "250")
+        find(hasText("50% da meta")).performScrollTo().assertIsDisplayed()
+        find(hasText("Falta guardar")).performScrollTo().assertIsDisplayed()
+        capture("plan-savings")
+        tap("Salvar reserva")
+        ui.waitUntil(10000) { totals().savedCents == 25000L }
+        check(totals().savingsTargetCents == 50000L && plans()[other] == manual)
     }
 
     @Test fun planAllocation() {
@@ -927,7 +993,16 @@ class MovementJourneyTest {
         tap("Categoria e opções avançadas")
         find(hasSetTextAction() and hasText("Categoria")).performScrollTo().assertTextContains("Lazer")
         find(hasContentDescription("Limite mensal")).performScrollTo().assertTextContains("220,00")
+        val chip = hasAnyAncestor(hasTestTag("limit-suggestions")) and hasText("Alimentação")
+        find(chip).performScrollTo().assertIsDisplayed().performClick()
+        find(chip).assertIsSelected()
+        find(hasSetTextAction() and hasText("Categoria")).performScrollTo().assertTextContains("Alimentação")
         capture("limit-advanced")
+        find(hasTestTag("limit-icon-selector")).performScrollTo().performClick()
+        find(hasTestTag("limit-icon-TRANSPORT")).performScrollTo().assertIsDisplayed().performClick()
+        find(hasTestTag("limit-icon-selector") and hasText(LimitIcon.TRANSPORT.label)).performScrollTo().assertIsDisplayed()
+        find(hasContentDescription("Limite mensal")).assertTextContains("220,00")
+        capture("limit-icon")
         find(hasText("Cancelar") and hasClickAction()).assertIsDisplayed().performClick()
         check(rules() == initial)
         tap("Adicionar limite")

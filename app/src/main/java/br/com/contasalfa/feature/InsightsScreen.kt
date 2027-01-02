@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -558,7 +559,7 @@ internal fun InsightsScreen(
                             colors.primary, Color(0xFF319975), Color(0xFF3B82F6), Color(0xFF7354F5), Color(0xFFA17927), Color(0xFFC55078)
                         ) else listOf(colors.primary, colors.tertiary, colors.secondary, colors.error, colors.outline)
                         val select: (String) -> Unit = { name ->
-                            selectedCategory = name.takeUnless { it == selectedCategory }
+                            selectedCategory = if (isOverview) name else name.takeUnless { it == selectedCategory }
                         }
                         if (isOverview) {
                             val ranked = chartCategories.sortedByDescending { it.cents }
@@ -570,7 +571,7 @@ internal fun InsightsScreen(
                                 }
                                 ranked.forEach { category ->
                                     ExpenseLegend(category, palette[chartCategories.indexOf(category) % palette.size],
-                                        category == focus, select)
+                                        category == focus, total, select)
                                 }
                                 ContextAction(onClick = { accumulated = true }) { Text("Participação acumulada") }
                             } else {
@@ -583,20 +584,31 @@ internal fun InsightsScreen(
                             Text(if (ranked.size > 10) "Participação acumulada · 10 maiores" else "Participação acumulada",
                                 style = MaterialTheme.typography.labelMedium)
                             ExpenseCurve(curve, total, visible.indexOf(focus)) { select(visible[it].category) }
-                            OverviewLine(focus.category.ifBlank { "Sem categoria" }, "",
+                            val rank = ranked.indexOf(focus) + 1
+                            val sum = ranked.take(rank).sumOf { it.cents }
+                            AmountLine(focus.category.ifBlank { "Sem categoria" }, formatMoney(focus.cents),
                                 "${kotlin.math.round(focus.cents.toDouble() / total * 100).toInt()}% do total")
+                            AmountLine("Acumulado até a posição $rank", formatMoney(sum),
+                                "${kotlin.math.round(sum.toDouble() / total * 100).toInt()}% do total", ink = colors.primary)
+                            if (rank > visible.size) ReadingNote("A curva mostra apenas as dez maiores despesas.")
                             ranked.forEachIndexed { index, category ->
                                 val name = category.category.ifBlank { "Sem categoria" }
                                 val active = category == focus
-                                Row(Modifier.fillMaxWidth()
+                                Row(Modifier.fillMaxWidth().testTag("expense-rank-$index")
                                     .background(if (active) colors.primary.copy(alpha = .10f) else Color.Transparent,
                                         androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                                     .semantics { this.selected = active }
                                     .clickable { select(category.category) }.heightIn(min = 48.dp)
                                     .padding(horizontal = 8.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${index + 1}. $name", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                    Text(formatMoney(category.cents), style = MaterialTheme.typography.labelMedium)
+                                    Text("${index + 1}", Modifier.padding(end = 10.dp), color = colors.primary,
+                                        style = MaterialTheme.typography.labelMedium)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(name, style = MaterialTheme.typography.bodyMedium)
+                                        Text(formatMoney(category.cents), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                            color = colors.onSurfaceVariant)
+                                    }
+                                    if (active) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(18.dp), tint = colors.primary)
                                 }
                             }
                             androidx.compose.material3.FilledTonalButton(onClick = { accumulated = false }) { Text("Ver anel") }
@@ -611,7 +623,7 @@ internal fun InsightsScreen(
                                 formatMoney(selected?.cents ?: total), strong = true)
                             if (selected != null) ArcanumActionRow("Ver geral") { selectedCategory = null }
                             chartCategories.forEachIndexed { index, category ->
-                                ExpenseLegend(category, palette[index % palette.size], category == selected, select)
+                                ExpenseLegend(category, palette[index % palette.size], category == selected, total, select)
                             }
                         }
                     }
@@ -702,8 +714,10 @@ internal fun InsightsScreen(
                                             progress = { ratio.coerceIn(0.0, 1.0).toFloat() },
                                             modifier = Modifier.fillMaxWidth().height(8.dp),
                                             color = if (ratio > 1) colors.error else colors.primary)
-                                        Text("${kotlin.math.round(ratio * 100).toLong()}%", style = MaterialTheme.typography.labelLarge,
-                                            color = if (ratio > 1) colors.error else colors.onSurfaceVariant)
+                                        AmountLine(if (consumed > ceiling) "Acima dos limites" else "Disponível nos limites",
+                                            formatMoney(kotlin.math.abs(ceiling - consumed)),
+                                            "${kotlin.math.round(ratio * 100).toLong()}% utilizado",
+                                            ink = if (ratio > 1) colors.error else colors.primary)
                                         OverviewLine("Limite", "", formatMoney(ceiling))
                                     }
                                     ReferenceBudgetAxes(limitUsage)
@@ -1149,9 +1163,9 @@ private fun CategoryChanges(current: List<CategorySpending>, prior: List<Categor
 }
 
 @Composable
-private fun ExpenseLegend(category: CategorySpending, tint: Color, active: Boolean, select: (String) -> Unit) {
+private fun ExpenseLegend(category: CategorySpending, tint: Color, active: Boolean, total: Long, select: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = { select(category.category) }, modifier = Modifier.fillMaxWidth().semantics { selected = active },
+    Surface(onClick = { select(category.category) }, modifier = Modifier.fillMaxWidth().testTag("expense-legend-${category.category}").semantics { selected = active },
         color = if (active) colors.primary.copy(alpha = .09f) else colors.surface,
         shape = MaterialTheme.shapes.medium,
         border = if (active) androidx.compose.foundation.BorderStroke(1.dp, colors.primary) else null) {
@@ -1160,7 +1174,15 @@ private fun ExpenseLegend(category: CategorySpending, tint: Color, active: Boole
             Box(Modifier.size(10.dp).background(tint, androidx.compose.foundation.shape.CircleShape))
             Column(Modifier.weight(1f)) {
                 Text(category.category.ifBlank { "Sem categoria" }, style = MaterialTheme.typography.bodyMedium)
-                Text(formatMoney(category.cents), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                Text(formatMoney(category.cents), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = if (active) colors.primary else colors.onSurfaceVariant)
+                val fraction = category.cents.toFloat() / total
+                androidx.compose.material3.LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(4.dp), color = tint)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${kotlin.math.round(category.cents.toDouble() / total * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             }
             if (active) Icon(br.com.contasalfa.app.ArcanumLineIcons.Check, null, Modifier.size(18.dp), tint = colors.primary)
         }

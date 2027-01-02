@@ -145,7 +145,7 @@ internal fun TransactionRegistration(
                 val count = if (values[position] == "other") values[position + 1] else values[position]
                 add("Parcelas" to "${count}x")
                 if ((count.toIntOrNull() ?: 0) > 1) addAll(parts(values[1].toLong(), count.toInt()))
-            } else add("Tipo" to label)
+            } else if (name.isNotBlank()) add("Tipo" to label)
         }
         MovementPanel(name.ifBlank { label }, if (isCard) ArcanumLineIcons.Card else ArcanumLineIcons.Cash,
             lines, (if (saved) "Valor registrado" else "Total") to formatMoney(values[1].toLong()))
