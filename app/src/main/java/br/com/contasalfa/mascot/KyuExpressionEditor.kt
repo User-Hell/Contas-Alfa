@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     var newLine by rememberSaveable(expression) { mutableStateOf("") }
     var expressionMenu by remember { mutableStateOf(false) }
     var editingLine by rememberSaveable(expression) { mutableStateOf<Int?>(null) }
+    var originalLine by rememberSaveable(expression) { mutableStateOf("") }
     var pendingExpression by remember { mutableStateOf<MascotExpression?>(null) }
     var phraseQuery by rememberSaveable(expression) { mutableStateOf("") }
     var visiblePhrases by rememberSaveable(expression) { mutableIntStateOf(8) }
@@ -165,52 +167,73 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                 }
             }
             if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
-            Text("Buscar fala", style = MaterialTheme.typography.labelLarge)
-            TextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
-                Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Digite uma palavra") })
+            OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
+                Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true,
+                trailingIcon = {
+                    if (phraseQuery.isNotEmpty()) IconButton(onClick = { phraseQuery = ""; visiblePhrases = 8 }) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Limpar busca de falas")
+                    }
+                }, placeholder = { Text("Digite uma palavra") })
             val matches = lines.withIndex().filter { it.index == editingLine || it.value.contains(phraseQuery.trim(), ignoreCase = true) }
             Text("${matches.size} de ${lines.size} falas", style = MaterialTheme.typography.labelMedium)
-            matches.take(visiblePhrases).forEach { (index, line) ->
+            val page = matches.take(visiblePhrases)
+            val active = matches.firstOrNull { it.index == editingLine }
+            val visible = if (active != null && active !in page) listOf(active) + page else page
+            visible.forEach { (index, line) ->
                 HorizontalDivider()
                 if (editingLine != index) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { editingLine = index }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = editingLine == null) { originalLine = line; editingLine = index }
                         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(line.ifBlank { "Editar frase" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Icon(ArcanumLineIcons.Edit, "Editar fala ${index + 1}", Modifier.size(18.dp))
                     }
                 } else {
-                    Text("Fala ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                    TextField(line, { value ->
-                        lines = ArrayList(lines).apply { set(index, value) }
-                    }, Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodySmall,
-                        shape = MaterialTheme.shapes.medium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalButton(onClick = { preview = index }, enabled = line.isNotBlank(),
-                            shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                            Text("Testar")
-                        }
-                        FilledTonalButton(onClick = { mode = PhraseMode.FIXED; fixed = index; preview = index },
-                            enabled = line.isNotBlank() && !(mode == PhraseMode.FIXED && fixed == index),
-                            shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                            Text(if (mode == PhraseMode.FIXED && fixed == index) "Fixada" else "Fixar")
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FormLabel("Fala ${index + 1}", ArcanumLineIcons.Edit)
+                            OutlinedTextField(line, { value ->
+                                lines = ArrayList(lines).apply { set(index, value) }
+                            }, Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium,
+                                label = { Text("Texto da fala") }, isError = line.isBlank(),
+                                shape = MaterialTheme.shapes.medium)
+                            if (line.isBlank()) ReadingNote("Escreva uma fala ou restaure o texto.", warning = true)
+                            if (line != originalLine) ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
+                                lines = ArrayList(lines).apply { set(index, originalLine) }
+                            }) { Text("Restaurar texto") }
+                            MetricGroup { width ->
+                                FilledTonalButton(modifier = width.heightIn(min = 48.dp),
+                                    onClick = { preview = index }, enabled = line.isNotBlank()) { Text("Testar") }
+                                val pinned = mode == PhraseMode.FIXED && fixed == index
+                                FilledTonalButton(modifier = width.heightIn(min = 48.dp),
+                                    onClick = { mode = PhraseMode.FIXED; fixed = index; preview = index },
+                                    enabled = line.isNotBlank() && !pinned) { Text(if (pinned) "Fixada" else "Fixar") }
+                            }
+                            if (preview == index && line.isNotBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    MascotAvatar(MascotPresentation(expression, ""), Modifier.size(44.dp),
+                                        style = AvatarStyle(slot, currentCrop, reducedMotion), previewFile = staged(slot))
+                                    Text(line.trim(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            SheetButton(onClick = { editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
+                            OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                                lines = ArrayList(lines).apply { removeAt(index) }
+                                fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
+                                preview = fixed
+                                editingLine = null
+                            }) { Text("Remover", color = MaterialTheme.colorScheme.error) }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
-                            lines = ArrayList(lines).apply { removeAt(index) }
-                            fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
-                            preview = fixed
-                            editingLine = null
-                        }) { Text("Remover") }
-                    }
-                    ContextAction(onClick = { editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
                 }
             }
             if (matches.size > visiblePhrases) {
                 ContextAction(onClick = { visiblePhrases += 8 }) { Text("Mostrar mais falas") }
             }
-            if (matches.isEmpty() && phraseQuery.isNotBlank()) Text("Nenhuma fala encontrada.")
+            if (matches.isEmpty() && phraseQuery.isNotBlank()) {
+                ReadingNote("Nenhuma fala encontrada.")
+                ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { phraseQuery = "" }) { Text("Exibir todas as falas") }
+            }
             if (lines.isEmpty()) ReadingNote("O Kyu usa o comentário original desta expressão.")
         }
         pendingExpression?.let { next ->

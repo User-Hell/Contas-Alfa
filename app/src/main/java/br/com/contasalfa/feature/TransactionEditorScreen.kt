@@ -357,29 +357,48 @@ internal fun TransactionEditorScreen(
             initialSelectedDateMillis = (purchase ?: today).atStartOfDay(ZoneOffset.UTC)
                 .toInstant().toEpochMilli(),
         )
+        var typing by rememberSaveable { mutableStateOf(false) }
+        var digits by rememberSaveable { mutableStateOf("") }
+        val selectedDay = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate() }
+        val typedDay = if (digits.length == 8) readDate("${digits.take(2)}/${digits.substring(2, 4)}/${digits.takeLast(4)}") else null
+        val chosen = if (typing) typedDay else selectedDay
+        fun showDay(day: LocalDate) {
+            val instant = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            picker.selectedDateMillis = instant
+            picker.displayedMonthMillis = instant
+            typing = false
+        }
         ArcanumSheet(
             onDismissRequest = { pickingDate = false },
             title = { Text("Data do lançamento") },
             text = {
-                val chosen = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate() }
                 AmountLine("Data selecionada", chosen?.format(transactionDateFormat) ?: "Escolha um dia",
                     if (chosen == today) "Hoje" else chosen?.format(java.time.format.DateTimeFormatter.ofPattern(
                         "EEEE", java.util.Locale.forLanguageTag("pt-BR"))).orEmpty(), strong = true)
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth < 360.dp && picker.displayMode == DisplayMode.Picker) {
-                        CompactEntryCalendar(picker, chosen)
-                    } else {
-                        DatePicker(picker, title = null, headline = null)
+                if (typing) {
+                    val invalid = digits.length == 8 && typedDay == null
+                    OutlinedTextField(digits, { digits = it.filter { c -> c in '0'..'9' }.take(8) },
+                        Modifier.fillMaxWidth().testTag("entry-day-input"), singleLine = true,
+                        label = { Text("Dia, mês e ano") }, isError = invalid,
+                        supportingText = { Text(if (invalid) "Data inválida. Confira o dia, o mês e o ano." else "DDMMAAAA · 8 dígitos") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
+                        typedDay?.let(::showDay) ?: run { typing = false }
+                    }) { Text(if (typedDay == null) "Descartar digitação" else "Ver no calendário") }
+                } else {
+                    ArcanumActionRow("Digitar data") {
+                        digits = selectedDay?.format(transactionDateFormat)?.filter(Char::isDigit).orEmpty()
+                        typing = true
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        if (maxWidth < 360.dp) CompactEntryCalendar(picker, chosen)
+                        else DatePicker(picker, title = null, headline = null, showModeToggle = false)
                     }
                 }
             },
             confirmButton = {
-                SheetButton(enabled = picker.selectedDateMillis != null, onClick = {
-                    picker.selectedDateMillis?.let {
-                        date = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()
-                            .format(transactionDateFormat)
-                    }
-                    pickingDate = false
+                SheetButton(enabled = chosen != null, onClick = {
+                    chosen?.let { date = it.format(transactionDateFormat); pickingDate = false }
                 }) { Text("Selecionar") }
             },
             dismissButton = { ContextAction(modifier = Modifier.fillMaxWidth().testTag("cancel-entry-date"), onClick = { pickingDate = false }) { Text("Cancelar") } },
@@ -499,6 +518,5 @@ private fun CompactEntryCalendar(picker: DatePickerState, chosen: LocalDate?) {
                 }
             }
         }
-        ArcanumActionRow("Digitar data") { picker.displayMode = DisplayMode.Input }
     }
 }
