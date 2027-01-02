@@ -155,3 +155,10 @@ Pendências específicas. Conferir exclusão do grupo partindo do editor e cance
 
 ### fe93b0a · 53257435409 · job 164928438287
 A execução falhou em legacyChoice no localizador de cartão. Os demais cenários passaram. Em 320 dp e fonte 1,3, ledger-selected marca 3x e ledger-plan preserva a ordem de distribuição do centavo. group-delete mostra 3 parcelas, primeiro vencimento e total R$ 100,00. O teste monta o editor com o grupo lido de Room e cancela, sem excluir. backup-alerts separa três falhas, backup-invalid exibe 100 integral e backup-count mostra 6. O rótulo do campo de quantidade quebra em duas linhas. backup-summary e backup-replace conferem o painel após leitura de ZIP. Não houve acesso ao seletor de arquivos do Android, execução do agendador ou restauração destrutiva.
+
+### 6ee9156 · 53260322151 · job 164937648258 aprovado
+Tema inicial, 320 dp e fonte 1,3. home-profiles e home-menu mostram os quatro perfis com o mesmo vocabulário. home-now e home-projected mostram o mesmo enquadramento, sem prova visual do fim da projeção. kyu-panel e kyu-hidden mostram ambas as chaves e a prévia antes do catálogo. tools-hidden oculta o saldo e tools-search encontra Cartões. A Reserva já era omitida por ContasAlfaApp quando os valores ficavam ocultos. Não foi atribuída melhoria de privacidade.
+
+legacy-current demonstra apenas PurchaseCardChoice. O aplicativo usa TransactionRegistration na criação e envia lista vazia ao editar um lançamento existente. A seleção manual no componente não autoriza mover um lançamento para outra fatura. ledgerRevision verifica o campo de vencimento manual na rota de edição. A falha anterior foi de localização no cenário com editor aninhado, sem prova da causa raiz.
+
+Próximo bloco: conferir o menu com saldo e percentual visíveis, melhorar altura e contraste dos grupos, revisar campo de retenção estreito e executar cancelamento de edição de produto, estorno de aquisição e arquivo de meta elegível. Manter separadas as provas por componente e as jornadas pelo aplicativo.

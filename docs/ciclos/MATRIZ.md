@@ -86,11 +86,11 @@
 |general-simulator/05|Compra simulada|2/15|2/15|3|
 |general-simulator/06|Antecipação simulada|2/15|2/15|3|
 |general-simulator/07|Fonte de renda simulada|2/15|2/15|3|
-|settings/01|Menu Ferramentas|1/15|0/15|1|
+|settings/01|Menu Ferramentas|2/15|2/15|3|
 |settings/02|Aparência|1/15|1/15|2|
 |settings/03|Preferências gerais|1/15|1/15|2|
-|settings/04|Central do Kyu|1/15|0/15|1|
-|settings/05|Layout da Home|1/15|0/15|1|
+|settings/04|Central do Kyu|2/15|2/15|3|
+|settings/05|Layout da Home|2/15|2/15|3|
 |settings/06|Notificações|1/15|1/15|2|
 |tool-projection/01|Premissas de projeção|1/15|1/15|2|
 |fixed-subscriptions/01|Nova assinatura · Nome|1/15|1/15|2|
@@ -189,9 +189,9 @@
 |registration-category/e03|Nova categoria · Cor|2/15|2/15|3|
 |registration-category/e04|Nova categoria · Revisão|1/15|1/15|2|
 |registration-category/e05|Nova categoria · Confirmação de sucesso|1/15|1/15|2|
-|home/p01|Seletor de layout|1/15|0/15|1|
+|home/p01|Seletor de layout|2/15|2/15|3|
 |home/p02|Configurar apresentação de limite|1/15|1/15|2|
-|home/p03|Disponibilidade para gastar|1/15|0/15|1|
+|home/p03|Disponibilidade para gastar|2/15|2/15|3|
 |acquisition-history/p01|Filtros de aquisição|2/15|2/15|3|
 |calendar/p01|Filtros|1/15|1/15|2|
 |calendar/p02|Referência de abertura|1/15|1/15|2|
@@ -208,7 +208,7 @@
 |cards/p11|Reabrir fatura|1/15|1/15|2|
 |transactions/p01|Opções do lançamento|2/15|2/15|3|
 |transactions/p02|Excluir lançamento|2/15|2/15|3|
-|transactions/p03|Selecionar cartão na edição|1/15|0/15|1|
+|transactions/p03|Selecionar cartão na edição|2/15|2/15|3|
 |transactions/p04|Selecionar quantidade na edição|3/15|3/15|4|
 |transactions/p05|Data do lançamento|3/15|3/15|4|
 |lists/p01|Filtros e ordenação|1/15|1/15|2|
