@@ -11,21 +11,21 @@
 |fixed-center|Fixos|5/15|5/15|6|
 |fixed-realization-history|Histórico de recorrências|1/15|1/15|2|
 |fixed-subscriptions|Assinaturas|3/15|3/15|4|
-|general-simulator|Simulador|1/15|1/15|2|
+|general-simulator|Simulador|2/15|2/15|3|
 |goal-details|Detalhe de meta|1/15|1/15|2|
 |history|Histórico|1/15|1/15|2|
 |home|Início|2/15|1/15|2|
 |kyu-expression|Expressão do Kyu|2/15|2/15|3|
 |lists|Compras|2/15|2/15|3|
 |monthly-diagnostics|Diagnóstico|1/15|1/15|2|
-|monthly-overview|Visão mensal|1/15|0/15|1|
+|monthly-overview|Visão mensal|2/15|2/15|3|
 |navigation-settings|Navegação|1/15|1/15|2|
 |planning-limits|Limites|2/15|2/15|3|
-|planning-records|Registros do plano|1/15|0/15|1|
+|planning-records|Registros do plano|3/15|3/15|4|
 |planning|Planejar|1/15|1/15|2|
 |registration-category|Nova categoria · Nome|1/15|1/15|2|
 |settings|Ajustes|1/15|1/15|2|
-|spending-analysis|Análise de gastos|2/15|2/15|3|
+|spending-analysis|Análise de gastos|3/15|3/15|4|
 |storage-settings|Armazenamento|1/15|1/15|2|
 |tool-due|Vencimentos|1/15|1/15|2|
 |tool-frequent|Frequentes|1/15|1/15|2|
@@ -71,8 +71,8 @@
 |emergency-reserve/05|Movimentações da reserva|2/15|2/15|3|
 |emergency-reserve/06|Movimentar reserva · Ação|2/15|2/15|3|
 |planning/01|Ajustar plano · Entradas previstas|1/15|1/15|2|
-|planning-limits/01|Novo limite · Categoria|2/15|2/15|3|
-|planning-limits/02|Editar limite|1/15|1/15|2|
+|planning-limits/01|Novo limite · Categoria|3/15|3/15|4|
+|planning-limits/02|Editar limite|2/15|1/15|2|
 |planning-limits/03|Sugestões de categorias|1/15|1/15|2|
 |fixed-center/01|Nova conta fixa · Nome|2/15|2/15|3|
 |fixed-center/02|Editar recorrência|2/15|2/15|3|
@@ -80,12 +80,12 @@
 |fixed-center/04|Realização e estorno|2/15|2/15|3|
 |fixed-center/05|Receita recorrente · Nome|1/15|1/15|2|
 |general-simulator/01|Novo cenário · Nome|1/15|1/15|2|
-|general-simulator/02|Detalhe do cenário|1/15|1/15|2|
+|general-simulator/02|Detalhe do cenário|2/15|2/15|3|
 |general-simulator/03|Nova hipótese · Nome|1/15|1/15|2|
 |general-simulator/04|Editar hipótese|2/15|2/15|3|
 |general-simulator/05|Compra simulada|2/15|2/15|3|
 |general-simulator/06|Antecipação simulada|2/15|2/15|3|
-|general-simulator/07|Fonte de renda simulada|2/15|2/15|3|
+|general-simulator/07|Fonte de renda simulada|3/15|3/15|4|
 |settings/01|Menu Ferramentas|2/15|2/15|3|
 |settings/02|Aparência|1/15|1/15|2|
 |settings/03|Preferências gerais|1/15|1/15|2|
@@ -105,8 +105,8 @@
 |transactions/01/e08|Novo lançamento · Parcelas|1/15|1/15|2|
 |transactions/01/e09|Novo lançamento · Nº de parcelas|2/15|2/15|3|
 |transactions/01/e10|Novo lançamento · Nome|1/15|1/15|2|
-|transactions/01/e11|Novo lançamento · Revisão|3/15|3/15|4|
-|transactions/01/e12|Novo lançamento · Confirmação de sucesso|2/15|2/15|3|
+|transactions/01/e11|Novo lançamento · Revisão|4/15|4/15|5|
+|transactions/01/e12|Novo lançamento · Confirmação de sucesso|3/15|3/15|4|
 |transactions/02/e02|Imprevisto · Valor|1/15|1/15|2|
 |transactions/02/e03|Imprevisto · Origem|1/15|1/15|2|
 |transactions/02/e04|Imprevisto · Revisão|1/15|1/15|2|
@@ -250,7 +250,7 @@
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-center/p08|Confirmar estorno de movimento recorrente|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
-|planning/p01|Voltar aos registros|1/15|0/15|1|
+|planning/p01|Voltar aos registros|2/15|2/15|3|
 |planning/p02|Configuração semanal|2/15|2/15|3|
 |planning/p03|Remover limite semanal|1/15|1/15|2|
 |planning-limits/p01|Reaproveitar limites|1/15|1/15|2|
