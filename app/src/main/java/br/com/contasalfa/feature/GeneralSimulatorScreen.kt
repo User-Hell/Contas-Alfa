@@ -90,7 +90,7 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             finally { busy = false }
         }
     }
-    FinanceScreen(title = null) {
+    FinanceScreen(title = null, scrollKey = active?.id) {
         val back: (() -> Unit)? = if (active == null) LocalPageBack.current else {
             { if (!busy) { resetHypothesis(); selected = null } }
         }
@@ -98,18 +98,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             Text(if (active == null) "Meus cenários" else "Simulador financeiro", style = MaterialTheme.typography.titleMedium)
         }
         if (active == null) {
-            currentReference?.let { reference ->
-                val series = reference.margins.toSortedMap().entries.take(12)
-                if (series.isNotEmpty() && series.all { it.value != null }) FinanceCard {
-                    FormLabel("Simulador financeiro", ArcanumLineIcons.Trend)
-                    Text("Margem livre antes da simulação", style = MaterialTheme.typography.labelMedium)
-                    ReferenceBalanceTrace(series.map { checkNotNull(it.value) }, "Margem livre prevista por mês")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(monthLabel(series.first().key), style = MaterialTheme.typography.labelSmall)
-                        Text(monthLabel(series.last().key), style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
             if (scenarios.isEmpty()) {
                 ArcanumEmptyState(br.com.contasalfa.app.ArcanumLineIcons.Chart, "Nenhum cenário",
                     "Simule uma compra ou imprevisto sem mexer nos seus registros.",
@@ -118,7 +106,6 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             SectionCard {
                 SectionLabel("Cenários salvos neste aparelho",scenarios.size)
 
-                if (currentReference == null) ReadingNote("Para criar um cenário, é preciso ter uma referência financeira disponível.")
                 SheetButton(enabled = !busy && currentReference != null, onClick = { creating = true }) {
                     Text("Criar cenário")
                 }
@@ -179,13 +166,29 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
                     AmountLine("Hipóteses", scenario.changes.size.toString())
                     AmountLine("Meses em déficit", pressure.deficitMonths.toString(),
                         ink = if (pressure.deficitMonths > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(modifier = Modifier.weight(1f), enabled = !busy,
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open-scenario-${scenario.id}"), enabled = !busy,
                             onClick = { resetHypothesis(); selected = scenario.id }) { Text("Abrir") }
-                        OutlinedButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
+                        OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy, onClick = {
                             val copy = scenario.copy(id = UUID.randomUUID().toString(), name = "${scenario.name} (cópia)")
                             persist { store.save(copy); resetHypothesis(); selected = copy.id }
                         }) { Text("Duplicar") }
+                    }
+                }
+            }
+            // The reference arrives asynchronously. Keep existing scenario controls at stable coordinates.
+            if (currentReference == null && scenarios.isNotEmpty()) {
+                ReadingNote("Aguardando a referência do orçamento para criar outro cenário.")
+            }
+            currentReference?.let { reference ->
+                val series = reference.margins.toSortedMap().entries.take(12)
+                if (series.isNotEmpty() && series.all { it.value != null }) FinanceCard {
+                    FormLabel("Simulador financeiro", ArcanumLineIcons.Trend)
+                    Text("Margem livre antes da simulação", style = MaterialTheme.typography.labelMedium)
+                    ReferenceBalanceTrace(series.map { checkNotNull(it.value) }, "Margem livre prevista por mês")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(monthLabel(series.first().key), style = MaterialTheme.typography.labelSmall)
+                        Text(monthLabel(series.last().key), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -198,12 +201,11 @@ internal fun GeneralSimulatorScreen(store: ScenarioStore, currentReference: Scen
             val hypothesisStatuses = remember(active) { active.changeStatuses() }
             val totals = remember(months) { months.accumulatedScenarioMargins().lastOrNull() }
             SectionCard {
-                PanelTitle(active.name, ArcanumLineIcons.Chart) {
-                    ContextAction(enabled = !busy, onClick = { resetHypothesis(); selected = null }) {
-                        Text("Cenários (${scenarios.size})")
-                    }
+                PanelTitle(active.name, ArcanumLineIcons.Chart)
+                ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { resetHypothesis(); selected = null }) {
+                    Text("Cenários (${scenarios.size})")
                 }
-                ReadingNote("Ambiente isolado · Sem escrita real")
+                ReadingNote("Simulação · Base de ${LocalDate.ofEpochDay(active.reference.capturedEpochDay).format(transactionDateFormat)}. Os registros reais não mudam.")
                 AmountLine("Original (${months.size}m)",totals?.originalCents?.let(::formatMoney)?:"Sem base")
                 AmountLine("Simulado (${months.size}m)",totals?.simulatedCents?.let(::formatMoney)?:"Sem base")
                 androidx.compose.material3.HorizontalDivider()

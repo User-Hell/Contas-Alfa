@@ -323,7 +323,12 @@ class MovementJourneyTest {
         enter("general-simulator") {
             app.scenarioStore.save(FinancialScenario("visual-scenario", "Teste isolado", ref))
         }
-        tap("Abrir")
+        val open = hasTestTag("open-scenario-visual-scenario") and hasText("Abrir") and hasClickAction()
+        find(open).performScrollTo().assertIsDisplayed().assertIsEnabled()
+        capture("scenario-open")
+        find(open).performClick()
+        find(hasText("Cenários (1)") and hasClickAction()).performScrollTo().assertIsDisplayed()
+        capture("scenario-active")
     }
 
     private fun sandbox() = runBlocking { app.scenarioStore.scenarios.first().single() }
@@ -362,6 +367,7 @@ class MovementJourneyTest {
         find(hasText("Tradução ·", substring = true) and hasClickAction()).performScrollTo().performClick()
         find(hasText("Tradução") and hasClickAction()).assertIsDisplayed().performClick()
         find(hasText("Impacto na margem")).performScrollTo().assertIsDisplayed()
+        find(hasText(formatMoney(-15000L))).performScrollTo().assertIsDisplayed()
         capture("source-impact")
         tap("Salvar hipótese")
         ui.waitUntil(12000) { sandbox().changes.singleOrNull()?.officialChange?.remainingCents == 25000L }

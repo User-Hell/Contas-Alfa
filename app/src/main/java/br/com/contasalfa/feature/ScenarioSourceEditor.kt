@@ -62,7 +62,7 @@ internal fun ScenarioSourceEditor(
         ReadingNote("Ajuste uma fonte da referência congelada. Os valores oficiais permanecem no orçamento original.")
         old?.let { AmountLine("Valor salvo na hipótese", formatMoney(it.remainingCents), it.source.title) }
         Box {
-            ContextAction(enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
+            ContextAction(modifier = Modifier.fillMaxWidth(), enabled = !busy && choices.isNotEmpty(), onClick = { expanded = true }) {
                 Text(selected?.let { "${it.title} · ${monthLabel(it.month)}" } ?: "Escolher previsão da referência")
             }
             DropdownMenu(expanded, { expanded = false }, Modifier.heightIn(max = 360.dp)) {
@@ -118,8 +118,16 @@ internal fun ScenarioSourceEditor(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
             isError = selected != null && amount.isNotBlank() && cents == null)
         if (adjustment != null) {
-            AmountLine("Impacto na margem", formatMoney(adjustment.impactCents),
-                "${adjustment.occurrences.size} ocorrência(s)", strong = true)
+            val impact = adjustment.impactCents
+            val colors = androidx.compose.material3.MaterialTheme.colorScheme
+            val count = adjustment.occurrences.size
+            AmountLine("Impacto na margem", formatMoney(impact),
+                if (count == 1) "Uma ocorrência" else "$count ocorrências", strong = true,
+                ink = when {
+                    impact < 0 -> colors.error
+                    impact > 0 -> colors.primary
+                    else -> colors.onSurface
+                })
         } else if (selected != null && validEnd && !overlaps) {
             ReadingNote(if (cents == null) "Informe um valor válido."
                 else "Confira o mínimo e o teto das ocorrências selecionadas.", warning = true)

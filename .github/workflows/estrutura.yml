@@ -109,7 +109,7 @@ jobs:
               case "$scene" in
                 simulation) case "$file" in movement-purchase-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
                 fixedIncomeForm|fixedServiceForm) case "$file" in movement-series-*.jpg) ;; *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;; esac ;;
-                recordsAndRestore|freeCategory|analysisModules|weeklyLimit|limits) ;;
+                simulatedSource|analysisModules|weeklyLimit|limits) ;;
                 *) if [ "${{ vars.UI_FULL_GALLERY }}" != "true" ]; then continue; fi ;;
               esac
               adb exec-out run-as "$pkg" cat "cache/$file" | base64 -w 2600 | sed "s/^/CAPTURE_compact-$file /"
