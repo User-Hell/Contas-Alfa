@@ -35,6 +35,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
     back: () -> Unit, committed: suspend () -> String?, save: suspend (KyuPhrases, KyuMediaOptions, String) -> Unit,
     switchExpression: ((MascotExpression) -> Unit)? = null) {
     val context = LocalContext.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val draftId = rememberSaveable(expression) { java.util.UUID.randomUUID().toString() }
     val draftContext = remember(context, draftId) {
@@ -138,6 +139,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                     }
                 }
                 Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = newLine.isNotBlank(), onClick = {
+                    focus.clearFocus()
                     lines = ArrayList(lines).apply { add(newLine.trim()) }
                     preview = lines.lastIndex
                     newLine = ""
@@ -170,7 +172,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             OutlinedTextField(phraseQuery, { phraseQuery = it; visiblePhrases = 8 },
                 Modifier.fillMaxWidth(), label = { Text("Buscar fala") }, singleLine = true,
                 trailingIcon = {
-                    if (phraseQuery.isNotEmpty()) IconButton(onClick = { phraseQuery = ""; visiblePhrases = 8 }) {
+                    if (phraseQuery.isNotEmpty()) IconButton(onClick = { focus.clearFocus(); phraseQuery = ""; visiblePhrases = 8 }) {
                         Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Limpar busca de falas")
                     }
                 }, placeholder = { Text("Digite uma palavra") })
@@ -182,7 +184,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             visible.forEach { (index, line) ->
                 HorizontalDivider()
                 if (editingLine != index) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = editingLine == null) { originalLine = line; editingLine = index }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = editingLine == null) { focus.clearFocus(); originalLine = line; editingLine = index }
                         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(line.ifBlank { "Editar frase" }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -199,6 +201,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                                 shape = MaterialTheme.shapes.medium)
                             if (line.isBlank()) ReadingNote("Escreva uma fala ou restaure o texto.", warning = true)
                             if (line != originalLine) ContextAction(modifier = Modifier.fillMaxWidth(), onClick = {
+                                focus.clearFocus()
                                 lines = ArrayList(lines).apply { set(index, originalLine) }
                             }) { Text("Restaurar texto") }
                             MetricGroup { width ->
@@ -216,7 +219,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
                                     Text(line.trim(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            SheetButton(onClick = { editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
+                            SheetButton(onClick = { focus.clearFocus(); editingLine = null }, enabled = line.isNotBlank()) { Text("Concluir edição") }
                             OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                                 lines = ArrayList(lines).apply { removeAt(index) }
                                 fixed = (if (index < fixed) fixed - 1 else fixed).coerceIn(0, lines.lastIndex.coerceAtLeast(0))
@@ -232,7 +235,7 @@ internal fun KyuExpressionEditor(expression: MascotExpression, initial: KyuPhras
             }
             if (matches.isEmpty() && phraseQuery.isNotBlank()) {
                 ReadingNote("Nenhuma fala encontrada.")
-                ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { phraseQuery = "" }) { Text("Exibir todas as falas") }
+                ContextAction(modifier = Modifier.fillMaxWidth(), onClick = { focus.clearFocus(); phraseQuery = "" }) { Text("Exibir todas as falas") }
             }
             if (lines.isEmpty()) ReadingNote("O Kyu usa o comentário original desta expressão.")
         }

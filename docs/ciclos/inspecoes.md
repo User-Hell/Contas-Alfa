@@ -141,3 +141,6 @@ Próximo bloco: conferir pendências de aparência abaixo da seleção de ícone
 
 ### 25d1bf1 · 53208353953 · job 164771200800
 Inspeção dos JPEGs compactos com tema inicial. flow-adjusted separa série e competência. flow-future mantém erro e botão inativo acima do teclado. flow-partial mostra o rótulo da prévia, mas o número exige rolagem. flow-edit e flow-reverse mostram edição e histórico de 150 com estorno disponível. flow-week discrimina ambas as despesas. appearance e flow-color mostram ícones, seleção e amostra. flow-recover mostra recuperação acima de Salvar expressão. Ainda falta comprovar diferença numa segunda edição mensal, prévia de substituição e aviso da fala pendente.
+
+### 61f687f · 53248557187 · job 164900240811
+Falha isolada em kyuControls ao alcançar Confiante. focus-phrase enquadrou mídia com teclado aberto, portanto não comprova o aspecto do aviso. As asserções de bloqueio e aviso passaram antes da falha. goalControls e goalBudget passaram. goal-curves distingue as duas linhas e indica um mês antes. goal-proposal mostra 450 vigentes e 475 propostos, goal-saved reabre com 475 e 1.850 guardados. goal-difference mostra o botão com 500 acima do teclado. incomeSettlement passou. flow-change mostra 675 para 700 com diferença 25. flow-balance mostra saldo 525 acima da ação de 150, flow-reverse tem apenas um registro substituído.

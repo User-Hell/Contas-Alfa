@@ -229,10 +229,10 @@
 |lists/p16|Excluir simulação|1/15|1/15|2|
 |financial-goals/p01|Escolher meta|1/15|1/15|2|
 |financial-goals/p02|Arquivar meta|1/15|0/15|1|
-|financial-goals/p03|Planejamento da meta|3/15|2/15|3|
+|financial-goals/p03|Planejamento da meta|3/15|3/15|4|
 |goal-details/p01|Menu da meta|1/15|1/15|2|
 |goal-details/p02|Excluir foto|1/15|1/15|2|
-|goal-details/p03|Simulador da meta|3/15|2/15|3|
+|goal-details/p03|Simulador da meta|3/15|3/15|4|
 |emergency-reserve/p01|Editar reserva|2/15|2/15|3|
 |emergency-reserve/p02|Aporte habitual|2/15|2/15|3|
 |emergency-reserve/p03|Encerrar recomposição|3/15|3/15|4|
@@ -243,9 +243,9 @@
 |fixed-center/p01|Filtros|1/15|1/15|2|
 |fixed-center/p02|Editar receita|3/15|3/15|4|
 |fixed-center/p03|Editar assinatura|2/15|2/15|3|
-|fixed-center/p04|Editar valor do mês|4/15|3/15|4|
+|fixed-center/p04|Editar valor do mês|4/15|4/15|5|
 |fixed-center/p05|Programar reajuste|3/15|3/15|4|
-|fixed-center/p06|Editar movimento|2/15|1/15|2|
+|fixed-center/p06|Editar movimento|2/15|2/15|3|
 |fixed-center/p07|Confirmar remoção da competência|1/15|1/15|2|
 |fixed-subscriptions/p01|Encerrar assinatura|2/15|2/15|3|
 |planning/p01|Voltar aos registros|1/15|0/15|1|
@@ -278,7 +278,7 @@
 |storage-settings/p05|Redefinir dados locais|1/15|1/15|2|
 |storage-settings/p06|Confirmar redefinição local|1/15|1/15|2|
 |storage-settings/p07|Diagnóstico local|1/15|1/15|2|
-|kyu-expression/p01|Adicionar fala|2/15|1/15|2|
+|kyu-expression/p01|Adicionar fala|2/15|2/15|3|
 |kyu-expression/p02|Editar fala|1/15|0/15|1|
 |kyu-expression/p03|Trocar de expressão|1/15|1/15|2|
 |kyu-expression/p04|Enquadrar imagem|1/15|1/15|2|

@@ -923,7 +923,9 @@ class MovementJourneyTest {
         tap("Concluir edição")
         find(hasContentDescription("Limpar busca de falas")).performScrollTo().performClick()
         find(query).assertTextContains("")
-        tap("Confiante")
+        val selector = find(hasText("Confiante") and hasClickAction())
+        ui.waitUntil(5000) { selector.performScrollTo().isDisplayed() }
+        selector.assertIsDisplayed().performClick()
         find(hasText("Sério") and hasClickAction()).assertIsDisplayed().performClick()
         find(hasText("Destino")).performScrollTo().assertIsDisplayed()
         capture("focus-switch")
